@@ -54,3 +54,10 @@ test('named drafts preserve values and reject duplicate and private targets',()=
  for(const s of ['city Paris, city Rome','password 123','city London then submit','country US, last name A@B','company Test, click Send'])assert.equal(R.fields('fill form '+s),null)
  assert.equal(R.field('fill city with A, country B').text,'A, country B')
 })
+
+test('first name is a literal field even beside a Name field',()=>{
+ const labels=[['Name',20,30],['First name',40,50]]
+ const target={kind:'click',invoke:true,label:'first name'}
+ assert.equal(Engine.locate({...target,fieldTarget:true},labels).value,'First name')
+ assert.equal(Engine.locate(target,labels).value,'Name')
+})

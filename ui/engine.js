@@ -457,7 +457,7 @@ function sequence(text){
  return [text]
 }
 function locate(a,labels){
- const ordinal=a.label.match(/^(first|second|third|fourth|fifth) (.+)$/)
+ const ordinal=!a.fieldTarget&&a.label.match(/^(first|second|third|fourth|fifth) (.+)$/)
  const label=ordinal?ordinal[2]:a.label
  const wanted=compact(label)
  const exact=labels.filter(([s])=>norm(s)===label)

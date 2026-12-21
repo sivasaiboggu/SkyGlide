@@ -258,7 +258,7 @@ jobs:
 
   preview:
     name: Publish direct preview downloads
-    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == 'e1a2321ec639f4f668e218eea26305fb6c02454c' && github.event.head_commit.message == 'Release RC30 with multi-field verification and optional Nyx sessions'))
+    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == 'b9941d8cd05e4c6402759ed9a45d534304e50691' && github.event.head_commit.message == 'Resolve First name as a literal field and rebuild RC30'))
     needs: [android, device, installer, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 5

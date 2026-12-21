@@ -491,6 +491,40 @@ with sync_playwright() as pw:
     expect(el('approve')).to_be_hidden()
     assert page.evaluate("peer.readyState===3")
     assert act_count()==before+1
+    # A configured native provider plans requests when no ChatGPT plan is linked.
+    provider = browser.new_page(viewport={"width": 410, "height": 640}, reduced_motion="reduce")
+    provider.on("pageerror", lambda e: errors.append(str(e)))
+    provider.set_default_timeout(15000)
+    provider.add_init_script("""
+      window.calls=[];
+      window.hostBridge=async msg=>{
+        const [,op,arg,...rest]=msg.split('|').map(decodeURIComponent)
+        calls.push([op,arg,...rest])
+        if(op==='personal')return JSON.stringify({glide:{ready:true,localMode:true}})
+        if(op==='onboarding')return false
+        if(op==='config')return {provider:'local',model:'qwen2.5vl:7b',flags:'000000',hasKey:false}
+        if(op==='look')return {id:5,windowId:'9',pid:42,title:'Draft',labels:[],image:''}
+        if(op==='chat'){
+          const answer=JSON.stringify({answer:'Paris is the capital of France.'})
+          if(arg==='local')return JSON.stringify({message:{content:answer},done:true})+'\\n'
+          return 'data: '+JSON.stringify({choices:[{delta:{content:answer}}]})+'\\n\\ndata: [DONE]\\n\\n'
+        }
+        return true
+      }
+    """)
+    provider.goto((root / "dist/Windows/panel.html").as_uri())
+    provider.locator("#command").fill("What is the capital of France?")
+    provider.locator("#command").press("Enter")
+    expect(provider.locator("#message")).to_have_text("Paris is the capital of France.")
+    assert provider.evaluate("calls.some(c=>c[0]==='chat'&&c[1]==='local'&&c[2]==='')")
+    assert provider.evaluate("!calls.some(c=>c[0]==='account')")
+    provider.evaluate("signal('configured', JSON.stringify({provider:'gemini',model:'gemini-3.5-flash-lite',flags:'000000',hasKey:true}))")
+    provider.locator("#command").fill("What is the capital of France?")
+    provider.locator("#command").press("Enter")
+    expect(provider.locator("#message")).to_have_text("Paris is the capital of France.")
+    assert provider.evaluate("calls.filter(c=>c[0]==='chat').at(-1)[1]==='gemini'")
+    assert provider.evaluate("calls.filter(c=>c[0]==='chat').at(-1)[2]==='@windows'")
+    provider.close()
     assert not errors, errors
     browser.close()
-    print("PASS onboarding, speech profiles, multi-step plans, target checks, approval, cancellation, stale replies, labels, logout")
+    print("PASS onboarding, speech profiles, multi-step plans, target checks, approval, cancellation, stale replies, labels, logout, provider planning")

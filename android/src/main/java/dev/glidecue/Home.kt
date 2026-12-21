@@ -66,6 +66,10 @@ private enum class Sheet { BROWSE, APPS, PLACE, TIMER, ACCESS, PRACTICE }
 internal fun Home(host: Main) {
     val prefs = remember { host.getSharedPreferences("appearance", Context.MODE_PRIVATE) }
     val voice = host.voice
+    val speaker = remember(host) { SpokenReply(host) }
+    var readAnswers by remember { mutableStateOf(prefs.getBoolean("readAnswers", false)) }
+    var answering by remember { mutableStateOf(false) }
+    fun silence() { speaker.stop(); answering = false }
     var phoneSpeech by remember { mutableStateOf(prefs.getBoolean("phoneSpeech", false)) }
     var continuous by remember { mutableStateOf(prefs.getBoolean("continuous", true)) }
     var askSpeech by remember { mutableStateOf(false) }
@@ -125,6 +129,7 @@ internal fun Home(host: Main) {
     }
     var needsVoiceSetup by remember { mutableStateOf(false) }
     fun clear() {
+        silence()
         cancelPlan()
         needsVoiceSetup = false
         voice.stop()
@@ -141,6 +146,7 @@ internal fun Home(host: Main) {
         sheet = null
     }
     fun show(to: Sheet) {
+        silence()
         cancelPlan()
         voice.stop()
         focus.clearFocus()
@@ -172,9 +178,22 @@ internal fun Home(host: Main) {
         } else clear()
         feedback = host.executePhoneAction(one, app)
     }
+    lateinit var resumeVoice: () -> Unit
     fun present(result: PhoneResult, explicit: Boolean = false) {
         when (result) {
-            is PhoneResult.Answer -> feedback = result.text
+            is PhoneResult.Answer -> {
+                feedback = result.text
+                if (readAnswers && !privateText(result.text)) {
+                    val resume = voice.running && continuous
+                    voice.stop()
+                    answering = true
+                    speaker.speak(result.text) {
+                        answering = false
+                        if (resume && host.hasWindowFocus() &&
+                            host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) resumeVoice()
+                    }
+                }
+            }
             is PhoneResult.Practice -> {
                 last = result.name
                 page = Page.TOOLS
@@ -203,6 +222,7 @@ internal fun Home(host: Main) {
     }
     fun submit(text: String, spoken: Boolean = false) {
         focus.clearFocus()
+        silence()
         if (!spoken || !continuous) voice.stop()
         if (text.isBlank()) { feedback = "What can I do on your phone?"; return }
         if (endConversation(text)) { clear(); return }
@@ -260,6 +280,7 @@ internal fun Home(host: Main) {
             } finally { if (ticket == generation) inFlight = null }
         }
     }
+    resumeVoice = { voice.start(pendingSource, continuous) { submit(it, true) } }
     fun begin() {
         if (host.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
             (pendingSource == GuideSpeech.LOCAL || phoneSpeech)) {
@@ -282,7 +303,7 @@ internal fun Home(host: Main) {
         }
     }
     fun mic() {
-        if (voice.running || inFlight != null) { clear(); return }
+        if (answering || voice.running || inFlight != null) { clear(); return }
         clear()
         pendingSource = speechRoute(phoneSpeech, GuideSpeech.LOCAL.available(host),
             GuideSpeech.SYSTEM.available(host)) ?: GuideSpeech.LOCAL
@@ -312,6 +333,7 @@ internal fun Home(host: Main) {
     DisposableEffect(host) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                silence()
                 voice.stop()
                 if (inFlight != null) feedback = "Request stopped."
                 cancelPlan()
@@ -327,7 +349,7 @@ internal fun Home(host: Main) {
             }
         }
         host.lifecycle.addObserver(observer)
-        onDispose { host.lifecycle.removeObserver(observer) }
+        onDispose { speaker.close(); host.lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(reviewDeadline, pending) {
         if (pending != null) {
@@ -419,7 +441,8 @@ internal fun Home(host: Main) {
                                                 )
                                                 IconButton({ mic() },
                                                     modifier = Modifier.background(micColor.copy(alpha = .10f), RoundedCornerShape(24.dp))) {
-                                                    Icon(painterResource(if (voice.running || inFlight != null) R.drawable.sg_stop else R.drawable.sg_mic), when {
+                                                    Icon(painterResource(if (answering || voice.running || inFlight != null) R.drawable.sg_stop else R.drawable.sg_mic), when {
+                                                        answering -> "Stop reading"
                                                         voice.running -> "Stop listening"
                                                         inFlight != null -> "Stop request"
                                                         else -> if (continuous) "Speak until stopped" else "Speak once"
@@ -560,6 +583,12 @@ internal fun Home(host: Main) {
                                             else host.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", host.packageName, null)))
                                         }
                                         if (needsVoiceSetup) Text("Microphone access is off. Tap Microphone again to open App info.")
+                                        Setting(R.drawable.sg_mic, "Read answers aloud",
+                                            if (readAnswers) "On · installed voice" else "Off · text only") {
+                                            readAnswers = !readAnswers
+                                            prefs.edit { putBoolean("readAnswers", readAnswers) }
+                                            if (!readAnswers) silence()
+                                        }
                                         Setting(R.drawable.sg_mic, "Home voice", if (phoneSpeech) "Phone service · may use network" else
                                             if (GuideSpeech.LOCAL.available(host)) "On device · private" else "On-device speech unavailable") {
                                             if (phoneSpeech) {

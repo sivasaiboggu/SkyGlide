@@ -31,6 +31,8 @@ internal fun Activity.executePhoneAction(task: PhoneResult.Preview, selected: La
             Destination.CAMERA -> Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
             Destination.WIFI -> Intent(Settings.ACTION_WIFI_SETTINGS)
             Destination.SETTINGS -> Intent(Settings.ACTION_SETTINGS)
+            Destination.PLAY -> Intent(this, PlayerActivity::class.java)
+                .putExtra("mode", task.provider).putExtra("query", task.value)
             Destination.SITE -> Intent(Intent.ACTION_VIEW, Uri.parse(
                 (searchSites[task.provider] ?: return "Unsupported site.") + Uri.encode(task.value)))
             Destination.SEARCH -> Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, task.value)

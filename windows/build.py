@@ -4,8 +4,9 @@ os.chdir(root)
 def read(name): return (root/'ui'/name).read_text(encoding='utf-8')
 logo='data:image/svg+xml;base64,'+base64.b64encode((root/'windows/skyglide.svg').read_bytes()).decode()
 doc=read('glide.html').replace('LOGO',logo).replace('/*ENGINE*/',read('engine.js')).replace('/*GLIDE*/',(root/'core/metrics.js').read_text(encoding='utf-8')+';\n'+(root/'core/routing.js').read_text(encoding='utf-8')+';\n'+read('routines.js')+';\n'+read('requests.js')+';\n'+read('assisted.js')+';\n'+read('tasks.js')+';\n'+read('realtime.js')+';\n'+read('glide.js'))
+controller=(root/'android/src/main/assets/play.js').read_text(encoding="utf-8")
 assert doc.count('@@TOKEN@@')==1
-pathlib.Path('windows/document.h').write_text('const char* page=R"GC('+doc+')GC";', encoding='utf-8')
+pathlib.Path('windows/document.h').write_text('const char* page=R"GC('+doc+')GC";\nconst char* playController=R"PLAY('+controller+')PLAY";', encoding='utf-8')
 pathlib.Path('windows/settings_page.h').write_text('const char* settingsPage=R"WEB('+''+')WEB";',encoding='utf-8')
 pathlib.Path('windows/live_page.h').write_text('const char* liveVoicePage=R"LIVE('+''+')LIVE";',encoding='utf-8')
 out=root/'dist'/'Windows'

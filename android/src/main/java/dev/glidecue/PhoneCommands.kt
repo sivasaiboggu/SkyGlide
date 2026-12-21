@@ -14,7 +14,7 @@ internal sealed interface PhoneResult {
     data class Practice(val name: String, val open: Boolean) : PhoneResult
     data object Unknown : PhoneResult
 }
-internal enum class Destination { CAMERA, WIFI, SETTINGS, TIMER, PLACE, SEARCH, SITE, CALENDAR, APP }
+internal enum class Destination { CAMERA, WIFI, SETTINGS, TIMER, PLACE, SEARCH, SITE, PLAY, CALENDAR, APP }
 
 // Match package identity after a unique launcher label match. A lookalike
 // label, an unknown app or a private destination always goes through review.
@@ -51,6 +51,17 @@ internal object PhoneCommands {
     fun parse(raw: String, choices: List<String>, last: String?): PhoneResult {
         if (raw.length > 200 || raw.any { it.isISOControl() || it in '\u2028'..'\u202e' || it in '\u2066'..'\u2069' }) return PhoneResult.Unknown
         val clean = raw.trim().trimEnd('?', '!', '.').trim().replace(Regex(" +"), " ")
+        val play = clean.replaceFirst(Regex("""(?i)^(?:(?:can|could|would) you )?(?:please )?"""), "")
+        if (Regex("""(?i)play (?:the game )?(?:2048|20 48|twenty forty[ -]eight|two thousand (?:and )?forty[ -]eight)(?: to (?:a score of )?300)?""").matches(play))
+            return PhoneResult.Preview(Destination.PLAY, "2048", "Play 2048 to 300 on GitHub Pages", "board")
+        val movie = Regex("""(?i)(?:play|watch) (?:a video (?:of|about) )?(.{1,120}?) on you ?tube""").matchEntire(play)
+            ?: Regex("""(?i)play (?:a |the )?(?:you ?tube )?video (?:of |about |for )?(.{1,120})""").matchEntire(play)
+        if (movie != null) {
+            val query = movie.groupValues[1].trim()
+            if (query.isBlank() || privateText(query) || Regex("""(?i)://|\b(then|payment|send|buy|publish|delete|transfer|install|upload|submit)\b""").containsMatchIn(query))
+                return PhoneResult.Answer("Keep the video request public and ask for one title.")
+            return PhoneResult.Preview(Destination.PLAY, query, "Play the first YouTube video for “$query”", "video")
+        }
         siteSearch(clean)?.let { return it }
         val launch = Regex("""(?:(?:hey )?skyglide,? )?(?:(?:can|could|would) you )?(?:please )?(?:open|launch|bring up|pull up|start) (?:the )?(.+?)(?: for me| please)?""", RegexOption.IGNORE_CASE).matchEntire(clean)
         val input = if (launch != null && !clean.contains(Regex("""\b(?:timer|seconds?|minutes?|hours?)\b""", RegexOption.IGNORE_CASE)))

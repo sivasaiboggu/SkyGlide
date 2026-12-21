@@ -103,6 +103,7 @@ internal fun PhoneResult.Preview.immediate(pkg: String = "", explicit: Boolean):
     return when (target) {
         Destination.APP -> pkg.isNotBlank() && !Regex("""(?i)\b(install|uninstall|reset|wipe|root)\w*""").containsMatchIn(value)
         Destination.CAMERA -> true
+        Destination.PLAY -> provider in setOf("board", "video") && !privateText(value)
         Destination.SITE -> provider in searchSites && !privateText(value)
         Destination.SEARCH -> !privateText(value)
         else -> quickDestination(target, pkg)

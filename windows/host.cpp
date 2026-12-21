@@ -894,7 +894,9 @@ bool emptyField(IUIAutomationElement* field,Com<IUIAutomationValuePattern>& patt
  bool empty=SysStringLen(value)==0;SysFreeString(value);return empty;
 }
 string speakingTurn;
+#include "player.h"
 void halt(){
+ Player::stop();
  guardTask(false);stroke={};
  revokeLiveVoice();
  speakingTurn.clear();Background::pending={};Notepad::clear();
@@ -1426,6 +1428,11 @@ void bridge(const char* id,const char* raw,void*){
   else done("true");
   return;
  }
+ if(op=="act"&&kind=="play"){
+  if(!Player::launch(a[5],value))bad("Could not open the player. Check WebView2.");
+  else done("true");
+  return;
+ }
  if(op=="act"&&kind=="site"){
   if(!searchWeb(value,false,a[5]))bad("Could not open this site search.");
   else done("true");
@@ -1753,10 +1760,12 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
  if(msg==WM_DPICHANGED){event("layout");}
  return CallWindowProc(oldproc,h,msg,w,l);
 }
-int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
+int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR args,int){
+ const string flags=args?args:"";
+ const bool playback=flags.rfind("--sky-play=",0)==0;
  // A second launch must not create a second recognizer and repeat input.
- HANDLE instance=CreateMutexW(nullptr,FALSE,L"Local\\SkyGlide.Desktop.SingleInstance");
- if(!instance||GetLastError()==ERROR_ALREADY_EXISTS)return 0;
+ HANDLE instance=playback?nullptr:CreateMutexW(nullptr,FALSE,L"Local\\SkyGlide.Desktop.SingleInstance");
+ if(!playback&&(!instance||GetLastError()==ERROR_ALREADY_EXISTS))return 0;
  SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
  SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32|LOAD_LIBRARY_SEARCH_APPLICATION_DIR);
  target=GetForegroundWindow();CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
@@ -1767,6 +1776,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR,int){
  #define LINK(name,fn) name=reinterpret_cast<decltype(name)>(GetProcAddress(dll,"webview_" #fn));if(!name)return fail()
  LINK(createView,create);LINK(getWindow,get_window);LINK(bindView,bind);LINK(html,set_html);LINK(reply,return);
  LINK(run,run);LINK(destroyView,destroy);LINK(eval,eval);LINK(dispatch,dispatch);
+ if(playback)return Player::session(dll,flags.substr(11));
  GUID guid;CoCreateGuid(&guid);token=b64((BYTE*)&guid,sizeof guid);
  web=createView(0,nullptr);if(!web)return fail();bar=getWindow(web);
  SetWindowText(bar,L"SkyGlide");

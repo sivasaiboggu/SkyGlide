@@ -44,6 +44,12 @@ with sync_playwright() as pw:
         p.evaluate("window.trace=[];if(!document.querySelector('#approve').hidden)document.querySelector('#cancel').click()")
     def reviewing():
         return p.is_visible('#approve')
+    say("Play twenty forty eight")
+    assert steps()==["2048"] and not reviewing(),steps()
+    reset()
+    say("Play rain sounds on YouTube")
+    assert steps()==["rain sounds"] and not reviewing(),steps()
+    reset()
     chain='Open Calculator then snap left then open Notepad then snap right'
     reset()
     p.evaluate("signal('uncertain','Open Calculator')")

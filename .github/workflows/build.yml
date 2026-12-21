@@ -258,7 +258,7 @@ jobs:
 
   preview:
     name: Publish direct preview downloads
-    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == 'b9941d8cd05e4c6402759ed9a45d534304e50691' && github.event.head_commit.message == 'Resolve First name as a literal field and rebuild RC30'))
+    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '3d9c0de288cfa4c319107e2bf3e7a30fa66cbc59' && github.event.head_commit.message == 'Add voice-controlled playback and spoken answers on Windows and Android for RC31'))
     needs: [android, device, installer, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -269,7 +269,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: v0.12.0-rc.30
+      TAG: v0.12.0-rc.31
     steps:
       - name: Check whether this preview is already published
         id: version
@@ -324,6 +324,6 @@ jobs:
           done
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-            --title "SkyGlide 0.12.0 release candidate 30" \
-            --notes "RC30 verifies multiple local fields on both platforms. Optional Windows Nyx sessions use a separate installation and provider, share screen and optional audio after consent, and may incur fees. Sensitive or uncertain steps stay gated. Unsigned Windows preview and temporary Android signing key. Test on a spare device." \
+            --title "SkyGlide 0.12.0 release candidate 31" \
+            --notes "RC31 adds an external 2048 controller, YouTube video playback and spoken answers. Third-party websites may require interaction. Live hardware testing remains open. Optional Windows Nyx sessions use a separate installation and provider, share screen and optional audio after consent, and may incur fees. Sensitive or uncertain steps stay gated. Unsigned Windows preview and temporary Android signing key. Test on a spare device." \
             SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk SHA256SUMS.txt gallery/{home,review,tools,settings}.png

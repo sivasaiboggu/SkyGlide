@@ -6,6 +6,18 @@ import org.junit.Test
 class PhoneCommandsTest {
     private fun parse(s: String, last: String? = null) = PhoneCommands.parse(s, listOf("Tide", "Reef"), last)
 
+    @Test fun playRequiresASinglePublicUserRequest() {
+        val game = parse("Play twenty forty eight.") as PhoneResult.Preview
+        assertEquals(Destination.PLAY, game.target)
+        assertTrue(game.immediate(explicit = true))
+        assertFalse(game.immediate(explicit = false))
+        val movie = parse("Play rain on YouTube") as PhoneResult.Preview
+        assertEquals("video", movie.provider)
+        assertEquals("rain", movie.value)
+        assertFalse(parse("play video about my password") is PhoneResult.Preview)
+        assertFalse(parse("play video rain then delete") is PhoneResult.Preview)
+    }
+
     @Test fun answersStayLocal() {
         assertEquals(PhoneResult.Answer("18 times 4 = 72"), parse("eighteen times four"))
         assertEquals(PhoneResult.Answer("0.1 + 0.2 = 0.3"), parse("0.1+0.2"))

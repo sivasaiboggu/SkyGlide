@@ -491,6 +491,56 @@ with sync_playwright() as pw:
     expect(el('approve')).to_be_hidden()
     assert page.evaluate("peer.readyState===3")
     assert act_count()==before+1
+    page.goto(panel + "?returning")
+    expect(el("bar")).to_be_visible()
+    expect(el("details")).to_be_hidden()
+    el("gear").click()
+    expect(el("notice")).to_have_text("Connected to ChatGPT")
+    el("practice").click()
+    for phrase in ["Open Calculator","Open Notepad","Scroll down","Scroll up","Show grid","Snap left","Snap right","New tab","Zoom in","Stop listening"]:
+        expect(el("score")).to_contain_text(phrase)
+        page.evaluate("s=>signal('check:heard',s)", phrase)
+    expect(el("score")).to_have_text("10 / 10 matched")
+    assert act_count()==0 and not page.evaluate("window.last")
+    el("share").check()
+    el("done").click()
+    page.evaluate("""() => {
+      const orig=hostBridge
+      window.hostBridge=async raw=>{
+        const [,op,arg]=raw.split('|').map(decodeURIComponent)
+        if(op==='account' && JSON.parse(arg).Desktop){
+          const q=window.last=JSON.parse(arg)
+          if(window.waitPlan)await new Promise(resolve=>window.continueTask=resolve)
+          const n=q.History.length
+          if(n)return JSON.stringify({Answer:'Checked updated controls'})
+          return JSON.stringify({Call:{name:'click',namespace:'desktop',arguments:JSON.stringify({value:'s0e0'}),call_id:'call_a'}})
+        }
+        return orig(raw)
+      }
+    }""")
+    submit("Guide me to Edit")
+    expect(el("label")).to_have_text("Guide")
+    assert act_count()==0
+    submit("Assist me click Edit")
+    expect(el("approve")).to_be_visible()
+    assert act_count()==0
+    el("cancel").click()
+    assert act_count()==0
+    submit("Assist me click Edit")
+    el("approve").click()
+    expect(el("message")).to_have_text("Checked updated controls")
+    assert act_count()==1
+    assert page.evaluate("last.History[0].Call.call_id==='call_a' && JSON.parse(last.History[0].Output).controls[0].id==='s1e0'")
+    page.evaluate("window.waitPlan=true")
+    submit("Assist me click Edit")
+    page.wait_for_function("()=>!!window.continueTask")
+    page.evaluate("window.changed=true;continueTask()")
+    expect(el("message")).to_contain_text("Window changed")
+    assert act_count()==1
+    el("gear").click()
+    expect(el("journal")).to_contain_text("click · sent")
+    assert "Edit" not in el("journal").text_content()
+    print("PASS ten diagnostic phrases, assisted review, guide, call history, target change and log privacy")
     assert not errors, errors
     browser.close()
     print("PASS onboarding, speech profiles, multi-step plans, target checks, approval, cancellation, stale replies, labels, logout")

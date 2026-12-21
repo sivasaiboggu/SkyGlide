@@ -218,7 +218,17 @@ async function replaySample(encoded){
   source.start()
  }catch{if(context===replay){endReplay();feedback('Could not play the sample. Check Windows output.')}}
 }
+const phrases=['Open Calculator','Open Notepad','Scroll down','Scroll up','Show grid','Snap left','Snap right','New tab','Zoom in','Stop listening']
+let practice=null
+$('practice').onclick=async()=>{
+ if(practice||mic||replay){stopMic();feedback('Test stopped');return}
+ practice={index:0,hits:0}
+ $('practice').textContent='Stop check'
+ $('score').textContent='1 / 10 · Say “'+phrases[0]+'”'
+ await listen(true)
+}
 function stopMic(){
+ if(practice){practice=null;$('practice').textContent='Check 10 phrases';$('score').textContent='Check stopped'}
  endReplay()
  inputFormat=''
 
@@ -299,7 +309,7 @@ function cancel(clear=true){
 }
 $('cancel').onclick=()=>{
  if(running)return cancel()
- if(review){cancel(false);resume();return}
+ if(review){if(review.args)recordAction(review.args[1],'cancelled');cancel(false);resume();return}
  call('caption','clear');report()
 }
 async function inputs(){
@@ -603,7 +613,7 @@ async function calculate(expression,id){
  const act=async(target,kind,key)=>{
   if(!active())return
   await call('arm')
-  if(active())await call('act',target,kind,key)
+  if(active()){await call('act',target,kind,key);recordAction(kind,'sent')}
  }
  const matches=display=>{
   // Windows prefixes the localized result with a phrase like “Display is”.
@@ -635,9 +645,99 @@ async function calculate(expression,id){
   if(active()){running=false;report(answer+' · Calculated here. I couldn’t verify the Windows display. Check Calculator’s Standard mode.','SkyGlide')}
  }
 }
+// Keep only categories and timestamps for the current process.
+const journal=[]
+function recordAction(kind,status){
+ if(!/^[a-zA-Z]{1,20}$/.test(kind))return
+ journal.unshift(new Date().toLocaleTimeString()+' · '+kind+' · '+status)
+ journal.length=Math.min(journal.length,50)
+ $('journal').textContent=journal.join('\n')
+}
+$('forgetLog').onclick=()=>{journal.length=0;$('journal').textContent='No recent actions.'}
+
+async function assist(task,id,guide){
+ if(!connected||!model)throw Error('Connect ChatGPT and select a model in Settings.')
+ if(!$('share').checked)throw Error('To use this feature, enable Control names in Settings. Only visible control names are shared.')
+ if(Assisted.blocked(task)||task.length>500)throw Error('Keep sensitive information out of tasks.')
+ const turns=[],seen=new Set()
+ const active=()=>id===epoch&&page==='bar'&&$('share').checked
+ const read=async(n,expected)=>{
+  if(!active())return
+  const frame=await call('look','labels')
+  if(!active())return
+  const screen=Assisted.observe(frame,n)
+  if(expected&&screen.key!==expected)throw Error('Window changed. Task stopped.')
+  return {frame,screen}
+ }
+ const first=await read(0)
+ if(!first||!active())return
+ const Text=JSON.stringify({task,guide,controls:first.screen.public})
+ const Instructions=Assisted.instructions+(guide?' Guidance only. Highlight a control or explain. Never request input.':'')+
+  (prefs.glide?.guidance?'\nStyle preferences only: '+prefs.glide.guidance:'')
+ async function step(view){
+  while(active()){
+   const n=turns.length
+   if(n>=25)throw Error('Reached 25 steps. Check the app before continuing.')
+   running=true
+   const progress='Step '+(n+1)+' of 25'
+   report(task+'\n'+progress+' · Checking controls…','Thinking')
+   const response=await account('ask',{Model:model,Instructions,Text,Desktop:true,History:Assisted.history(turns)})
+   if(!active())return
+   const c=response.Call
+   if(c&&seen.has(c.call_id))throw Error('Repeated tool request. Task stopped.')
+   if(c)seen.add(c.call_id)
+   const a=c?Assisted.decide(c,view.screen,task,guide):{reply:response.Answer}
+   if(a.reply?.trim()){
+    running=false
+    return answerAloud(a.reply,id)
+   }
+   if(!c||n===24&&a.kind!=='point')throw Error('Task ended without a final answer. Check the app.')
+   const current=await read(n,view.screen.key)
+   if(!active())return
+   if(a.read){
+    if(turns.at(-1)?.Call.name==='read_screen')throw Error('No further action. Try a more specific task.')
+    view={frame:current.frame,screen:Assisted.observe(current.frame,n+1)}
+    turns.push({Call:c,Output:{status:'read',controls:view.screen.public}})
+    continue
+   }
+   if(view.frame.title!==current.frame.title||JSON.stringify(view.screen.controls)!==JSON.stringify(current.screen.controls))
+    throw Error('Controls changed during planning. Ask again.')
+   const after=async()=>{
+    let expected=current.screen.key
+    if(a.kind==='open'){
+     expected=''
+     for(let i=0;i<60&&active()&&!expected;i++){
+      expected=await call('launched',a.value,'open')
+      if(!expected)await new Promise(resolve=>setTimeout(resolve,100))
+     }
+     if(!active())return
+     if(typeof expected!=='string'||!expected)throw Error('Could not verify the launched app.')
+    }else await new Promise(resolve=>setTimeout(resolve,300))
+    if(!active())return
+    const next=await read(n+1,expected)
+    if(!active())return
+    const changed=JSON.stringify(next.screen.public.map(r=>r.name))!==JSON.stringify(current.screen.public.map(r=>r.name))
+    turns.push({Call:c,Output:{status:'input sent',controlsChanged:changed,controls:next.screen.public}})
+    return step(next)
+   }
+   return propose(a,current.frame,id,false,after,progress+' · '+Engine.describe(a),true)
+  }
+ }
+ return step(first)
+}
+async function answerAloud(text,id){
+ report(text,'ChatGPT')
+ if($('speak').checked&&!stream){
+  waitingVoice=true;await stopMic()
+  if(id!==epoch||!waitingVoice)return
+  readTimer=setTimeout(()=>{if(id===epoch&&waitingVoice){call('say','');waitingVoice=false;resume()}},90000)
+  await call('say',text)
+ }
+}
+
 function routedVoice(text){
  const q=commandText(text)
- return Requests.parse(q)||Requests.context(q)?text:Engine.voiceRequest(text)
+ return /^(?:assist me|guide me)[ ,:]+/i.test(q)||Requests.parse(q)||Requests.context(q)?text:Engine.voiceRequest(text)
 }
 
 async function run(text,spoken=false){
@@ -661,6 +761,8 @@ async function run(text,spoken=false){
   const share=text.match(/^share (?:this |the )?window\b[ ,.:—-]*(.*)$/i)
   if(share)return await shareOnce(share[1],id)
   const normalized=commandText(text)
+  const guided=normalized.match(/^(assist me|guide me)[ ,:]+(.+)$/i)
+  if(guided)return await assist(guided[2],id,/^guide/i.test(guided[1])||Engine.teaching(guided[2]))
   const style=normalized.match(/^(?:(?:set|change) (?:the )?)?(cursor speed|label colou?r|text colou?r|background colou?r) (?:to )?(fast|normal|slow|blue|yellow|white|green|black)[.!?]*$/i)
   if(style){
    const speed=/cursor/i.test(style[1])
@@ -775,15 +877,10 @@ async function run(text,spoken=false){
   running=false
   if(typeof proposal?.answer==='string'){
    if(!proposal.answer.trim())throw Error('Empty response. Please try again.')
-   report(proposal.answer,'ChatGPT')
-   if($('speak').checked&&!stream){
-    waitingVoice=true;await stopMic()
-    if(id!==epoch||!waitingVoice)return
-    readTimer=setTimeout(()=>{if(id===epoch&&waitingVoice){call('say','');waitingVoice=false;resume()}},90000)
-    await call('say',proposal.answer)
-   }
-   return
+   return await answerAloud(proposal.answer,id)
   }
+  // Data exposed by a shared window cannot silently authorize new steps.
+  if(labels.length&&Array.isArray(proposal?.steps))throw Error('Use “Assist me” followed by your task to review each step with shared controls.')
   if(Array.isArray(proposal?.steps)&&Object.keys(proposal).length===1){
    const actions=Tasks.compile(proposal.steps,normalized,labels)
    if(!Tasks.global(actions[0])&&!frame.id)throw Error(focusError||'Select the app first.')
@@ -809,13 +906,13 @@ async function run(text,spoken=false){
   if(a.kind==='answer'){report(a.note,'ChatGPT');return}
   if(a.kind==='list'){const list=await call('windows');if(id===epoch)report(list.join('\n'),'Windows');return}
   if(!frame.id&&focusError&&!['open','search','switch','media'].includes(a.kind))throw Error(focusError)
-  await propose(a,frame,id,routine(a,text))
+  await propose(a,frame,id,!labels.length&&routine(a,text),null,labels.length?Engine.describe(a):'',!!labels.length)
  }catch(e){if(id===epoch){flight=null;running=false;waitingVoice=false;report(error(e),'Couldn’t continue')}}finally{if(id===epoch)resume()}
 }
 function desktopAction(a){
  return a?.kind==='window'&&['show desktop','restore windows','task view'].includes(a.value)
 }
-async function propose(a,frame,id,safe,after=null,progress=''){
+async function propose(a,frame,id,safe,after=null,progress='',assisted=false){
  const global=['site','open','installed','media','search','switch'].includes(a.kind)||desktopAction(a)
  if(!global&&!frame.id)throw Error('Select the app you want to control, then press Ctrl + Shift + Space and try again.')
  const args=[frame.id,a.kind,a.value,a.kind==='site'?a.provider:a.x,a.y,a.kind==='click'?'invoke':'',a.shape,240]
@@ -831,13 +928,13 @@ async function propose(a,frame,id,safe,after=null,progress=''){
  if(a.kind==='click'&&Routing.secrets.test(a.value))throw Error('Complete this sensitive step yourself in the app.')
  if(a.kind==='click'&&(Tasks.blocked.test(a.value)||Routing.sensitive.test(a.value)))safe=false
  if(a.kind==='scroll'&&safe)args.push('','instant')
- if(a.kind==='type'&&!Routing.privateView.test(frame.title||'')&&!Tasks.blocked.test(a.value)&&!/@|\d{5,}/.test(a.value)){
+ if(!assisted&&a.kind==='type'&&!Routing.privateView.test(frame.title||'')&&!Tasks.blocked.test(a.value)&&!/@|\d{5,}/.test(a.value)){
   const draft=await call('emptyNote',frame.id,a.value)
   if(id!==epoch)return
   if(Number.isInteger(draft)&&draft>0)return apply({id,draft,after,progress,args,expires:performance.now()+30000})
  }
  if(!global&&!['window','close'].includes(a.kind)){
-  const form=a.kind==='type'&&a.value.length<=200&&!Routing.privateView.test(frame.title||'')&&
+  const form=!assisted&&a.kind==='type'&&a.value.length<=200&&!Routing.privateView.test(frame.title||'')&&
    !Routing.sensitive.test(frame.title+' '+a.value)&&!Tasks.blocked.test(a.value)&&!/@|\d{5,}|[\r\n]/.test(a.value)
   if(form)args.push('form')
   const mark=await call('mark',...args)
@@ -850,7 +947,7 @@ async function propose(a,frame,id,safe,after=null,progress=''){
  if(safe)return apply(item)
  startedAt=0;review=item
  deadline=setTimeout(()=>{if(review?.id===id){cancel(false);report('Request expired. Ask again.','Stopped');resume()}},30000)
- report((a.kind==='site'?'Search '+a.provider+' for “'+a.value+'”?':a.kind==='close'?a.value:a.kind==='installed'?'Open installed app “'+a.value+'”?':Engine.describe(a))+(frame.title?'\n'+frame.title:''),'Review')
+ report((assisted?progress:a.kind==='site'?'Search '+a.provider+' for “'+a.value+'”?':a.kind==='close'?a.value:a.kind==='installed'?'Open installed app “'+a.value+'”?':Engine.describe(a))+(frame.title?'\n'+frame.title:'')+(assisted&&after?'\nAfter approval, share updated control names with ChatGPT.':''),'Review')
 }
 async function apply(item){
  if(!item||item.id!==epoch||performance.now()>=item.expires)return cancel()
@@ -872,6 +969,7 @@ async function apply(item){
   if(item.id!==epoch)return
   if(item.draft)await call('writeEmptyNote',item.draft)
   else await call('act',...item.args)
+  recordAction(item.args[1],'sent')
   if(item.id===epoch&&item.after)return await item.after()
   if(item.id===epoch){measure();running=false;report(item.args[1]==='site'?'Opening search results on '+item.args[3]+'…':item.args[1]==='folder'?'Created '+item.args[2]+' in '+item.args[3]+'.':['installed','open'].includes(item.args[1])?'Opening '+item.args[2]+'…':'Input sent.','SkyGlide')}
  }catch(e){if(item.id===epoch){flight=null;running=false;report(error(e),'Stopped')}}
@@ -904,6 +1002,27 @@ window.signal=(name,data)=>{
  if(name==='toggleMic'&&page==='bar')return handsFree?cancel():listen()
  if(!mic||name.startsWith('check:')!==(mic==='test'))return
  name=name.replace(/^check:/,'')
+ if(practice&&mic==='test'&&['heard','uncertain','rejected','timeout'].includes(name)){
+  const session=practice,expected=phrases[session.index++]
+  const ok=name==='heard'&&Engine.norm(data)===Engine.norm(expected)
+  if(ok)session.hits++
+  const detail=ok?'Matched':name==='timeout'?'No speech':Routing.secrets.test(data)?'Try again':'Check “'+data.slice(0,70)+'”'
+  if(session.index===phrases.length){
+   stopMic()
+   $('score').textContent=session.hits+' / 10 matched'
+   return feedback(detail+' · '+(session.hits===10?'All phrases matched.':'Try a closer mic or another speech language.'))
+  }
+  practice=null
+  const stopped=stopMic()
+  practice=session
+  $('score').textContent='Starting next phrase…'
+  return Promise.resolve(stopped).then(()=>{
+   if(practice!==session||page!=='settings'||mic)return
+   $('score').textContent=(session.index+1)+' / 10 · Say “'+phrases[session.index]+'”'
+   feedback(detail)
+   return listen(true)
+  })
+ }
  if(name==='routeChanged'||name==='micRetry'){
   if(stream){cancel();report(data||'Input changed. Reconnect Realtime voice.','Microphone');return}
   const test=mic==='test',probe=levelTest

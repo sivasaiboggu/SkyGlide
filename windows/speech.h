@@ -280,6 +280,9 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
  auto invalidate=[&](){
   SecureZeroMemory(packet,sizeof packet);filled=0;
   resolve(false);
+  if(sampleTest&&!sample.empty()&&sample.size()<96000){
+   SecureZeroMemory(sample.data(),sample.size());sample.clear();
+  }
   if(engine)++engine->revision;
   SecureZeroMemory(clip.data(),clip.size());SecureZeroMemory(pre.data(),pre.size());
   filter={};pre.clear();clip.clear();gate=VoiceCapture::Detector(gate.endpoint*10);

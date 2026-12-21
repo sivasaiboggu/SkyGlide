@@ -36,13 +36,18 @@ type profile struct {
 	Host, Client, Subject, Label, ID, Access, Refresh, Scope string
 	Until                                                    int64
 }
-type request struct{ Action, Model, Text, Instructions, Image string }
+type request struct {
+	Action, Model, Text, Instructions, Image string
+	Desktop bool
+	History []desktopTurn
+}
 type model struct {
 	Slug       string
 	Name       string `json:"display_name"`
 	Visibility string
 }
 type result struct {
+	Call *desktopCall `json:",omitempty"`
 	Label, Answer, Notice string
 	Registered, Sharing   bool
 	Models                []model
@@ -312,6 +317,10 @@ func userContent(q request) (any, error) {
 }
 
 func stream(r io.Reader) (string, error) {
+	return readReply(r, nil)
+}
+
+func readReply(r io.Reader, call **desktopCall) (string, error) {
 	s := bufio.NewScanner(io.LimitReader(r, 8<<20))
 	s.Buffer(nil, 2<<20)
 	var reply strings.Builder
@@ -326,6 +335,7 @@ func stream(r io.Reader) (string, error) {
 				Error      any
 				Incomplete any `json:"incomplete_details"`
 				Output     []struct {
+					desktopCall
 					Type, Role, Status string
 					Content            []struct{ Type, Text string }
 				}
@@ -343,8 +353,20 @@ func stream(r io.Reader) (string, error) {
 				return "", invalid
 			}
 			text := ""
+			var selected *desktopCall
 			for _, item := range r.Output {
 				if item.Type == "reasoning" {
+					continue
+				}
+				if selected != nil {
+					return "", invalid
+				}
+				if item.Type == "function_call" {
+					if call == nil || text != "" || reply.Len() != 0 || item.Status != "completed" || !item.valid() {
+						return "", invalid
+					}
+					c := item.desktopCall
+					selected = &c
 					continue
 				}
 				if text != "" || item.Type != "message" || item.Role != "assistant" || item.Status != "completed" ||
@@ -355,6 +377,10 @@ func stream(r io.Reader) (string, error) {
 				if len(text) > 60000 || strings.TrimSpace(text) == "" {
 					return "", invalid
 				}
+			}
+			if selected != nil {
+				*call = selected
+				return "", nil
 			}
 			if text == "" || (reply.Len() > 0 && reply.String() != text) {
 				return "", invalid
@@ -449,12 +475,16 @@ func main() {
 		need(q.Model != "" && strings.TrimSpace(q.Text) != "")
 		content, e := userContent(q)
 		must(e)
-		data, e := json.Marshal(map[string]any{"model": q.Model, "instructions": q.Instructions, "store": false, "stream": true, "input": []map[string]any{{"role": "user", "content": content}}})
+		data, e := planRequest(q, content)
 		must(e)
 		body, e := requestHTTP(api+"/responses", string(data), p.access())
 		must(e)
 		defer body.Close()
-		out.Answer, e = stream(body)
+		if q.Desktop {
+			out.Answer, e = readReply(body, &out.Call)
+		} else {
+			out.Answer, e = stream(body)
+		}
 		must(e)
 	default:
 		panic(invalid)

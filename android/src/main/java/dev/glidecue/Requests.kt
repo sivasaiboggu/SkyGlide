@@ -46,7 +46,7 @@ private val after = Regex("""(?i)(?:search(?: for)?|look up|find) (.+) (?:on|in|
 private val named = Regex("""(?i)search ($providers) for (.+)""")
 internal fun siteSearch(text: String): PhoneResult.Preview? {
     val clean = text.trim().replace(Regex("(?i)^(?:(?:could|can|would) you )?(?:please )?"), "")
-    val first = before.matchEntire(clean) ?: named.matchEntire(clean)
+    val first = before.matchEntire(clean.replace(Regex("""(?i)^(open |launch |use )?wikipedia\.org(?=[, ])"""), "Wikipedia")) ?: named.matchEntire(clean)
     val match = first ?: after.matchEntire(clean) ?: return null
     val provider = launcherKey(match.groupValues[if (first != null) 1 else 2])
     val query = match.groupValues[if (first != null) 2 else 1].trim()

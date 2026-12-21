@@ -257,7 +257,7 @@ jobs:
 
   preview:
     name: Publish direct preview downloads
-    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == 'ef064639ab6bf1a7a8aacf72c960a850efee117e' && github.event.head_commit.message == 'Release RC24 with microphone recovery and in-app voice actions'))
+    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '7596e6e6c2ce1e8b924e4ef83effe681f209adcd' && github.event.head_commit.message == 'Release RC25 with reviewed desktop tools and a ten-phrase voice check'))
     needs: [android, device, installer, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -268,7 +268,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: v0.12.0-rc.24
+      TAG: v0.12.0-rc.25
     steps:
       - name: Check whether this preview is already published
         id: version
@@ -323,6 +323,6 @@ jobs:
           done
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-            --title "SkyGlide 0.12.0 release candidate 24" \
-            --notes "Windows recovers from silent microphone streams and adapts to quieter speech. Try In Calculator add 7+6, In Chrome click Search, or In Telegram scroll down. Android adds close app matches and local math. Both support direct searches like On YouTube search for red pandas. Access to controls depends on the app and operating system. If several apps match, select a name or say the number. Default speech uses bundled Whisper on supported PCs. Realtime needs a separately billed OpenAI API client secret and has only been tested with a simulated connection. Try Close Calculator or Open Settings then scroll down on Android with Accessibility enabled. Try a multi-app layout, correct a pending snap by voice or stop a sequence. Microphone starts off. Test on a spare device. Physical microphone reliability and end-to-end latency remain unverified. Windows preview is unsigned. Android uses a temporary key." \
+            --title "SkyGlide 0.12.0 release candidate 25" \
+            --notes "RC25 adds Assist me and Guide me on Windows with optional control sharing. Each assisted input requires review. Use Check 10 phrases in Settings to test English recognition without executing commands. Both platforms understand spoken compound numbers. Try In Calculator add 7+6, In Chrome click Search, or In Telegram scroll down. Android adds close app matches and local math. Both support direct searches like On YouTube search for red pandas. Access to controls depends on the app and operating system. If several apps match, select a name or say the number. Default speech uses bundled Whisper on supported PCs. Realtime needs a separately billed OpenAI API client secret and has only been tested with a simulated connection. Try Close Calculator or Open Settings then scroll down on Android with Accessibility enabled. Try a multi-app layout, correct a pending snap by voice or stop a sequence. Microphone starts off. Test on a spare device. Physical microphone reliability and end-to-end latency remain unverified. Windows preview is unsigned. Android uses a temporary key." \
             SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk SHA256SUMS.txt gallery/{home,review,tools,settings}.png

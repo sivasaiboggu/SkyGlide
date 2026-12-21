@@ -4,6 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PhonePlanTest {
+    @Test fun spokenGuideExamples() {
+        val answer = PhoneCommands.parse("Multiply forty-eight by seventeen in Calculator", emptyList(), null)
+        assertEquals("48 * 17 = 816", (answer as PhoneResult.Answer).text)
+        assertEquals("Ada Lovelace", siteSearch("Open wikipedia.org, search for Ada Lovelace")?.value)
+    }
     @Test fun literalActionsAndExplicitLaunch() {
         val plan = phonePlan("Please open the Calculator app then scroll down then tap Search")!!
         assertEquals("Calculator", plan.app)

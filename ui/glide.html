@@ -173,6 +173,7 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <div class="tile inputCard"><div><strong>Microphone</strong><small id="meter" role="status">Select an input and say a few words.</small></div><progress id="level" max="100" value="0" aria-label="Input level"></progress><select id="devices" aria-label="Recording device"><option value="">Automatic · Windows input</option></select><select id="recognizer" aria-label="Windows speech language"></select><div class="row"><button id="test">Test</button><button id="inputs">Input</button><button id="privacy">Access</button><button id="speechSettings">Speech</button></div>
 <div class="row"><button id="meterOnly">Test input level</button><button id="playback">Test system audio</button></div>
 <div class="row"><button id="sample">Record &amp; replay 3s</button><small>Private · plays aloud</small></div>
+<div class="row"><button id="practice">Check 10 phrases</button><small id="score" role="status">English · no actions</small></div>
 <small>Level tests last six seconds. System audio only measures playback and never sends commands.</small></div>
 <small>For longer requests you can also turn the mic off, focus the command field and press Win + H. Windows voice typing may use online speech. Check the text and press Enter.</small>
 <details class="tile advanced"><summary>Action speed &amp; instructions</summary>
@@ -185,10 +186,14 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <label class="tile"><div><strong>Commands only</strong><small>Limit recognition to familiar shortcuts like “Open Calculator” and “Snap left”. Turn this off to dictate questions.</small></div><input type="checkbox" id="commandsOnly"></label>
 <div class="tile"><div><strong>Automatic navigation</strong><small>Chain up to eight steps with “then”. Sensitive actions pause for review. Press Esc twice to stop.</small></div></div>
 <label class="tile"><div><strong>Continuous listening</strong><small>Say a command or question. Start other requests with “Hey SkyGlide”. Say “Stop” to finish.</small></div><input type="checkbox" id="continuous"></label>
-<label class="tile"><div><strong>Control names</strong><small>Send up to 60 labels from the active window with each request.</small></div><input type="checkbox" id="share"></label>
+<label class="tile"><div><strong>Control names</strong><small>Share up to 60 control names with ChatGPT. “Assist me” checks again after each approved step. “Guide me” only points or explains.</small></div><input type="checkbox" id="share"></label>
 <label class="tile"><div><strong>Window previews</strong><small>Say “Share window” followed by a question. Check the image before you send it.</small></div><input type="checkbox" id="images"></label>
 <label class="tile"><div><strong>Read replies aloud</strong><small>Use your Windows voice.</small></div><input type="checkbox" id="speak"></label>
-<div class="tile inputCard"><strong>Updates · RC24</strong>
+<details class="tile advanced"><summary>Recent actions</summary>
+<small>Last 50 inputs this session. No transcripts, window names or typed text.</small>
+<output id="journal" style="display:block;white-space:pre-line;max-height:160px;overflow:auto;font-size:14px">No recent actions.</output>
+<button id="forgetLog">Clear history</button></details>
+<div class="tile inputCard"><strong>Updates · RC25</strong>
 <div class="row"><label><input type="checkbox" id="autoUpdate"> Check GitHub automatically</label></div>
 <div class="row"><label><input type="checkbox" id="stage"> Download new installers automatically</label></div>
 <small id="updateState" role="status">Installation requires your confirmation.</small>

@@ -33,7 +33,12 @@ internal object PhoneCommands {
     private val timer = Regex("""(?:(?:set|start) (?:a )?)?(?:timer (?:for )?)?(\d{1,5}) (second|minute|hour)s?(?: timer)?""")
     private val numbers = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(" ")
     private val numberWord = Regex("""\b(${numbers.joinToString("|")}|thirty|forty|fifty|sixty)\b""")
-    private fun digits(text: String) = numberWord.replace(text) {
+    private val tens = "zero ten twenty thirty forty fifty sixty seventy eighty ninety".split(" ")
+    private val compound = Regex("""\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[ -](one|two|three|four|five|six|seven|eight|nine))?\b""")
+    private fun digits(text: String) = numberWord.replace(compound.replace(text) { match ->
+        val (ten, unit) = match.destructured
+        (10 * tens.indexOf(ten) + if (unit.isEmpty()) 0 else numbers.indexOf(unit)).toString()
+    }) {
         when (it.value) {
             "thirty" -> "30"
             "forty" -> "40"

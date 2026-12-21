@@ -2,7 +2,8 @@
 // enter these routes. No screen label or model output becomes an instruction.
 const Requests=(()=>{
  const digits='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ')
- const number=s=>s.replace(/\b[a-z]+\b/g,w=>digits.includes(w)?String(digits.indexOf(w)):w)
+ const tens='zero ten twenty thirty forty fifty sixty seventy eighty ninety'.split(' ')
+ const number=s=>s.replace(/\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[ -](one|two|three|four|five|six|seven|eight|nine))?\b/g,(_,t,u)=>String(tens.indexOf(t)*10+(u?digits.indexOf(u):0))).replace(/\b[a-z]+\b/g,w=>digits.includes(w)?String(digits.indexOf(w)):w)
  function math(raw){
   let q=raw.toLowerCase().trim().replace(/[.!?]+$/,'').replace(/ +/g,' ')
   const app='(?:the )?(?:windows |microsoft )?(?:calc|calci|calculator|calculater|calculatr|calulator|calclator|calculate or)(?: app)?'
@@ -34,7 +35,8 @@ const Requests=(()=>{
   if(!text||text.length>500||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(text))return null
   const calc=math(text)
   if(calc)return calc
-  const m=text.match(before)||text.match(site)
+  const query=text.replace(/^(open |go to )?(wikipedia)\.org([, ]+)/i,'$1$2$3')
+  const m=query.match(before)||query.match(site)
   const r=m?null:text.match(after)
   if(m||r){
    const provider=(m?m[1]:r[2]).toLowerCase().replace(/ /g,'')
@@ -42,7 +44,7 @@ const Requests=(()=>{
    if(!value||value.length>160)return null
    return {kind:'site',provider:provider==='googlemaps'?'maps':provider,value}
   }
-  const note=text.match(/^(?:(?:in|using|open|launch|start) (?:the )?(?:windows )?note ?pad[, ]+ *(?:(?:and then|and|then|to) )?(?:write|type|enter|draft) (.+)|(?:type|write|draft) (.+) in (?:the )?(?:windows )?note ?pad[.!?]*)$/i)
+  const note=text.match(/^(?:(?:in|using|open|launch|start) (?:the )?(?:windows )?(?:note ?pad|notes)[, ]+ *(?:(?:and then|and|then|to) )?(?:write|type|enter|draft) (.+)|(?:type|write|draft) (.+) in (?:the )?(?:windows )?(?:note ?pad|notes)[.!?]*)$/i)
   if(note)return {kind:'note',value:note[1]||note[2]}
   return null
  }

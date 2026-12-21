@@ -14,7 +14,7 @@ internal sealed interface PhoneResult {
     data class Practice(val name: String, val open: Boolean) : PhoneResult
     data object Unknown : PhoneResult
 }
-internal enum class Destination { CAMERA, WIFI, SETTINGS, TIMER, PLACE, SEARCH, SITE, CALENDAR, APP }
+internal enum class Destination { CAMERA, WIFI, SETTINGS, TIMER, PLACE, SEARCH, SITE, CALENDAR, APP, EMAIL, CONTACT, MUSIC }
 
 // Match package identity after a unique launcher label match. A lookalike
 // label, an unknown app or a private destination always goes through review.
@@ -97,6 +97,25 @@ internal object PhoneCommands {
             "open settings", "open phone settings" -> return PhoneResult.Preview(Destination.SETTINGS, "", "Open Android settings")
             "open wifi", "open wi-fi", "open wi-fi settings", "open wifi settings", "open wi fi" ->
                 return PhoneResult.Preview(Destination.WIFI, "", "Open Wi-Fi settings")
+        }
+        // Drafts only: the mail or contacts editor still owns sending or saving.
+        val original = input.trim().replaceFirst(Regex("""(?i)^please +"""), "")
+        val address = Regex("""[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}""", RegexOption.IGNORE_CASE)
+        Regex("""^(?:email|compose an email to|draft an email to) (.+)$""", RegexOption.IGNORE_CASE).matchEntire(original)?.let {
+            val value = it.groupValues[1].trim()
+            if (value.length > 100 || !address.matches(value))
+                return PhoneResult.Unknown
+            return PhoneResult.Preview(Destination.EMAIL, value, "Draft an email to $value")
+        }
+        Regex("""^(?:add|new|create) (?:a )?contact (?:for )?(.+)$""", RegexOption.IGNORE_CASE).matchEntire(original)?.let {
+            val value = it.groupValues[1].trim()
+            if (value.isEmpty() || value.length > 100 || '@' in value) return PhoneResult.Unknown
+            return PhoneResult.Preview(Destination.CONTACT, value, "Draft a contact for “$value”")
+        }
+        if (Regex("""^play (?:some )?music(?: by .+)?$""").matches(q)) {
+            val artist = Regex("""(?i)^play (?:some )?music by (.+)$""").find(input.trim())?.groupValues?.get(1)?.trim().orEmpty()
+            if (artist.length > 80) return PhoneResult.Unknown
+            return PhoneResult.Preview(Destination.MUSIC, artist, if (artist.isEmpty()) "Open your music player" else "Play music by “$artist”")
         }
         for ((prefix, type) in listOf("find a place " to Destination.PLACE, "map " to Destination.PLACE,
             "search for " to Destination.SEARCH, "open " to Destination.APP)) {

@@ -266,7 +266,8 @@ internal fun ChatAccount.propose(model: String, goal: String): PhoneResult {
     val policy = """Return one JSON object. Answer questions with {"answer":"brief answer"}.
         For one device action reply with {"command":"..."} using only these commands:
         Open camera, Open settings, Open Wi-Fi, Open APP, Timer for N minutes,
-        Find a place PLACE, Search for QUERY. Use exact user names. No URLs, credentials,
+        Find a place PLACE, Search for QUERY, Email ADDRESS, Add contact NAME,
+        Play music. Use exact user names. No URLs, credentials,
         sending, payment or destructive steps. Never claim to have acted. Ask if unclear."""
     val raw = ask(model, goal, policy).trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
     return parseProposal(raw)

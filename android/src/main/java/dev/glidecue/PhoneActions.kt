@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.AlarmClock
 import android.provider.CalendarContract
+import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.provider.Settings
 import java.time.LocalDate
@@ -43,6 +44,11 @@ internal fun Activity.executePhoneAction(task: PhoneResult.Preview, selected: La
                     .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, date)
                     .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, date + 3600000L)
             }
+            Destination.EMAIL -> Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:" + task.value))
+            Destination.CONTACT -> Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI)
+                .putExtra(ContactsContract.Intents.Insert.NAME, task.value)
+            Destination.MUSIC -> Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+                .putExtra(SearchManager.QUERY, task.value)
             Destination.APP -> {
                 if (selected == null || selected !in launchers()) return "The app changed. Choose it again."
                 Intent.makeMainActivity(selected.component)

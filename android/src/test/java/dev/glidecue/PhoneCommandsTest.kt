@@ -29,6 +29,17 @@ class PhoneCommandsTest {
         assertTrue(parse("Open it", "Cove") is PhoneResult.Answer)
         assertTrue(parse("Open it") is PhoneResult.Answer)
     }
+    @Test fun draftsAndMusicAreReviewedHandoffs() {
+        assertEquals(Destination.EMAIL, (parse("email hello@example.com") as PhoneResult.Preview).target)
+        assertEquals("hello@example.com", (parse("compose an email to hello@example.com") as PhoneResult.Preview).value)
+        assertEquals(Destination.CONTACT, (parse("add contact Ada Lovelace") as PhoneResult.Preview).target)
+        assertEquals("Ada Lovelace", (parse("new contact Ada Lovelace") as PhoneResult.Preview).value)
+        assertEquals(Destination.MUSIC, (parse("play music") as PhoneResult.Preview).target)
+        assertEquals("Arijit Singh", (parse("play some music by Arijit Singh") as PhoneResult.Preview).value)
+        for (s in listOf("email not-an-address", "email a@b", "add contact ", "play music by \u202e")) {
+            assertEquals(PhoneResult.Unknown, parse(s))
+        }
+    }
     @Test fun quietTurnsBackOff() {
         assertTrue(silenceDelay(3) > silenceDelay(1))
         assertEquals(1500L, silenceDelay(5000))

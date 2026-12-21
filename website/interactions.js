@@ -32,7 +32,7 @@
   });
 })();
 
-// Isolated examples. This component has no bridge to Android, speech or external sites.
+// Fixed examples with optional local speech. No Android bridge or microphone.
 ;(() => {
   const area = document.querySelector('#android')
   if (!area) return
@@ -41,6 +41,9 @@
   const result = area.querySelector('#phone-result')
   const replies = {
     math: ['7 + 6 = 13'],
+    memory: ['Your project is Maple.'],
+    form: ['Hyderabad, India. Both fields filled. Nothing submitted.'],
+    clip: ['Here is Clouds at sunrise.'],
     search: ['YouTube would show results for “rain sounds”.'],
     timer: ['Clock would start a 5-minute timer.'],
     private: ['Share this email with your search app?', 'Search approved in this demo.'],
@@ -48,9 +51,44 @@
   }
   let current = examples[0]
   let effect
+  const speaker = area.querySelector('#speak')
+  const synth = window.speechSynthesis
+  let speaking, timeout
+  function voice() {
+    return synth?.getVoices().find(v => v.localService && /^en(-|_|$)/i.test(v.lang))
+  }
+  function refresh() {
+    speaker.hidden = !controls.hidden || !voice() || !window.SpeechSynthesisUtterance
+  }
+  function silence() {
+    if (!speaking) return
+    speaking = null
+    clearTimeout(timeout)
+    speaker.textContent = 'Hear a reply'
+    synth.cancel()
+  }
+  speaker.addEventListener('click', () => {
+    if (speaking) return silence()
+    const local = voice()
+    if (!local || !controls.hidden) return refresh()
+    const speech = new SpeechSynthesisUtterance(current.dataset.sample === 'math'
+      ? 'Seven plus six is thirteen.' : result.textContent)
+    speech.voice = local
+    speech.lang = local.lang
+    speech.onend = speech.onerror = () => { if (speaking === speech) silence() }
+    speaking = speech
+    speaker.textContent = 'Stop reply'
+    timeout = setTimeout(silence, 12000)
+    synth.speak(speech)
+  })
+  synth?.addEventListener('voiceschanged', refresh)
+  window.addEventListener('pagehide', silence)
+  refresh()
   function present(answer, review) {
+    silence()
     result.textContent = answer
     controls.hidden = !review
+    refresh()
     effect?.cancel()
     if (document.documentElement.dataset.motion === 'on' && result.animate) {
       effect = result.animate([{opacity: .35, transform:'translateY(5px)'}, {opacity: 1, transform:'none'}],
@@ -61,7 +99,7 @@
     current = button
     examples.forEach(other => other.setAttribute('aria-pressed', String(other === button)))
     const draft = button.dataset.sample === 'draft'
-    area.querySelector('#phone-goal').textContent = ({draft:'Help me change networks', search:'Search YouTube for rain sounds', private:'Search for me@example.com'})[button.dataset.sample] || button.textContent
+    area.querySelector('#phone-goal').textContent = ({memory:'What is my project?', form:'Fill form city Hyderabad, country India', clip:'Play clouds at sunrise on YouTube', draft:'Help me change networks', search:'Search YouTube for rain sounds', private:'Search for me@example.com'})[button.dataset.sample] || button.textContent
     area.querySelector('.phone-demo small').textContent = draft ? 'ChatGPT · Sample reply' : 'Example · Interactive preview'
     const messages = replies[button.dataset.sample]
     present(messages[0], messages.length > 1)

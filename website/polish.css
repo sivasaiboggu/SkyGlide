@@ -167,7 +167,10 @@ html[data-motion=off] *{transition:none!important;animation:none!important}
 #phone-result{display:block;font-size:1.02rem;color:#1744a3;line-height:1.4;margin-top:5px}
 .phone-controls{display:flex;gap:8px;padding:0 14px}
 .phone-controls button{flex:1;min-width:0;padding-inline:3px}
-.phone-controls[hidden]{display:flex!important;visibility:hidden}
+.phone-controls[hidden]{display:none!important}
+#speak:not([hidden]){min-height:45px;display:inline-flex;align-items:center;gap:9px;padding:9px 19px;border:1px solid #b4c7eb;border-radius:24px;color:#163c82;background:#edf5ff;font-weight:700}
+#speak::before{content:"";width:3px;height:17px;background:currentColor;box-shadow:-5px 0 0 -0.4px,5px 0 0 -0.4px;border-radius:4px;margin-right:4px}
+#speak:hover{background:#d9ebff}
 .phone-demo small{display:block;color:#555e6f;margin:14px auto 19px;font-size:.78rem}
 @media(max-width:740px){
  .mobile-preview{grid-template-columns:minmax(0,1fr);gap:23px}

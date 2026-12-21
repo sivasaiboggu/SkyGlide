@@ -13,7 +13,7 @@ release = "https://github.com/sivasaiboggu/SkyGlide/releases/"
 readme = (site.parent / "README.md").read_text()
 tags = set(re.findall(re.escape(release) + r"download/([^/]+)/", readme))
 assert len(tags) == 1, tags
-html = (site / "tour.html").read_text()
+html = (site / "index.html").read_text()
 assert "Only Share once sends" not in html
 for example in ("Explain changes in this window", "Drag from cell 32 to cell 39", "Open Settings then scroll down then open Clock"):
     assert example in html and example in readme, example
@@ -44,20 +44,22 @@ with sync_playwright() as pw:
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), width
         links = page.locator('a[href*="/releases/"]').evaluate_all("a=>a.map(l=>l.href)")
         assert set(links) == downloads | {release + "tag/" + tag}, links
-        for ext in (".apk", ".exe"):
-            assert page.locator(f'a[href$="{ext}"]').count() == 2
-        for key, expected in (("form","Hyderabad"), ("clip","Clouds at sunrise"), ("math","576"), ("memory","Project Maple")):
-            page.locator(f"[data-demo={key}]").press("Enter")
-            assert page.locator(f"#{key}").is_visible()
-            assert expected in page.locator("#output").inner_text()
-            assert page.locator("[data-demo][aria-pressed=true]").count() == 1
+        assert page.locator('.hero h1').inner_text().startswith("Your devices,")
+        assert page.locator('.hero a[href="practice.html"]').count() == 1
+        for key, expected in (("form","Hyderabad"), ("clip","Clouds at sunrise"), ("math","13"), ("memory","Maple")):
+            page.locator(f"[data-sample={key}]").press("Enter")
+            assert expected in page.locator("#phone-result").inner_text()
+            assert page.locator("[data-sample][aria-pressed=true]").count() == 1
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), width
         page.locator("#speak").click()
         assert page.evaluate("demoVoice") == [True,"Your project is Maple."]
-        page.locator("[data-demo=math]").click()
+        page.locator("[data-sample=private]").click()
         assert page.evaluate("window.cancelled")
-        assert page.locator("video, iframe").count() == 0
-        page.locator('a[href="tour.html"]').click()
+        assert page.locator("#speak").is_hidden()
+        page.locator("#phone-cancel").click()
+        page.evaluate("speechSynthesis.getVoices=()=>[{lang:'en-US',localService:false}]")
+        page.locator("[data-sample=math]").click()
+        assert page.locator("#speak").is_hidden()
         assert page.locator("html").get_attribute("data-motion") == "off"
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), width
         assert page.locator('a[href$=".apk"]').count() >= 2
@@ -201,7 +203,7 @@ with sync_playwright() as pw:
         page.on("console", lambda msg: errors.append(msg.text) if msg.text.startswith("Blocked by site policy:") else None)
         requested = []
         page.on("request", lambda r: requested.append(r.url))
-        page.goto("https://tour.test/tour.html")
+        page.goto("https://tour.test/index.html")
         assert page.evaluate("""() => ['camera','microphone','geolocation','display-capture']
             .every(name => !document.featurePolicy.allowsFeature(name))""")
         assert not any(url.endswith(".mp4") for url in requested)

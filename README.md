@@ -4,7 +4,7 @@
 
 Speak or type to open apps, move through a page, fill a draft or play a video on Windows and Android. Start with a local command. Connect an eligible ChatGPT plan for questions and help with more complex requests.
 
-[Product tour](https://skyglide.pages.dev/tour) · [Try a task](https://skyglide.pages.dev/practice) · [Windows setup](#windows) · [Android setup](#android) · [Voice and troubleshooting](#voice-and-troubleshooting)
+[Product tour](https://skyglide.pages.dev/#demo) · [Try a task](https://skyglide.pages.dev/practice) · [Windows setup](#windows) · [Android setup](#android) · [Voice and troubleshooting](#voice-and-troubleshooting)
 
 [Website](https://skyglide.pages.dev/) · [Build checks](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml) · [Privacy](PRIVACY.md) · [Report a problem](https://github.com/sivasaiboggu/SkyGlide/issues)
 

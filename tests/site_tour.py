@@ -13,6 +13,10 @@ release = "https://github.com/sivasaiboggu/SkyGlide/releases/"
 readme = (site.parent / "README.md").read_text()
 tags = set(re.findall(re.escape(release) + r"download/([^/]+)/", readme))
 assert len(tags) == 1, tags
+html = (site / "index.html").read_text()
+assert "Only Share once sends" not in html
+for example in ("Explain changes in this window", "Drag from cell 32 to cell 39", "Open Settings then scroll down then open Clock"):
+    assert example in html and example in readme, example
 tag = tags.pop()
 downloads = {release + f"download/{tag}/{name}" for name in (
     "SkyGlide-Setup-x64-unsigned.exe", "SkyGlide-rc.apk", "SHA256SUMS.txt"

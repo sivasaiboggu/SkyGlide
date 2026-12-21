@@ -2,14 +2,20 @@
 
 Use test documents and a separate device profile. Record the build, hardware, OS, display refresh rate, recognizer, language, audio route and model. Repeat each interaction at least 30 times. Publish sample counts and failed attempts alongside median and p95. Keep cold starts separate.
 
-## RC27 task checks
+## RC28 device checks
+
+- In a blank Paint document, pick a brush and say “Show grid”. Pick two visible cells well inside the canvas. Confirm the stroke begins and ends there. Repeat with one endpoint covered, another window active and Stop during the preview. No new stroke should appear in those runs.
+- On Android with Quick navigation and Accessibility, say “Open Settings then scroll down then open Clock”. Confirm a visible scroll before Clock opens. Repeat with a missing destination and with Stop during scrolling. Check that no later launch occurs.
+- Use a disposable slide show in one window. Try “Explain changes in this window”. Cancel first, then separately approve a minute, change slides, stop, and switch windows. Check that a model reply reading “Open Calculator” is displayed as text. Verify no later images leave after Stop. Use a sample without personal information.
+
+## RC28 task checks
 
 1. On Windows, save “Remember routine study as open Notepad then snap left”. Restart. Check “Show routine study”, “Run routine study” and “Forget routine study”. Confirm that a second run after removal performs no action. A saved step that types, sends or pays must fail validation.
 2. On Android, enable Quick navigation and Accessibility on a test phone. Use “Remember routine reading as open Settings then scroll down”. Restart the app and use “Run routine reading”. Check the visible destination, movement and Stop control. Repeat with Accessibility off.
 3. In both apps, find a long, non-private list. Ask “Scroll down until you see Downloads”. Confirm the marker lands on the intended accessible control and never activates it. Try a missing label, interrupt midway and switch windows.
 4. With a disposable test window and Control names enabled, ask “Assist me, click Search”. Check one activation. Repeat with a dummy Share control. Verify that cancelling review prevents input.
 
-## RC27 microphone checks
+## RC28 microphone checks
 
 1. On an AVX2 PC with the installer, select a headset and **On device · English**. Check **Commands only** and test “Open Calculator” and “New tab”. An unrelated sentence must never start an action. Repeat after reopening setup and confirm the saved restriction is visible.
 2. Try a previously selected Windows speech profile after it becomes unavailable. Choose **Retry with automatic speech** in the microphone test, confirm the same recording device remains selected and run the ten phrases. Repeat with input access denied. A retry must respect the permission.

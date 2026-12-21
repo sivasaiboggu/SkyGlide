@@ -1,4 +1,4 @@
-> For the current release, use the [RC27 microphone and task checklist](../DEVICE-CHECKS.md). The earlier review workflow below is historical.
+> For the current release, use the [RC28 microphone and task checklist](../DEVICE-CHECKS.md). The earlier review workflow below is historical.
 
 # Does voice control feel responsive?
 

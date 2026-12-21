@@ -8,14 +8,14 @@ SkyGlide is an open-source voice and keyboard assistant for Windows and Android.
 
 ## Download SkyGlide
 
-**[RC27 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.27)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50755572530)
+**[RC28 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.28)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50760126870)
 
 | Platform | Preview | Requirements |
 | --- | --- | --- |
-| Windows | [Download the unsigned installer (60.20 MB)](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.27/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
-| Android | [Download the development APK (1.78 MB)](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.27/SkyGlide-rc.apk) | Android 8 or newer |
+| Windows | [Download the unsigned installer (60.20 MB)](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.28/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
+| Android | [Download the development APK (1.78 MB)](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.28/SkyGlide-rc.apk) | Android 8 or newer |
 
-[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.27/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.27)
+[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.28/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.28)
 
 These are test builds. Check the file hash before installing. A temporary Android signing key can prevent an in-place upgrade. Use a separate test device or profile to avoid losing existing app data.
 
@@ -23,6 +23,9 @@ These are test builds. Check the file hash before installing. A temporary Androi
 
 | Try saying or typing | What to expect |
 | --- | --- |
+| “Open Settings then scroll down then open Clock” | Android checks both app identities before starting. A scroll event in Settings must arrive before the handoff. |
+| “Show grid” followed by “Drag from cell 32 to cell 39” | On a blank Windows Paint canvas, use the current tool between two visible grid cells. |
+| “Explain changes in this window” | Windows shows a preview. Approving one minute lets ChatGPT describe up to six images. |
 | “Scroll down until you see Downloads” | In a supported window, look for an exact label and point at it. SkyGlide stops after six scrolls or when it cannot verify progress. On Android open the floating bar over the target app. |
 | “Remember routine study as open Notepad then snap left” | Save a Windows layout without running it. |
 | “Remember routine reading as open Settings then scroll down” | Save an Android shortcut. Running it requires Quick navigation and Accessibility. |
@@ -32,7 +35,7 @@ These are test builds. Check the file hash before installing. A temporary Androi
 
 Use ordinary speech mode or type these examples. **Commands only** has a smaller vocabulary. Routines are local to each device. Use a short English name, no private details. Each device can store eight routines with up to eight steps. Only supported navigation steps qualify. Text drafts, search queries and arbitrary clicks cannot be saved. Android routines begin with a supported app and include navigation.
 
-[See RC27 tests, limitations and design sources](docs/RC27.md)
+[See RC28 tests, limitations and design sources](docs/RC28.md)
 
 ## Windows
 
@@ -41,8 +44,14 @@ Use ordinary speech mode or type these examples. **Commands only** has a smaller
 1. Run the installer and open SkyGlide. The seven setup screens also appear after an interactive reinstall. Use **Settings → Replay setup** to start again.
 2. Sign in through your browser and choose an available ChatGPT model, or choose **Continue with local commands**. Your plan and workspace determine which models are available.
 3. In **Check your microphone**, leave the input on Automatic or pick your headset. Select **Allow & test mic** and say “Open Calculator”. Setup displays what it heard without executing it. If Windows blocks recording, use **Access** to allow microphone access for desktop apps. You can skip voice and type instead.
-4. In **Screen sharing**, decide whether to share control names or allow previews. Leave both off for private windows. “Share window, explain this chart” shows you the image first. Only **Share once** sends it. The image response is read-only.
+4. In **Screen sharing**, decide whether to share control names or allow previews. Leave both off for private windows. “Share window, explain this chart” shows you the image first. Choose **Share once** to send that image or **Cancel** to discard it.
 5. Open the bar with **Ctrl + Shift + Space**. Tap the microphone once to keep listening across commands. Say “Stop” or tap the square to end the session.
+
+### Watch a changing window
+
+- **Watch this window** refreshes a local preview for one minute. No model receives these frames.
+- **Explain changes in this window** requires Window previews and a connected ChatGPT model. Check the first image carefully. **Share for 1 min** sends it and up to five further changed images of the same window, sampled at least five seconds apart. Each request can consume plan usage. New content may be private.
+- Image replies are read-only. The session ends on Stop, takeover, a detected change of window or title, six submissions, or one minute. Stop cannot retract a sent image.
 
 ### Guide me or Assist me
 
@@ -52,7 +61,7 @@ Use ordinary speech mode or type these examples. **Commands only** has a smaller
 | --- | --- |
 | “Guide me to Search” | The assistant can highlight a visible control or explain. It cannot click, type, scroll or open an app in this mode. |
 | “Assist me, click Search” | An explicitly named, unique Search control can run directly. SkyGlide reads the controls again afterward. |
-| “Assist me, open Notepad then type Pick up milk” | The named launch can run directly. Check the literal draft before insertion. If the app cannot be verified or the field is protected, the task stops. |
+| “Assist me, open Notepad then type Pick up milk” | A named launch and the exact dictated draft can run directly when SkyGlide verifies a blank destination. If the app cannot be verified or the field is protected, the task stops. |
 | “Circle Search” | Local highlighting by name also works without an account or control sharing. |
 
 Each assisted task can use up to 25 ChatGPT turns, including the final answer. It may consume more plan usage than a direct command. The app sends control names again after each input. It checks the window and current controls before offering the next step. An explicit launch can change the active app. If a target changes unexpectedly, check the app and start again. **Cancel** discards the remaining task. **Settings → Recent actions** shows the last 50 input categories and times for this session. Use **Clear history** to empty it.
@@ -127,7 +136,9 @@ Paste only the temporary `ek_` value in **Settings → Realtime voice**, then cl
 2. Tap **Choose a model** or **Settings → ChatGPT** to connect an eligible plan. If ChatGPT reports a usage limit, try again later. Built-in shortcuts keep working.
 3. With **Quick navigation** on, try “Timer for five minutes”, “Open Chrome” or “Open Wi-Fi settings”. Try “In Calculator add seven and six” for a local answer in SkyGlide. A single close app match can open directly. Ambiguous matches open the picker. Private searches require review.
 4. To work over other apps, choose **Set up Glide** and review the Accessibility permission. Home works without it. Tap the floating logo over another app to type or speak. Open the sliders to change models, enable ChatGPT for unmatched requests, hide the logo or choose **Draw**.
-5. Try “In Chrome tap Search”, “Open Settings then scroll down”, “Tap Search” or “Write on screen Buy milk”. **Type** into an empty field requires review. A note appears over the screen without editing the app.
+5. Try “In Chrome tap Search”, “Open Settings then scroll down”, “Tap Search” or “Write on screen Buy milk”. An ordinary draft can go into a verified empty field. Private text may require review. A note appears over the screen without editing the app.
+
+**Across apps.** Enable Accessibility and Quick navigation. Use “then” between steps. Name up to three different supported apps and use no more than eight steps, including launches. Supported destinations include Settings, Clock, Calculator, Chrome, YouTube, Maps, Firefox and Spotify. Android package names vary by manufacturer. If a destination does not match, try a single command. The phone stops listening before starting a sequence.
 
 **Continuous listening** waits for your next command until you say “Stop” or tap Stop. Wait for a pending reply before speaking again. Home capture ends when you leave. A spoken navigation command from the bar can continue in the original window with a visible Stop control. Changing windows, locking the phone or focusing a password ends that session. Your phone manages the audio input. If on-device recognition is unavailable, you can opt in to a phone speech service that may send audio to its provider.
 
@@ -157,9 +168,9 @@ The portable Windows archive is in dist. For the installer, follow the installer
 
 [Hardware test checklist](DEVICE-CHECKS.md) · [How to contribute](CONTRIBUTING.md)
 
-The [RC27 Windows speech replay](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50755572530/job/156623413631) produced 28 exact, confident transcripts from 32 synthetic clips. All six quiet clips matched, five with high confidence. The simulated desktop recorded 25 exact actions, one review, one pointer guide, three uncertain results and two other results. The [panel test](tests/glide_panel.py) passed five simulated requests each for Calculator, Notepad and Wikipedia. It also checked the Calculator button order and display readback for 7 + 6. The [native check](tests/calculator.cpp) skipped arithmetic because the runner lacked modern Calculator. These tests cannot establish accuracy for a particular headset, language, or room.
+The [RC28 Windows speech replay](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50760126870/job/156638674961) produced 28 exact, confident transcripts from 32 synthetic clips. All six quiet clips matched, five with high confidence. The simulated desktop recorded 25 exact actions, one review, one pointer guide, three uncertain results and two other results. The [panel test](tests/glide_panel.py) passed five simulated requests each for Calculator, Notepad and Wikipedia. It also checked the Calculator button order and display readback for 7 + 6. The [native check](tests/calculator.cpp) skipped arithmetic because the runner lacked modern Calculator. These tests cannot establish accuracy for a particular headset, language, or room.
 
-All 17 instrumentation tests passed on each Android emulator (Android 8 and 15) with no skips. See the [test results and limitations](docs/RC27.md) before testing on your own device.
+All 17 instrumentation tests passed on each Android emulator (Android 8 and 15) with no skips. See the [test results and limitations](docs/RC28.md) before testing on your own device.
 
 The benchmark times 20,000 local command parses. It excludes microphone capture, recognition, network time and Windows input delivery. Use the dispatch measurements in Settings and the device checklist for those separate checks.
 

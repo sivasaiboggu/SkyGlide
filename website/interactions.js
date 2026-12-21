@@ -88,7 +88,7 @@
   const panels = {
     welcome: ['SkyGlide welcome with a listening example', 'The animated welcome shows how listening works. Your microphone stays off until you turn it on.'],
     access: ['Check your microphone', 'Choose Automatic or your headset. Say “Open Calculator”. The test shows what Windows heard without opening an app.'],
-    sharing: ['Optional screen sharing for the active window', 'Choose whether to share names or preview a single image. Review the image and choose Share once to send it to ChatGPT.'],
+    sharing: ['Optional screen sharing for the active window', 'Preview the window first. Share once sends a single image. Share for 1 min allows up to six images of the same window.'],
     shortcut: ['Bring SkyGlide back with Ctrl + Shift + Space', 'Press Ctrl + Shift + Space to open the bar. Ctrl + Shift + D toggles the mic. Use the start shortcut again to stop.'],
     stop: ['Stop listening or cancel a task', 'Press Esc twice to stop and clear desktop labels. You can also tap the square while listening.'],
     ready: ['SkyGlide is ready', 'Open the bar and try “Draw a line from Start to Stop”. The labels disappear after 30 seconds.'],

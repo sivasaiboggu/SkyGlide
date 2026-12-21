@@ -164,6 +164,36 @@ with sync_playwright() as pw:
     page.evaluate("signal('target','Other window')")
     expect(el("label")).to_have_text("Stopped")
     assert not page.evaluate("document.querySelector('#preview').hasAttribute('src')")
+    # Exercise the cap without waiting a minute. Use a response that looks
+    # like an instruction. No model reply in this mode should cause input.
+    page.evaluate("""() => {
+      window.realTimer=window.setTimeout
+      window.setTimeout=(fn,delay,...args)=>delay===5000?(window.tick=fn,0):realTimer(fn,delay,...args)
+      window.sourceImage='/9j/2Q=='
+      window.savedBridge=hostBridge
+      window.hostBridge=async raw=>{
+        const out=await savedBridge(raw)
+        return out?.image?{...out,image:sourceImage}:out
+      }
+      window.shareCount=()=>calls.filter(c=>c[0]==='account'&&JSON.parse(c[1]).Image).length
+    }""")
+    before=page.evaluate("shareCount()")
+    submit("Explain changes in this window")
+    el("approve").click()
+    expect(el("label")).to_have_text("Sharing · 1/6")
+    def tick(image):
+        page.wait_for_function("()=>!!window.tick")
+        page.evaluate("v=>{window.sourceImage=v;const go=window.tick;window.tick=null;go()}",image)
+    tick("/9j/2Q==")
+    page.wait_for_function("()=>!!window.tick")
+    assert page.evaluate("shareCount()")==before+1
+    for n in range(5):
+        tick("image"+str(n))
+    expect(el("label")).to_have_text("Sharing ended")
+    assert page.evaluate("shareCount()")==before+6 and act_count()==1
+    assert not el("preview").is_visible()
+    page.evaluate("()=>{window.setTimeout=realTimer;window.hostBridge=savedBridge}")
+    print("PASS opt-in observation, deduplication, six-image cap, target change and read-only replies")
     submit("Drag from cell 32 to cell 39")
     page.wait_for_function("()=>calls.some(c=>c[0]==='mark'&&c[2]==='paintDrag')")
     el("cancel").click()
@@ -653,6 +683,11 @@ with sync_playwright() as pw:
     page.evaluate("window.targets=[['Downloads',100,200]]")
     page.wait_for_timeout(400)
     assert act_count()==before+1 and not el("approve").is_visible()
+    submit("Drag from cell 32 to cell 39")
+    expect(el("message")).to_have_text("Input sent.")
+    assert page.evaluate("calls.filter(c=>c[0]==='act').at(-1).slice(2,8).join('|')")== "paintDrag|cell 32 to cell 39|150|583|850|583"
+    assert act_count()==before+2
+    print("PASS drag dispatch and interrupted preview on the simulated bridge")
     print("PASS stale observation recovery, unchanged screen and interrupted search")
     print("PASS local routine save/run/forget and scroll to label")
     print("PASS five simulated dispatches each for Calculator, Notepad and Wikipedia")

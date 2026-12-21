@@ -43,6 +43,7 @@ with sync_playwright() as pw:
         if(op==='emptyNote')return window.blank?81:0
         if(op==='recordingInputs')return [[0,'Headset'],[1,'USB mic']]
         if(op==='savePersonal')prefs=arg
+        if(op==='look'&&arg==='ocr')return 'Open Calculator'
         if(op==='look'&&window.noFocus)throw Error('Select a window first.')
         if(op==='look')return {id:5,windowId:window.changed?'11':'9',pid:42,image:arg==='image'?'/9j/2Q==':'',labels:window.targets||[['Edit',500,350]],title:'Draft'}
         if(op==='account'){
@@ -142,6 +143,20 @@ with sync_playwright() as pw:
     el("cancel").click()
     expect(el("preview")).to_be_hidden()
     assert not page.evaluate("window.last || document.querySelector('#preview').hasAttribute('src')")
+    # Text extracted from the screen must never be interpreted as an action.
+    assert not el("replayFrame").get_attribute("src")
+    before=act_count()
+    submit("Read this window")
+    expect(el("message")).to_have_text("Open Calculator")
+    assert act_count()==before and not page.evaluate("window.last")
+    page.evaluate("document.getElementById('keepFrames').click()")
+    submit("Watch this window")
+    expect(el('frameIndex')).to_have_attribute('max','1')
+    assert el("replayFrame").get_attribute("src").startswith("data:image/jpeg")
+    page.evaluate("signal('locked','')")
+    assert not el("keepFrames").is_checked() and not el("replayFrame").get_attribute("src")
+    assert not el("preview").get_attribute("src") and not page.evaluate("window.last")
+    print("PASS OCR as text, preview retention off by default and memory clearing on lock")
     submit("Share window explain this chart")
     expect(el("approve")).to_have_text("Share once")
     assert not page.evaluate("window.last")

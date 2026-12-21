@@ -1,4 +1,4 @@
-// The CPU recognizer and Windows OCR share the existing signed DLL boundary.
+// The CPU recognizer and Windows OCR share the existing DLL boundary.
 // Call on a fresh MTA worker. The caller supplies a masked, in-memory JPEG.
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>

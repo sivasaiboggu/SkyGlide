@@ -10,7 +10,7 @@ set(GGML_OPENMP OFF)
 set(GGML_CCACHE OFF)
 add_subdirectory("${WHISPER_SOURCE}" engine EXCLUDE_FROM_ALL)
 add_library(SkyVoice SHARED engine.cpp read.cpp)
-target_compile_features(SkyVoice PRIVATE cxx_std_17)
+target_compile_features(SkyVoice PRIVATE cxx_std_20)
 target_link_libraries(SkyVoice PRIVATE whisper advapi32 windowsapp)
 # Exercise the capture path in CI only. This target stays in the build tree.
 add_executable(QuietCapture EXCLUDE_FROM_ALL ../../tests/quiet_capture.cpp)

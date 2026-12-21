@@ -260,7 +260,7 @@ jobs:
 
   preview:
     name: Publish direct preview downloads
-    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == 'bba162e8ddd24cc9a740fb74a4a6339793e85e9b' && github.event.head_commit.message == 'Use standard C++20 coroutines for Windows OCR and verify preview privacy for RC32'))
+    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == 'ee87c9a7b2af39c860543f5f554df77d3dc99c7c' && github.event.head_commit.message == 'Add on-device recall, task tracking and interruptible spoken replies for RC33'))
     needs: [android, device, installer, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -271,7 +271,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: v0.12.0-rc.32
+      TAG: v0.12.0-rc.33
     steps:
       - name: Check whether this preview is already published
         id: version
@@ -326,6 +326,6 @@ jobs:
           done
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-            --title "SkyGlide 0.12.0 release candidate 32" \
-            --notes "RC32 adds local OCR, editable SVG and draw.io diagrams, a 128 tile goal, opt-in local Windows frame review and reviewed MCP tools. Android screen reading requires explicit consent and Android 11 or later. Third-party websites may require interaction. Live hardware testing remains open. Optional Windows Nyx sessions use a separate installation and provider, share screen and optional audio after consent, and may incur fees. Sensitive or uncertain steps stay gated. Unsigned Windows preview and temporary Android signing key. Test on a spare device." \
+            --title "SkyGlide 0.12.0 release candidate 33" \
+            --notes "RC33 adds a local notebook, task lists, repeatable spoken replies and Android floating-bar speech. Also includes local OCR, editable SVG and draw.io diagrams, a 128 tile goal, opt-in local Windows frame review and reviewed MCP tools. Android screen reading requires explicit consent and Android 11 or later. Third-party websites may require interaction. Live hardware testing remains open. Optional Windows Nyx sessions use a separate installation and provider, share screen and optional audio after consent, and may incur fees. Sensitive or uncertain steps stay gated. Unsigned Windows preview and temporary Android signing key. Test on a spare device." \
             SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk SHA256SUMS.txt gallery/{home,review,tools,settings}.png

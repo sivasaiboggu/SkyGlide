@@ -44,16 +44,43 @@ import androidx.core.content.edit
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.*
 
-private val plum = Color(0xff292539)
-private val cream = Color(0xfffff1e4)
-private val tint = Color(0xffead9ff)
+private val plum = Color(0xff101e3a)
+private val cream = Color(0xfff0f8ff)
+private val tint = Color(0xff9ee5ff)
 
 class Request : ComponentActivity() {
     private val ticket get() = intent.getLongExtra("session", -1)
     private val prefs by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
     private val voice by lazy { HomeVoice(this) }
+    private lateinit var speaker: SpokenReply
+    private var speaking by mutableStateOf(false)
+    private var recentAnswer = ""
+    private var lastSource: GuideSpeech? = null
+    override fun onDestroy() {
+        speaker.close()
+        super.onDestroy()
+    }
+    private fun answer(text: String, repeat: Boolean = false, note: Boolean = false) {
+        hint = text
+        if (!note) recentAnswer = if (privateText(text)) "" else text.take(420)
+        if (privateText(text) || (!repeat && !prefs.getBoolean("readAnswers",false))) return
+        val route = lastSource?.takeIf { voice.running && prefs.getBoolean("continuous",true) }
+        val turn = generation
+        voice.stop()
+        speaking = true
+        speaker.speak(text) {
+            if (turn == generation) {
+                speaking = false
+                if (route != null && resumed && !isFinishing && hasWindowFocus() &&
+                    checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    grantedRoute = route
+                    beginWhenReady()
+                }
+            }
+        }
+    }
     override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
-        if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN && (voice.running || waiting || review.isNotEmpty())) {
+        if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN && (voice.running || speaking || waiting || review.isNotEmpty())) {
             reset()
             return true
         }
@@ -88,6 +115,7 @@ class Request : ComponentActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        speaker = SpokenReply(this)
         if (!intent.hasExtra("package")) return finish()
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         window.decorView.filterTouchesWhenObscured = true
@@ -122,6 +150,10 @@ class Request : ComponentActivity() {
         job?.cancel()
         job = null
         waiting = false
+        speaker.stop()
+        speaking = false
+        lastSource = null
+        grantedRoute = null
         voice.stop()
         accept = null
         review = ""
@@ -157,7 +189,7 @@ class Request : ComponentActivity() {
         voice.start(source, prefs.getBoolean("continuous", true)) { words ->
             if (resumed && !isFinishing) {
                 if (endConversation(words)) { reset(); finish() }
-                else if (!waiting && review.isBlank()) {
+                else if (!waiting && !speaking && review.isBlank()) {
                     draft = words.take(200)
                     submit(words, source)
                 }
@@ -187,7 +219,7 @@ class Request : ComponentActivity() {
 
     private fun phone(result: PhoneResult, explicit: Boolean = false) {
         when (result) {
-            is PhoneResult.Answer -> hint = result.text
+            is PhoneResult.Answer -> answer(result.text)
             is PhoneResult.Preview -> {
                 val app = if (result.target == Destination.APP)
                     resolveLauncher(result.value) else null
@@ -213,6 +245,17 @@ class Request : ComponentActivity() {
             hint = ""
         }
         options = false
+        lastSource = source
+        if (repeatAnswer(raw)) {
+            draft = ""
+            if (recentAnswer.isEmpty()) hint = "No recent answer to repeat." else answer(recentAnswer, repeat = true)
+            return
+        }
+        localNote(raw)?.let {
+            draft = ""
+            answer(it, note = true)
+            return
+        }
         if (screenRead(raw)) {
             reset()
             if (android.os.Build.VERSION.SDK_INT < 30) {
@@ -298,7 +341,7 @@ class Request : ComponentActivity() {
         BackHandler {
             when {
                 drawing -> drawing = false
-                voice.running || waiting || review.isNotEmpty() -> reset()
+                voice.running || speaking || waiting || review.isNotEmpty() -> reset()
                 options -> options = false
                 else -> finish()
             }
@@ -323,7 +366,7 @@ class Request : ComponentActivity() {
                 }
                 AnimatedVisibility(options || info.isNotBlank()) {
                     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
-                        color = Color(0xff211f2b), contentColor = cream) {
+                        color = Color(0xff14233c), contentColor = cream) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (planLimited(info)) PlanNotice() else if (info.isNotBlank()) Text(info, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                             if (review.isNotBlank()) Row {
@@ -343,10 +386,10 @@ class Request : ComponentActivity() {
                             if (options) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Image(painterResource(R.drawable.icon), null, Modifier.size(32.dp))
-                                    Text("Glide", Modifier.weight(1f).padding(start = 10.dp), fontSize = 20.sp)
+                                    Text("SkyGlide", Modifier.weight(1f).padding(start = 10.dp), fontSize = 20.sp)
                                     TextButton({ Cue.active?.showBubble(false); finish() }) { Text("Hide", color = tint) }
                                 }
-                                Text("Try “Open Clock”, “Scroll down” or “Write on screen Buy milk”.", color = Color(0xffd2cade))
+                                Text("Try “Repeat answer”, “Remember my project is Maple”, “Recall project” or “List tasks”.", color = Color(0xffd2cade))
                                 if (android.os.Build.VERSION.SDK_INT >= 30) TextButton({ submit("Read this screen") }) {
                                     Text("Read this screen", color = tint)
                                 }
@@ -374,17 +417,17 @@ class Request : ComponentActivity() {
                     }
                 }
                 Surface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(30.dp),
-                    color = plum, contentColor = cream, border = BorderStroke(1.dp, Color(0xff76678c)), shadowElevation = 6.dp) {
+                    color = plum, contentColor = cream, border = BorderStroke(1.dp, if (voice.running || speaking) tint else Color(0xff55749b)), shadowElevation = 6.dp) {
                     Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton({ focus.clearFocus(); reset(); options = !options }) {
                             Icon(painterResource(R.drawable.sg_tune), "Glide settings")
                         }
-                        if (voice.running || waiting) {
+                        if (voice.running || speaking || waiting) {
                             if (voice.running) {
                                 Image(painterResource(R.drawable.icon), null, Modifier.size(30.dp))
                                 AndroidView({ voice.meter }, Modifier.size(32.dp, 26.dp))
                             }
-                            Text(if (waiting) "Working…" else voice.caption, Modifier.weight(1f).padding(horizontal = 8.dp),
+                            Text(if (speaking) "Speaking…" else if (waiting) "Working…" else voice.caption, Modifier.weight(1f).padding(horizontal = 8.dp),
                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
                         } else {
                             BasicTextField(draft, { if (it.length <= 200) { reset(); draft = it; options = false } },
@@ -393,14 +436,14 @@ class Request : ComponentActivity() {
                                 cursorBrush = SolidColor(tint), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                                 keyboardActions = KeyboardActions(onSend = { focus.clearFocus(); submit(draft) }),
                                 decorationBox = { input ->
-                                    if (draft.isEmpty()) Text("Ask Glide…", color = Color(0xffded6ef))
+                                    if (draft.isEmpty()) Text("Talk or type…", color = Color(0xffded6ef))
                                     input()
                                 })
                             if (draft.isNotBlank() && review.isEmpty()) IconButton({ focus.clearFocus(); submit(draft) }) {
                                 Icon(painterResource(R.drawable.sg_send), "Run")
                             }
                         }
-                        val busy = voice.running || waiting
+                        val busy = voice.running || speaking || waiting
                         FilledIconButton({
                             focus.clearFocus()
                             if (busy) reset() else speak()

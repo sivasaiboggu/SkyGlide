@@ -326,7 +326,7 @@ with sync_playwright() as pw:
     page.evaluate("signal('check:heard','Open Calculator')")
     expect(el("meter")).to_contain_text("Open Calculator")
     assert act_count()==4
-    page.evaluate("window.updateTag='v0.12.0-rc.31'")
+    page.evaluate("window.updateTag='v0.12.0-rc.34'")
     el("stage").check()
     el("checkUpdate").click()
     expect(el("folder")).to_be_visible()
@@ -474,6 +474,18 @@ with sync_playwright() as pw:
     expect(el("message")).to_contain_text("Choose one visible")
     assert act_count()==before+1
     page.evaluate("window.targets=null")
+    baseline=page.evaluate("calls.filter(c=>['act','account'].includes(c[0])).length")
+    submit("Remember my project is Maple")
+    expect(el("message")).to_contain_text("Remembered on this PC")
+    submit("Recall project")
+    expect(el("message")).to_contain_text("project · Maple")
+    submit("Add task open Calculator")
+    submit("Next task")
+    expect(el("message")).to_have_text("open calculator")
+    submit("Finish task open Calculator")
+    submit("Next task")
+    expect(el("message")).to_have_text("No open tasks.")
+    assert page.evaluate("calls.filter(c=>['act','account'].includes(c[0])).length")==baseline
     page.evaluate("window.targets=[['First name',180,250],['City',180,340]]")
     submit("Fill form first name Ada, city London, don't submit")
     expect(el("message")).to_have_text("Verified 2 fields. Nothing submitted.")

@@ -179,11 +179,13 @@ internal fun Home(host: Main) {
         feedback = host.executePhoneAction(one, app)
     }
     lateinit var resumeVoice: () -> Unit
-    fun present(result: PhoneResult, explicit: Boolean = false) {
+    var recentAnswer by remember { mutableStateOf("") }
+    fun present(result: PhoneResult, explicit: Boolean = false, repeat: Boolean = false, localNote: Boolean = false) {
         when (result) {
             is PhoneResult.Answer -> {
                 feedback = result.text
-                if (readAnswers && !privateText(result.text)) {
+                if (!localNote) recentAnswer = if (privateText(result.text)) "" else result.text.take(420)
+                if ((readAnswers || repeat) && !privateText(result.text)) {
                     val resume = voice.running && continuous
                     voice.stop()
                     answering = true
@@ -233,6 +235,17 @@ internal fun Home(host: Main) {
         selected = null
         feedback = ""
         if (text.length > 200) { feedback = "Try a shorter request."; return }
+        if (repeatAnswer(text)) {
+            command = ""
+            if (recentAnswer.isEmpty()) feedback = "No recent answer to repeat."
+            else present(PhoneResult.Answer(recentAnswer), repeat = true)
+            return
+        }
+        host.localNote(text)?.let {
+            command = ""
+            present(PhoneResult.Answer(it), localNote = true)
+            return
+        }
         if (screenRead(text)) {
             feedback = "Open the floating SkyGlide bar over the app and choose Read this screen."
             return

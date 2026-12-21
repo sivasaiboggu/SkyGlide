@@ -4,6 +4,33 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PhonePlanTest {
+    @Test fun notebookIsDataOnly() {
+        var rows = emptyList<Entry>()
+        fun run(q: String): String {
+            val r = notebook(q,rows)!!
+            r.update?.let { rows = it }
+            return r.text
+        }
+        assertNull(notebook("Remember routine reading as open Clock",rows))
+        run("Remember that my project is Maple.")
+        assertEquals("project · Maple",run("What is my project?"))
+        run("Add task Open Calculator")
+        run("Add task Read paper")
+        assertEquals("open calculator",run("Next task"))
+        run("Finish task open calculator")
+        assertEquals("read paper",run("Next task"))
+        run("Reopen task open calculator")
+        assertEquals("open calculator",run("Next task"))
+        run("Forget task open calculator")
+        run("Forget project")
+        run("Remember my password is secret")
+        run("Add task 12345678")
+        assertEquals(1,rows.size)
+        repeat(22) { run("Add task item $it") }
+        assertEquals(20,rows.size)
+        assertTrue(repeatAnswer("Say that again."))
+    }
+
     @Test fun crossAppStagesAreExplicitAndBounded() {
         val chain = phoneStages("Open Settings then scroll down twice then open Clock then open Calculator.")!!
         assertEquals(listOf("Settings", "Clock", "Calculator"), chain.map { it.app })

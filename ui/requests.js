@@ -113,6 +113,34 @@ const Requests=(()=>{
   return /^(?:navigate|go to|locate|look for|choose|select|find and|help me (?:click|open|find)|sort|filter|expand|collapse|switch to|show only|change (?:the )?view|move to|go through)\b/i.test(text)||
    /^(?:open|launch|in|on|click|tap|scroll|select) .+ (?:and|then) (?:go|look|locate|sort|filter|show|choose|click|tap|select|find|scroll|expand|collapse)\b/i.test(text)
  }
- return {parse,math,context,field,fields,formPlan,taskIntent}
+ // Local notebook entries are display data. Never interpolate them into
+ // agent input or dispatch them as commands.
+ function notebook(raw,stored){
+  const q=raw.trim().replace(/[.!?]+$/,'').replace(/ +/g,' ')
+  if(!/^(?:remember (?!routine\b)|recall\b|forget (?!routine\b)|(?:list|show) (?:my )?(?:memories|tasks)\b|(?:add|finish|reopen) task\b|next task\b|what(?:'s| is) my )/i.test(q))return null
+  const safe=s=>typeof s==='string'&&s.length>0&&s.length<=100&&!/[\x00-\x1f\u202a-\u202e\u2066-\u2069@:/\\]|\d{5,}|\b(?:password|passcode|secret|pin|card|token|api key|bank|otp|cvv|private key|credentials?|phone|address|account number|ssn|recovery phrase)\b/i.test(s)
+  const rows=(Array.isArray(stored)?stored:[]).filter(r=>Array.isArray(r)&&r.length===3&&['fact','todo','done'].includes(r[0])&&safe(r[1])&&safe(r[2])).slice(0,20)
+  const task=/^(?:add|finish|reopen|next) task\b|^(?:list|show) (?:my )?tasks\b|^forget task\b/i.test(q)
+  const group=rows.filter(r=>(r[0]!=='fact')===task)
+  if(/^(list|show) (my )?(memories|tasks)$/i.test(q))return {message:group.map(([s,k])=>(s==='done'?'✓ ':s==='todo'?'○ ':'')+k).join('\n')||'Nothing saved yet.'}
+  if(/^next task$/i.test(q))return {message:group.find(r=>r[0]==='todo')?.[1]||'No open tasks.'}
+  const fact=q.match(/^remember (?:(?:that )?(?:my )?)(.{1,36}?) is (.+)$/i)
+  const match=q.match(/^(recall|what(?:'s| is) my|forget task|forget|add task|finish task|reopen task) (.+)$/i)
+  const op=fact?'remember':match?.[1].toLowerCase()
+  const key=(fact?.[1]||match?.[2]||'').trim().replace(/^my /i,'').toLowerCase()
+  const value=fact?.[2]||key
+  if(!op||!safe(key)||!safe(value))return {message:'Use short, non-private text. Try “Remember my project is Maple” or “Add task review slides”.'}
+  const row=group.find(r=>r[1]===key)
+  if(op==='recall'||op.startsWith('what'))return {message:row?key+' · '+row[2]:'No saved memory for '+key+'.'}
+  if(op==='remember'||op==='add task'){
+   if(row)return {message:'Already saved. Forget this entry first to replace it.'}
+   if(rows.length>=20)return {message:'Notebook full. Forget an entry first.'}
+   return {message:task?'Task added.':'Remembered on this PC.',updated:[...rows,[task?'todo':'fact',key,value]]}
+  }
+  if(!row)return {message:'No matching entry.'}
+  if(op.startsWith('forget'))return {message:'Entry removed.',updated:rows.filter(r=>r!==row)}
+  return {message:op==='finish task'?'Task completed.':'Task reopened.',updated:rows.map(r=>r===row?[op==='finish task'?'done':'todo',key,key]:r)}
+ }
+ return {notebook,parse,math,context,field,fields,formPlan,taskIntent}
 })()
 if(typeof module!=='undefined')module.exports=Requests

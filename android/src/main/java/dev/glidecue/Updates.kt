@@ -4,7 +4,7 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 import org.json.JSONArray
 
-internal const val releaseTag = "v0.12.0-rc.32"
+internal const val releaseTag = "v0.12.0-rc.33"
 internal const val releasePage = "https://github.com/sivasaiboggu/SkyGlide/releases"
 private val pattern = Regex("""v(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})(?:-rc\.([1-9][0-9]{0,5}))?""")
 

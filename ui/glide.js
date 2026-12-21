@@ -27,6 +27,7 @@ function view(id){
  layout()
 }
 function report(text='',label=''){
+ $('bar').classList.remove('talking')
  clearTimeout(collapseTimer)
  clearTimeout(choiceTimer);continuation=null;appOptions=[];$('choices').replaceChildren()
  const guard=running&&!review
@@ -311,7 +312,7 @@ function cancel(clear=true){
  if(page==='bar')report()
 }
 $('cancel').onclick=()=>{
- if(running)return cancel()
+ if(running||waitingVoice)return cancel()
  if(review){if(review.args)recordAction(review.args[1],'cancelled');cancel(false);resume();return}
  call('caption','clear');report()
 }
@@ -873,14 +874,18 @@ async function assist(task,id,guide){
  }
  return step(first)
 }
-let echoUntil=0
-async function answerAloud(text,id,label='ChatGPT'){
+let echoUntil=0,lastSpokenAnswer=''
+async function answerAloud(text,id,label='ChatGPT',once=false){
+ if(id!==epoch)return
+ if(label!=='Local OCR'&&label!=='Notebook')lastSpokenAnswer=Routing.secrets.test(text)?'':text.slice(0,420)
  report(text,label)
- if($('speak').checked){
+ if(($('speak').checked||once)&&!Routing.secrets.test(text)){
+  $('bar').classList.add('talking')
+  $('cancel').textContent='Stop reading'
   waitingVoice=true
   if(!stream)await stopMic()
   if(id!==epoch||!waitingVoice)return
-  readTimer=setTimeout(()=>{if(id===epoch&&waitingVoice){call('say','');waitingVoice=false;resume()}},90000)
+  readTimer=setTimeout(()=>{if(id===epoch&&waitingVoice){call('say','');$('bar').classList.remove('talking');$('cancel').textContent='Dismiss';waitingVoice=false;resume()}},90000)
   await call('say',text)
  }
 }
@@ -888,7 +893,7 @@ async function answerAloud(text,id,label='ChatGPT'){
 const readScreen=/^(?:read (?:the |this )?(?:screen|window|visible text)(?: aloud)?|scan (?:the |this )?(?:screen|window)|ocr)[.!?]*$/i
 function routedVoice(text){
  const q=commandText(text)
- return readScreen.test(q)||Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
+ return Requests.notebook(q)||/^(repeat (?:that|answer)|say that again)[.!?]*$/i.test(q)||readScreen.test(q)||Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
 }
 
 async function run(text,spoken=false){
@@ -914,6 +919,21 @@ async function run(text,spoken=false){
   const share=text.match(/^share (?:this |the )?window\b[ ,.:—-]*(.*)$/i)
   if(share)return await shareOnce(share[1],id)
   const normalized=commandText(text)
+  if(/^(repeat (?:that|answer)|say that again)[.!?]*$/i.test(normalized)){
+   running=false
+   if(!lastSpokenAnswer)return report('No recent answer to repeat.','SkyGlide')
+   return await answerAloud(lastSpokenAnswer,id,'SkyGlide',true)
+  }
+  const entry=Requests.notebook(normalized,prefs.notebook)
+  if(entry){
+   if(entry.updated){
+    if(!await call('savePersonal',JSON.stringify({...prefs,notebook:entry.updated})))throw Error('Could not save the local notebook.')
+    prefs.notebook=entry.updated
+   }
+   if(id!==epoch)return
+   running=false
+   return await answerAloud(entry.message,id,'Notebook')
+  }
   if(readScreen.test(normalized)){
    if(!$('images').checked)throw Error('Enable Window previews in Settings to read locally.')
    const text=await call('look','ocr')
@@ -1253,7 +1273,7 @@ window.signal=(name,data)=>{
   partialDraft=lastDraft=null;stream?.discard()
   if(appOptions.length||$('label').textContent==='Heard')report()
  }
- if(name==='quiet'&&waitingVoice){echoUntil=performance.now()+350;clearTimeout(readTimer);waitingVoice=false;resume(350);return}
+ if(name==='quiet'&&waitingVoice){$('bar').classList.remove('talking');$('cancel').textContent='Dismiss';echoUntil=performance.now()+350;clearTimeout(readTimer);waitingVoice=false;resume(350);return}
  if(name==='stop'||name==='locked'){if(name==='locked'){for(const timer of timers)clearTimeout(timer);timers.clear()}cancel();$('command').value='';return}
  if(name==='move'&&flight&&running&&!review){cancel();report('Pointer moved. Remaining steps cancelled.','Stopped');return}
  if(name==='target'&&mic==='on'&&!handsFree){cancel();report('Active window changed. Tap the mic to try again.','Stopped');return}

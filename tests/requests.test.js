@@ -76,3 +76,32 @@ test('diagrams stay literal even with navigation language',()=>{
  }
  assert.equal(R.parse('type flowchart into a form'),null)
 })
+
+test('the notebook is local data with exact keys, bounded storage and no executable output',()=>{
+ let rows=[]
+ const run=q=>{
+  const result=R.notebook(q,rows)
+  assert.ok(result && !result.command && !result.plan)
+  if(result.updated)rows=result.updated
+  return result.message
+ }
+ assert.equal(R.notebook('Remember routine study as open Calculator'),null)
+ assert.match(run('Remember that my project is Maple.'),/Remembered/)
+ assert.equal(run('What is my project?'),'project · Maple')
+ run('Remember my project is Other')
+ assert.equal(run('Recall project'),'project · Maple')
+ run('Add task Open Calculator')
+ run('Add task review slides')
+ assert.equal(run('Next task'),'open calculator')
+ run('Finish task open calculator')
+ assert.equal(run('Next task'),'review slides')
+ run('Reopen task Open Calculator')
+ assert.equal(run('Next task'),'open calculator')
+ run('Forget task open calculator')
+ run('Forget project')
+ assert.equal(run('List memories'),'Nothing saved yet.')
+ for(const q of ['Remember my password is abc','Remember that my token is red','Add task 1234567','Remember my note is a@b.com'])run(q)
+ assert.equal(rows.length,1)
+ for(let i=0;i<25;i++)run('Add task item '+i)
+ assert.equal(rows.length,20)
+})

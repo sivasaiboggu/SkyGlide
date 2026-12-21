@@ -551,13 +551,15 @@ with sync_playwright() as pw:
     submit("Guide me to Edit")
     expect(el("label")).to_have_text("Guide")
     assert act_count()==0
-    submit("Assist me click Edit")
+    page.evaluate("window.targets=[['Send',500,350]]")
+    submit("Assist me click Send")
     expect(el("approve")).to_be_visible()
     assert act_count()==0
     el("cancel").click()
     assert act_count()==0
+    page.evaluate("window.targets=null")
     submit("Assist me click Edit")
-    el("approve").click()
+    expect(el("approve")).to_be_hidden()
     expect(el("message")).to_have_text("Checked updated controls")
     assert act_count()==1
     assert page.evaluate("last.History[0].Call.call_id==='call_a' && JSON.parse(last.History[0].Output).controls[0].id==='s1e0'")
@@ -583,6 +585,25 @@ with sync_playwright() as pw:
         submit("Open wikipedia.org, search for Ada Lovelace")
         expect(el("message")).to_contain_text("Opening search results")
         assert page.evaluate("calls.filter(c=>c[0]==='act').at(-1).slice(2,5)")==["site","Ada Lovelace","wikipedia"]
+    submit("Remember routine study as open Notepad then snap left")
+    expect(el("message")).to_contain_text("Saved on this PC")
+    submit("Run routine study")
+    expect(el("message")).to_have_text("Dispatched 2 steps.")
+    submit("Show routine study")
+    expect(el("message")).to_contain_text("open notepad")
+    submit("Forget routine study")
+    expect(el("message")).to_contain_text("Forgot")
+    submit("Run routine study")
+    expect(el("message")).to_contain_text("No matching routine")
+    page.evaluate("window.targets=[['First page',500,300]]")
+    before=act_count()
+    submit("Scroll down until you see Downloads")
+    page.wait_for_function("n=>calls.filter(c=>c[0]==='act').length>n",arg=before)
+    page.evaluate("window.targets=[['Downloads',500,440]]")
+    expect(el("label")).to_have_text("Guide")
+    assert act_count()==before+1
+    assert page.evaluate("calls.filter(c=>c[0]==='mark').at(-1)[2]==='point'")
+    print("PASS local routine save/run/forget and scroll to label")
     print("PASS five simulated dispatches each for Calculator, Notepad and Wikipedia")
     print("PASS ten diagnostic phrases, assisted review, guide, call history, target change and log privacy")
     assert not errors, errors

@@ -26,7 +26,8 @@ jobs:
         with:
           node-version: '22'
       - run: python -m pip install ziglang==0.13.0 playwright
-      - run: python -m playwright install --with-deps chromium
+      - name: Use the runner's installed Chrome for panel tests
+        run: echo "CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - run: node --test tests/*.test.js
       - run: g++ -std=c++17 -Wall -Wextra -pedantic tests/audio_frames.cpp -o /tmp/audio_frames && /tmp/audio_frames
       - name: Check price label parsing and comparison
@@ -257,7 +258,7 @@ jobs:
 
   preview:
     name: Publish direct preview downloads
-    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '08431767189ea4a3a3a7787781d7bda57b64b0d9' && github.event.head_commit.message == 'Release RC26 with on-device command recognition and headset recovery'))
+    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == 'a42f9708b3bb36f9665812d3f18bd36379217c2b' && github.event.head_commit.message == 'Release RC27 with local routines and verified navigation'))
     needs: [android, device, installer, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -268,7 +269,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: v0.12.0-rc.26
+      TAG: v0.12.0-rc.27
     steps:
       - name: Check whether this preview is already published
         id: version
@@ -323,6 +324,6 @@ jobs:
           done
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-            --title "SkyGlide 0.12.0 release candidate 26" \
-            --notes "RC26 fixes Windows microphone selection and Commands only. Supported PCs can use the included recognizer for English shortcuts even without a Windows Speech pack. Legacy microphones with unique names can use local speech through the same selected WinMM device. If a saved speech profile fails, use Retry with automatic speech in setup or Settings. A three-second replay and Check 10 phrases test your input without running commands. Try Guide me to Search or Assist me, click Search with control sharing enabled. Automatic checks can stage a Windows update for manual installation. Windows installer is unsigned. Android uses temporary development signing. Test on a spare device. Hardware and real account behavior need device testing." \
+            --title "SkyGlide 0.12.0 release candidate 27" \
+            --notes "RC27 adds opt-in local routines, scroll-to-label guidance and more flexible spoken command sequences. Routine Windows navigation can run without repeated approval. Sensitive or ambiguous steps still need review or manual completion. Android checks the active app and waits for scroll events. Unsigned Windows installer and temporary Android development key. Use on test devices. Real microphone and live account results depend on your setup." \
             SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk SHA256SUMS.txt gallery/{home,review,tools,settings}.png

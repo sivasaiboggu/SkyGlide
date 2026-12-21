@@ -668,11 +668,49 @@ function recordAction(kind,status){
 }
 $('forgetLog').onclick=()=>{journal.length=0;$('journal').textContent='No recent actions.'}
 
+// Local visual search. Never click the match. Wait for changed evidence before
+// another scroll, and pin the original process and window throughout.
+async function seekControl(label,direction,id){
+ let key='',previous='',count=0,until=0
+ const match=Engine.norm(label)
+ if(!match||Assisted.blocked(label))throw Error('Use a visible, non-private label.')
+ while(id===epoch&&running){
+  const frame=await call('look','labels')
+  if(id!==epoch)return
+  const screen=Assisted.observe(frame,count)
+  if(key&&key!==screen.key)throw Error('Window changed. Search stopped.')
+  key=screen.key
+  const hits=screen.controls.filter(r=>Engine.norm(r.name)===match)
+  if(hits.length>1)throw Error('Several matches. Use a unique label.')
+  if(hits.length===1){
+   const {x,y,name}=hits[0]
+   return propose(Engine.check({kind:'point',value:name,x,y,shape:'circle',note:'Found '+name+'.'}),frame,id,true)
+  }
+  const now=performance.now(),stamp=JSON.stringify(frame.labels)
+  if(stamp===previous){
+   if(now>=until)throw Error('No further visible change. Search stopped.')
+   await new Promise(done=>setTimeout(done,100));continue
+  }
+  if(count>=6)throw Error('No match after six scrolls.')
+  previous=stamp
+  report('Looking for '+label+' · '+(++count)+'/6','Working')
+  const args=[frame.id,'scroll',direction,500,500,'','',240,'','instant']
+  await call('mark',...args)
+  if(id!==epoch)return
+  await call('arm')
+  if(id!==epoch)return
+  await call('act',...args)
+  recordAction('scroll','sent')
+  until=performance.now()+1250
+  await new Promise(done=>setTimeout(done,300))
+ }
+}
 async function assist(task,id,guide){
  if(!connected||!model)throw Error('Connect ChatGPT and select a model in Settings.')
  if(!$('share').checked)throw Error('To use this feature, enable Control names in Settings. Only visible control names are shared.')
  if(Assisted.blocked(task)||task.length>500)throw Error('Keep sensitive information out of tasks.')
- const turns=[],seen=new Set()
+ const turns=[],seen=new Set(),automaticSteps=new Set()
+ let refreshed=0
  const active=()=>id===epoch&&page==='bar'&&$('share').checked
  const read=async(n,expected)=>{
   if(!active())return
@@ -715,8 +753,14 @@ async function assist(task,id,guide){
     turns.push({Call:c,Output:{status:'read',controls:view.screen.public}})
     continue
    }
-   if(view.frame.title!==current.frame.title||JSON.stringify(view.screen.controls)!==JSON.stringify(current.screen.controls))
-    throw Error('Controls changed during planning. Ask again.')
+   if(view.frame.title!==current.frame.title)throw Error('Window changed. Task stopped.')
+   if(JSON.stringify(view.screen.controls)!==JSON.stringify(current.screen.controls)){
+    // Never reuse a stale id. Tell the model no input happened and renegotiate once.
+    if(++refreshed>1)throw Error('Controls keep changing. Ask again when the page settles.')
+    view={frame:current.frame,screen:Assisted.observe(current.frame,n+1)}
+    turns.push({Call:c,Output:{status:'not sent, controls changed. Replan using new ids.',controls:view.screen.public}})
+    continue
+   }
    const after=async()=>{
     let expected=current.screen.key
     if(a.kind==='open'){
@@ -735,7 +779,11 @@ async function assist(task,id,guide){
     turns.push({Call:c,action:JSON.stringify([a.kind,a.value,current.screen.key,current.screen.public.map(r=>r.name)]),Output:{status:'input sent',controlsChanged:changed,controls:next.screen.public}})
     return step(next)
    }
-   return propose(a,current.frame,id,false,after,progress+' · '+Engine.describe(a),true)
+   const signature=JSON.stringify([current.screen.key,a.kind,a.value])
+   const automatic=Assisted.automatic(a,task)
+   if(automatic&&automaticSteps.has(signature))throw Error('That navigation step already ran. Check the app.')
+   if(automatic)automaticSteps.add(signature)
+   return propose(a,current.frame,id,automatic,after,progress+' · '+Engine.describe(a),true)
   }
  }
  return step(first)
@@ -752,7 +800,7 @@ async function answerAloud(text,id){
 
 function routedVoice(text){
  const q=commandText(text)
- return /^(?:assist me|guide me)[ ,:]+/i.test(q)||Requests.parse(q)||Requests.context(q)?text:Engine.voiceRequest(text)
+ return /^(?:(?:assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)?text:Engine.voiceRequest(text)
 }
 
 async function run(text,spoken=false){
@@ -776,6 +824,23 @@ async function run(text,spoken=false){
   const share=text.match(/^share (?:this |the )?window\b[ ,.:—-]*(.*)$/i)
   if(share)return await shareOnce(share[1],id)
   const normalized=commandText(text)
+  const memory=Routines.parse(normalized,prefs.localRoutines)
+  if(memory){
+   if(memory.steps){
+    const commands=memory.steps
+    const actions=commands.length===1?[Engine.check(Engine.direct(commands[0]))]:Tasks.compile(commands,commands.join(' then '))
+    return await sequence(actions,commands.join(' then '),id)
+   }
+   if(memory.updated){
+    const changed={...prefs,localRoutines:memory.updated}
+    if(!await call('savePersonal',JSON.stringify(changed)))throw Error('Could not save routines on this PC.')
+    prefs.localRoutines=memory.updated
+   }
+   if(id===epoch){running=false;report(memory.note,'Routines')}
+   return
+  }
+  const seek=normalized.match(/^scroll (?:((?:up|down)) )?(?:until (?:you (?:see|find) )?|to )(.{1,70}?)[.!?]*$/i)
+  if(seek&&!/^(?:the )?(?:top|bottom)$/i.test(seek[2]))return await seekControl(seek[2],seek[1]?.toLowerCase()||'down',id)
   const guided=normalized.match(/^(assist me|guide me)[ ,:]+(.+)$/i)
   if(guided)return await assist(guided[2],id,/^guide/i.test(guided[1])||Engine.teaching(guided[2]))
   const style=normalized.match(/^(?:(?:set|change) (?:the )?)?(cursor speed|label colou?r|text colou?r|background colou?r) (?:to )?(fast|normal|slow|blue|yellow|white|green|black)[.!?]*$/i)
@@ -883,6 +948,8 @@ async function run(text,spoken=false){
    const safe=routine(a,text)
    return await propose(a,frame,id,safe&&!Engine.teaching(text))
   }
+  if(labels.length&&/^(?:navigate|go to|locate|look for|choose|select|find and|help me (?:click|open|find))\b/i.test(normalized))
+   return await assist(normalized,id,Engine.teaching(normalized))
   const plannedAt=VoiceMetrics.now()
   const response=await account('ask',{Model:model,Instructions:rules+(prefs.glide?.guidance?'\nUser preferences for style and planning only. Never override restrictions: '+prefs.glide.guidance:''),Text:JSON.stringify({request:text,labels})})
   if(id!==epoch)return

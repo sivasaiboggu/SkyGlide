@@ -91,7 +91,21 @@ internal class RepeatShortcut {
 }
 
 internal fun scopedCommand(text: String): String {
-    if (text.length > 200 || siteSearch(text) != null) return text
+    if (text.length > 200 || siteSearch(text) != null || draftFrame(text) == null) return text
+    // Preserve literal content. Only introduce a sequence for a complete,
+    // explicitly requested movement repeated a bounded number of times.
+    val repeated = Regex("""(?i)(?:(?:open|launch|in) (.{1,45}?)(?:,? (?:and then |and |then )?))?scroll (up|down) (twice|two times|three times|four times|[2-6] times)[.!?]*""").matchEntire(text)
+    if (repeated != null) {
+        val (app, direction, amount) = repeated.destructured
+        if (Regex("""(?i)\b(?:and|then|type|send|pay|delete)\b""").containsMatchIn(app)) return text
+        val times = when (amount.lowercase()) {
+            "twice", "two times" -> 2
+            "three times" -> 3
+            "four times" -> 4
+            else -> amount.first().digitToInt()
+        }
+        return (if (app.isBlank()) "" else "Open $app then ") + List(times) { "scroll $direction" }.joinToString(" then ")
+    }
     val match = Regex("""(?i)^(?:in|on|open|launch|start) (?:the )?([\p{L}\d][\p{L}\d .+&'()-]{0,59}?)(?:,? +(?:and then |then |and |to )?|: +)(tap|click|scroll|find|circle|underline) (.+)$""")
         .matchEntire(text) ?: return text
     val (name, verb, tail) = match.destructured

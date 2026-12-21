@@ -33,7 +33,7 @@ if ($UnsignedPreview) {
 }
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed.' }
 $setup = Join-Path $dist 'SkyGlide-Setup-x64.exe'
-$expected = if ($UnsignedPreview) { '0.12.0-rc.26' } else { '0.12.0' }
+$expected = if ($UnsignedPreview) { '0.12.0-rc.27' } else { '0.12.0' }
 $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($setup).ProductVersion.Trim()
 if ($version -cne $expected) { throw "Incorrect installer version '$version', expected '$expected'." }
 if ($UnsignedPreview) {

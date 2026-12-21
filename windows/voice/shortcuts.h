@@ -6,7 +6,7 @@ namespace VoiceCapture {
 // Never extract a command from the middle of an unrestricted utterance.
 inline constexpr const wchar_t* shortcuts[]={L"stop",L"cancel",L"stop listening",L"show grid",L"list windows",
      L"snap left",L"snap right",L"maximize",L"minimize",L"scroll up",L"scroll down",
-     L"open Chrome",L"open Notepad",L"open Calculator",L"open Paint",L"open Settings",
+     L"close calculator",L"close paint",L"close notepad",L"open Chrome",L"open Notepad",L"open Calculator",L"open Paint",L"open Settings",
      L"open the browser",L"open Microsoft Edge",L"open Word",L"open Excel",L"open PowerPoint",
      L"open WhatsApp",L"open Spotify",L"open Brave",L"open VS Code",L"open Firefox",L"press tab",L"open Explorer",
      L"open the calculator",L"start calculator",L"open file explorer",L"open Edge",
@@ -24,6 +24,12 @@ inline std::wstring shortcutText(const std::wstring& raw){
   }else words.push_back(c>=L'A'&&c<=L'Z'?c+32:c);
  }
  while(!words.empty()&&std::wstring(L" .!?").find(words.back())!=std::wstring::npos)words.pop_back();
+ // Punctuation is only a separator at an explicit conjunction. Each
+ // resulting clause must still match the fixed command grammar in full.
+ for(auto join:{L", and then ",L", then ",L", and ",L" and then ",L" and "}){
+  size_t at=0;
+  while((at=words.find(join,at))!=std::wstring::npos)words.replace(at,std::wstring(join).size(),L" then ");
+ }
  std::wstring result;
  size_t pos=0;
  for(int count=0;count<8;count++){
@@ -36,7 +42,7 @@ inline std::wstring shortcutText(const std::wstring& raw){
    for(auto& c:key)if(c>=L'A'&&c<=L'Z')c+=32;
    if(key==part){found=true;break;}
   }
-  if(!found)return {};
+  if(!found||((part==L"stop"||part==L"stop listening"||part==L"cancel")&&(count||end!=std::wstring::npos)))return {};
   if(count)result+=L" then ";
   result+=part;
   if(end==std::wstring::npos)return result;

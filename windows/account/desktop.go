@@ -25,7 +25,7 @@ var callID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 var operations = map[string]string{
 	"read_screen": "Refresh visible controls. Use an empty string.",
 	"highlight": "Point at a visible control using its latest id, then stop.",
-	"click": "Request one click by latest control id. Requires review.",
+	"click": "Request one click by latest control id. The client checks the user’s intent.",
 	"type_text": "Request literal text explicitly dictated by the user for the focused field.",
 	"scroll": "Request up or down.",
 	"press_keys": "Request tab, shift tab, page up, page down, go back, or go forward.",

@@ -206,7 +206,9 @@ class Request : ComponentActivity() {
             hint = ""
         }
         options = false
-        val words = scopedCommand(raw.trim())
+        val routine = localRoutine(raw)
+        if (routine != null && routine.plan == null) { hint = routine.message; return }
+        val words = routine?.plan ?: scopedCommand(raw.trim())
         if (words.isEmpty() || words.length > 200) { hint = "Try a shorter request."; return }
         if (endConversation(words)) return finish()
         if (words.equals("draw", true) || words.equals("draw on screen", true)) { voice.stop(); drawing = true; return }

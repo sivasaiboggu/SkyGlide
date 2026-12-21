@@ -4,6 +4,26 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PhonePlanTest {
+    @Test fun boundedNavigation() {
+        assertEquals(listOf(Command("down"),Command("down")),
+            phonePlan(scopedCommand("Open Settings and scroll down twice"))?.actions)
+        assertEquals(3, phonePlan(scopedCommand("scroll up three times"))?.actions?.size)
+        assertEquals(Command("seekDown","Battery"),phonePlan("Scroll until you see Battery")?.actions?.single())
+        assertEquals(Command("seekUp","About"),phonePlan("Open Settings then scroll up to About")?.actions?.single())
+        assertEquals(2,phonePlan("Open Photos then tap Library then scroll down")?.actions?.size)
+        assertNull(phonePlan("Open Photos then tap Send then scroll down"))
+        assertNull(phonePlan("Open Photos then tap Library then tap Search"))
+        assertNull(phonePlan("Scroll to my password"))
+        assertNull(phonePlan("Open Settings then scroll to Battery then tap Next"))
+        assertNull(phonePlan("Scroll down seven times"))
+        assertEquals("Type scroll down twice",scopedCommand("Type scroll down twice"))
+    }
+    @Test fun routinesNeverStoreArbitraryText() {
+        assertEquals("open settings then scroll down",storedRoute("open settings, then scroll down"))
+        for (tail in listOf("type text","tap send","open terminal","search for cats","tap pay","tap search then tap menu"))
+            assertNull(storedRoute("open chrome then $tail"))
+    }
+
     @Test fun spokenGuideExamples() {
         val answer = PhoneCommands.parse("Multiply forty-eight by seventeen in Calculator", emptyList(), null)
         assertEquals("48 * 17 = 816", (answer as PhoneResult.Answer).text)

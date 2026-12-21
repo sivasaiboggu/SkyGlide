@@ -151,7 +151,7 @@ class Cue : AccessibilityService() {
             setImageResource(R.drawable.icon)
             contentDescription = getString(R.string.review_voice)
             setBackgroundColor(0)
-            setOnClickListener { if (stopVoice != null || followingUntil != 0L) cancel() else begin() }
+            setOnClickListener { if (stepPanel != null || stopVoice != null || followingUntil != 0L) cancel() else begin() }
             setOnLongClickListener { disableSelf(); true }
             manager.addView(this, placement)
         }
@@ -227,6 +227,7 @@ class Cue : AccessibilityService() {
 
     private var stepPanel: View? = null
     private var lastScroll = 0L
+    private var lastChange = 0L
     private var cursor: View? = null
 
     private fun removeCursor() {
@@ -293,6 +294,8 @@ class Cue : AccessibilityService() {
         var index = 0
         var deadline = SystemClock.elapsedRealtime() + 5000
         var sentAt = -1L
+        var awaitingTap = false
+        var scrolls = 0
         fun stop(reason: String) { cancel(); message(reason) }
         fun advance() {
             if (token != session || active !== this) return
@@ -300,7 +303,7 @@ class Cue : AccessibilityService() {
             val now = SystemClock.elapsedRealtime()
             val root = rootInActiveWindow
             val pkg = root?.packageName?.toString()
-            if (now >= deadline) return stop(if (sentAt >= 0) "No scroll change detected. Stopped." else "App did not become ready.")
+            if (now >= deadline) return stop(if (sentAt >= 0) "No screen change detected. Stopped." else "App did not become ready.")
             if (root == null || pkg != expected) {
                 if (bound && (index > 0 || (pkg != null && pkg != packageName))) return stop("Window changed. Stopped.")
                 handler.postDelayed({ advance() }, 90)
@@ -310,26 +313,49 @@ class Cue : AccessibilityService() {
             if (root.windowId != windowId || root.findFocus(Node.FOCUS_INPUT)?.isPassword == true)
                 return stop("Window or field changed. Stopped.")
             if (sentAt >= 0) {
-                if (lastScroll < sentAt) { handler.postDelayed({ advance() }, 80); return }
+                val eventTime = if (awaitingTap) lastChange else lastScroll
+                if (eventTime < sentAt) { handler.postDelayed({ advance() }, 80); return }
                 sentAt = -1
+                awaitingTap = false
+                if (index == commands.size) { clearSteps(); message("Scroll detected."); return }
             }
             val action = commands[index]
+            if (action.verb == "seekDown" || action.verb == "seekUp") {
+                panel.text = "Looking for a label  ·  $scrolls/6   ■ Stop"
+                if (perform(Command("find", action.label), root)) {
+                    clearSteps()
+                    message("Marked the label. Nothing tapped.")
+                    return
+                }
+                if (scrolls >= 6) return stop("No unique match after six scrolls.")
+                lastScroll = 0L
+                sentAt = SystemClock.uptimeMillis()
+                val direction = if (action.verb == "seekDown") "down" else "up"
+                if (!perform(Command(direction), root)) return stop("No available scroll area. Stopped.")
+                scrolls++
+                deadline = now + 2200
+                handler.postDelayed({ advance() }, 380)
+                return
+            }
             panel.text = "SkyGlide  ·  ${index + 1}/${commands.size}   ■ Stop"
             val dispatched = SystemClock.uptimeMillis()
-            if (action.verb in setOf("down", "up")) lastScroll = 0L
+            val scrolling = action.verb in setOf("down", "up")
+            if (scrolling) lastScroll = 0L
+            if (action.verb == "tap") lastChange = 0L
             if (!perform(action, root)) {
                 // No repeated tap or scroll. Only retry a read-only lookup.
                 if (action.verb !in setOf("find", "circle", "underline")) return stop("No unique target. Stopped.")
                 handler.postDelayed({ advance() }, 180)
                 return
             }
-            if (++index == commands.size) {
+            if (++index == commands.size && !scrolling) {
                 clearSteps()
                 reviewedActionFeedback(action.verb, true)?.let(::message)
                 return
             }
             deadline = now + 2200
-            if (action.verb in setOf("down", "up")) sentAt = dispatched
+            awaitingTap = action.verb == "tap"
+            if (scrolling || awaitingTap) sentAt = dispatched
             handler.postDelayed({ advance() }, 350)
         }
         handler.postDelayed({ advance() }, 320)
@@ -442,6 +468,11 @@ class Cue : AccessibilityService() {
                 if (target.isPassword || target.windowId != windowId || target.packageName?.toString() != app) return false
             }
             if (!target.isClickable) return false
+            // A benign visible name cannot hide a different destructive description.
+            if (command.canNavigate() && listOf(target.text, target.contentDescription).any {
+                    val other = it?.toString().orEmpty()
+                    !safeToInvoke(other) || Regex("""(?i)\b(send|post|submit|share|publish|discard|overwrite|reset|sign out|remove)\b""").containsMatchIn(other)
+                }) return false
         }
         if (!target.isEnabled || target.isPassword || !target.isVisibleToUser ||
             target.windowId != windowId || target.packageName?.toString() != app ||
@@ -544,7 +575,15 @@ class Cue : AccessibilityService() {
         highlight = null
     }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // Ignore content churn outside active navigation. No event text is read.
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            if (stepPanel != null && event.windowId == windowId && event.packageName?.toString() == app)
+                lastChange = event.eventTime
+            return
+        }
         refreshVisibility()
+        if (stepPanel != null && event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            event.windowId == windowId && event.packageName?.toString() == app) lastChange = event.eventTime
         if (event?.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED && event.windowId == windowId &&
             event.packageName?.toString() == app) lastScroll = event.eventTime
         if (stopVoice != null && voiceWindow(session) != true) { cancel(); return }

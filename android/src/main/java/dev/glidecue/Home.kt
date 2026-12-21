@@ -213,7 +213,13 @@ internal fun Home(host: Main) {
         selected = null
         feedback = ""
         if (text.length > 200) { feedback = "Try a shorter request."; return }
-        command = scopedCommand(text.trim())
+        val routine = host.localRoutine(text)
+        if (routine != null && routine.plan == null) {
+            command = ""
+            feedback = routine.message
+            return
+        }
+        command = routine?.plan ?: scopedCommand(text.trim())
         if (isSequence(command)) {
             voice.stop()
             feedback = host.runPhonePlan(command, quick)

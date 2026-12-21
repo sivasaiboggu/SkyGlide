@@ -41,7 +41,7 @@ internal fun panelCommand(words: String, now: Long): Command? {
 }
 
 // Never carry a field insertion, app switch or approval into a listening service.
-internal fun Command.windowRoutine() = verb in setOf("up", "down", "note", "find", "circle", "underline", "headings") ||
+internal fun Command.windowRoutine() = verb in setOf("seekUp", "seekDown", "up", "down", "note", "find", "circle", "underline", "headings") ||
     (verb == "tap" && canNavigate() && safeToInvoke(label))
 
 internal fun quickVoiceTap(options: List<String>, confidence: Float?): Command? {

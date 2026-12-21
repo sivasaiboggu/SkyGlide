@@ -18,6 +18,21 @@ import org.junit.Test
 class GuideDeviceTest {
     @get:Rule val ui = createEmptyComposeRule()
 
+    @Test fun localRoutineIsRevalidatedAndCanBeForgotten() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val before = app.checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+        val name = "fixture reading"
+        app.localRoutine("Forget routine $name")
+        try {
+            val saved = app.localRoutine("Remember routine $name as open settings then scroll down")
+            assertTrue(saved!!.message.contains("Saved on this phone"))
+            assertEquals("open settings then scroll down", app.localRoutine("Run routine $name")?.plan)
+            assertNull(app.localRoutine("Type run routine $name"))
+        } finally { app.localRoutine("Forget routine $name") }
+        assertNull(app.localRoutine("Run routine $name")?.plan)
+        assertEquals(before, app.checkSelfPermission(Manifest.permission.RECORD_AUDIO))
+    }
+
     @Test fun homeRunsLocalMathAndInvalidatesEditedPreviews() {
         ActivityScenario.launch(Main::class.java).use {
             val field = ui.onNode(hasSetTextAction())

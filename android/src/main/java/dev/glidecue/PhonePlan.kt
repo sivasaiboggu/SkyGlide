@@ -5,7 +5,13 @@ package dev.glidecue
 internal data class PhonePlan(val app: String?, val actions: List<Command>)
 private val separator = Regex("""(?i),? +(?:and +)?then +""")
 private val literal = Regex("""(?i)^(type|write|note|search for|map) +""")
-internal fun isSequence(text: String) = siteSearch(text) == null &&
+private val seek = Regex("""(?i)scroll (?:((?:up|down)) )?(?:until (?:you (?:see|find) )?|to )(.{1,70}?)[.!?]*""")
+internal fun findByScrolling(text: String): Command? {
+    val (direction, label) = seek.matchEntire(text.trim())?.destructured ?: return null
+    if (privateText(label) || draftFrame(label) == null || separator.containsMatchIn(label)) return null
+    return Command(if (direction.equals("up", true)) "seekUp" else "seekDown", label)
+}
+internal fun isSequence(text: String) = findByScrolling(text) != null || siteSearch(text) == null &&
     !Regex("""(?i)^(open|launch) (?:the )?(?:calculator|calc) (?:and )?then (?:add|subtract|divide|multiply|calculate) """).containsMatchIn(text) &&
     !literal.containsMatchIn(text.trim()) && separator.containsMatchIn(text)
 
@@ -27,10 +33,12 @@ internal fun phonePlan(text: String): PhonePlan? {
         null -> null
         else -> return null
     }
-    val actions = parts.drop(if (app == null) 0 else 1).map { panelCommand(it, 0) ?: return null }
+    val actions = parts.drop(if (app == null) 0 else 1).map { findByScrolling(it) ?: panelCommand(it, 0) ?: return null }
     if (actions.isEmpty() || actions.any { !it.windowRoutine() }) return null
-    // Only a final click may leave the selected window.
-    if (actions.dropLast(1).any { it.verb !in setOf("up", "down", "find", "circle", "underline") }) return null
+    // One ordinary navigation tap can precede read-only guidance or scrolling.
+    // Do not chain two invocations across a changed screen.
+    if (actions.count { it.verb == "tap" } > 1) return null
+    if (actions.dropLast(1).any { it.verb !in setOf("up", "down", "find", "circle", "underline", "tap") }) return null
     return PhonePlan(app, actions)
 }
 

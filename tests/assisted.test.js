@@ -34,3 +34,22 @@ test('guide examples handle dictated tens, Notes and Wikipedia',()=>{
  assert.equal(R.parse('Open Notes and type Buy milk').value,'Buy milk')
  assert.equal(R.parse('Open wikipedia.org, search for Ada Lovelace').value,'Ada Lovelace')
 })
+test('only automatic steps grounded in the same user request can skip review',()=>{
+ const click=step('click','s0e0','Click Search')
+ for(const q of ['Click Search','Open Notepad then click Search','Choose the Search button'])assert(A.automatic(click,q),q)
+ for(const q of ['Read the page','Do not click Search','Type Hello then click Search','Find the price','Click Search history'])assert(!A.automatic(click,q),q)
+ assert(!A.automatic(step('click','s0e1','Click Send'),'Click Send'))
+ assert(A.automatic(step('scroll','down'),'scroll down'))
+ assert(!A.automatic(step('scroll','up'),'scroll down'))
+})
+const memory=require('../ui/routines')
+test('local routines have a closed vocabulary and revalidate at recall',()=>{
+ const saved=memory.parse('Remember routine work as open Chrome then snap left',[]).updated
+ assert.deepEqual(memory.parse('Run routine work.',saved).steps,['open chrome','snap left'])
+ assert.equal(memory.parse('Forget routine work',saved).updated.length,0)
+ for(const x of ['type hello','click send','password','open terminal','open chrome then click Pay','open bank'])
+  assert.throws(()=>memory.parse('Remember routine example as '+x,saved))
+ assert.throws(()=>memory.parse('Run routine work',[{name:'work',steps:['open terminal']}]))
+ assert.equal(memory.parse('Type run routine work',saved),null)
+ assert.throws(()=>memory.parse('Remember routine work as open Paint',saved))
+})

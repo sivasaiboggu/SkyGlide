@@ -9,6 +9,9 @@ int main(){
  using VoiceCapture::shortcutText;
  for(auto phrase:VoiceCapture::shortcuts)assert(!shortcutText(phrase).empty());
  assert(shortcutText(L"  OPEN Calculator and then Snap Left. ")==L"open calculator then snap left");
+ assert(shortcutText(L"Open Calculator, then snap left, and open Notepad, then snap right.")==L"open calculator then snap left then open notepad then snap right");
+ assert(shortcutText(L"stop and open calculator").empty());
+ assert(shortcutText(L"open calculator, then pay").empty());
  assert(shortcutText(L"New tab!")==L"new tab");
  for(auto unsafe:{L"",L"never open calculator",L"open calculator then type hello",L"scroll down then",L"stop and send",L"open notepad. click pay",L"zoom in then zoom in then zoom in then zoom in then zoom in then zoom in then zoom in then zoom in then zoom in"})
   assert(shortcutText(unsafe).empty());

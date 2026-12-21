@@ -33,6 +33,7 @@
 #include <thread>
 #include <memory>
 #include "document.h"
+#include "voice/shortcuts.h"
 using namespace std;
 using View=void*;
 using Callback=void(*)(const char*,const char*,void*);
@@ -51,6 +52,7 @@ WNDPROC oldproc;
 string token;
 int checkEpoch=-1; // Accessed only on the WebView thread.
 atomic<int> epoch{1},micEpoch{0};
+atomic<int> localShortcutsEpoch{-1};
 atomic<unsigned> voiceFocusEpoch{0};
 struct VoiceAnchor { HWND window=nullptr;unsigned focus=0;int revocation=-1; };
 bool listening=false,locked=false;
@@ -122,6 +124,13 @@ void post(string name,string payload,int id,VoiceAnchor anchor={}){
  dispatch(web,[](View,void* x){
   unique_ptr<Msg> m((Msg*)x);
   if(m->generation!=micEpoch||locked)return;
+  if(m->generation==localShortcutsEpoch&&(m->a=="partial"||m->a=="heard"||m->a=="uncertain")){
+   auto command=VoiceCapture::shortcutText(wide(m->b));
+   if(command.empty()){
+    if(m->a=="partial")return;
+    m->a="unclear";m->b.clear();
+   }else m->b=utf(command);
+  }
   // Never send diagnostic speech through the command or interruption paths.
   const bool embeddedUncertain=m->a=="embeddedUncertain";
   if(m->generation==checkEpoch){event(embeddedUncertain?"check:uncertain":"check:"+m->a,m->b);return;}
@@ -193,16 +202,7 @@ bool commandGrammar(ISpRecoContext* ctx,Com<ISpRecoGrammar>& grammar){
  if(FAILED(grammar->CreateNewState(root,&join))||
     FAILED(grammar->AddWordTransition(join,root,L"then",L" ",SPWT_LEXICAL,1.f,nullptr))||
     FAILED(grammar->AddWordTransition(join,root,L"and then",L" ",SPWT_LEXICAL,1.f,nullptr)))return false;
- for(auto phrase:{L"stop",L"cancel",L"stop listening",L"show grid",L"list windows",
-     L"snap left",L"snap right",L"maximize",L"minimize",L"scroll up",L"scroll down",
-     L"open Chrome",L"open Notepad",L"open Calculator",L"open Paint",L"open Settings",
-     L"open the browser",L"open Microsoft Edge",L"open Word",L"open Excel",L"open PowerPoint",
-     L"open WhatsApp",L"open Spotify",L"open Brave",L"open VS Code",L"open Firefox",L"press tab",L"open Explorer",
-     L"open the calculator",L"start calculator",L"open file explorer",L"open Edge",
-     L"open Google Chrome",L"center",L"restore",L"maximize it",L"snap it left",L"snap it right",
-     L"close this tab",L"close the active tab",L"close the current tab",L"close tab",L"open a new tab",L"next tab",
-     L"previous tab",L"reopen closed tab",L"refresh this page",L"go back",L"go forward",
-     L"zoom in",L"zoom out",L"scroll to the top",L"scroll to the bottom",L"show desktop"}){
+ for(auto phrase:VoiceCapture::shortcuts){
   if(FAILED(grammar->AddWordTransition(root,nullptr,phrase,L" ",SPWT_LEXICAL,1.f,nullptr))||
      FAILED(grammar->AddWordTransition(root,join,phrase,L" ",SPWT_LEXICAL,1.f,nullptr)))return false;
  }
@@ -291,7 +291,7 @@ HRESULT bindRecordingInput(ISpRecognizer* rec, UINT device){
  return rec->SetInput(audio.p,TRUE);
 }
 void streamCapture(int id,const string& endpoint);
-void localCapture(int id,bool diagnostic,const string& endpoint,const string& profile);
+void localCapture(int id,bool diagnostic,const string& endpoint,const string& profile,UINT pinned,const string& name);
 bool useLocalCapture();
 void mic(int id,bool diagnostic,string selection,bool continuous,string engine,string profile,bool shortcutsOnly){
  // A rapid stop/start must not compete with the previous recognizer for the input.
@@ -330,14 +330,16 @@ void mic(int id,bool diagnostic,string selection,bool continuous,string engine,s
   streamCapture(id,selection.empty()?"":utf(endpoint));return;
  }
  const bool localProfile=profile=="local:en"||profile=="local:te"||profile=="local:hi";
- if(localProfile&&(!useLocalCapture()||(!selection.empty()&&endpoint.empty()))){
-  post("micError","Local speech unavailable. Check the speech pack and selected input or choose a Windows speech profile.",id);return;
+ if(localProfile&&!useLocalCapture()){
+  post("micError","On-device speech is unavailable. Check the installer or choose a Windows speech profile.",id);return;
  }
- if(localProfile&&shortcutsOnly){
-  post("micError","Turn off Commands only for local speech or select a Windows speech profile.",id);return;
- }
- if((localProfile||profile.empty())&&!shortcutsOnly&&useLocalCapture()&&(selection.empty()||!endpoint.empty())){
-  localCapture(id,diagnostic,selection.empty()?"":utf(endpoint),profile);return;
+ if((localProfile||profile.empty())&&useLocalCapture()){
+  // Legacy headset drivers may expose only a WinMM index. Never substitute
+  // the mapper or require a Windows speech language for those devices.
+  bool legacy=!selection.empty()&&endpoint.empty();
+  if(shortcutsOnly)localShortcutsEpoch=id;
+  localCapture(id,diagnostic,selection.empty()?"":utf(endpoint),profile,
+               legacy?device:WAVE_MAPPER,legacy?selection.substr(selection.find(':')+1):"");return;
  }
  string failure;
  {
@@ -739,16 +741,16 @@ void streamCapture(int id,const string& endpoint){
 bool useLocalCapture(){
  return LocalVoice::installed();
 }
-void localCapture(int id,bool diagnostic,const string& endpoint,const string& profile){
+void localCapture(int id,bool diagnostic,const string& endpoint,const string& profile,UINT pinned,const string& name){
  wchar_t locale[LOCALE_NAME_MAX_LENGTH]{};
  GetUserDefaultLocaleName(locale,LOCALE_NAME_MAX_LENGTH);
  string language=!_wcsnicmp(locale,L"te",2)?"te":!_wcsnicmp(locale,L"hi",2)?"hi":"en";
  if(!profile.empty())language=profile.substr(6);
- Speech::listen(id,language,true,diagnostic,endpoint,false);
+ Speech::listen(id,language,true,diagnostic,endpoint,false,pinned,false,false,false,false,name);
 }
 void testLevel(int id,UINT device,bool playback,bool sampleTest){
  auto source=(playback||device==WAVE_MAPPER)?wstring{}:endpointID(device);
- Speech::listen(id,"",false,true,utf(source),false,source.empty()?device:WAVE_MAPPER,true,playback,false,sampleTest);
+ Speech::listen(id,"",false,true,utf(source),false,source.empty()?device:WAVE_MAPPER,true,playback,false,sampleTest,source.empty()&&device!=WAVE_MAPPER?inputName(device):"");
 }
 #include "dock.h"
 #include "settings.h"

@@ -242,7 +242,7 @@ VoiceCapture::Start communications(int id,WAVEFORMATEX fmt,HANDLE signal,Consume
 }
 // Thirty-two 10 ms buffers leave room for scheduling jitter. Allow one
 // transcription at a time. Drop overlapping audio instead of queuing commands.
-void listen(int id,string language,bool embedded,bool diagnostic,string choice,bool small,UINT pinned=WAVE_MAPPER,bool meterOnly=false,bool playback=false,bool streaming=false,bool sampleTest=false){
+void listen(int id,string language,bool embedded,bool diagnostic,string choice,bool small,UINT pinned=WAVE_MAPPER,bool meterOnly=false,bool playback=false,bool streaming=false,bool sampleTest=false,const string& pinnedName=""){
  shared_ptr<LocalVoice::Decoder> engine;
  if(embedded){
   engine=make_shared<LocalVoice::Decoder>(id,small);
@@ -381,6 +381,18 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
   post("micError","The chosen input could not start. Check Windows Sound and microphone access for desktop apps.",id);
   return;
  }
+ // A headset can move to another index while the decoder loads. A named
+ // legacy device must still be unique before opening and before recording.
+ auto matchesPinned=[&](){
+  if(pinned==WAVE_MAPPER)return true;
+  if(pinnedName.empty()||inputName(pinned)!=pinnedName)return false;
+  for(UINT i=0,n=waveInGetNumDevs();i<n;++i)if(i!=pinned&&inputName(i)==pinnedName)return false;
+  return true;
+ };
+ if(!matchesPinned()){
+  if(signal)CloseHandle(signal);
+  post("micRetry","Selected microphone unavailable. Reconnect it or choose Automatic.",id);return;
+ }
  MMRESULT open=signal?waveInOpen(&input,pinned,&fmt,(DWORD_PTR)signal,0,CALLBACK_EVENT):MMSYSERR_ERROR;
  if(open){
   if(signal)CloseHandle(signal);
@@ -388,6 +400,11 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
     open==WAVERR_BADFORMAT?"This mic could not provide the requested audio format. Select an input in Settings and retry.":
     "Could not open the Windows input. Test it in Windows Sound > Input and check microphone privacy settings.";
   post("micError",error,id);return;
+ }
+ UINT openedIndex=WAVE_MAPPER;
+ if(pinned!=WAVE_MAPPER&&(waveInGetID(input,&openedIndex)!=MMSYSERR_NOERROR||openedIndex!=pinned||!matchesPinned())){
+  waveInClose(input);CloseHandle(signal);
+  post("micRetry","Selected microphone changed. Check the input and try again.",id);return;
  }
  constexpr int count=32;
  short raw[count][240]{};WAVEHDR buffers[count]{};

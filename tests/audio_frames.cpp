@@ -1,10 +1,18 @@
 #include "../windows/voice/audio_frames.h"
 #include "../windows/voice/native_pcm.h"
+#include "../windows/voice/shortcuts.h"
 #include <cassert>
 #include <vector>
 #include <iostream>
 using D=VoiceCapture::Detector;
 int main(){
+ using VoiceCapture::shortcutText;
+ for(auto phrase:VoiceCapture::shortcuts)assert(!shortcutText(phrase).empty());
+ assert(shortcutText(L"  OPEN Calculator and then Snap Left. ")==L"open calculator then snap left");
+ assert(shortcutText(L"New tab!")==L"new tab");
+ for(auto unsafe:{L"",L"never open calculator",L"open calculator then type hello",L"scroll down then",L"stop and send",L"open notepad. click pay",L"zoom in then zoom in then zoom in then zoom in then zoom in then zoom in then zoom in then zoom in then zoom in"})
+  assert(shortcutText(unsafe).empty());
+ std::cout<<"PASS shared shortcut vocabulary, rejection of free text and eight-step limit\n";
  for(unsigned rate:{8000u,16000u,44100u,48000u,96000u}){
   for(unsigned target:{16000u,24000u}){
    VoiceCapture::NativePcm pcm;

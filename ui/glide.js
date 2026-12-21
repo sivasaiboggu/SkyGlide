@@ -72,7 +72,7 @@ function wizard(n){
  $('title').textContent=['Welcome to SkyGlide','Connect your ChatGPT plan','Check your microphone','Screen sharing','Bring up SkyGlide anywhere','Stopping SkyGlide','SkyGlide is ready'][n]
  $('copy').textContent=['Speak or type a request. Everyday shortcuts run immediately. You review sensitive actions.','Sign in through your browser and select an eligible model. Your ChatGPT plan limits apply.','Allow SkyGlide to use your microphone? Test it here or continue with typing. The test stays on this PC.','Share your screen with ChatGPT? Choose control names or approve individual window previews. Both are optional.','Press Ctrl + Shift + Space to bring up the bar. Press it again during a task to stop.','Click Stop or press Esc twice to end listening, clear labels and cancel a pending request.','Try “Write Thank you on my screen” or “Open Calculator”. Tap the mic to start.'][n]
  $('setup').dataset.step=n
- if(n===2){inputs();$('result').textContent='Select Allow & test mic to start a private 30-second check. Use Access if Windows blocks it.'}
+ if(n===2){$('setupCommands').checked=$('commandsOnly').checked;$('setupRestricted').hidden=!$('setupCommands').checked;inputs();$('result').textContent='Select Allow & test mic to start a private 30-second check. Use Access if Windows blocks it.'}
  $('scene').hidden=n===1||n===2||n===3
  $('stopping').hidden=n!==5;$('landing').hidden=n!==6; $('setup').scrollTop=0
  $('keys').hidden=n!==4;$('sharing').hidden=n!==3;$('example').hidden=n!==0
@@ -222,13 +222,13 @@ const phrases=['Open Calculator','Open Notepad','Scroll down','Scroll up','Show 
 let practice=null
 $('practice').onclick=async()=>{
  if(practice||mic||replay){stopMic();feedback('Test stopped');return}
- if(authBusy)return feedback('Wait for the account check to finish, then try again.')
  practice={index:0,hits:0}
  $('practice').textContent='Stop check'
  $('score').textContent='1 / 10 · Say “'+phrases[0]+'”'
  await listen(true)
 }
 function stopMic(){
+ $('setupAutoSpeech').hidden=$('autoSpeech').hidden=true
  if(practice){practice=null;$('practice').textContent='Check 10 phrases';$('score').textContent='Check stopped'}
  endReplay()
  inputFormat=''
@@ -263,7 +263,9 @@ function resume(delay=200){
 async function listen(test=false,again=false,probe=''){
  if(probe!=='sample')endReplay()
  if(mic){if(!test)return cancel();await stopMic();feedback(page==='bar'?'Control computer':'Microphone stopped');return}
- if(!again&&(running||review||authBusy))return
+ if(!again&&(running||review))return
+ if(!test&&authBusy)return report('Wait for the account check, then tap the mic again.','Microphone')
+ $('setupAutoSpeech').hidden=$('autoSpeech').hidden=true
  attempts=0
  if(!test&&!again){handsFree=$('continuous').checked||!!$('temporary').value;retries=0;report();$('command').value='';call('say','')}
  mic=test?'test':'on';heardSound=false;levelTest=probe;peak=0
@@ -315,7 +317,7 @@ $('cancel').onclick=()=>{
 }
 async function inputs(){
  try{
-  const [list,profiles,local]=await Promise.all([call('recordingInputs'),call('speechProfiles'),call('embeddedSpeech').catch(()=>false)])
+  const [list,profiles,local]=await Promise.all([call('recordingInputs'),call('speechProfiles').catch(()=>[]),call('embeddedSpeech').catch(()=>false)])
   const choices=Array.isArray(profiles)?profiles:[]
   if(local===true)choices.unshift(['local:en','On device · English'],['local:hi','On device · Hindi'],['local:te','On device · Telugu'])
   for(const select of [$('setupRecognizer'),$('recognizer')]){
@@ -335,7 +337,17 @@ async function inputs(){
   $('setupDevices').value=device
  }catch{$('meter').textContent='Could not list inputs. Check Windows sound settings.'}
 }
-$('commandsOnly').onchange=()=>{stopMic();feedback('Select Test and say “Open Calculator”.')}
+$('commandsOnly').onchange=$('setupCommands').onchange=e=>{
+ stopMic()
+ $('commandsOnly').checked=$('setupCommands').checked=e.target.checked
+ feedback('Test the microphone and say “Open Calculator”.')
+}
+$('autoSpeech').onclick=$('setupAutoSpeech').onclick=()=>{
+ if(mic||!profile||!['settings','setup'].includes(page))return
+ profile=''
+ $('setupRecognizer').value=$('recognizer').value=''
+ return listen(true)
+}
 $('setupRecognizer').onchange=$('recognizer').onchange=e=>{
  stopMic();profile=e.target.value
  $('setupRecognizer').value=$('recognizer').value=profile
@@ -1051,7 +1063,14 @@ window.signal=(name,data)=>{
   if(!review&&!running&&!heardSound)listeningHint('Check mute or input')
   return
  }
- if(name==='speechUnavailable')name='micError'
+ if(name==='speechUnavailable'||(name==='micError'&&profile.startsWith('local:')&&data.startsWith('On-device speech is unavailable'))){
+  if(mic==='test'&&profile){
+   stopMic()
+   $(page==='setup'?'setupAutoSpeech':'autoSpeech').hidden=false
+   return feedback(data+' Retry keeps your selected microphone.')
+  }
+  name='micError'
+ }
  if(name==='micReady'){
   retries=0
   if($('label').textContent==='Microphone'&&page==='bar'&&!review&&!running)report()
@@ -1104,7 +1123,7 @@ window.signal=(name,data)=>{
    // A partial can be displayed for manual correction but never dispatched.
    if(!Routing.noise(text))return draft(text)
   }
-  if(mic==='test')feedback('Audio detected. Pause and repeat “Open Calculator”.')
+  if(mic==='test')feedback(practice?'Please repeat the phrase shown above.':'Audio detected. Pause and repeat “Open Calculator”.')
   else if(!review&&!running)listeningHint('No clear words · listening…')
   return
  }

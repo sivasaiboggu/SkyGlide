@@ -19,7 +19,7 @@ with sync_playwright() as pw:
       window.calls=[];
       window.pendingSetup=location.search==='?reinstall';
       window.link=location.search==='?returning';
-      window.prefs=window.pendingSetup ? JSON.stringify({glide:{ready:true,localMode:true}})
+      window.prefs=window.pendingSetup ? JSON.stringify({glide:{ready:true,localMode:true,commandsOnly:true}})
           : window.link ? JSON.stringify({glide:{ready:true,model:'first'}}) : '';
       window.answer={command:'open calculator'};
       window.hostBridge=async msg=>{
@@ -295,6 +295,21 @@ with sync_playwright() as pw:
     page.goto(panel + "?reinstall")
     page.wait_for_function("() => calls.some(c=>c[0]==='onboarding' && c[1]==='pending')")
     expect(el("title")).to_have_text("Welcome to SkyGlide")
+    el("next").click()
+    el("local").click()
+    expect(el("setupCommands")).to_be_checked()
+    el("setupCommands").uncheck()
+    el("setupDevices").select_option("1:USB mic")
+    el("setupRecognizer").select_option("en-IN")
+    el("check").click()
+    page.evaluate("signal('check:speechUnavailable','Missing speech profile')")
+    el("setupAutoSpeech").click()
+    assert page.evaluate("calls.filter(c=>c[0]==='mic').at(-1).slice(3).join('|')==='1:USB mic|once||mixed'")
+    page.evaluate("signal('check:heard','Open Calculator')")
+    expect(el("result")).to_contain_text("Open Calculator")
+    expect(el("setupAutoSpeech")).to_be_hidden()
+    assert act_count()==0
+    print("PASS automatic speech retry on the same headset and visible reinstall preferences")
     page.goto(panel + "?returning")
     expect(el("bar")).to_be_visible()
     expect(el("details")).to_be_hidden()
@@ -496,6 +511,21 @@ with sync_playwright() as pw:
     expect(el("details")).to_be_hidden()
     el("gear").click()
     expect(el("notice")).to_have_text("Connected to ChatGPT")
+    page.evaluate("""() => {
+      const beforeStatus=hostBridge
+      window.hostBridge=async msg=>{
+        if(msg.split('|')[1]==='account'&&!window.resumeStatus)await new Promise(resolve=>window.resumeStatus=resolve)
+        return beforeStatus(msg)
+      }
+    }""")
+    el("refresh").click()
+    page.wait_for_function("() => !!window.resumeStatus")
+    el("sample").click()
+    assert page.evaluate("calls.at(-1)[2]==='sample'")
+    page.evaluate("signal('check:sample','')")
+    expect(el("sample")).to_have_text("Record & replay 3s")
+    page.evaluate("resumeStatus()")
+    page.wait_for_function("() => !document.getElementById('refresh').disabled", timeout=1500)
     el("practice").click()
     for phrase in ["Open Calculator","Open Notepad","Scroll down","Scroll up","Show grid","Snap left","Snap right","New tab","Zoom in","Stop listening"]:
         expect(el("score")).to_contain_text(phrase)

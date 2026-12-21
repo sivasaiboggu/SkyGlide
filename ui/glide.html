@@ -153,6 +153,8 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <div class="tile inputCard"><strong>Voice input</strong>
 <select id="setupDevices" aria-label="Setup microphone"></select>
 <select id="setupRecognizer" aria-label="Setup speech language"></select>
+<label id="setupRestricted" class="row" hidden>Commands only · English shortcuts<input type="checkbox" id="setupCommands"></label>
+<button id="setupAutoSpeech" hidden>Retry with automatic speech</button>
 <progress id="setupLevel" aria-label="Microphone level" max="100" value="0"></progress>
 <div class="row"><button id="setupAccess">Access ↗</button><button id="setupInputs">Sound ↗</button><button id="check">Allow &amp; test mic</button></div>
 <div class="row"><button id="setupSample">Record &amp; replay 3s</button><small>Private · plays aloud</small></div>
@@ -171,6 +173,7 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <section id="settings" hidden class="sheet"><header id="settingsDrag"><div class="row" id="drag"><img src="LOGO" alt="">SkyGlide</div><button class="icon" id="back" aria-label="Close settings">✕</button></header>
 <div class="pad"><div class="row"><h1>Settings</h1><button id="replay">Replay setup</button></div><output id="performance"></output><div id="accountSlot"></div>
 <div class="tile inputCard"><div><strong>Microphone</strong><small id="meter" role="status">Select an input and say a few words.</small></div><progress id="level" max="100" value="0" aria-label="Input level"></progress><select id="devices" aria-label="Recording device"><option value="">Automatic · Windows input</option></select><select id="recognizer" aria-label="Windows speech language"></select><div class="row"><button id="test">Test</button><button id="inputs">Input</button><button id="privacy">Access</button><button id="speechSettings">Speech</button></div>
+<button id="autoSpeech" hidden>Retry with automatic speech</button>
 <div class="row"><button id="meterOnly">Test input level</button><button id="playback">Test system audio</button></div>
 <div class="row"><button id="sample">Record &amp; replay 3s</button><small>Private · plays aloud</small></div>
 <div class="row"><button id="practice">Check 10 phrases</button><small id="score" role="status">English · no actions</small></div>
@@ -183,7 +186,7 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <details class="tile advanced"><summary>Realtime voice · optional API preview</summary>
 <small>Separate API charges apply. Enter a temporary OpenAI client secret to send live microphone audio to OpenAI for the next session. Tap the mic to start. Stop ends the connection. Never enter an API key.</small>
 <label>One-session client secret<input id="temporary" type="password" maxlength="2048" autocomplete="off" placeholder="ek_…"></label></details>
-<label class="tile"><div><strong>Commands only</strong><small>Limit recognition to familiar shortcuts like “Open Calculator” and “Snap left”. Turn this off to dictate questions.</small></div><input type="checkbox" id="commandsOnly"></label>
+<label class="tile"><div><strong>Commands only</strong><small>Only accept English shortcuts like “Open Calculator” and “Snap left”. Turn this off for questions and dictation.</small></div><input type="checkbox" id="commandsOnly"></label>
 <div class="tile"><div><strong>Automatic navigation</strong><small>Chain up to eight steps with “then”. Sensitive actions pause for review. Press Esc twice to stop.</small></div></div>
 <label class="tile"><div><strong>Continuous listening</strong><small>Say a command or question. Start other requests with “Hey SkyGlide”. Say “Stop” to finish.</small></div><input type="checkbox" id="continuous"></label>
 <label class="tile"><div><strong>Control names</strong><small>Share up to 60 control names with ChatGPT. “Assist me” checks again after each approved step. “Guide me” only points or explains.</small></div><input type="checkbox" id="share"></label>
@@ -193,7 +196,7 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <small>Last 50 inputs this session. No transcripts, window names or typed text.</small>
 <output id="journal" style="display:block;white-space:pre-line;max-height:160px;overflow:auto;font-size:14px">No recent actions.</output>
 <button id="forgetLog">Clear history</button></details>
-<div class="tile inputCard"><strong>Updates · RC25</strong>
+<div class="tile inputCard"><strong>Updates · RC26</strong>
 <div class="row"><label><input type="checkbox" id="autoUpdate"> Check GitHub automatically</label></div>
 <div class="row"><label><input type="checkbox" id="stage"> Download new installers automatically</label></div>
 <small id="updateState" role="status">Installation requires your confirmation.</small>

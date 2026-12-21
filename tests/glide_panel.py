@@ -37,7 +37,8 @@ with sync_playwright() as pw:
         if(op==='placed')return true
         if(op==='appNames')return ['My Editor','Telegram Desktop','WhatsApp Desktop','Zoom Workplace','Studio Lite','Studio Pro','Uninstall Studio']
         if(op==='mark'&&window.form&&rest.includes('form'))return 'draft'
-        if(op==='act'&&rest.at(-1)==='city')return 'verifiedField'
+        if(op==='act'&&rest[0]==='nyx')return JSON.stringify({status:'done',answer:'External check'})
+        if(op==='act'&&['city','first name','country'].includes(rest.at(-1)))return 'verifiedField'
         if(op==='look'&&arg==='fields'&&window.slowFields-->0)return {id:4,windowId:'9',pid:42,labels:[],title:'Draft'}
         if(op==='emptyNote')return window.blank?81:0
         if(op==='recordingInputs')return [[0,'Headset'],[1,'USB mic']]
@@ -310,7 +311,7 @@ with sync_playwright() as pw:
     page.evaluate("signal('check:heard','Open Calculator')")
     expect(el("meter")).to_contain_text("Open Calculator")
     assert act_count()==4
-    page.evaluate("window.updateTag='v0.12.0-rc.30'")
+    page.evaluate("window.updateTag='v0.12.0-rc.31'")
     el("stage").check()
     el("checkUpdate").click()
     expect(el("folder")).to_be_visible()
@@ -458,6 +459,25 @@ with sync_playwright() as pw:
     expect(el("message")).to_contain_text("Choose one visible")
     assert act_count()==before+1
     page.evaluate("window.targets=null")
+    page.evaluate("window.targets=[['First name',180,250],['City',180,340]]")
+    submit("Fill form first name Ada, city London, don't submit")
+    expect(el("message")).to_have_text("Verified 2 fields. Nothing submitted.")
+    assert page.evaluate("calls.filter(c=>c[0]==='act').slice(-4).map(c=>c[3])")==["First name","Ada","City","London"]
+    before=act_count()
+    submit("Fill form first name Ada, country UK")
+    expect(el("message")).to_contain_text("Show one visible field")
+    assert act_count()==before
+    page.evaluate("window.targets=null")
+    submit("Nyx live")
+    expect(el("message")).to_contain_text("Live microphone and screen")
+    el("cancel").click()
+    assert act_count()==before
+    submit("Nyx: compare the visible prices")
+    expect(el("message")).to_contain_text("Task and screen")
+    assert act_count()==before
+    el("approve").click()
+    expect(el("message")).to_contain_text("External check")
+    assert page.evaluate("calls.filter(c=>c[0]==='act').at(-1).slice(2)")==["nyx","live: compare the visible prices","text","off"]
     submit("Change the background color to blue")
     assert page.evaluate("calls.some(c=>c.join('|')==='caption|background|blue')")
     submit("Create a folder called Sketches in Documents")

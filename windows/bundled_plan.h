@@ -33,8 +33,18 @@ bool installed(){
 }
 mutex flight;
 // Run an installed helper in a kill-on-close job with only two inherited pipes.
+struct WindowWorker {
+ HWND window;
+ DWORD pid;
+ wstring directory;
+ vector<wchar_t> environment;
+ bool current() const {
+  DWORD observed=0;
+  return window&&GetForegroundWindow()==window&&GetWindowThreadProcessId(window,&observed)&&observed==pid;
+ }
+};
 string exchangeWithWorker(const wstring& exe,wstring args,const string& request,int gen,
-                          size_t cap,ULONGLONG timeout){
+                          size_t cap,ULONGLONG timeout,WindowWorker* external=nullptr){
  SECURITY_ATTRIBUTES security{sizeof(security),nullptr,TRUE};
  Handle childIn,parentIn,parentOut,childOut,job,process,primary;
  if(!CreatePipe(&childIn.h,&parentIn.h,&security,0)||
@@ -57,12 +67,13 @@ string exchangeWithWorker(const wstring& exe,wstring args,const string& request,
  startup.lpAttributeList=attributes.list;
  PROCESS_INFORMATION child{};
  if(!CreateProcessW(exe.c_str(),args.data(),nullptr,nullptr,TRUE,
-   CREATE_NO_WINDOW|CREATE_SUSPENDED|EXTENDED_STARTUPINFO_PRESENT,nullptr,nullptr,&startup.StartupInfo,&child))return {};
+   CREATE_NO_WINDOW|CREATE_SUSPENDED|EXTENDED_STARTUPINFO_PRESENT|CREATE_UNICODE_ENVIRONMENT,
+   external?external->environment.data():nullptr,external?external->directory.c_str():nullptr,&startup.StartupInfo,&child))return {};
  process.h=child.hProcess;primary.h=child.hThread;
  if(!AssignProcessToJobObject(job.h,process.h)){
   TerminateProcess(process.h,1);return {};
  }
- if(ResumeThread(primary.h)==DWORD(-1))return {};
+ if((external&&!external->current())||(gen!=-1&&gen!=epoch)||ResumeThread(primary.h)==DWORD(-1))return {};
  childIn.reset();childOut.reset();
  DWORD count=0;
  auto line=request+"\n";
@@ -72,6 +83,7 @@ string exchangeWithWorker(const wstring& exe,wstring args,const string& request,
  const auto until=GetTickCount64()+timeout;
  // Only fixed public maintenance requests outlive a command cancellation.
  while((gen==-1||gen==epoch)&&GetTickCount64()<until){
+  if(external&&!external->current())return {};
   DWORD available=0;
   if(PeekNamedPipe(parentOut.h,nullptr,0,nullptr,&available,nullptr)&&available){
    if(output.size()+available>cap)return {};
@@ -85,8 +97,20 @@ string exchangeWithWorker(const wstring& exe,wstring args,const string& request,
    // The child might have written between the peek and the exit.
    if(PeekNamedPipe(parentOut.h,nullptr,0,nullptr,&available,nullptr)&&available)continue;
    DWORD code=1;
-   if((gen!=-1&&gen!=epoch)||!GetExitCodeProcess(process.h,&code)||code||output.empty()||
-      output.front()!='{'||output.back()!='}')return {};
+   if((gen!=-1&&gen!=epoch)||!GetExitCodeProcess(process.h,&code)||code||output.empty())return {};
+   if(external){
+    // Never expose process logs or stderr to the web UI. The last complete
+    // JSON line with a status is the result. It is display data only.
+    istringstream lines(output);
+    string line,result;
+    while(getline(lines,line)){
+     if(!line.empty()&&line.back()=='\r')line.pop_back();
+     if(line.size()<=131072&&!line.empty()&&line.front()=='{'&&line.back()=='}'&&
+        line.find("\"status\"")!=string::npos)result=line;
+    }
+    return result;
+   }
+   if(output.front()!='{'||output.back()!='}')return {};
    return output;
   }
   if(wait!=WAIT_TIMEOUT)return {};

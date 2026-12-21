@@ -15,7 +15,7 @@ import (
 )
 
 // Public downloads never receive the user's account credentials.
-const installedTag = "v0.12.0-rc.29"
+const installedTag = "v0.12.0-rc.30"
 const repo = "sivasaiboggu/SkyGlide"
 const previewName = "SkyGlide-Setup-x64-unsigned.exe"
 var releasePattern = regexp.MustCompile(`^v(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})(?:-rc\.([1-9][0-9]{0,5}))?$`)

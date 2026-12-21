@@ -297,6 +297,7 @@ class Cue : AccessibilityService() {
         var sentAt = -1L
         var awaitingTap = false
         var written: Node? = null
+        var verified = 0
         var scrolls = 0
         fun stop(reason: String) { cancel(); message(reason) }
         fun completeStage() {
@@ -306,7 +307,7 @@ class Cue : AccessibilityService() {
                 message(when (commands.lastOrNull()?.verb) {
                     null -> "App opened."
                     "tap" -> "Tap sent. Screen change detected."
-                    "fill" -> "Verified the draft. Nothing submitted."
+                    "fill" -> if (verified > 1) "Verified $verified fields. Nothing submitted." else "Verified the draft. Nothing submitted."
                     else -> "Scroll detected."
                 })
                 return
@@ -346,8 +347,12 @@ class Cue : AccessibilityService() {
             val field = written
             if (field != null) {
                 if (!field.refresh() || !validEdit(field)) return stop("Field changed. Check the draft.")
-                if (!field.isShowingHintText && field.text?.toString() == commands.last().label) {
-                    return completeStage()
+                if (!field.isShowingHintText && field.text?.toString() == commands[index].label) {
+                    written = null
+                    verified++
+                    index++
+                    if (index == commands.size) return completeStage()
+                    deadline = now + 2500
                 }
                 handler.postDelayed({ advance() }, 120)
                 return
@@ -361,9 +366,12 @@ class Cue : AccessibilityService() {
             }
             val action = commands[index]
             if (action.verb == "fill") {
-                if (index != commands.lastIndex || remaining.isNotEmpty() || !action.planStep())
-                    return stop("Draft must be the last step.")
-                val target = namedEditor(root, action.field)
+                val drafts = commands.drop(index)
+                if (remaining.isNotEmpty() || drafts.any { it.verb != "fill" || !it.planStep() })
+                    return stop("Finish navigation before entering a draft.")
+                val names = drafts.map { it.field }
+                if (names.distinct().size != names.size) return stop("Duplicate field. Stopped.")
+                val target = namedEditors(root, names)?.get(action.field)
                 if (target == null) {
                     panel.text = "Looking for " + action.field + "  ·  Stop"
                     handler.postDelayed({ advance() }, 180)
@@ -377,7 +385,7 @@ class Cue : AccessibilityService() {
                 if (!target.performAction(Node.ACTION_SET_TEXT, android.os.Bundle().apply {
                         putCharSequence(Node.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, action.label)
                     })) return stop("Could not insert the draft. Check the field.")
-                panel.text = "Checking draft  ·  Stop"
+                panel.text = "Checking " + action.field + "  ·  Stop"
                 deadline = now + 2200
                 handler.postDelayed({ advance() }, 100)
                 return
@@ -461,25 +469,30 @@ class Cue : AccessibilityService() {
     }
 
     // Search just this app. A truncated tree cannot prove uniqueness.
-    private fun namedEditor(root: Node, name: String): Node? {
+    private fun namedEditors(root: Node, names: List<String>): Map<String, Node>? {
         if (Regex("""(?i)bank|wallet|payment|terminal|termux|password|authenticator""").containsMatchIn(app)) return null
         val queue = java.util.ArrayDeque<Node>()
         queue.add(root)
         var budget = 2000
-        var match: Node? = null
+        val matches = mutableMapOf<String, Node>()
         while (queue.isNotEmpty()) {
             val node = queue.removeFirst()
             if (node.packageName?.toString() != app || node.isPassword) continue
-            if (validEdit(node) && editNamed(node, name)) {
-                if (match != null) return null
-                match = node
+            if (validEdit(node)) {
+                val keys = names.filter { editNamed(node, it) }
+                if (keys.size > 1) return null
+                val key = keys.singleOrNull()
+                if (key != null) {
+                    if (key in matches || (!node.isShowingHintText && !node.text.isNullOrEmpty())) return null
+                    matches[key] = node
+                }
             }
             for (i in 0 until node.childCount) {
                 if (--budget <= 0) return null
                 node.getChild(i)?.let { queue.add(it) }
             }
         }
-        return match
+        return matches.takeIf { it.size == names.size }
     }
 
     private fun perform(command: Command, root: Node, beforeInput: () -> Unit = {}): Boolean {

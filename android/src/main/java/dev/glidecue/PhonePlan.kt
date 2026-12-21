@@ -5,7 +5,7 @@ package dev.glidecue
 internal data class PhonePlan(val app: String?, val actions: List<Command>)
 private val separator = Regex("""(?i),? +(?:and +)?then +""")
 private val literal = Regex("""(?i)^(type|write|note|search for|map|fill) +""")
-private val fill = Regex("""(?i)fill (?:the )?(city|title|first name|last name|search(?: box)?|find|filter)(?: field)? with (.{1,120})""")
+private val fill = Regex("""(?i)fill (?:the )?(city|title|first name|last name|company|country|subject|search(?: box)?|find|filter)(?: field)? with (.{1,120})""")
 private val unsafeDraft = Regex("""(?i)\b(send|share|submit|post|confirm|remove|discard|delete|grant|purchase|pay|install|sign out|logout|reset|security|cvv|card|terminal|shell)\b""")
 
 internal fun namedDraft(text: String): Command? {
@@ -13,6 +13,22 @@ internal fun namedDraft(text: String): Command? {
     if (draftFrame(value) == null || privateText(value) || unsafeDraft.containsMatchIn(value) ||
         !safeToInvoke(value)) return null
     return Command("fill", value, name.lowercase())
+}
+
+// Separate syntax from single-field dictation. A value never becomes a tap.
+internal fun formDrafts(raw: String): List<Command>? {
+    val body = Regex("""(?i)fill (?:in )?(?:(?:the|this) )?form[,: ]+(.{1,200})""")
+        .matchEntire(raw)?.groupValues?.get(1) ?: return null
+    val items = body.replace(Regex("""(?i)[, ]+(?:do not|don['’]t) submit[.!]?$"""), "")
+        .split(Regex("""(?i)\s*[,;]\s*| +(?:and |then )(?=(?:city|title|first name|last name|company|country|subject)\b)"""))
+    if (items.size !in 1..6) return null
+    val pair = Regex("""(?i)(?:and )?(city|title|first name|last name|company|country|subject)(?: *[:=] *| +(?:is |with )?)(.{1,80})""")
+    val values = items.map {
+        val (name, value) = pair.matchEntire(it.trim())?.destructured ?: return null
+        if (Regex("""(?i)\b(then|click|tap|agree|consent|execute|upload)\b""").containsMatchIn(value)) return null
+        namedDraft("fill $name with " + value.trim()) ?: return null
+    }
+    return values.takeIf { rows -> rows.distinctBy { it.field }.size == rows.size }
 }
 
 // Only the visible local runner may request a named draft. Stored shortcuts,
@@ -63,13 +79,15 @@ internal fun phonePlan(text: String): PhonePlan? {
         null -> null
         else -> return null
     }
-    val actions = parts.drop(if (app == null) 0 else 1).map {
-        namedDraft(it) ?: findByScrolling(it) ?: panelCommand(canonicalTap(it), 0) ?: return null
+    val actions = parts.drop(if (app == null) 0 else 1).flatMap {
+        formDrafts(it) ?: listOf(namedDraft(it) ?: findByScrolling(it) ?: panelCommand(canonicalTap(it), 0) ?: return null)
     }
-    if (actions.isEmpty() || actions.any { !it.planStep() }) return null
+    if (actions.isEmpty() || actions.size > 8 || actions.any { !it.planStep() }) return null
     val taps = actions.filter { it.verb == "tap" }.map { it.label.lowercase() }
     if (taps.size > 4 || taps.distinct().size != taps.size) return null
-    if (actions.dropLast(1).any { it.verb !in setOf("up", "down", "find", "circle", "underline", "tap") }) return null
+    val navigation = actions.dropLastWhile { it.verb == "fill" }
+    if (actions.last().verb == "fill" && navigation.any { it.verb !in setOf("up","down","tap") }) return null
+    if (navigation.dropLast(1).any { it.verb !in setOf("up", "down", "find", "circle", "underline", "tap") }) return null
     return PhonePlan(app, actions)
 }
 

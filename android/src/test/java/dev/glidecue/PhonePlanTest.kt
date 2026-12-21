@@ -81,6 +81,16 @@ class PhonePlanTest {
             assertNull(phrase,phonePlan(phrase))
     }
 
+    @Test fun multipleDraftsCannotSubmitOrRepeat() {
+        val plan = phonePlan("Tap Edit then fill form first name Ada, last name Lovelace, city London, don't submit")!!
+        assertEquals(listOf("tap","fill","fill","fill"),plan.actions.map { it.verb })
+        assertEquals("last name",plan.actions[2].field)
+        assertEquals("London",plan.actions.last().label)
+        assertEquals(2,phoneStages(scopedCommand("In Chrome fill this form city London and country UK"))!!.single().actions.size)
+        for (item in listOf("city London, city Bath","city London, password hi","title ok then tap Send","subject hi, bank account test"))
+            assertNull(item, phonePlan("Fill form $item"))
+    }
+
     @Test fun userRequests() {
         assertTrue(launcherRank("Telgeram", "Telegram") > 0)
         assertTrue(launcherRank("Whats App", "WhatsApp Messenger") > 0)

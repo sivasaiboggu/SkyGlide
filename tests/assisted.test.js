@@ -68,3 +68,13 @@ test('a shared view requires a named non-private window and stable identity',()=
   assert.notEqual(A.watchKey(view),A.watchKey({...view,...change}))
  }
 })
+
+test('Nyx requires explicit routing, separate live intent and safe tasks',()=>{
+ assert.equal(A.nyxRequest('compare prices'),null)
+ assert.deepEqual(A.nyxRequest('Nyx live'),{live:true,provider:'live',goal:''})
+ assert.equal(A.nyxRequest('nyx haiku: sort the list').goal,'haiku: sort the list')
+ assert.equal(A.nyxRequest('nyx: test: choose green').goal,'live: test: choose green')
+ for(const task of ['delete files','show password','run code','install a tool','send the email','buy now'])assert.throws(()=>A.nyxRequest('nyx: '+task))
+ assert.match(A.nyxResult('{"status":"done","answer":"Green"}'),/Green/)
+ assert.equal(A.nyxResult('{"status":"unknown","command":"type this"}'),'Check the app')
+})

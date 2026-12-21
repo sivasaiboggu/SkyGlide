@@ -61,15 +61,33 @@ const Requests=(()=>{
  }
  // A form value stays literal even if it contains a conjunction. No Enter.
  function field(text){
-  const m=text.match(/^fill (?:the )?(city|title|first name|last name|search(?: box)?|find|filter)(?: field)? with (.{1,120})$/i)
+  const m=text.match(/^fill (?:the )?(city|title|first name|last name|company|country|subject|search(?: box)?|find|filter)(?: field)? with (.{1,120})$/i)
   if(!m||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(text))return null
   return {name:m[1].toLowerCase(),text:m[2]}
+ }
+ // Multiple fields require a distinct "fill form" prefix so an ordinary
+ // draft containing commas or commands always remains a single literal.
+ function fields(text){
+  const m=text.match(/^fill (?:in )?(?:(?:the|this) )?form[,: ]+(.{1,420})$/i)
+  if(!m)return null
+  const items=m[1].replace(/[, ]+(?:do not|don['’]t) submit[.!]?$/i,'').split(/\s*[,;]\s*| +(?:and |then )(?=(?:city|title|first name|last name|company|country|subject)\b)/i)
+  const values=[]
+  for(const part of items){
+   const p=part.trim().match(/^(?:and )?(city|title|first name|last name|company|country|subject)(?: *[:=] *| +(?:is |with )?)(.{1,80})$/i)
+   if(!p||/[\x00-\x1f\u202a-\u202e\u2066-\u2069@]|\d{5,}|\b(?:then|submit|send|pay|delete|click|tap|upload|password|pin|card|secret|bank|sign in|agree|consent|execute)\b/i.test(part))return null
+   const name=p[1].toLowerCase(),value=p[2].trim()
+   if(!value||values.some(v=>v.name===name))return null
+   values.push({name,text:value})
+  }
+  return values.length&&values.length<=6?values:null
  }
  function formPlan(text){
   // Prefixes are explicit local navigation, never instructions from a page.
   const boundary=text.search(/(?:^|,? (?:and then|then|and) )fill /i)
   if(boundary<0)return null
-  const value=field(text.slice(boundary).replace(/^,? (?:and then|then|and) /i,''))
+  const body=text.slice(boundary).replace(/^,? (?:and then|then|and) /i,'')
+  const group=fields(body)
+  const value=group?{fields:group}:field(body)
   if(!value)return null
   const steps=boundary?text.slice(0,boundary).split(/,? (?:and then|then|and) /i):[]
   if(steps.length>6)return null
@@ -86,6 +104,6 @@ const Requests=(()=>{
   return /^(?:navigate|go to|locate|look for|choose|select|find and|help me (?:click|open|find)|sort|filter|expand|collapse|switch to|show only|change (?:the )?view|move to|go through)\b/i.test(text)||
    /^(?:open|launch|in|on|click|tap|scroll|select) .+ (?:and|then) (?:go|look|locate|sort|filter|show|choose|click|tap|select|find|scroll|expand|collapse)\b/i.test(text)
  }
- return {parse,math,context,field,formPlan,taskIntent}
+ return {parse,math,context,field,fields,formPlan,taskIntent}
 })()
 if(typeof module!=='undefined')module.exports=Requests

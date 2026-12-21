@@ -46,3 +46,11 @@ test('literal form drafts can follow navigation but no other capability',()=>{
  assert.ok(taskIntent('Filter results by price'))
  assert.equal(taskIntent('What is the price?'),false)
 })
+
+test('named drafts preserve values and reject duplicate and private targets',()=>{
+ const values=[{name:'first name',text:'Ada'},{name:'city',text:'London'}]
+ assert.deepEqual(R.fields("Fill form first name Ada, city London, don't submit"),values)
+ assert.deepEqual(R.fields('fill in this form first name: Ada and city London'),values)
+ for(const s of ['city Paris, city Rome','password 123','city London then submit','country US, last name A@B','company Test, click Send'])assert.equal(R.fields('fill form '+s),null)
+ assert.equal(R.field('fill city with A, country B').text,'A, country B')
+})

@@ -192,11 +192,15 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <label class="tile"><div><strong>Control names</strong><small>Share up to 60 control names with ChatGPT. “Assist me” checks again after each approved step. “Guide me” only points or explains.</small></div><input type="checkbox" id="share"></label>
 <label class="tile"><div><strong>Window previews</strong><small>“Share window” sends one approved image. “Explain changes in this window” asks before sharing up to six.</small></div><input type="checkbox" id="images"></label>
 <label class="tile"><div><strong>Read replies aloud</strong><small>Use your Windows voice.</small></div><input type="checkbox" id="speak"></label>
+<details class="tile advanced"><summary>Nyx · optional Windows runtime</summary>
+<small>Use a trusted Nyx installation in its default folder. Configure its provider separately. Try “Nyx: compare these prices” or “Nyx live” for screen and voice. Each session needs approval. Stop or double Esc ends it.</small>
+<label><input type="checkbox" id="nyxRecord"> Save Nyx run recordings locally this session</label>
+<small>Recordings can include private content. Even with recording off, Nyx can keep task history. No key is needed in SkyGlide.</small></details>
 <details class="tile advanced"><summary>Recent actions</summary>
 <small>Last 50 inputs this session. No transcripts, window names or typed text.</small>
 <output id="journal" style="display:block;white-space:pre-line;max-height:160px;overflow:auto;font-size:14px">No recent actions.</output>
 <button id="forgetLog">Clear history</button></details>
-<div class="tile inputCard"><strong>Updates · RC29</strong>
+<div class="tile inputCard"><strong>Updates · RC30</strong>
 <div class="row"><label><input type="checkbox" id="autoUpdate"> Check GitHub automatically</label></div>
 <div class="row"><label><input type="checkbox" id="stage"> Download new installers automatically</label></div>
 <small id="updateState" role="status">Installation requires your confirmation.</small>

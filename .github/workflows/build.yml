@@ -258,7 +258,7 @@ jobs:
 
   preview:
     name: Publish direct preview downloads
-    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == 'e1a2321ec639f4f668e218eea26305fb6c02454c' && github.event.head_commit.message == 'Release RC30 with multi-field verification and optional Nyx sessions'))
     needs: [android, device, installer, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -269,7 +269,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: v0.12.0-rc.29
+      TAG: v0.12.0-rc.30
     steps:
       - name: Check whether this preview is already published
         id: version
@@ -324,6 +324,6 @@ jobs:
           done
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-            --title "SkyGlide 0.12.0 release candidate 29" \
-            --notes "RC29 checks named field drafts on Windows and Android, waits for slow controls and supports multi-tap Android navigation. Drafts are never submitted by the fill command. Sensitive or uncertain steps stay gated. Unsigned Windows preview and temporary Android signing key. Test on a spare device." \
+            --title "SkyGlide 0.12.0 release candidate 30" \
+            --notes "RC30 verifies multiple local fields on both platforms. Optional Windows Nyx sessions use a separate installation and provider, share screen and optional audio after consent, and may incur fees. Sensitive or uncertain steps stay gated. Unsigned Windows preview and temporary Android signing key. Test on a spare device." \
             SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk SHA256SUMS.txt gallery/{home,review,tools,settings}.png

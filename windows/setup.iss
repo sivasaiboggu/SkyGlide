@@ -5,8 +5,8 @@ AppName=SkyGlide
 AppVersion=0.12.0
 VersionInfoProductTextVersion=0.12.0
 #else
-AppVersion=0.12.0-rc.29
-VersionInfoProductTextVersion=0.12.0-rc.29
+AppVersion=0.12.0-rc.30
+VersionInfoProductTextVersion=0.12.0-rc.30
 #endif
 VersionInfoVersion=0.12.0.0
 AppPublisher=SkyGlide contributors

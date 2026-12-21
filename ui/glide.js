@@ -492,7 +492,7 @@ async function sequence(actions,request,id,initial=''){
   while(active()&&f.blocked)await f.blocked
   return active()
  }
- let expected=initial,verified=''
+ let expected=initial,verified='',count=0
  const key=f=>f.windowId&&f.pid?f.windowId+':'+f.pid:''
  async function waitFor(op,args,ms){
   const until=performance.now()+ms
@@ -525,7 +525,8 @@ async function sequence(actions,request,id,initial=''){
     const until=performance.now()+2600
     let pause=65
     const exact=row=>Engine.norm(row[0])===a.label
-    while(!frame.labels.some(exact)&&performance.now()<until){
+    const available=()=>a.required?a.required.every(name=>frame.labels.filter(r=>Engine.norm(r[0])===name).length===1):frame.labels.some(exact)
+    while(!available()&&performance.now()<until){
      if(!a.fieldTarget&&frame.labels.length&&pause>=260){
       try{Engine.locate({...a,invoke:true},frame.labels);break}catch{}
      }
@@ -536,6 +537,7 @@ async function sequence(actions,request,id,initial=''){
      if(key(frame)!==expected)throw Error('Active window changed. Remaining steps stopped.')
      pause=Math.min(380,pause*2)
     }
+    if(a.required&&!available())throw Error('Show one visible field for each requested name. Check the form.')
     if(a.fieldTarget&&(Routing.privateView.test(frame.title||'')||Routing.sensitive.test(frame.title||'')||frame.labels.filter(exact).length!==1))throw Error('Choose one visible '+a.label+' field. Nothing entered.')
     a=Engine.locate({...a,invoke:true},frame.labels)
    }
@@ -544,7 +546,8 @@ async function sequence(actions,request,id,initial=''){
   if(a.kind==='window')a=actions[i]
   f.pending=i+1
   const after=async result=>{
-   if(result==='verifiedField')verified='Verified the draft in the field. Nothing submitted.'
+   if(actions[i].fieldName&&result!=='verifiedField')throw Error('Draft not verified. Check the form.')
+   if(result==='verifiedField')verified=++count===1?'Verified the draft in the field. Nothing submitted.':'Verified '+count+' fields. Nothing submitted.'
    if(a.kind==='window'&&a.value!=='minimize')await waitFor('placed',[frame.id,a.value],2000)
    if(i+1<actions.length){
     if(Tasks.transition(a)&&!Tasks.global(actions[i+1])){
@@ -859,7 +862,7 @@ async function answerAloud(text,id){
 
 function routedVoice(text){
  const q=commandText(text)
- return /^(?:(?:drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
+ return Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
 }
 
 async function run(text,spoken=false){
@@ -885,6 +888,35 @@ async function run(text,spoken=false){
   const share=text.match(/^share (?:this |the )?window\b[ ,.:—-]*(.*)$/i)
   if(share)return await shareOnce(share[1],id)
   const normalized=commandText(text)
+  if(/^nyx\b/i.test(normalized)){
+   const job=Assisted.nyxRequest(normalized)
+   if(!job)throw Error('Try “Nyx: compare the visible prices” or “Nyx live”.')
+   if(!await call('nyxReady'))throw Error('Install Nyx separately in its default Windows folder and configure its provider. See Settings → Nyx.')
+   if(id!==epoch)return
+   handsFree=false
+   await stopMic()
+   if(id!==epoch)return
+   const frame=await call('look','basic')
+   if(id!==epoch)return
+   if(!frame.id||!frame.windowId||!frame.pid||!frame.title||Routing.privateView.test(frame.title)||Assisted.blocked(frame.title)||
+      Routing.sensitive.test(frame.title)||/@|\d{5,}|\b(?:cmd|bash|terminal|powershell|wallet|bank|private|incognito|admin|login)\b/i.test(frame.title))
+    throw Error('Choose a non-private window for Nyx.')
+   const record=$('nyxRecord').checked
+   review={id,args:[frame.id,'nyx',job.goal,job.live?'voice':'text',record?'record':'off'],
+     expires:performance.now()+30000,progress:job.live?'Nyx Live · sharing screen and microphone · Stop to end':'Nyx · sharing screen and working…',
+     after:result=>{running=false;report(Assisted.nyxResult(result),'Nyx')}}
+   running=false
+   deadline=setTimeout(()=>{if(review?.id===id){cancel();report('Request expired.','Stopped')}},30000)
+   const who=job.live||job.provider==='live'||job.provider==='gemini'?'Google Gemini':job.provider
+   return report('Let Nyx control “'+frame.title+'” for up to 3 minutes?\n'+
+      (job.live?'Live microphone and screen':job.goal+'\nTask and screen')+' shared with '+who+'. Provider fees may apply. '+
+      (record?'Frames and task saved locally. ':'Nyx may keep local task history. ')+'Sensitive steps stay blocked.','Review')
+  }
+  if(Engine.priceGuide(normalized)){
+   const count=await call('lowestPrice')
+   if(id===epoch){running=false;report('Marked the lowest of '+count+' labelled prices on this page.','Guide')}
+   return
+  }
   if(/^drag\b/i.test(normalized)){
    const points=Assisted.drag(normalized)
    if(!points)throw Error('In Paint, try “Drag from cell 32 to cell 39”. Choose two different cells.')
@@ -953,18 +985,21 @@ async function run(text,spoken=false){
   const scoped=Requests.context(normalized)
   const field=Requests.formPlan(scoped?.action||normalized)
   if(field){
-   if(Tasks.blocked.test(normalized)||Assisted.blocked(normalized)||Routing.sensitive.test(normalized)||/@|\d{5,}/.test(normalized))
+   const check=field.fields?normalized.replace(/[, ]+(?:do not|don['’]t) submit[.!]?$/i,''):normalized
+   if(Tasks.blocked.test(check)||Assisted.blocked(check)||Routing.sensitive.test(check)||/@|\d{5,}/.test(check))
     throw Error('Keep sensitive data out of automatic drafts.')
-   const write=[...field.actions,
-    {kind:'click',label:field.name,fieldTarget:true},
-    {...Engine.check({kind:'type',value:field.text}),fieldName:field.name}
-   ]
+   const values=field.fields||[field]
+   const write=[...field.actions,...values.flatMap((v,i)=>[
+    {kind:'click',label:v.name,fieldTarget:true,required:values.length>1?values.slice(i).map(r=>r.name):null},
+    {...Engine.check({kind:'type',value:v.text}),fieldName:v.name}
+   ])]
    if(!scoped?.app)return await sequence(write,normalized,id)
    const open=Engine.direct('open '+scoped.app)
    if(Engine.restricted.test(scoped.app)||open&&(!quickLaunch(open)||open.kind!=='open'))throw Error('Open a non-private app first.')
    if(open)return await sequence([open,...write],normalized,id)
    return await openInstalled(scoped.app,id,null,(name,ticket)=>sequence([{kind:'installed',value:name},...write],normalized,ticket))
   }
+  if(/^fill\b/i.test(scoped?.action||normalized))throw Error('Try “Fill form first name Ada, last name Lovelace, city London”. Use unique empty fields and sample values.')
   if(scoped){
    const {app,action}=scoped
    if(!app){running=false;return await run(action,spoken)}

@@ -16,7 +16,7 @@ struct AccessibleAction {
 bool draftLabel(wstring label){
  CharLowerBuffW(label.data(),DWORD(label.size()));
  return label==L"search"||label==L"search box"||label==L"find"||label==L"filter"||
-        label==L"title"||label==L"first name"||label==L"last name"||label==L"city";
+        label==L"subject"||label==L"company"||label==L"country"||label==L"title"||label==L"first name"||label==L"last name"||label==L"city";
 }
 bool buttonPattern(POINT p,const string& label,bool review,AccessibleAction& pattern){
  Com<IUIAutomationElement> el;

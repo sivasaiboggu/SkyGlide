@@ -862,6 +862,7 @@ void resizeBar(int height){
 #include "notepad.h"
 #include "local_plan.h"
 #include "bundled_plan.h"
+#include "nyx_bridge.h"
 void releaseField(){forgetInvoke();if(proposedField){proposedField->Release();proposedField=nullptr;}}
 // Register only while a task is pending. Do not retain key codes, text or positions.
 bool guarding=false,takenOver=false;
@@ -905,7 +906,7 @@ void bridge(const char* id,const char* raw,void*){
  auto done=[&](string result){reply(web,id,0,result.c_str());};
  auto bad=[&](string reason){reply(web,id,1,quote(reason).c_str());};
  string op=a[1];string arg=a[2];
- if(op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
+ if(op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
   bad("Unavailable in this edition.");return;
  }
  if(locked&&op!="stop"&&op!="dock"&&op!="size"&&op!="quit"&&op!="config"&&op!="init"&&!(op=="mic"&&arg=="off")){
@@ -964,6 +965,7 @@ void bridge(const char* id,const char* raw,void*){
  DWORD flag=1;RegSetKeyValueW(HKEY_CURRENT_USER,reg,L"Tour",REG_DWORD,&flag,sizeof flag);
  done("true");return;
  }
+ if(op=="nyxReady"){done(NyxBridge::directory().empty()?"false":"true");return;}
  if(op=="lowestPrice"){PriceGuide::start(id);return;}
  if(op=="downloads"){
  thread([seq=string(id),gen=int(epoch)](){
@@ -1499,6 +1501,29 @@ void bridge(const char* id,const char* raw,void*){
  if(!::launch(value)&&!installedApp(value=="chrome"?"Google Chrome":value=="vs code"?"Visual Studio Code":value)){bad("Windows could not launch this shortcut. Check the installation or default browser.");return;}done("true");return;}
  if(atoi(arg.c_str())!=ticket||sensitiveApp(bound)||boundPid!=processId(bound)||!same()||!focus()||(kind!="window"&&protectedFocus())){
  bad("Focus changed or the field is protected. Ask again.");return;}
+ if(kind=="nyx"&&op=="act"){
+  if(!guarding||listening||takenOver||!appWindow(bound)||value.size()>2048||
+     value.find_first_of("\r\n")!=string::npos||value.find('\0')!=string::npos||
+     (a[5]!="voice"&&a[5]!="text")||(a[5]=="text"&&value.empty())){
+   bad("Choose a non-private application and stop the local microphone first.");return;
+  }
+  auto path=executable(bound);
+  auto base=path.substr(path.find_last_of(L"\\/")+1);
+  for(auto name:{L"cmd.exe",L"powershell.exe",L"pwsh.exe",L"wsl.exe",L"WindowsTerminal.exe",L"bash.exe",L"conhost.exe",L"regedit.exe",L"mmc.exe"}){
+   if(!_wcsicmp(base.c_str(),name)){bad("Choose a non-administrative application.");return;}
+  }
+  auto folder=NyxBridge::directory();
+  if(folder.empty()){bad("Nyx is not installed in the default Windows location.");return;}
+  auto display=NyxBridge::display(bound);
+  if(display.empty()){bad("Could not verify the active display.");return;}
+  ++ticket;
+  thread([seq=string(id),folder,display,value,window=bound,pid=boundPid,gen=int(epoch),voiceMode=a[5]=="voice",record=a[6]=="record"](){
+   string output=NyxBridge::run(folder,display,window,pid,gen,value,voiceMode,record);
+   const bool ok=gen==epoch&&!output.empty();
+   reply(web,seq.c_str(),ok?0:1,quote(ok?output:"Nyx stopped or returned no result. Check the selected window, Nyx version and provider setup.").c_str());
+  }).detach();
+  return;
+ }
  if(kind=="paintDrag"){
   int u=atoi(a[7].c_str()),v=atoi(a[8].c_str());
   POINT start=xy(x,y),end=xy(u,v);

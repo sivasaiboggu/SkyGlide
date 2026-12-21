@@ -8,14 +8,14 @@ SkyGlide is an open-source voice and keyboard assistant for Windows and Android.
 
 ## Download SkyGlide
 
-**[RC25 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.25)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50741581915)
+**[RC26 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.26)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50745231247)
 
 | Platform | Preview | Requirements |
 | --- | --- | --- |
-| Windows | [Download the unsigned installer (60.19 MB)](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.25/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
-| Android | [Download the development APK (1.77 MB)](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.25/SkyGlide-rc.apk) | Android 8 or newer |
+| Windows | [Download the unsigned installer (60.20 MB)](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.26/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
+| Android | [Download the development APK (1.77 MB)](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.26/SkyGlide-rc.apk) | Android 8 or newer |
 
-[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.25/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.25)
+[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.26/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.26)
 
 These are test builds. Check the file hash before installing. A temporary Android signing key can prevent an in-place upgrade. Use a separate test device or profile to avoid losing existing app data.
 
@@ -72,10 +72,11 @@ Direct searches support YouTube, GitHub, Google, Google Maps, Wikipedia, Reddit,
 
 ### Voice and troubleshooting
 
-The installer includes Whisper Base for local recognition on AVX2 PCs. Automatic follows the default Windows input by device ID. When a driver sends only digital silence for two seconds, SkyGlide retries the same microphone once without communications effects. It also adjusts quiet recordings so that a single loud click has less influence on speech volume. A selected headset stays pinned. The separate Windows speech profiles and **Commands only** remain available for compatibility. The portable build can require a Windows speech language.
+The installer includes Whisper Base for local recognition on AVX2 PCs. Automatic follows the default Windows input by device ID. When a driver sends only digital silence for two seconds, SkyGlide retries the same microphone once without communications effects. It also adjusts quiet recordings so that a single loud click has less influence on speech volume. A selected headset stays pinned. With **Commands only** enabled, the bundled recognizer accepts a fixed list of English shortcuts. An installed Windows speech profile is optional on these PCs. For older headset drivers without a modern endpoint ID, SkyGlide checks the selected device number and unique name before recording. The portable build can require a Windows speech language.
 
 For a headset check, choose **Settings → Microphone → Record & replay 3s**. Speak normally and listen to the local sample. It plays aloud. Next choose **Check 10 phrases**. Read one English phrase at a time after the listening prompt. Uncertain phrases count as misses. The last phrase, “Stop listening”, is part of the test. The score measures exact matches for these ten phrases only. Repeat after restarting and compare Automatic with your selected headset. No test phrase runs a task.
 
+- **Windows speech pack error** — Select **Test** in Microphone settings. If a saved profile fails, choose **Retry with automatic speech**. This keeps the selected input and resets the speech language to Automatic. Select **On device · English** for English shortcuts if your Windows language is different. During setup you can also turn off a previously saved **Commands only** preference.
 - **No signal** — Check hardware mute and Windows input volume. In Settings choose **Test input level** and speak. **Test system audio** only measures speaker playback.
 - **Signal but wrong words** — Try **On device · English**, Hindi or Telugu if available. Check the language and reconnect a missing headset. Switch off **Commands only** for dictation.
 - **Recognition works but no task runs** — Check the transcript. If it is right, select **Use this**. An early partial transcript never starts an action. For a click, name a visible control or try “Show grid”. For a question, check ChatGPT sign-in, model and usage. A new foreground window can invalidate a pending action.
@@ -141,7 +142,7 @@ The portable Windows archive is in dist. For the installer, follow the installer
 
 [Hardware test checklist](DEVICE-CHECKS.md) · [How to contribute](CONTRIBUTING.md)
 
-The RC25 [Windows speech replay](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50741581915/job/156579077079) produced 28 exact, confident transcripts from 32 synthetic clips. All six quiet clips matched, five with high confidence. The simulated desktop recorded 25 exact actions, one review, one pointer guide, three uncertain results and two other results. The [panel test](tests/glide_panel.py) passed five simulated requests each for Calculator, Notepad and Wikipedia. It also checked the Calculator button order and display readback for 7 + 6. The [native check](tests/calculator.cpp) skipped arithmetic because the runner lacked modern Calculator. These tests cannot establish accuracy for a particular headset, language, or room.
+The RC26 [Windows speech replay](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50745231247/job/156590406113) produced 28 exact, confident transcripts from 32 synthetic clips. All six quiet clips matched, five with high confidence. The simulated desktop recorded 25 exact actions, one review, one pointer guide, three uncertain results and two other results. The [panel test](tests/glide_panel.py) passed five simulated requests each for Calculator, Notepad and Wikipedia. It also checked the Calculator button order and display readback for 7 + 6. The [native check](tests/calculator.cpp) skipped arithmetic because the runner lacked modern Calculator. These tests cannot establish accuracy for a particular headset, language, or room.
 
 The benchmark times 20,000 local command parses. It excludes microphone capture, recognition, network time and Windows input delivery. Use the dispatch measurements in Settings and the device checklist for those separate checks.
 

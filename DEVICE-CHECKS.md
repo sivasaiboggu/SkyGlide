@@ -2,6 +2,13 @@
 
 Use test documents and a separate device profile. Record the build, hardware, OS, display refresh rate, recognizer, language, audio route and model. Repeat each interaction at least 30 times. Publish sample counts and failed attempts alongside median and p95. Keep cold starts separate.
 
+## RC26 microphone checks
+
+1. On an AVX2 PC with the installer, select a headset and **On device · English**. Check **Commands only** and test “Open Calculator” and “New tab”. An unrelated sentence must never start an action. Repeat after reopening setup and confirm the saved restriction is visible.
+2. Try a previously selected Windows speech profile after it becomes unavailable. Choose **Retry with automatic speech** in the microphone test, confirm the same recording device remains selected and run the ten phrases. Repeat with input access denied. A retry must respect the permission.
+3. Test a legacy recording device with a unique name, then remove it during startup. No other recording device should open. Repeat with two devices sharing the same legacy name. Use Automatic or an endpoint with a persistent ID if the choice is ambiguous.
+4. During plan refresh, start **Record & replay 3s**. Verify playback, Stop and microphone release with the plan online and offline. Compare the recording with the same phrase in Windows Sound Recorder.
+
 ## RC25 acceptance checks
 
 These are manual checks. A passing simulated panel or emulator test does not establish that a particular device passed.

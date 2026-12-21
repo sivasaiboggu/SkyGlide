@@ -213,6 +213,27 @@ class Request : ComponentActivity() {
             hint = ""
         }
         options = false
+        if (screenRead(raw)) {
+            reset()
+            if (android.os.Build.VERSION.SDK_INT < 30) {
+                hint = "Screen OCR needs Android 11 or later. Try Show headings."
+                return
+            }
+            val area = if (android.os.Build.VERSION.SDK_INT >= 34) "this app window" else "the entire display, including notifications"
+            propose("Read $area once? Hide private information. Text recognition runs on this device.", false) {
+                if (android.os.Build.VERSION.SDK_INT >= 30) {
+                    Cue.active?.readOnce(ticket)
+                    finish()
+                }
+            }
+            return
+        }
+        diagramRequest(raw)?.let {
+            reset()
+            startActivity(Intent(this, StudioActivity::class.java).putExtra("diagram", it))
+            finish()
+            return
+        }
         val routine = localRoutine(raw)
         if (routine != null && routine.plan == null) { hint = routine.message; return }
         val words = routine?.plan ?: scopedCommand(raw.trim())
@@ -326,6 +347,9 @@ class Request : ComponentActivity() {
                                     TextButton({ Cue.active?.showBubble(false); finish() }) { Text("Hide", color = tint) }
                                 }
                                 Text("Try “Open Clock”, “Scroll down” or “Write on screen Buy milk”.", color = Color(0xffd2cade))
+                                if (android.os.Build.VERSION.SDK_INT >= 30) TextButton({ submit("Read this screen") }) {
+                                    Text("Read this screen", color = tint)
+                                }
                                 Option("Quick navigation", quick) {
                                     quick = it
                                     prefs.edit { putBoolean("direct", it) }

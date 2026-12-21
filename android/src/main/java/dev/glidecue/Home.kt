@@ -233,6 +233,15 @@ internal fun Home(host: Main) {
         selected = null
         feedback = ""
         if (text.length > 200) { feedback = "Try a shorter request."; return }
+        if (screenRead(text)) {
+            feedback = "Open the floating SkyGlide bar over the app and choose Read this screen."
+            return
+        }
+        diagramRequest(text)?.let {
+            clear()
+            host.startActivity(Intent(host, StudioActivity::class.java).putExtra("diagram", it))
+            return
+        }
         val routine = host.localRoutine(text)
         if (routine != null && routine.plan == null) {
             command = ""

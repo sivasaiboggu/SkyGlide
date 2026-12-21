@@ -44,6 +44,9 @@ with sync_playwright() as pw:
         p.evaluate("window.trace=[];if(!document.querySelector('#approve').hidden)document.querySelector('#cancel').click()")
     def reviewing():
         return p.is_visible('#approve')
+    say("Draw a flowchart Plan then Review then Ship")
+    assert steps()==["flowchart Plan then Review then Ship"],steps()
+    reset()
     say("Play twenty forty eight")
     assert steps()==["2048"] and not reviewing(),steps()
     reset()

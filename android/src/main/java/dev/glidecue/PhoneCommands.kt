@@ -28,6 +28,14 @@ internal fun quickDestination(target: Destination, packageName: String = "") = w
     else -> false
 }
 
+internal fun screenRead(text: String) = Regex("""(?i)(?:(?:read|scan) (?:the |this )?(?:screen|window|visible text)|ocr)[.!?]*""").matches(text.trim())
+
+internal fun diagramRequest(text: String): String? {
+    if (text.length > 200 || text.any { it.isISOControl() }) return null
+    return Regex("""(?i)(?:please )?(?:(?:draw|create|make|show) (?:a )?)?((?:flow ?chart|bar chart)\b.*)""")
+        .matchEntire(text.trim())?.groupValues?.get(1)
+}
+
 internal object PhoneCommands {
     private val arithmetic = Regex("""(-?\d{1,12}(?:\.\d{1,6})?)\s*(plus|minus|times|multiplied by|divided by|[+*/×÷x-])\s*(-?\d{1,12}(?:\.\d{1,6})?)""")
     private val timer = Regex("""(?:(?:set|start) (?:a )?)?(?:timer (?:for )?)?(\d{1,5}) (second|minute|hour)s?(?: timer)?""")
@@ -52,6 +60,8 @@ internal object PhoneCommands {
         if (raw.length > 200 || raw.any { it.isISOControl() || it in '\u2028'..'\u202e' || it in '\u2066'..'\u2069' }) return PhoneResult.Unknown
         val clean = raw.trim().trimEnd('?', '!', '.').trim().replace(Regex(" +"), " ")
         val play = clean.replaceFirst(Regex("""(?i)^(?:(?:can|could|would) you )?(?:please )?"""), "")
+        if (Regex("""(?i)play (?:2048|20 48|twenty forty[ -]eight) (?:until|to|up to) (?:the |a )?128(?: tile)?""").matches(play))
+            return PhoneResult.Preview(Destination.PLAY, "128", "Play 2048 until a 128 tile on GitHub Pages", "board")
         if (Regex("""(?i)play (?:the game )?(?:2048|20 48|twenty forty[ -]eight|two thousand (?:and )?forty[ -]eight)(?: to (?:a score of )?300)?""").matches(play))
             return PhoneResult.Preview(Destination.PLAY, "2048", "Play 2048 to 300 on GitHub Pages", "board")
         val movie = Regex("""(?i)(?:play|watch) (?:a video (?:of|about) )?(.{1,120}?) on you ?tube""").matchEntire(play)

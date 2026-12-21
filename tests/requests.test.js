@@ -62,10 +62,17 @@ test('first name is a literal field even beside a Name field',()=>{
  assert.equal(Engine.locate(target,labels).value,'Name')
 })
 test('playback requests keep one literal public search or a fixed board',()=>{
+ assert.equal(R.parse('play 2048 until the 128 tile').value,'128')
  for(const phrase of ['play 2048','Play twenty forty eight.', 'play 20 48 to 300'])
   assert.deepEqual(R.parse(phrase),{kind:'play',value:'2048',provider:'board'})
  for(const phrase of ['play rain on YouTube','play video about rain'])
   assert.deepEqual(R.parse(phrase),{kind:'play',value:'rain',provider:'video'})
  for(const phrase of ['play video of password','play 2048 then close','play video https://example.org','play video rain then click'])
   assert.equal(R.parse(phrase),null)
+})
+test('diagrams stay literal even with navigation language',()=>{
+ for(const value of ['flowchart Plan then Review then Finish','bar chart Apples 2, Pears 3']){
+  assert.deepEqual(R.parse('Draw a '+value),{kind:'play',provider:'studio',value})
+ }
+ assert.equal(R.parse('type flowchart into a form'),null)
 })

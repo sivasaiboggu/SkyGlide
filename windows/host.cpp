@@ -895,6 +895,7 @@ bool emptyField(IUIAutomationElement* field,Com<IUIAutomationValuePattern>& patt
 }
 string speakingTurn;
 #include "player.h"
+#include "tools.h"
 void halt(){
  Player::stop();
  guardTask(false);stroke={};
@@ -1316,7 +1317,9 @@ void bridge(const char* id,const char* raw,void*){
  }
  // Resolve the actual foreground app even if a request beats the polling timer.
  HWND foreground=GetForegroundWindow();
- const bool watching=arg=="image"&&a[3]=="local";
+ const bool reading=arg=="ocr";
+ if(reading)arg="image";
+ const bool watching=!reading&&arg=="image"&&a[3]=="local";
  // The user may click the consent button on our own bar. Only return
  // focus to the original bound window, never an unrelated foreground app.
  if(watching&&!a[4].empty()&&foreground==bar&&bound&&bound==target&&same()&&focus())
@@ -1389,6 +1392,29 @@ void bridge(const char* id,const char* raw,void*){
  if(image.empty()){bad("Could not capture this window.");return;}
  }
  if(!same()||GetForegroundWindow()!=bound||locked){bad("Window changed. Try again.");return;}
+ if(reading){
+  visionTicket=-1;
+  thread([seq=string(id),bytes=std::move(image),hwnd=bound,pid=boundPid,gen=int(epoch)](){
+   static mutex exclusive;
+   unique_lock<mutex> lock(exclusive,try_to_lock);
+   wchar_t text[4096]{};
+   int n=-1;
+   if(lock.owns_lock()&&gen==epoch){
+    auto dll=LoadLibraryExW(LocalVoice::path(L"SkyVoice.dll").c_str(),nullptr,
+         LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if(dll){
+     using Read=int(*)(const wchar_t*,wchar_t*,int);
+     auto read=reinterpret_cast<Read>(GetProcAddress(dll,"sky_read"));
+     if(read)n=read(wide(bytes).c_str(),text,4096);
+     FreeLibrary(dll);
+    }
+   }
+   bool current=gen==epoch&&GetForegroundWindow()==hwnd&&processId(hwnd)==pid;
+   string result=!current?"Window changed. Reading cancelled.":n<0?"Windows OCR unavailable. Check installed language support.":n==0?"No readable text found.":utf(text);
+   reply(web,seq.c_str(),current&&n>0?0:1,quote(result).c_str());
+  }).detach();
+  return;
+ }
  if(watching)visionTicket=-1;
  else if(arg=="image"){visionTicket=ticket;visionExpiry=GetTickCount64()+30000;}
  POINT cursor{};
@@ -1762,6 +1788,13 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
 }
 int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR args,int){
  const string flags=args?args:"";
+ if(flags.rfind("--sky-tool=",0)==0){
+  SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+  SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32|LOAD_LIBRARY_SEARCH_APPLICATION_DIR);
+  CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
+  CoCreateInstance(CLSID_CUIAutomation,0,CLSCTX_INPROC_SERVER,IID_IUIAutomation,(void**)&ua);
+  return reviewedTool(flags.substr(11));
+ }
  const bool playback=flags.rfind("--sky-play=",0)==0;
  // A second launch must not create a second recognizer and repeat input.
  HANDLE instance=playback?nullptr:CreateMutexW(nullptr,FALSE,L"Local\\SkyGlide.Desktop.SingleInstance");

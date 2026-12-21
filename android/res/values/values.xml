@@ -2,7 +2,7 @@
 <string name="review_voice">Open Glide</string>
 <string name="stop_follow">Stop following headings</string>
 <color name="sky_night">#2055D5</color>
-<string name="description">SkyGlide displays a floating voice button. Quick navigation can scroll, highlight labels and use common navigation controls directly. Other taps and text insertion require review. It can display notes and visible headings locally. Follow headings reads the same window after scrolling for one minute. Speech recognition uses the phone’s speech provider. Turn this service off here to remove the button.</string>
+<string name="description">SkyGlide displays a floating voice button. Quick navigation can scroll, highlight labels and use common navigation controls directly. Other taps and text insertion require review. After confirmation, Read this screen takes one screenshot for local text recognition. It can display notes and visible headings locally. Follow headings reads the same window after scrolling for one minute. Speech recognition uses the phone’s speech provider. Turn this service off here to remove the button.</string>
 <style name="Glide" parent="android:style/Theme.Material.NoActionBar">
 <item name="android:windowBackground">#11151d</item><item name="android:colorAccent">#9dc7ff</item><item name="android:statusBarColor">#11151d</item><item name="android:navigationBarColor">#11151d</item>
 </style>

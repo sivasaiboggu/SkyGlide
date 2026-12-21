@@ -190,7 +190,7 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <div class="tile"><div><strong>Automatic navigation</strong><small>Chain up to eight steps with “then”. Sensitive actions pause for review. Press Esc twice to stop.</small></div></div>
 <label class="tile"><div><strong>Continuous listening</strong><small>Say a command or question. Start other requests with “Hey SkyGlide”. Say “Stop” to finish.</small></div><input type="checkbox" id="continuous"></label>
 <label class="tile"><div><strong>Control names</strong><small>Share up to 60 control names with ChatGPT. “Assist me” checks again after each approved step. “Guide me” only points or explains.</small></div><input type="checkbox" id="share"></label>
-<label class="tile"><div><strong>Window previews</strong><small>“Share window” sends one approved image. “Explain changes in this window” asks before sharing up to six.</small></div><input type="checkbox" id="images"></label>
+<label class="tile"><div><strong>Window previews</strong><small>“Read this window” uses local Windows OCR. “Share window” sends one approved image. “Explain changes in this window” asks before sharing up to six.</small></div><input type="checkbox" id="images"></label>
 <label class="tile"><div><strong>Read replies aloud</strong><small>Use your Windows voice.</small></div><input type="checkbox" id="speak"></label>
 <details class="tile advanced"><summary>Nyx · optional Windows runtime</summary>
 <small>Use a trusted Nyx installation in its default folder. Configure its provider separately. Try “Nyx: compare these prices” or “Nyx live” for screen and voice. Each session needs approval. Stop or double Esc ends it.</small>
@@ -199,8 +199,11 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <details class="tile advanced"><summary>Recent actions</summary>
 <small>Last 50 inputs this session. No transcripts, window names or typed text.</small>
 <output id="journal" style="display:block;white-space:pre-line;max-height:160px;overflow:auto;font-size:14px">No recent actions.</output>
+<label><input type="checkbox" id="keepFrames"> Keep the last 12 local “Watch this window” frames in memory until cleared or locked</label>
+<img style="width:100%;border-radius:12px" id="replayFrame" hidden alt="Saved local preview">
+<output id="frameTime"></output><input id="frameIndex" aria-label="Preview frame" type="range" min="0" max="0" value="0" hidden>
 <button id="forgetLog">Clear history</button></details>
-<div class="tile inputCard"><strong>Updates · RC31</strong>
+<div class="tile inputCard"><strong>Updates · RC32</strong>
 <div class="row"><label><input type="checkbox" id="autoUpdate"> Check GitHub automatically</label></div>
 <div class="row"><label><input type="checkbox" id="stage"> Download new installers automatically</label></div>
 <small id="updateState" role="status">Installation requires your confirmation.</small>

@@ -390,6 +390,21 @@ function commandText(text){
  return Routing.normal(cleaned.replace(/^(?:start|bring up|pull up) (?!a timer|timer)/i,'open ').replace(/ (?:for me|please)[.!?]*$/i,''))
 }
 // A read-only, local watch. Never put these frames in review or a model request.
+const recentFrames=[]
+function showFrame(index){
+ const entry=recentFrames[index]
+ $('replayFrame').hidden=!entry
+ if(!entry){$('replayFrame').removeAttribute('src');$('frameTime').textContent='';return}
+ $('replayFrame').src=entry.src
+ $('frameTime').textContent=entry.time+' · '+(index+1)+' of '+recentFrames.length
+}
+function clearFrames(){
+ recentFrames.length=0
+ $('frameIndex').hidden=true
+ showFrame(0)
+}
+$('frameIndex').oninput=e=>showFrame(Number(e.target.value))
+$('keepFrames').onchange=()=>{if(!$('keepFrames').checked)clearFrames()}
 async function watchWindow(id){
  if(!$('images').checked)throw Error('Enable Window previews in Settings to watch this window locally.')
  let expected=''
@@ -408,6 +423,14 @@ async function watchWindow(id){
    layout()
   }
   $('preview').src='data:image/jpeg;base64,'+frame.image
+  if($('keepFrames').checked){
+   recentFrames.push({time:new Date().toLocaleTimeString(),src:$('preview').src})
+   if(recentFrames.length>12)recentFrames.shift()
+   $('frameIndex').hidden=false
+   $('frameIndex').max=String(recentFrames.length-1)
+   $('frameIndex').value=$('frameIndex').max
+   showFrame(recentFrames.length-1)
+  }
   await new Promise(resolve=>setTimeout(resolve,550))
  }
  if(id===epoch)cancel()
@@ -716,7 +739,7 @@ function recordAction(kind,status){
  journal.length=Math.min(journal.length,50)
  $('journal').textContent=journal.join('\n')
 }
-$('forgetLog').onclick=()=>{journal.length=0;$('journal').textContent='No recent actions.'}
+$('forgetLog').onclick=()=>{clearFrames();journal.length=0;$('journal').textContent='No recent actions.'}
 
 // Local visual search. Never click the match. Wait for changed evidence before
 // another scroll, and pin the original process and window throughout.
@@ -862,9 +885,10 @@ async function answerAloud(text,id,label='ChatGPT'){
  }
 }
 
+const readScreen=/^(?:read (?:the |this )?(?:screen|window|visible text)(?: aloud)?|scan (?:the |this )?(?:screen|window)|ocr)[.!?]*$/i
 function routedVoice(text){
  const q=commandText(text)
- return Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
+ return readScreen.test(q)||Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
 }
 
 async function run(text,spoken=false){
@@ -890,6 +914,16 @@ async function run(text,spoken=false){
   const share=text.match(/^share (?:this |the )?window\b[ ,.:—-]*(.*)$/i)
   if(share)return await shareOnce(share[1],id)
   const normalized=commandText(text)
+  if(readScreen.test(normalized)){
+   if(!$('images').checked)throw Error('Enable Window previews in Settings to read locally.')
+   const text=await call('look','ocr')
+   if(id!==epoch)return
+   running=false
+   if(!text||typeof text!=='string'||Routing.secrets.test(text))throw Error('No readable public text. Choose a different window.')
+   if(/aloud/i.test(normalized))return await answerAloud(text,id,'Local OCR')
+   report(text,'Local OCR')
+   return
+  }
   if(/^nyx\b/i.test(normalized)){
    const job=Assisted.nyxRequest(normalized)
    if(!job)throw Error('Try “Nyx: compare the visible prices” or “Nyx live”.')
@@ -979,7 +1013,7 @@ async function run(text,spoken=false){
    if(Routing.sensitive.test(intent.value)||Routing.privateView.test(intent.value))throw Error('Keep private information out of playback requests.')
    return await propose(intent,{id:0},id,true,async()=>{
     running=false;measure()
-    report(intent.provider==='board'?'Playing toward 300. Touch the board or press a key to take over.':'Looking for the first YouTube video. Some players need a tap.','SkyGlide')
+    report(intent.provider==='studio'?'Opening the diagram editor…':intent.provider==='board'?'Playing toward '+(intent.value==='128'?'a 128 tile':'300 points')+'. Touch the board or press a key to take over.':'Looking for the first YouTube video. Some players need a tap.','SkyGlide')
    })
   }
   if(intent?.kind==='math')return await calculate(intent.value,id)
@@ -1207,6 +1241,7 @@ $('command').oninput=()=>{
 $('composer').onsubmit=e=>{e.preventDefault();run($('command').value)}
 window.signal=(name,data)=>{
  VoiceMetrics.signal(name)
+ if(name==='locked'){clearFrames();$('keepFrames').checked=false}
  if(name==='realtimePCM'){
   // Keep the live socket, but never send our own spoken answer back as a command.
   if(!waitingVoice && performance.now()>=echoUntil)stream?.append(data)

@@ -99,8 +99,10 @@
       // The original site can retain pre-merge tiles under their result.
       board[i] = Math.max(board[i],value)
     }
-    const label = 'Score '+score+' · '+turns+' moves'
-    if (+score >= 300 || turns >= 150 || elapsed > 90000 || document.querySelector('.game-message.game-over,.game-message.game-won')) return stop(label)
+    const tileGoal = location.hash === '#tile128'
+    const reached = tileGoal ? Math.max(...board) >= 128 : +score >= 300
+    const label = 'Score '+score+' · '+turns+(turns===1?' move':' moves')+(tileGoal?' · Tile '+Math.max(...board):'')
+    if (reached || turns >= 150 || elapsed > 90000 || document.querySelector('.game-message.game-over,.game-message.game-won')) return stop(label)
     if (board.join() === last) {
       if (++unchanged > 6) return stop('Move unverified · '+label)
       timer = setTimeout(tick,180)

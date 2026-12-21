@@ -597,6 +597,87 @@ class Cue : AccessibilityService() {
         })
     }
 
+    // Permission is scoped to the original app, window, session and one frame.
+    @androidx.annotation.RequiresApi(30)
+    internal fun readOnce(id: Long) {
+        val deadline = SystemClock.elapsedRealtime() + 2200
+        fun validTarget() = currentPanel(id) && voiceWindow(id) == true &&
+            !Regex("(?i)bank|wallet|paytm|password|authenticator|keyguard|permissioncontroller").containsMatchIn(app)
+        fun capture() {
+            if (!currentPanel(id)) return
+            if (voiceWindow(id) == null && SystemClock.elapsedRealtime() < deadline) {
+                handler.postDelayed({ capture() }, 100)
+                return
+            }
+            if (!validTarget()) { message("Window unavailable. Nothing read."); return }
+            val callback = object : TakeScreenshotCallback {
+                override fun onFailure(code: Int) {
+                    if (currentPanel(id)) message("Screen unavailable. Try Show headings.")
+                }
+                override fun onSuccess(result: ScreenshotResult) {
+                    val buffer = result.hardwareBuffer
+                    val image = try {
+                        if (!validTarget()) return
+                        android.graphics.Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)
+                            ?.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                    } catch (_: RuntimeException) { null }
+                    finally { buffer.close() }
+                    if (image == null) { onFailure(0); return }
+                    val reader = com.google.mlkit.vision.text.TextRecognition.getClient(
+                        com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS)
+                    try {
+                        reader.process(com.google.mlkit.vision.common.InputImage.fromBitmap(image, 0))
+                            .addOnCompleteListener { task ->
+                                try {
+                                    if (validTarget()) {
+                                        val text = if (task.isSuccessful) task.result.text else ""
+                                        if (text.isBlank()) message("No text found. Try Show headings.")
+                                        else if (privateText(text)) message("Private text detected. Reading stopped.")
+                                        else showReading(text.take(3500))
+                                    }
+                                } finally { reader.close(); image.recycle() }
+                            }
+                    } catch (_: RuntimeException) {
+                        reader.close()
+                        image.recycle()
+                        onFailure(0)
+                    }
+                }
+            }
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 34) takeScreenshotOfWindow(windowId, mainExecutor, callback)
+                else takeScreenshot(android.view.Display.DEFAULT_DISPLAY, mainExecutor, callback)
+            } catch (_: RuntimeException) { callback.onFailure(0) }
+        }
+        handler.postDelayed({ capture() }, 400)
+    }
+
+    private fun showReading(value: String) {
+        val density = resources.displayMetrics.density
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xff17273e.toInt())
+            setPadding(24, 18, 24, 18)
+        }
+        content.addView(android.widget.Button(this).apply {
+            text = "Close screen text"
+            setOnClickListener { clearHighlight() }
+        })
+        content.addView(android.widget.ScrollView(this).apply {
+            addView(TextView(this@Cue).apply {
+                setTextColor(android.graphics.Color.WHITE)
+                textSize = 17f
+                text = value
+                setPadding(12, 12, 12, 12)
+            })
+        }, LinearLayout.LayoutParams(-1, 0, 1f))
+        display(content, layout(minOf(resources.displayMetrics.widthPixels - 36, (390*density).toInt()),
+            resources.displayMetrics.heightPixels / 2).apply {
+            flags = flags or WindowManager.LayoutParams.FLAG_SECURE
+            gravity = Gravity.CENTER
+        }, 30000)
+    }
+
     private fun showNotes(lines: List<String>, headings: Boolean = false): Boolean {
         if (lines.isEmpty() || locked()) return false
         val density = resources.displayMetrics.density

@@ -38,6 +38,7 @@ jobs:
       - run: python tests/glide_panel.py
       - run: python tests/voice_dispatch.py
       - run: python tests/player_browser.py
+      - run: python tests/studio_browser.py
       - run: cd windows/account && go test ./...
       - run: python -m unittest discover -s tests -p test_speech_comparison.py
       - run: python windows/build.py
@@ -259,7 +260,7 @@ jobs:
 
   preview:
     name: Publish direct preview downloads
-    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == 'c0aadb466c8209a3fbbce784187b60e6a36ab8cb' && github.event.head_commit.message == 'Release RC32 with OCR, editable diagrams, local replay and reviewed MCP tools'))
     needs: [android, device, installer, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -270,7 +271,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: v0.12.0-rc.31
+      TAG: v0.12.0-rc.32
     steps:
       - name: Check whether this preview is already published
         id: version
@@ -325,6 +326,6 @@ jobs:
           done
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-            --title "SkyGlide 0.12.0 release candidate 31" \
-            --notes "RC31 adds an external 2048 controller, YouTube video playback and spoken answers. Third-party websites may require interaction. Live hardware testing remains open. Optional Windows Nyx sessions use a separate installation and provider, share screen and optional audio after consent, and may incur fees. Sensitive or uncertain steps stay gated. Unsigned Windows preview and temporary Android signing key. Test on a spare device." \
+            --title "SkyGlide 0.12.0 release candidate 32" \
+            --notes "RC32 adds local OCR, editable SVG and draw.io diagrams, a 128 tile goal, opt-in local Windows frame review and reviewed MCP tools. Android screen reading requires explicit consent and Android 11 or later. Third-party websites may require interaction. Live hardware testing remains open. Optional Windows Nyx sessions use a separate installation and provider, share screen and optional audio after consent, and may incur fees. Sensitive or uncertain steps stay gated. Unsigned Windows preview and temporary Android signing key. Test on a spare device." \
             SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk SHA256SUMS.txt gallery/{home,review,tools,settings}.png

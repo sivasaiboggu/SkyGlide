@@ -414,6 +414,10 @@ func (p *profile) save() {
 	must(os.Rename(tmp.Name(), dest))
 }
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--mcp" {
+		serveMCP(os.Stdin, os.Stdout, mcpDevice)
+		return
+	}
 	defer func() {
 		if reason := recover(); reason != nil {
 			data, _ := json.Marshal(map[string]string{"Notice": failureNotice(reason)})

@@ -33,7 +33,11 @@ const Requests=(()=>{
  const site=new RegExp('^search ('+providers+') for (.+)$','i')
  function parse(text){
   if(!text||text.length>500||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(text))return null
+  const diagram=text.trim().match(/^(?:please )?(?:(?:draw|create|make|show) (?:a )?)?((?:flow ?chart|bar chart)\b.{0,190})$/i)
+  if(diagram)return {kind:'play',provider:'studio',value:diagram[1]}
   const play=text.trim().replace(/^(?:please )?/i,'').replace(/[.!?]+$/,'')
+  if(/^play (?:2048|20 48|twenty forty[ -]eight) (?:until|to|up to) (?:the |a )?128(?: tile)?$/i.test(play))
+   return {kind:'play',provider:'board',value:'128'}
   if(/^play (?:the game )?(?:2048|20 48|twenty forty[ -]eight|two thousand (?:and )?forty[ -]eight)(?: to (?:a score of )?300)?$/i.test(play))
    return {kind:'play',provider:'board',value:'2048'}
   const movie=play.match(/^(?:play|watch) (?:a video (?:of|about) )?(.{1,120}?) on you ?tube$/i)||play.match(/^play (?:a |the )?(?:you ?tube )?video (?:of |about |for )?(.{1,120})$/i)

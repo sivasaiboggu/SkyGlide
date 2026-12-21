@@ -23,7 +23,7 @@ class PlayerActivity : Activity() {
         val value = intent.getStringExtra("query").orEmpty()
         if (value.isBlank() || value.length > 120 || privateText(value)) { finish(); return }
         val url = when (mode) {
-            "board" -> "https://gabrielecirulli.github.io/2048/"
+            "board" -> "https://gabrielecirulli.github.io/2048/" + if (value == "128") "#tile128" else ""
             "video" -> "https://m.youtube.com/results?search_query=" + Uri.encode(value)
             else -> { finish(); return }
         }

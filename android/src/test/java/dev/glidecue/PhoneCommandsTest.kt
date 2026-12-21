@@ -18,6 +18,14 @@ class PhoneCommandsTest {
         assertFalse(parse("play video rain then delete") is PhoneResult.Preview)
     }
 
+    @Test fun diagramsAndReadingHaveExplicitBoundaries() {
+        assertEquals("flowchart Plan then Review", diagramRequest("Draw a flowchart Plan then Review"))
+        assertEquals("bar chart A 2, B 3", diagramRequest("bar chart A 2, B 3"))
+        assertNull(diagramRequest("Search for a flowchart"))
+        assertTrue(screenRead("Read this screen."))
+        assertFalse(screenRead("Read this screen then send"))
+    }
+
     @Test fun answersStayLocal() {
         assertEquals(PhoneResult.Answer("18 times 4 = 72"), parse("eighteen times four"))
         assertEquals(PhoneResult.Answer("0.1 + 0.2 = 0.3"), parse("0.1+0.2"))

@@ -16,11 +16,11 @@ const Tasks=(function(engine){
    const start=text.indexOf(list[i],pos)
    pos=start+list[i].length
    // Literal text consumes the rest, including punctuation and conjunctions.
-   if(/^(?:type|write|search for|google) /i.test(list[i])){
-    result.push(text.slice(start).replace(/^write /i,'type '))
+   if(/^(?:type|write|enter|search for|google) /i.test(list[i])){
+    result.push(text.slice(start).replace(/^(?:write|enter) /i,'type '))
     break
    }
-   let s=list[i].trim().replace(/^(?:start|launch) /i,'open ')
+   let s=list[i].trim().replace(/^(?:tap|select|click on) (?:the )?/i,'click ').replace(/^(?:start|launch) /i,'open ')
    if(i&&!engine.direct(s)&&/^open /i.test(result[0])&&engine.direct('open '+s)?.kind==='open')s='open '+s
    result.push(s)
   }

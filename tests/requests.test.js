@@ -31,3 +31,18 @@ test('requests bind the app, preserve literal tails and reject unsafe plans',()=
  assert.equal(Tasks.compile(steps,steps.join(' then '),null,'Telegram Desktop')[0].kind,'installed')
  assert.throws(()=>Tasks.compile(['open Telegram Desktop','click pay'],'open Telegram Desktop then click pay',null,'Telegram Desktop'))
 })
+
+test('literal form drafts can follow navigation but no other capability',()=>{
+ const {formPlan,context,taskIntent}=require('../ui/requests.js')
+ for(const text of ['In this website fill City with Hyderabad','In Chrome click menu then fill City with Hyderabad']){
+  const result=formPlan(context(text).action)
+  assert.equal(result.name,'city')
+  assert.equal(result.text,'Hyderabad')
+  assert.equal(result.actions.length,text.includes('Chrome')?1:0)
+ }
+ assert.equal(formPlan('Fill Title with Birds and cats then open Clock').text,'Birds and cats then open Clock')
+ assert.equal(formPlan('tap Filter then scroll down and fill Search with shoes').actions.length,2)
+ for(const q of ['fill password with x','tap Pay then fill Title with x','enter then fill City with x','Fill title with \nx','fill City with '])assert.equal(formPlan(q),null)
+ assert.ok(taskIntent('Filter results by price'))
+ assert.equal(taskIntent('What is the price?'),false)
+})

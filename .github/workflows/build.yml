@@ -258,7 +258,7 @@ jobs:
 
   preview:
     name: Publish direct preview downloads
-    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '9c86b19ba2d81a71be2fc84b06e23262f1ea8034' && github.event.head_commit.message == 'Release RC29 with verified drafts and multi-step app navigation'))
     needs: [android, device, installer, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -269,7 +269,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: v0.12.0-rc.28
+      TAG: v0.12.0-rc.29
     steps:
       - name: Check whether this preview is already published
         id: version
@@ -324,6 +324,6 @@ jobs:
           done
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-            --title "SkyGlide 0.12.0 release candidate 28" \
-            --notes "RC28 adds opt-in explanations of changes in one Windows window, Paint grid drags, voice pause tuning and Android handoffs across up to three supported apps. Sharing changed images requires explicit permission. Sensitive or uncertain steps stay gated. Unsigned Windows preview and temporary Android signing key. Test on a spare device." \
+            --title "SkyGlide 0.12.0 release candidate 29" \
+            --notes "RC29 checks named field drafts on Windows and Android, waits for slow controls and supports multi-tap Android navigation. Drafts are never submitted by the fill command. Sensitive or uncertain steps stay gated. Unsigned Windows preview and temporary Android signing key. Test on a spare device." \
             SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk SHA256SUMS.txt gallery/{home,review,tools,settings}.png

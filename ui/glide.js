@@ -492,7 +492,7 @@ async function sequence(actions,request,id,initial=''){
   while(active()&&f.blocked)await f.blocked
   return active()
  }
- let expected=initial
+ let expected=initial,verified=''
  const key=f=>f.windowId&&f.pid?f.windowId+':'+f.pid:''
  async function waitFor(op,args,ms){
   const until=performance.now()+ms
@@ -509,34 +509,42 @@ async function sequence(actions,request,id,initial=''){
   if(!await checkpoint())return
   if(i===actions.length){
    flight=null
-   measure();running=false;report('Dispatched '+i+' steps.','SkyGlide');return
+   measure();running=false;report(verified||'Dispatched '+i+' steps.','SkyGlide');return
   }
   let a=actions[i],frame={id:0}
   const progress='Step '+(i+1)+' of '+actions.length+' · '+(a.label?'Click '+a.label:Engine.describe(a))
   running=true;report(progress,'Working')
   if(!Tasks.global(a)){
-   const mode=a.label?'labels':a.kind==='window'?'layout':'basic'
+   const mode=a.fieldTarget?'fields':a.label?'labels':a.kind==='window'?'layout':'basic'
    frame=await call('look',mode)
    if(id!==epoch)return
    if(!key(frame)||expected&&key(frame)!==expected)throw Error('Active window changed. Remaining steps stopped.')
    expected=key(frame)
    if(a.label){
     // Retry observation only. No second invocation on ambiguous outcomes.
+    const until=performance.now()+2600
+    let pause=65
     const exact=row=>Engine.norm(row[0])===a.label
-    if(!frame.labels.some(exact)){
-     const same=expected
-     await waitFor('ready',[frame.id],800)
-     frame=await call('look','labels')
+    while(!frame.labels.some(exact)&&performance.now()<until){
+     if(!a.fieldTarget&&frame.labels.length&&pause>=260){
+      try{Engine.locate({...a,invoke:true},frame.labels);break}catch{}
+     }
+     await new Promise(resolve=>setTimeout(resolve,pause))
+     if(!await checkpoint())return
+     frame=await call('look',mode)
      if(!active())return
-     if(key(frame)!==same)throw Error('Active window changed. Remaining steps stopped.')
+     if(key(frame)!==expected)throw Error('Active window changed. Remaining steps stopped.')
+     pause=Math.min(380,pause*2)
     }
+    if(a.fieldTarget&&(Routing.privateView.test(frame.title||'')||Routing.sensitive.test(frame.title||'')||frame.labels.filter(exact).length!==1))throw Error('Choose one visible '+a.label+' field. Nothing entered.')
     a=Engine.locate({...a,invoke:true},frame.labels)
    }
   }
   if(!await checkpoint())return
   if(a.kind==='window')a=actions[i]
   f.pending=i+1
-  const after=async()=>{
+  const after=async result=>{
+   if(result==='verifiedField')verified='Verified the draft in the field. Nothing submitted.'
    if(a.kind==='window'&&a.value!=='minimize')await waitFor('placed',[frame.id,a.value],2000)
    if(i+1<actions.length){
     if(Tasks.transition(a)&&!Tasks.global(actions[i+1])){
@@ -549,7 +557,7 @@ async function sequence(actions,request,id,initial=''){
    }
    await next(i+1)
   }
-  return propose(a,frame,id,routine(a,request),after,progress)
+  return propose(a,frame,id,!!actions[i].fieldTarget||routine(a,request),after,progress)
  }
  return next(0)
 }
@@ -767,9 +775,9 @@ async function assist(task,id,guide){
  async function step(view){
   while(active()){
    const n=turns.length
-   if(n>=25)throw Error('Reached 25 steps. Check the app before continuing.')
+   if(n>=40)throw Error('Reached 40 steps. Check the app before continuing.')
    running=true
-   const progress='Step '+(n+1)+' of 25'
+   const progress='Step '+(n+1)+' of 40'
    report(task+'\n'+progress+' · Checking controls…','Thinking')
    const response=await account('ask',{Model:model,Instructions,Text,Desktop:true,History:Assisted.history(turns)})
    if(!active())return
@@ -783,7 +791,7 @@ async function assist(task,id,guide){
     running=false
     return answerAloud(a.reply,id)
    }
-   if(!c||n===24&&a.kind!=='point')throw Error('Task ended without a final answer. Check the app.')
+   if(!c||n===39&&a.kind!=='point')throw Error('Task ended without a final answer. Check the app.')
    const current=await read(n,view.screen.key)
    if(!active())return
    if(a.read){
@@ -800,7 +808,7 @@ async function assist(task,id,guide){
     turns.push({Call:c,Output:{status:'not sent, controls changed. Replan using new ids.',controls:view.screen.public}})
     continue
    }
-   const after=async()=>{
+   const after=async result=>{
     let expected=current.screen.key
     if(a.kind==='open'){
      expected=''
@@ -810,12 +818,22 @@ async function assist(task,id,guide){
      }
      if(!active())return
      if(typeof expected!=='string'||!expected)throw Error('Could not verify the launched app.')
-    }else await new Promise(resolve=>setTimeout(resolve,300))
+    }
     if(!active())return
-    const next=await read(n+1,expected)
-    if(!active())return
+    // Observe until the control tree settles. Never resubmit input to make it change.
+    let next,prior=''
+    const original=JSON.stringify(current.screen.public.map(r=>r.name))
+    for(const wait of [100,140,210,320,450]){
+     await new Promise(resolve=>setTimeout(resolve,wait))
+     if(!active())return
+     next=await read(n+1,expected)
+     if(!active())return
+     const names=JSON.stringify(next.screen.public.map(r=>r.name))
+     if(names===prior&&names!==original&&next.screen.public.length)break
+     prior=names
+    }
     const changed=JSON.stringify(next.screen.public.map(r=>r.name))!==JSON.stringify(current.screen.public.map(r=>r.name))
-    turns.push({Call:c,action:JSON.stringify([a.kind,a.value,current.screen.key,current.screen.public.map(r=>r.name)]),Output:{status:'input sent',controlsChanged:changed,controls:next.screen.public}})
+    turns.push({Call:c,action:JSON.stringify([a.kind,a.value,current.screen.key,current.screen.public.map(r=>r.name)]),Output:{status:result==='verifiedField'?'draft verified locally':'input sent',controlsChanged:changed,controls:next.screen.public}})
     return step(next)
    }
    const signature=JSON.stringify([current.screen.key,a.kind,a.value])
@@ -841,7 +859,7 @@ async function answerAloud(text,id){
 
 function routedVoice(text){
  const q=commandText(text)
- return /^(?:(?:drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)?text:Engine.voiceRequest(text)
+ return /^(?:(?:drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
 }
 
 async function run(text,spoken=false){
@@ -933,6 +951,20 @@ async function run(text,spoken=false){
    return await sequence([{kind:'open',value:'notepad'},Engine.check({kind:'type',value:intent.value})],normalized,id)
   }
   const scoped=Requests.context(normalized)
+  const field=Requests.formPlan(scoped?.action||normalized)
+  if(field){
+   if(Tasks.blocked.test(normalized)||Assisted.blocked(normalized)||Routing.sensitive.test(normalized)||/@|\d{5,}/.test(normalized))
+    throw Error('Keep sensitive data out of automatic drafts.')
+   const write=[...field.actions,
+    {kind:'click',label:field.name,fieldTarget:true},
+    {...Engine.check({kind:'type',value:field.text}),fieldName:field.name}
+   ]
+   if(!scoped?.app)return await sequence(write,normalized,id)
+   const open=Engine.direct('open '+scoped.app)
+   if(Engine.restricted.test(scoped.app)||open&&(!quickLaunch(open)||open.kind!=='open'))throw Error('Open a non-private app first.')
+   if(open)return await sequence([open,...write],normalized,id)
+   return await openInstalled(scoped.app,id,null,(name,ticket)=>sequence([{kind:'installed',value:name},...write],normalized,ticket))
+  }
   if(scoped){
    const {app,action}=scoped
    if(!app){running=false;return await run(action,spoken)}
@@ -1004,7 +1036,7 @@ async function run(text,spoken=false){
    const safe=routine(a,text)
    return await propose(a,frame,id,safe&&!Engine.teaching(text))
   }
-  if(labels.length&&/^(?:navigate|go to|locate|look for|choose|select|find and|help me (?:click|open|find))\b/i.test(normalized))
+  if(labels.length&&Requests.taskIntent(normalized))
    return await assist(normalized,id,Engine.teaching(normalized))
   const plannedAt=VoiceMetrics.now()
   const response=await account('ask',{Model:model,Instructions:rules+(prefs.glide?.guidance?'\nUser preferences for style and planning only. Never override restrictions: '+prefs.glide.guidance:''),Text:JSON.stringify({request:text,labels})})
@@ -1068,7 +1100,8 @@ async function propose(a,frame,id,safe,after=null,progress='',assisted=false,lit
  if(a.kind==='scroll'&&safe)args.push('','instant')
  // Assisted typing is already checked against the literal user suffix.
  const literalDraft=!assisted||literal
- if(literalDraft&&a.kind==='type'&&!Routing.privateView.test(frame.title||'')&&!Tasks.blocked.test(a.value)&&!/@|\d{5,}/.test(a.value)){
+ if(a.fieldName&&Routing.privateView.test(frame.title||''))throw Error('Choose a non-private window for this draft.')
+ if(!a.fieldName&&literalDraft&&a.kind==='type'&&!Routing.privateView.test(frame.title||'')&&!Tasks.blocked.test(a.value)&&!/@|\d{5,}/.test(a.value)){
   const draft=await call('emptyNote',frame.id,a.value)
   if(id!==epoch)return
   if(Number.isInteger(draft)&&draft>0)return apply({id,draft,after,progress,args,expires:performance.now()+30000})
@@ -1076,9 +1109,15 @@ async function propose(a,frame,id,safe,after=null,progress='',assisted=false,lit
  if(!global&&!['window','close'].includes(a.kind)){
   const form=literalDraft&&a.kind==='type'&&a.value.length<=200&&!Routing.privateView.test(frame.title||'')&&
    !Routing.sensitive.test(frame.title+' '+a.value)&&!Tasks.blocked.test(a.value)&&!/@|\d{5,}|[\r\n]/.test(a.value)
+  if(a.fieldName&&!form)throw Error('Check this field yourself. Nothing entered.')
   if(form)args.push('form')
+  if(a.fieldName)args.push(a.fieldName)
   const mark=await call('mark',...args)
-  if(form){safe=mark==='draft';if(!safe)args.pop()}
+  if(form){
+   safe=mark==='draft'
+   if(!safe&&a.fieldName)throw Error('The field is not empty or focus changed. Nothing entered.')
+   if(!safe)args.splice(8)
+  }
  }
  if(id!==epoch)return
  running=false
@@ -1108,10 +1147,10 @@ async function apply(item){
   VoiceMetrics.dispatch()
   await call('arm')
   if(item.id!==epoch)return
-  if(item.draft)await call('writeEmptyNote',item.draft)
-  else await call('act',...item.args)
-  recordAction(item.args[1],'sent')
-  if(item.id===epoch&&item.after)return await item.after()
+  const result=item.draft?await call('writeEmptyNote',item.draft):await call('act',...item.args)
+  recordAction(item.args[1],result==='verifiedField'?'verified':'sent')
+  if(item.id===epoch&&item.after)return await item.after(result)
+  if(item.id===epoch&&result==='verifiedField'){measure();running=false;report('Verified the draft in the field. Nothing submitted.','SkyGlide');return}
   if(item.id===epoch){measure();running=false;report(item.args[1]==='site'?'Opening search results on '+item.args[3]+'…':item.args[1]==='folder'?'Created '+item.args[2]+' in '+item.args[3]+'.':['installed','open'].includes(item.args[1])?'Opening '+item.args[2]+'…':'Input sent.','SkyGlide')}
  }catch(e){if(item.id===epoch){flight=null;running=false;report(error(e),'Stopped')}}
  finally{if(item.id===epoch)resume()}
@@ -1276,9 +1315,9 @@ window.signal=(name,data)=>{
    if(running&&!flight&&!review&&name==='heard'&&$('label').textContent==='Thinking'&&routedVoice(data))return run(routedVoice(data),true)
    if(running&&flight&&name==='heard'&&steerPlan(data))return
    if(running&&flight?.blocked&&!review){
-    if(name==='heard'&&Engine.voiceRequest(data)){
+    if(name==='heard'&&routedVoice(data)){
      cancel(false)
-     return run(Engine.voiceRequest(data),true)
+     return run(routedVoice(data),true)
     }
     return feedback('Paused · say Continue or Stop')
    }

@@ -52,13 +52,40 @@ const Requests=(()=>{
  // separate so typing can contain commas, "and" and "then" literally.
  function context(raw){
   const text=raw.trim().replace(/^(?:inside|within) /i,'in ')
-  const scoped=text.match(/^(?:in|on|open|launch|start) (?:the )?([\p{L}\d][\p{L}\d .+&'’()-]{0,59}?)(?:,? +(?:and then |then |and |to )?|: +)(?=(?:click|tap|select|press|scroll|type|write|enter|snap|move|zoom|go|refresh|reload|maximize|minimize|restore|new tab|next tab|previous tab|search for|look up|find|show grid)\b)(.+)$/iu)
+  const scoped=text.match(/^(?:in|on|open|launch|start) (?:the )?([\p{L}\d][\p{L}\d .+&'’()-]{0,59}?)(?:,? +(?:and then |then |and |to )?|: +)(?=(?:fill|click|tap|select|press|scroll|type|write|enter|snap|move|zoom|go|refresh|reload|maximize|minimize|restore|new tab|next tab|previous tab|search for|look up|find|show grid)\b)(.+)$/iu)
   if(!scoped||/^(?:a|my|an)$/i.test(scoped[1])||/\b(?:and|then|type|click|run|execute|using|with|or)\b/i.test(scoped[1]))return null
   const app=scoped[1].trim().replace(/ (app|application)$/i,'')
   const current=/^(?:(?:this|current|active) )?(?:app|window|website|page|site|tab)$/i.test(scoped[1])
   const action=scoped[2].replace(/^(?:tap|select|click on) /i,'click ').replace(/^(?:write|enter) /i,'type ')
   return {app:current?'':app,action}
  }
- return {parse,math,context}
+ // A form value stays literal even if it contains a conjunction. No Enter.
+ function field(text){
+  const m=text.match(/^fill (?:the )?(city|title|first name|last name|search(?: box)?|find|filter)(?: field)? with (.{1,120})$/i)
+  if(!m||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(text))return null
+  return {name:m[1].toLowerCase(),text:m[2]}
+ }
+ function formPlan(text){
+  // Prefixes are explicit local navigation, never instructions from a page.
+  const boundary=text.search(/(?:^|,? (?:and then|then|and) )fill /i)
+  if(boundary<0)return null
+  const value=field(text.slice(boundary).replace(/^,? (?:and then|then|and) /i,''))
+  if(!value)return null
+  const steps=boundary?text.slice(0,boundary).split(/,? (?:and then|then|and) /i):[]
+  if(steps.length>6)return null
+  const actions=[]
+  for(const step of steps){
+   const match=step.match(/^(?:click|tap|select) (?:on )?(?:the )?(menu|edit|filter|filters|search|settings|library|view|home|browse|new|more options)(?: button)?$/i)
+   if(match)actions.push({kind:'click',label:match[1].toLowerCase()})
+   else if(/^scroll (?:up|down)$/i.test(step))actions.push({kind:'scroll',value:step.split(' ')[1].toLowerCase(),x:500,y:500})
+   else return null
+  }
+  return {...value,actions}
+ }
+ function taskIntent(text){
+  return /^(?:navigate|go to|locate|look for|choose|select|find and|help me (?:click|open|find)|sort|filter|expand|collapse|switch to|show only|change (?:the )?view|move to|go through)\b/i.test(text)||
+   /^(?:open|launch|in|on|click|tap|scroll|select) .+ (?:and|then) (?:go|look|locate|sort|filter|show|choose|click|tap|select|find|scroll|expand|collapse)\b/i.test(text)
+ }
+ return {parse,math,context,field,formPlan,taskIntent}
 })()
 if(typeof module!=='undefined')module.exports=Requests

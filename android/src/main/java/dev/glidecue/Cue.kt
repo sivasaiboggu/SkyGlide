@@ -271,7 +271,7 @@ class Cue : AccessibilityService() {
 
     internal fun runSteps(destination: String?, commands: List<Command>, remaining: List<PhoneStage> = emptyList()) {
         if (locked() || (commands.isEmpty() && destination == null) || commands.size > 8 ||
-            commands.any { !it.windowRoutine() } || remaining.size > 2) return
+            commands.any { !it.planStep() } || remaining.size > 2) return
         cancel()
         val token = session
         val expected = destination ?: app
@@ -296,13 +296,19 @@ class Cue : AccessibilityService() {
         var deadline = SystemClock.elapsedRealtime() + 5000
         var sentAt = -1L
         var awaitingTap = false
+        var written: Node? = null
         var scrolls = 0
         fun stop(reason: String) { cancel(); message(reason) }
         fun completeStage() {
             val stage = remaining.firstOrNull()
             if (stage == null) {
                 clearSteps()
-                message(if (commands.isEmpty()) "App opened." else "Scroll detected.")
+                message(when (commands.lastOrNull()?.verb) {
+                    null -> "App opened."
+                    "tap" -> "Tap sent. Screen change detected."
+                    "fill" -> "Verified the draft. Nothing submitted."
+                    else -> "Scroll detected."
+                })
                 return
             }
             val next = stage.launcher ?: return stop("Missing destination.")
@@ -311,7 +317,7 @@ class Cue : AccessibilityService() {
             if (locked() || token != session || active !== this || root == null ||
                 root.windowId != windowId || root.packageName?.toString() != expected ||
                 root.findFocus(Node.FOCUS_INPUT)?.isPassword == true ||
-                !matchesHandoff(next.title, target) || stage.actions.any { !it.windowRoutine() })
+                !matchesHandoff(next.title, target) || stage.actions.any { !it.planStep() })
                 return stop("App or field changed. Stopped.")
             try {
                 if (next !in launchers()) return stop("App changed. Stopped.")
@@ -327,7 +333,7 @@ class Cue : AccessibilityService() {
             val now = SystemClock.elapsedRealtime()
             val root = rootInActiveWindow
             val pkg = root?.packageName?.toString()
-            if (now >= deadline) return stop(if (sentAt >= 0) "No screen change detected. Stopped." else "App did not become ready.")
+            if (now >= deadline) return stop(if (written != null) "Check the field. Draft not verified." else if (sentAt >= 0) "No screen change detected. Stopped." else "App or control not ready.")
             if (root == null || pkg != expected) {
                 if (bound && (index > 0 || (pkg != null && pkg != packageName))) return stop("Window changed. Stopped.")
                 handler.postDelayed({ advance() }, 90)
@@ -337,6 +343,15 @@ class Cue : AccessibilityService() {
             if (root.windowId != windowId || root.findFocus(Node.FOCUS_INPUT)?.isPassword == true)
                 return stop("Window or field changed. Stopped.")
             if (commands.isEmpty()) return completeStage()
+            val field = written
+            if (field != null) {
+                if (!field.refresh() || !validEdit(field)) return stop("Field changed. Check the draft.")
+                if (!field.isShowingHintText && field.text?.toString() == commands.last().label) {
+                    return completeStage()
+                }
+                handler.postDelayed({ advance() }, 120)
+                return
+            }
             if (sentAt >= 0) {
                 val eventTime = if (awaitingTap) lastChange else lastScroll
                 if (eventTime < sentAt) { handler.postDelayed({ advance() }, 80); return }
@@ -345,6 +360,28 @@ class Cue : AccessibilityService() {
                 if (index == commands.size) return completeStage()
             }
             val action = commands[index]
+            if (action.verb == "fill") {
+                if (index != commands.lastIndex || remaining.isNotEmpty() || !action.planStep())
+                    return stop("Draft must be the last step.")
+                val target = namedEditor(root, action.field)
+                if (target == null) {
+                    panel.text = "Looking for " + action.field + "  ·  Stop"
+                    handler.postDelayed({ advance() }, 180)
+                    return
+                }
+                if (!target.refresh() || !validEdit(target) || !editNamed(target, action.field) ||
+                    (!target.text.isNullOrEmpty() && !target.isShowingHintText) || locked() ||
+                    rootInActiveWindow?.windowId != windowId) return stop("Choose an empty, non-private field.")
+                indicate(target)
+                written = target
+                if (!target.performAction(Node.ACTION_SET_TEXT, android.os.Bundle().apply {
+                        putCharSequence(Node.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, action.label)
+                    })) return stop("Could not insert the draft. Check the field.")
+                panel.text = "Checking draft  ·  Stop"
+                deadline = now + 2200
+                handler.postDelayed({ advance() }, 100)
+                return
+            }
             if (action.verb == "seekDown" || action.verb == "seekUp") {
                 panel.text = "Looking for a label  ·  $scrolls/6   ■ Stop"
                 if (perform(Command("find", action.label), root)) {
@@ -367,13 +404,15 @@ class Cue : AccessibilityService() {
             val scrolling = action.verb in setOf("down", "up")
             if (scrolling) lastScroll = 0L
             if (action.verb == "tap") lastChange = 0L
-            if (!perform(action, root)) {
-                // No repeated tap or scroll. Only retry a read-only lookup.
-                if (action.verb !in setOf("find", "circle", "underline")) return stop("No unique target. Stopped.")
+            var attempted = false
+            if (!perform(action, root) { attempted = true }) {
+                // A slow page may need new observations. Never dispatch a second time.
+                if (attempted || action.verb !in setOf("find", "circle", "underline", "tap", "up", "down"))
+                    return stop("Could not confirm action. Check the app.")
                 handler.postDelayed({ advance() }, 180)
                 return
             }
-            if (++index == commands.size && !scrolling) {
+            if (++index == commands.size && !scrolling && action.verb != "tap") {
                 clearSteps()
                 reviewedActionFeedback(action.verb, true)?.let(::message)
                 return
@@ -410,7 +449,40 @@ class Cue : AccessibilityService() {
         handler.postDelayed({ resume() }, 150)
     }
 
-    private fun perform(command: Command, root: Node): Boolean {
+    private fun validEdit(node: Node) = node.windowId == windowId && node.packageName?.toString() == app &&
+        !node.isPassword && node.isEnabled && node.isVisibleToUser && node.isEditable &&
+        node.actionList.any { it.id == Node.ACTION_SET_TEXT }
+
+    private fun editNamed(node: Node, name: String): Boolean {
+        val labels = listOfNotNull(node.hintText, node.contentDescription, node.labeledBy?.text)
+            .map { it.toString().trim() }.filter { it.isNotBlank() }
+        return labels.any { sameControl(name, it) } &&
+            labels.none { privateText(it) || !safeToInvoke(it) || Regex("""(?i)\b(send|submit|otp|cvv|card|login|code)\b""").containsMatchIn(it) }
+    }
+
+    // Search just this app. A truncated tree cannot prove uniqueness.
+    private fun namedEditor(root: Node, name: String): Node? {
+        if (Regex("""(?i)bank|wallet|payment|terminal|termux|password|authenticator""").containsMatchIn(app)) return null
+        val queue = java.util.ArrayDeque<Node>()
+        queue.add(root)
+        var budget = 2000
+        var match: Node? = null
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            if (node.packageName?.toString() != app || node.isPassword) continue
+            if (validEdit(node) && editNamed(node, name)) {
+                if (match != null) return null
+                match = node
+            }
+            for (i in 0 until node.childCount) {
+                if (--budget <= 0) return null
+                node.getChild(i)?.let { queue.add(it) }
+            }
+        }
+        return match
+    }
+
+    private fun perform(command: Command, root: Node, beforeInput: () -> Unit = {}): Boolean {
         if (command.verb == "tap" && !safeToInvoke(command.label)) {
             message("Complete this sensitive step yourself in the app.")
             return false
@@ -435,7 +507,7 @@ class Cue : AccessibilityService() {
         if (command.verb == "note") return showNotes(command.label.split(';'))
         val headings = linkedSetOf<String>()
         val scrolling = command.verb == "down" || command.verb == "up"
-        var budget = 450
+        var budget = 2000
         val matches = mutableListOf<Node>()
         fun visit(node: Node, depth: Int) {
             if (--budget < 0 || depth > 32) { budget = -1; return }
@@ -449,12 +521,12 @@ class Cue : AccessibilityService() {
                 } else if (if (scrolling) node.isScrollable && node.actionList.any {
                     it.id == (if (command.verb == "down") Node.ACTION_SCROLL_FORWARD else Node.ACTION_SCROLL_BACKWARD)
                 } else
-                    listOf(node.text, node.contentDescription).any { it?.toString()?.equals(command.label, true) == true }
+                    listOf(node.text, node.contentDescription).any { sameControl(command.label, it?.toString().orEmpty()) }
                 ) matches.add(node)
             }
             for (i in 0 until node.childCount) {
                 if (headings.size == 3) return
-                if (budget <= 0 || (!scrolling && matches.size > 1) || i > 450) { budget = -1; return }
+                if (budget <= 0 || (!scrolling && matches.size > 1) || i > 2000) { budget = -1; return }
                 val child = node.getChild(i) ?: continue
                 visit(child, depth + 1)
             }
@@ -476,7 +548,7 @@ class Cue : AccessibilityService() {
         if (target.packageName?.toString() != app || target.windowId != windowId ||
             !target.isVisibleToUser || !target.isEnabled) return false
         if (!scrolling && listOf(target.text, target.contentDescription).none {
-            it?.toString()?.equals(command.label, true) == true
+            sameControl(command.label, it?.toString().orEmpty())
         }) return false
         if (command.verb in setOf("find","circle","underline")) {
             val bounds = Rect().also(target::getBoundsInScreen)
@@ -503,6 +575,7 @@ class Cue : AccessibilityService() {
             target.windowId != windowId || target.packageName?.toString() != app ||
             rootInActiveWindow?.windowId != windowId || locked()) return false
         indicate(target)
+        beforeInput()
         return target.performAction(when (command.verb) {
             "down" -> Node.ACTION_SCROLL_FORWARD
             "up" -> Node.ACTION_SCROLL_BACKWARD

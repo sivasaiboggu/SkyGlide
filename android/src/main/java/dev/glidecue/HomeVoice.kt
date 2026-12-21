@@ -217,7 +217,15 @@ internal class HomeVoice(private val context: Context) {
                 .getString("language", "").orEmpty(), true).apply {
                 if (route == GuideSpeech.SYSTEM) removeExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE)
             })
-        } catch (_: RuntimeException) { stop("Speech unavailable. Type a request or check voice settings.") }
+        } catch (_: SecurityException) {
+            stop("Check microphone permission in App info.")
+        } catch (_: RuntimeException) {
+            if (!continuous || !running || ticket != session) return stop("Speech unavailable. Check voice settings.")
+            release()
+            phase = Phase.RETRY
+            caption = "Reconnecting to speech…"
+            schedule(ticket, onCommand, recovery.retryDelay() ?: 6000L)
+        }
     }
 
     private fun release() {

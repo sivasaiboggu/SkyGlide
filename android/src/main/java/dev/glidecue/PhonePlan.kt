@@ -4,14 +4,44 @@ package dev.glidecue
 // can add a second instruction. A literal note or draft consumes its whole tail.
 internal data class PhonePlan(val app: String?, val actions: List<Command>)
 private val separator = Regex("""(?i),? +(?:and +)?then +""")
-private val literal = Regex("""(?i)^(type|write|note|search for|map) +""")
+private val literal = Regex("""(?i)^(type|write|note|search for|map|fill) +""")
+private val fill = Regex("""(?i)fill (?:the )?(city|title|first name|last name|search(?: box)?|find|filter)(?: field)? with (.{1,120})""")
+private val unsafeDraft = Regex("""(?i)\b(send|share|submit|post|confirm|remove|discard|delete|grant|purchase|pay|install|sign out|logout|reset|security|cvv|card|terminal|shell)\b""")
+
+internal fun namedDraft(text: String): Command? {
+    val (name, value) = fill.matchEntire(text)?.destructured ?: return null
+    if (draftFrame(value) == null || privateText(value) || unsafeDraft.containsMatchIn(value) ||
+        !safeToInvoke(value)) return null
+    return Command("fill", value, name.lowercase())
+}
+
+// Only the visible local runner may request a named draft. Stored shortcuts,
+// model replies and the background speech service cannot grant this ability.
+internal fun Command.planStep() = windowRoutine() ||
+    (verb == "fill" && namedDraft("fill $field with $label") == this)
+
+internal fun sameControl(wanted: String, raw: String): Boolean {
+    if (wanted.equals(raw, true)) return true
+    if (!Command("tap", wanted).windowRoutine()) return false
+    val name = raw.trim().lowercase().removeSuffix(" button")
+    return name == wanted.lowercase() || (wanted.equals("search", true) && name in setOf("search box","search field"))
+}
+
+private fun canonicalTap(text: String): String {
+    val label = Regex("""(?i)(?:tap|click|select) (?:on )?(?:the )?([a-z ]{2,36}?)(?: button)?[.!?]*""")
+        .matchEntire(text)?.groupValues?.get(1) ?: return text
+    val known = listOf("search","library","downloads","settings","photos","history","browse","filter","refresh")
+    if (Command("tap", label).windowRoutine()) return "tap $label"
+    val match = known.singleOrNull { launcherRank(label, it) == 1 } ?: return text
+    return "tap $match"
+}
 private val seek = Regex("""(?i)scroll (?:((?:up|down)) )?(?:until (?:you (?:see|find) )?|to )(.{1,70}?)[.!?]*""")
 internal fun findByScrolling(text: String): Command? {
     val (direction, label) = seek.matchEntire(text.trim())?.destructured ?: return null
     if (privateText(label) || draftFrame(label) == null || separator.containsMatchIn(label)) return null
     return Command(if (direction.equals("up", true)) "seekUp" else "seekDown", label)
 }
-internal fun isSequence(text: String) = findByScrolling(text) != null || siteSearch(text) == null &&
+internal fun isSequence(text: String) = text.startsWith("fill ", true) || findByScrolling(text) != null || siteSearch(text) == null &&
     !Regex("""(?i)^(open|launch) (?:the )?(?:calculator|calc) (?:and )?then (?:add|subtract|divide|multiply|calculate) """).containsMatchIn(text) &&
     !literal.containsMatchIn(text.trim()) && separator.containsMatchIn(text)
 
@@ -33,11 +63,12 @@ internal fun phonePlan(text: String): PhonePlan? {
         null -> null
         else -> return null
     }
-    val actions = parts.drop(if (app == null) 0 else 1).map { findByScrolling(it) ?: panelCommand(it, 0) ?: return null }
-    if (actions.isEmpty() || actions.any { !it.windowRoutine() }) return null
-    // One ordinary navigation tap can precede read-only guidance or scrolling.
-    // Do not chain two invocations across a changed screen.
-    if (actions.count { it.verb == "tap" } > 1) return null
+    val actions = parts.drop(if (app == null) 0 else 1).map {
+        namedDraft(it) ?: findByScrolling(it) ?: panelCommand(canonicalTap(it), 0) ?: return null
+    }
+    if (actions.isEmpty() || actions.any { !it.planStep() }) return null
+    val taps = actions.filter { it.verb == "tap" }.map { it.label.lowercase() }
+    if (taps.size > 4 || taps.distinct().size != taps.size) return null
     if (actions.dropLast(1).any { it.verb !in setOf("up", "down", "find", "circle", "underline", "tap") }) return null
     return PhonePlan(app, actions)
 }
@@ -68,6 +99,8 @@ internal fun privateText(text: String) = Regex(
 // label cannot introduce a handoff. Only user-named navigation is composable.
 internal fun phoneStages(text: String): List<PhonePlan>? {
     if (text.length > 200 || draftFrame(text) == null || !isSequence(text)) return null
+    if (text.startsWith("fill ", true) || Regex("""(?i) then fill """).containsMatchIn(text))
+        return phonePlan(text)?.let { listOf(it) }
     val parts = separator.split(text.trim().trimEnd('.', '!', '?'))
     val opens = Regex("""(?i)(?:open|launch) (?:the )?([a-z0-9][a-z0-9 ]{0,36}?)(?: app)?""")
     if (parts.drop(1).none { opens.matches(it) }) return phonePlan(text)?.let { listOf(it) }

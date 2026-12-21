@@ -28,7 +28,7 @@ class PhonePlanTest {
         assertEquals(Command("seekUp","About"),phonePlan("Open Settings then scroll up to About")?.actions?.single())
         assertEquals(2,phonePlan("Open Photos then tap Library then scroll down")?.actions?.size)
         assertNull(phonePlan("Open Photos then tap Send then scroll down"))
-        assertNull(phonePlan("Open Photos then tap Library then tap Search"))
+        assertEquals(2,phonePlan("Open Photos then tap Library then tap Search")?.actions?.size)
         assertNull(phonePlan("Scroll to my password"))
         assertNull(phonePlan("Open Settings then scroll to Battery then tap Next"))
         assertNull(phonePlan("Scroll down seven times"))
@@ -55,7 +55,7 @@ class PhonePlanTest {
         assertFalse(isSequence("Write on screen buy then pay"))
         assertNull(phonePlan("Open Chrome then tap Pay"))
         assertNull(phonePlan("Open Chrome then tap Send"))
-        assertNull(phonePlan("Open Clock then tap Search then tap Home"))
+        assertNull(phonePlan("Open Clock then tap Search then tap Search"))
         assertNull(phonePlan("Open Clock then type hello"))
         assertNull(phonePlan(List(9) { "scroll down" }.joinToString(" then ")))
     }
@@ -67,6 +67,20 @@ class PhonePlanTest {
         assertFalse(request("Search for me@example.com").immediate(explicit = true))
         assertFalse(Command("type", "my password").canNavigate())
     }
+    @Test fun namedFieldsAndSeveralNavigationControls() {
+        val plan = phonePlan(scopedCommand("In Photos tap Library and tap Serach then fill Search with blue sky"))!!
+        assertEquals(listOf(Command("tap","Library"), Command("tap","search"), Command("fill","blue sky","search")), plan.actions)
+        assertEquals("red and green", phonePlan(scopedCommand("In Photos search for red and green"))!!.actions.single().label)
+        assertEquals("one then open Clock", phoneStages("Open Chrome then fill City with one then open Clock")!!.single().actions.last().label)
+        assertTrue(sameControl("Search","Search box"))
+        assertFalse(sameControl("Search","Search and pay"))
+        assertFalse(Command("fill","Boston","city").windowRoutine())
+        assertFalse(Command("fill","Boston","password").planStep())
+        for (phrase in listOf("Fill City with my password", "Fill City with 4111111111111111",
+                "Open Chrome then fill Title with x then tap Send","Fill Password with x", "Fill City with test@example.com"))
+            assertNull(phrase,phonePlan(phrase))
+    }
+
     @Test fun userRequests() {
         assertTrue(launcherRank("Telgeram", "Telegram") > 0)
         assertTrue(launcherRank("Whats App", "WhatsApp Messenger") > 0)

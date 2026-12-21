@@ -8,7 +8,7 @@ import (
 
 // Only the embedded client executes actions. The helper validates the wire
 // protocol and rebuilds each turn from matched, bounded call/result pairs.
-const maxTurns = 25
+const maxTurns = 40
 
 type desktopCall struct {
 	ID        string `json:"call_id"`

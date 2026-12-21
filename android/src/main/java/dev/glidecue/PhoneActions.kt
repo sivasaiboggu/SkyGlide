@@ -69,7 +69,7 @@ internal fun Activity.launcherHint(name: String): String {
 
 // Run only an explicit local chain, never text supplied by another app.
 internal fun Activity.runPhonePlan(text: String, quick: Boolean, ticket: Long? = null): String {
-    val plans = phoneStages(text) ?: return "Try “Open Settings then scroll down”. Ask for sensitive steps separately."
+    val plans = phoneStages(text) ?: return "Try “Open Settings then tap Search”. Keep personal details out of drafts."
     if (!quick) return "Quick navigation is off. Run one step at a time or turn it on in Settings."
     val service = Cue.active ?: return "Set up Glide and enable Accessibility to control another app."
     if (ticket != null && !service.currentPanel(ticket)) return "Reopen Glide over the target app."
@@ -78,7 +78,7 @@ internal fun Activity.runPhonePlan(text: String, quick: Boolean, ticket: Long? =
         val selected = plan.app?.let { name ->
             val match = resolveLauncher(name) ?: return launcherHint(name)
             if (plans.size > 1 && !matchesHandoff(name, match.component.packageName))
-                return "Choose a supported app by its exact name."
+                return "That app isn’t supported for handoffs. Try one app at a time."
             if (!PhoneResult.Preview(Destination.APP, match.title, "Open ${match.title}")
                     .immediate(match.component.packageName, true)) return "Open that app yourself."
             match

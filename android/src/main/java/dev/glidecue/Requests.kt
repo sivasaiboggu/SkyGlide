@@ -106,11 +106,19 @@ internal fun scopedCommand(text: String): String {
         }
         return (if (app.isBlank()) "" else "Open $app then ") + List(times) { "scroll $direction" }.joinToString(" then ")
     }
-    val match = Regex("""(?i)^(?:in|on|open|launch|start) (?:the )?([\p{L}\d][\p{L}\d .+&'()-]{0,59}?)(?:,? +(?:and then |then |and |to )?|: +)(tap|click|scroll|find|circle|underline) (.+)$""")
+    val query = Regex("""(?i)(?:in|on|open|launch|start) (?:the )?([\p{L}\d][\p{L}\d .+&'()-]{0,48}?)(?:,? (?:and then |and |then |to )?)(?:search for|look up) (.{1,120})""").matchEntire(text)
+    if (query != null && !Regex("""(?i)\b(and|then|or|send|run|type|click|execute)\b""").containsMatchIn(query.groupValues[1])) {
+        val name = query.groupValues[1]
+        val current = Regex("""(?i)(?:this |current )?(?:app|page|website|window)""").matches(name)
+        return (if (current) "" else "Open $name then ") + "fill Search with " + query.groupValues[2]
+    }
+    val match = Regex("""(?i)^(?:in|on|open|launch|start) (?:the )?([\p{L}\d][\p{L}\d .+&'()-]{0,59}?)(?:,? +(?:and then |then |and |to )?|: +)(tap|click|scroll|find|circle|underline|fill) (.+)$""")
         .matchEntire(text) ?: return text
     val (name, verb, tail) = match.destructured
     if (Regex("""(?i)\b(?:and|then|type|tap|click|run|execute|or)\b""").containsMatchIn(name)) return text
     val action = if (verb.equals("click", true)) "tap" else verb.lowercase()
     val prefix = if (Regex("""(?i)(?:this |current )?(?:app|page|website|window)""").matches(name)) "" else "Open $name then "
-    return "$prefix$action $tail"
+    val step = "$action $tail"
+    return prefix + if (action == "fill") step else
+        step.replace(Regex("""(?i) and (?=(?:tap|click|scroll|find|circle|underline|fill) )"""), " then ")
 }

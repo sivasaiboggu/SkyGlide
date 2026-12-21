@@ -517,7 +517,7 @@ string capture(RECT r,const vector<RECT>& masks){
 }
 vector<POINT> badges;
 bool hotkeys[4]{};
-string controls(HWND h,bool buttons=false){
+string controls(HWND h,bool buttons=false,bool fields=false){
  if(buttons)badges.clear();
  if(!ua)return "[]";
  Com<IUIAutomationElement> root;Com<IUIAutomationCondition> cond;Com<IUIAutomationElementArray> list;
@@ -536,6 +536,11 @@ string controls(HWND h,bool buttons=false){
  if(FAILED(list->GetElement(i,&el.p))||!el.p||FAILED(el->get_CachedIsPassword(&secret))||secret||
  FAILED(el->get_CachedBoundingRectangle(&r))||r.right<=r.left||r.bottom<=r.top)continue;
  int x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;
+ if(fields){
+  CONTROLTYPEID type{};BOOL enabled=FALSE;
+  if(FAILED(el->get_CachedControlType(&type))||type!=UIA_EditControlTypeId||
+     FAILED(el->get_CachedIsEnabled(&enabled))||!enabled)continue;
+ }
  if(buttons){
  CONTROLTYPEID type{};BOOL enabled=FALSE;
  if(FAILED(el->get_CachedControlType(&type))||
@@ -871,7 +876,7 @@ bool guardTask(bool start){
 }
 // Allow only an empty writable UIA edit with a recognized, low-risk name.
 // Re-read all properties on the same element immediately before SetValue.
-bool emptyField(IUIAutomationElement* field,Com<IUIAutomationValuePattern>& pattern){
+bool emptyField(IUIAutomationElement* field,Com<IUIAutomationValuePattern>& pattern,const string& expected){
  BOOL flag=TRUE;CONTROLTYPEID type{};BSTR name=nullptr,value=nullptr;
  if(!field||FAILED(field->get_CurrentControlType(&type))||type!=UIA_EditControlTypeId||
     FAILED(field->get_CurrentIsPassword(&flag))||flag||
@@ -881,8 +886,7 @@ bool emptyField(IUIAutomationElement* field,Com<IUIAutomationValuePattern>& patt
     FAILED(field->get_CurrentName(&name))||!name)return false;
  wstring label(name,SysStringLen(name));SysFreeString(name);
  CharLowerBuffW(label.data(),DWORD(label.size()));
- if(label!=L"search"&&label!=L"search box"&&label!=L"find"&&label!=L"filter"&&
-    label!=L"title"&&label!=L"first name"&&label!=L"last name"&&label!=L"city")return false;
+ if(!draftLabel(label)||(!expected.empty()&&utf(label)!=expected))return false;
  if(FAILED(field->GetCurrentPatternAs(UIA_ValuePatternId,IID_IUIAutomationValuePattern,(void**)&pattern.p))||
     !pattern.p||FAILED(pattern->get_CurrentIsReadOnly(&flag))||flag||
     FAILED(pattern->get_CurrentValue(&value)))return false;
@@ -1345,7 +1349,7 @@ void bridge(const char* id,const char* raw,void*){
  bound=target;boundPid=processId(bound);boundTitle=title(bound);
  if(boundTitle.find("SkyGlide settings")!=string::npos||boundTitle.find("GlideCue settings")!=string::npos){bad("Switch away from SkyGlide settings first.");return;}
  if(arg!="layout"&&protectedFocus()){bad("Focus a non-password control in the target app.");return;}
- string names=arg=="basic"||arg=="layout"||arg=="image"?"[]":controls(bound,arg=="buttons");
+ string names=arg=="basic"||arg=="layout"||arg=="image"?"[]":controls(bound,arg=="buttons",arg=="fields");
  string image;
  if(arg=="image"){
  // Hide both the owned Win32 pill and the composer for our own snapshots.
@@ -1565,7 +1569,7 @@ void bridge(const char* id,const char* raw,void*){
   if(kind!="scroll"||a[11]!="instant")mark(p,a[8],value,atoi(a[9].c_str()));
  }
  else if(FAILED(ua->GetFocusedElement(&proposedField))||!proposedField){bad("Focus an editable control first.");return;}
- if(form&&emptyField(proposedField,field)){done(quote("draft"));return;}
+ if(form&&emptyField(proposedField,field,a[11])){done(quote("draft"));return;}
  done("true");return;
  }
  if(!at){
@@ -1573,7 +1577,7 @@ void bridge(const char* id,const char* raw,void*){
  if(!proposedField||FAILED(ua->GetFocusedElement(&now.p))||!now.p||
  FAILED(ua->CompareElements(proposedField,now.p,&equal))||!equal){
  releaseField();bad("The focused control changed. Ask again.");return;}
- if(form&&!emptyField(now.p,field)){releaseField();bad("The field changed. Check it and ask again.");return;}
+ if(form&&!emptyField(now.p,field,a[11])){releaseField();bad("The field changed. Check it and ask again.");return;}
  releaseField();
  }
  if(at&&kind!="scroll"){
@@ -1603,6 +1607,14 @@ void bridge(const char* id,const char* raw,void*){
   auto words=wide(value);
   BSTR text=SysAllocStringLen(words.data(),UINT(words.size()));
   ok=text&&SUCCEEDED(field->SetValue(text));SysFreeString(text);
+  // Read back through the same provider. Only a status leaves this process.
+  ++ticket;completedTicket=ticket-1;
+  BSTR actual=nullptr;
+  const bool verified=ok&&bound==GetForegroundWindow()&&same()&&!protectedFocus()&&
+    SUCCEEDED(field->get_CurrentValue(&actual))&&actual&&wstring(actual,SysStringLen(actual))==words;
+  SysFreeString(actual);
+  if(!verified){bad("Could not verify the draft. Check the field before trying again.");return;}
+  done(quote("verifiedField"));return;
  }else if(kind=="type")ok=sendText(wide(value));
  else if(kind=="key")ok=keyInput(value);
  else if(at&&kind!="point"&&SetCursorPos(p.x,p.y)&&hit(p)){

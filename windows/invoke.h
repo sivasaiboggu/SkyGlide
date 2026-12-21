@@ -13,6 +13,11 @@ struct AccessibleAction {
  Com<IUIAutomationElement> field;
  HRESULT run(){return field.p?field->SetFocus():invoke.p?invoke->Invoke():select.p?select->Select():E_FAIL;}
 };
+bool draftLabel(wstring label){
+ CharLowerBuffW(label.data(),DWORD(label.size()));
+ return label==L"search"||label==L"search box"||label==L"find"||label==L"filter"||
+        label==L"title"||label==L"first name"||label==L"last name"||label==L"city";
+}
 bool buttonPattern(POINT p,const string& label,bool review,AccessibleAction& pattern){
  Com<IUIAutomationElement> el;
  Com<IUIAutomationTreeWalker> parents;
@@ -34,7 +39,7 @@ bool buttonPattern(POINT p,const string& label,bool review,AccessibleAction& pat
    const bool edit=type==UIA_EditControlTypeId;
    if(edit){
     BOOL focusable=FALSE;
-    if((label!="Search"&&label!="Search box"&&label!="Filter"&&label!="Find")||
+    if(!draftLabel(wide(label))||
         FAILED(el->get_CurrentIsKeyboardFocusable(&focusable))||!focusable)return false;
     el->AddRef();pattern.field.p=el.p;
    }else if(selection){

@@ -10,7 +10,7 @@ private val moveStep = Regex("scroll (?:down|up)|tap (?:search|home|library|menu
 internal fun storedRoute(body: String): String? {
     val steps = body.split(Regex(",? (?:and )?then "))
     if (steps.size !in 2..8 || !launchStep.matches(steps.first()) ||
-        !steps.drop(1).all { moveStep.matches(it) }) return null
+        steps.count { it.startsWith("tap ") } > 1 || !steps.drop(1).all { moveStep.matches(it) }) return null
     return steps.joinToString(" then ").takeIf { phonePlan(it) != null }
 }
 

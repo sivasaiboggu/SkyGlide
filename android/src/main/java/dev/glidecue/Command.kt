@@ -1,6 +1,6 @@
 package dev.glidecue
 
-data class Command(val verb: String, val label: String = "")
+data class Command(val verb: String, val label: String = "", val field: String = "")
 
 // Splitting a spoken note must never route its text back into the command parser.
 private val nextCard = Regex(""" *; *| +(?:and +)?(?:next +note|अगला +नोट|తర్వాతి +నోట్) +""", RegexOption.IGNORE_CASE)

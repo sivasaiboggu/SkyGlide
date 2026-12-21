@@ -52,6 +52,13 @@ class Request : ComponentActivity() {
     private val ticket get() = intent.getLongExtra("session", -1)
     private val prefs by lazy { getSharedPreferences("appearance", MODE_PRIVATE) }
     private val voice by lazy { HomeVoice(this) }
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN && (voice.running || waiting || review.isNotEmpty())) {
+            reset()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
     private var draft by mutableStateOf("")
     private var hint by mutableStateOf("")
     private var options by mutableStateOf(false)

@@ -195,7 +195,11 @@ class WindowVoice : Service() {
                 putExtras(localSpeechRequest(language, true))
                 if (route == GuideSpeech.SYSTEM) removeExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE)
             })
-        } catch (_: RuntimeException) { end() }
+        } catch (_: SecurityException) {
+            end()
+        } catch (_: RuntimeException) {
+            if (continuous && valid()) reconnect() else end()
+        }
     }
 
     private fun finishTurn(options: List<String>, confidence: Float?) {
@@ -218,7 +222,7 @@ class WindowVoice : Service() {
             options.isEmpty() -> "Waiting for speech…"
             success -> "Listening · say “Stop” to end"
             command == null -> "Try “Show me more”"
-            else -> "No unique match · try the exact label"
+            else -> "Choose one visible control, then try again"
         }
         meter.reset()
         handler.postDelayed({ listen() }, silenceDelay(misses))

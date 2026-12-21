@@ -36,7 +36,9 @@ with sync_playwright() as pw:
         if(op==='launched')return window.waitLaunch?false:'9:42'
         if(op==='placed')return true
         if(op==='appNames')return ['My Editor','Telegram Desktop','WhatsApp Desktop','Zoom Workplace','Studio Lite','Studio Pro','Uninstall Studio']
-        if(op==='mark'&&window.form&&rest.at(-1)==='form')return 'draft'
+        if(op==='mark'&&window.form&&rest.includes('form'))return 'draft'
+        if(op==='act'&&rest.at(-1)==='city')return 'verifiedField'
+        if(op==='look'&&arg==='fields'&&window.slowFields-->0)return {id:4,windowId:'9',pid:42,labels:[],title:'Draft'}
         if(op==='emptyNote')return window.blank?81:0
         if(op==='recordingInputs')return [[0,'Headset'],[1,'USB mic']]
         if(op==='savePersonal')prefs=arg
@@ -308,7 +310,7 @@ with sync_playwright() as pw:
     page.evaluate("signal('check:heard','Open Calculator')")
     expect(el("meter")).to_contain_text("Open Calculator")
     assert act_count()==4
-    page.evaluate("window.updateTag='v0.12.0-rc.25'")
+    page.evaluate("window.updateTag='v0.12.0-rc.30'")
     el("stage").check()
     el("checkUpdate").click()
     expect(el("folder")).to_be_visible()
@@ -442,6 +444,20 @@ with sync_playwright() as pw:
     submit("Type London")
     expect(el("message")).to_have_text("Input sent.")
     assert act_count()==before+1
+    page.evaluate("window.targets=[['City',180,340]];window.slowFields=2")
+    submit("In this website fill City with Hyderabad")
+    expect(el("message")).to_contain_text("Verified the draft")
+    assert page.evaluate("calls.filter(c=>c[0]==='act').slice(-2).map(c=>c[3])")==["City","Hyderabad"]
+    before=act_count()
+    page.evaluate("window.form=false")
+    submit("Fill City with London")
+    expect(el("message")).to_contain_text("Nothing entered")
+    assert act_count()==before+1
+    page.evaluate("window.form=true;window.targets=[['City',180,340],['City',210,350]]")
+    submit("Fill City with London")
+    expect(el("message")).to_contain_text("Choose one visible")
+    assert act_count()==before+1
+    page.evaluate("window.targets=null")
     submit("Change the background color to blue")
     assert page.evaluate("calls.some(c=>c.join('|')==='caption|background|blue')")
     submit("Create a folder called Sketches in Documents")

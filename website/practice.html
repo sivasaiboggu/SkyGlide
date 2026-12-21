@@ -13,6 +13,7 @@
 <h1>Try a <em>real task.</em></h1>
 <p>Keep this page in view. Open the SkyGlide bar on your PC or phone and say or type the request below.</p>
 <blockquote>“Tap Edit then fill City with Hyderabad”</blockquote>
+<button id="mode" type="button" aria-pressed="false">Try two fields instead</button>
 <p class="hint">On Windows, use Ctrl + Shift + Space. On Android, tap the floating logo with Quick navigation and Accessibility on.</p>
 </section>
 <section class="card" aria-label="Practice card">
@@ -20,12 +21,14 @@
 <div class="sheet">
 <div class="row"><h2>Weekend trip</h2><button id="edit" type="button" aria-controls="fields" aria-expanded="false">Edit</button></div>
 <div id="fields" hidden><label for="city">City</label>
-<input id="city" aria-label="City" placeholder="City" autocomplete="off" maxlength="120" spellcheck="false"></div>
-<output id="status" for="city" aria-live="polite">1 of 2 · Waiting for Edit</output>
+<input id="city" aria-label="City" placeholder="City" autocomplete="off" maxlength="120" spellcheck="false">
+<div id="extra" hidden><label for="country">Country</label>
+<input id="country" aria-label="Country" placeholder="Country" autocomplete="off" maxlength="80" spellcheck="false"></div></div>
+<output id="status" for="city country" aria-live="polite">1 of 2 · Waiting for Edit</output>
 <button type="button" id="again">Start over</button>
 </div>
 </section>
 </main>
-<footer>This page checks the text locally. It never submits the field or requests microphone access. Use sample text only. You can also try the controls by hand.</footer>
+<footer>This page checks the text locally. It never submits a field or requests microphone access. Use sample text only. You can also try the controls by hand.</footer>
 </body>
 </html>

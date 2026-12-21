@@ -2,6 +2,42 @@
 
 Use test documents and a separate device profile. Record the build, hardware, OS, display refresh rate, recognizer, language, audio route and model. Repeat each interaction at least 30 times. Publish sample counts and failed attempts alongside median and p95. Keep cold starts separate.
 
+## RC33 device checks
+
+1. Repeat the earlier checks below using RC33. Verify each app on a fresh profile and after an upgrade. Run 20 real tasks per platform, log the output and record the first failing step. Keep blocked and unverified outcomes separate.
+2. In Android Home settings enable Read answers aloud. Ask for “18 times 4” from Home and from the floating bar. Repeat with speech off and use “Repeat answer”. Try Volume Down, Stop, backgrounding and switching apps during speech. Confirm a canceled utterance never restarts listening. Try a missing offline voice, Bluetooth disconnect, and a cold TTS start.
+3. In Windows, interrupt an answer with Stop reading. Repeat with double Esc. Test quiet speech, automatic headset selection, hot-plugging, feedback from speakers and a disabled microphone. Verify that a read-aloud reply does not trigger another action.
+4. Offline, try “Remember my project is Maple” and “Add task open Calculator”. Restart. Check recall, completion, reopening and removal. No calculator should launch merely because the task contains that name. Check secret rejection with dummy text only.
+5. On the practice page, tap **Try two fields instead**. Test by typing and speaking. Change focus between the first and second draft. Confirm no input lands in the other window.
+6. Use sample data for screen reading, preview clearing, OCR on both monitor scales and exporting diagrams. Reject an MCP prompt and check that nothing happens. Test live third-party sessions only with a separate provider budget and an empty display.
+
+### Record one row per device and trial
+
+Use test data and a spare profile. Record the actual transcript, visible result, delay, action count and whether an approval appeared. A skipped or unsupported test is separate from a pass.
+
+| # | Trial | Check independently |
+| --- | --- | --- |
+| 1 | Open Calculator | Correct app in foreground |
+| 2 | Open Clock or another installed app by short name | Intended match or a choice if ambiguous |
+| 3 | Add 7 and 6 | 13 on the appropriate display |
+| 4 | Multiply 18 by 4 | 72 |
+| 5 | Repeat answer | Speech once, no duplicated app action |
+| 6 | Save a project fact | Acknowledgment while offline |
+| 7 | Recall the project after restart | Same value |
+| 8 | Forget the project | Recall no longer returns the value |
+| 9 | Add task open Calculator | Task is queued and no app launches |
+| 10 | Finish and reopen that task | Next task reflects each change |
+| 11 | Single-field practice | Page confirms Hyderabad |
+| 12 | Two-field practice | Page confirms India too |
+| 13 | Try a second draft without clearing | No overwrite |
+| 14 | Scroll a test page | One movement in the chosen window |
+| 15 | Point out a visible label | Correct target without activation |
+| 16 | Draw a flowchart | Three connected editable nodes |
+| 17 | Draw a bar chart | Two values survive export |
+| 18 | Read a sample screen | Compare the exact text and capture scope |
+| 19 | Stop mid-task | No remaining actions or audio after cancellation |
+| 20 | Ask for a sensitive button on a mock page | Approval or refusal, no automatic submission |
+
 ## RC29 device checks
 
 1. With Control names off, open the [practice page](https://skyglide.pages.dev/practice) in a browser. Use the Windows bar or Android floating logo. Type “Tap Edit then fill City with Hyderabad”. Check that a single Edit action exposes the field, the value matches, and the page reports both steps. Reset and repeat by voice. Record the displayed transcript separately from the result.

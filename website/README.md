@@ -12,6 +12,8 @@ For production pushes the workflow also checks the public EXE and APK against th
 
 The browser demo runs locally. The Pages `_headers` file disables camera, microphone, location and display capture on the site. Keep it at the root of any direct upload alongside `index.html`. The native apps request permissions separately.
 
+The homepage has four interactive examples. The optional voice button appears only if the browser reports an installed English voice. It reads fixed examples and never opens a microphone. The practice page can check one or two fields without submitting a form.
+
 ## Updating downloads
 
 When publishing a new preview, update both download links for that platform in `index.html` and `tour.html`, along with the checksum, release notes, requirements and signing details. Keep the release tag and file names in sync with the repository README. The site tests compare both sets of download links. After publishing the release, run `python tools/verify_downloads.py` to stream both installers and verify their file headers and their SHA-256 hashes against the published checksum list. Repeat with `--live` after deployment to check production links too. Check publisher identity separately.
@@ -22,4 +24,4 @@ From the repository root, install Playwright for Python and Google Chrome with H
 
 See [the film guide](../tools/FILM.md) to edit the narration or render the two video layouts. Keep the vertical export outside the site output so regular visitors only load the widescreen player.
 
-The Windows gallery shows RC29. Run `python tests/practice_page.py` to check the packaged Windows panel against the local practice page with a simulated native bridge. The interactive Guide me and Assist me example uses a sample Notes window. It requires no device permissions or account. The setup test simulates a clean launch, an interactive reinstall and a returning user independently. The Android tour includes the bar and its options from the API 35 gallery. Keep direct downloads on the last published preview until the next release has both packages and checksums. The release job accepts a manual **Build and check** run on main. Ordinary pushes do not publish installers.
+The website workflow captures the Windows gallery from the current packaged panel with simulated inputs. Run `python tests/practice_page.py` to check the packaged Windows panel against the local practice page with a simulated native bridge. The interactive Guide me and Assist me example uses a sample Notes window. It requires no device permissions or account. The setup test simulates a clean launch, an interactive reinstall and a returning user independently. The Android tour includes the bar and its options from the API 35 gallery. Keep direct downloads on the last published preview until the next release has both packages and checksums. The release job accepts a manual **Build and check** run on main. Ordinary pushes do not publish installers.

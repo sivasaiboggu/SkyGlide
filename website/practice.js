@@ -2,7 +2,29 @@ const edit = document.querySelector('#edit')
 const fields = document.querySelector('#fields')
 const city = document.querySelector('#city')
 const statusLine = document.querySelector('#status')
+const mode = document.querySelector('#mode')
+const country = document.querySelector('#country')
+const extra = document.querySelector('#extra')
+const prompt = document.querySelector('blockquote')
+const single = prompt.textContent
+mode.addEventListener('click', () => {
+  extra.hidden = !extra.hidden
+  mode.setAttribute('aria-pressed', String(!extra.hidden))
+  mode.textContent = extra.hidden ? 'Try two fields instead' : 'Try one field instead'
+  prompt.textContent = extra.hidden ? single : '“Tap Edit then fill form city Hyderabad, country India”'
+  reset()
+})
 function check(){
+  if (!extra.hidden) {
+    const cityOK = city.value.trim().toLowerCase() === 'hyderabad'
+    const countryOK = country.value.trim().toLowerCase() === 'india'
+    const ok = !fields.hidden && cityOK && countryOK
+    statusLine.classList.toggle('matched',ok)
+    statusLine.textContent = fields.hidden ? '1 of 3 · Waiting for Edit'
+      : ok ? '✓ Both fields match · Hyderabad, India'
+      : cityOK ? '3 of 3 · Waiting for India' : '2 of 3 · Waiting for Hyderabad'
+    return
+  }
   const correct = !fields.hidden && city.value.trim().toLowerCase() === 'hyderabad'
   statusLine.classList.toggle('matched',correct)
   statusLine.textContent = fields.hidden ? '1 of 2 · Waiting for Edit'
@@ -17,11 +39,15 @@ edit.addEventListener('click',()=>{
 })
 city.addEventListener('input',check)
 city.addEventListener('change',check)
-document.querySelector('#again').addEventListener('click',()=>{
+country.addEventListener('input',check)
+country.addEventListener('change',check)
+document.querySelector('#again').addEventListener('click',reset)
+function reset(){
+  country.value=''
   fields.hidden = true
   city.value = ''
   edit.disabled = false
   edit.setAttribute('aria-expanded','false')
   edit.focus()
   check()
-})
+}

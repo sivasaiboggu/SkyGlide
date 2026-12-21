@@ -10,35 +10,51 @@ Speak or type to open apps, move through a page, fill a draft or play a video on
 
 ## Download SkyGlide
 
-**[RC31 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.31)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50787965905)
+**[RC33 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.33)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50835881140)
 
 | Platform | Preview | Requirements |
 | --- | --- | --- |
-| Windows | [Download the unsigned installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.31/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
-| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.31/SkyGlide-rc.apk) | Android 8 or newer |
+| Windows | [Download the unsigned installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.33/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
+| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.33/SkyGlide-rc.apk) | Android 8 or newer |
 
-[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.31/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.31)
+[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.33/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.33)
 
 These are test builds. Check the file hash before installing. A temporary Android signing key can prevent an in-place upgrade. Use a separate test device or profile to avoid losing existing app data.
 
 ## Start here
+
+**New in RC33** · The floating Android bar can read answers using an installed offline voice. Both apps can repeat an answer, recall a detail and track tasks on this device. The notebook is separate from ChatGPT and app-control routines.
+
+| Local notebook | Result |
+| --- | --- |
+| **Remember my project is Maple** → **What is my project?** | Store and recall the value Maple. Use **List memories** to see saved names. |
+| **Add task review slides** → **Next task** | Show the first open item. A saved task never runs automatically. |
+| **Finish task review slides** → **List tasks** | Mark the item done. **Reopen task review slides** puts it back in the list. |
+| **Forget project** or **Forget task review slides** | Remove the matching entry. Use non-sensitive sample data only. |
+
+### In apps and websites
 
 | Say or type | What happens |
 | --- | --- |
 | **Play 2048** | Opens the [original public board](https://gabrielecirulli.github.io/2048/) in a separate player. SkyGlide reads the tiles, chooses arrow keys and checks the displayed score. Touch the board or press a key to take over. |
 | **Play rain sounds on YouTube** | Looks for the first supported video result. Tap the player if the site prevents automatic playback. To choose a video yourself, say “Search YouTube for rain sounds”. |
 | **Fill form first name Maya, city Hyderabad** | With those empty fields visible, SkyGlide checks each draft after writing. The form stays unsubmitted. Existing values, duplicates or unsupported fields can stop the task. |
+| **Draw a flowchart Plan then Review then Ship** | Open a local diagram with editable steps. Try **Bar chart April 16, May 22**. |
+| **Read this screen** | On Windows, enable Window previews. On Android 11+, open the bar over the app and review screen access. |
+| **Repeat answer** | Read the latest eligible answer once. Use the visible stop control to interrupt speech. |
 | **18 times 4** | Calculate locally. For spoken replies, turn on **Read replies aloud** on Windows or **Read answers aloud** in Android Home settings. |
 
-**Playback uses the network.** A game request opens GitHub Pages. A video request shares the search terms with YouTube. Website changes, consent screens, regional restrictions and playback policies can interrupt the task. The controller stops at a displayed score of 300 or higher, an unreadable or unchanged board, game over, 150 moves or 90 seconds. It never resets a saved game. The target is a score, not a guaranteed result.
+**Playback uses the network.** A game request opens GitHub Pages. A video request shares the search terms with YouTube. Website changes, consent screens, regional restrictions and playback policies can interrupt the task. The controller stops at a displayed score of 300 or higher, an unreadable or unchanged board, game over, 150 moves or 90 seconds. It never resets a saved game. For a tile goal, try **Play 2048 until the 128 tile**. Either goal can fail.
 
 **Stop a task** using Stop on the bar. On Windows you can also press Escape twice. On Android close the player or use Back. A completed action cannot be undone by stopping the next one.
 
-[RC31 scope, test evidence and Nyx setup](docs/RC31.md)
+[RC33 scope, test evidence and Nyx setup](docs/RC33.md)
 
 ## Try a task
 
 Open the [practice page](https://skyglide.pages.dev/practice) with the app installed. Keep it visible. On Windows press **Ctrl + Shift + Space**. On Android enable **Quick navigation** and **Accessibility**, then tap the floating logo over the page. Type **“Tap Edit then fill City with Hyderabad”**. After the page confirms both steps, choose **Start over** and try the same sentence by voice. If typing works but speech fails, check the transcript and microphone test.
+
+Select **Try two fields instead** and say **“Tap Edit then fill form city Hyderabad, country India”**. Check both fields and the status below them. A partial draft can remain if a later step fails.
 
 The local fill command supports City, Title, First name, Last name, Company, Country, Subject, Search, Search box, Find and Filter. Use sample values. The command checks for one visible field and refuses to overwrite content. It stops after checking the draft. The destination app can still react to changes, including live searches. Keep sensitive information out of requests.
 
@@ -201,7 +217,7 @@ The portable Windows archive is in dist. For the installer, follow the installer
 
 [Hardware test checklist](DEVICE-CHECKS.md) · [How to contribute](CONTRIBUTING.md)
 
-See [RC31 verification](docs/RC31.md) for the checks and limitations. The [earlier RC29 speech replay](docs/RC29.md) used synthetic clips. It cannot establish microphone quality on your device.
+See [RC33 verification](docs/RC33.md) for the checks and limitations. The [earlier RC29 speech replay](docs/RC29.md) used synthetic clips. It cannot establish microphone quality on your device.
 
 ## Credits
 

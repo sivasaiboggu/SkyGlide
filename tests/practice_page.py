@@ -23,7 +23,7 @@ with sync_playwright() as pw:
         if(op==='personal')return JSON.stringify({glide:{ready:true,localMode:true,autoUpdate:false}})
         if(op==='onboarding')return false
         if(op==='account')throw Error('This task must stay local')
-        const input=document.querySelector('#city')
+        const input=document.querySelector(rest.at(-1)==='country'?'#country':'#city')
         if(op==='look'){
           const labels=[]
           for(const el of document.querySelectorAll(arg==='fields'?'input':'button:enabled,input')){
@@ -33,7 +33,7 @@ with sync_playwright() as pw:
           }
           return {id:5,windowId:'90',pid:42,title:document.title,labels}
         }
-        if(op==='mark' && rest.at(-1)==='city' && input.value==='' && document.activeElement===input)return 'draft'
+        if(op==='mark' && rest.at(-1)===input.id && input.value==='' && document.activeElement===input)return 'draft'
         if(op==='act'){
           sent.push([kind,value])
           if(kind==='click'){
@@ -41,7 +41,7 @@ with sync_playwright() as pw:
             if(!el || (el.getAttribute('aria-label')||el.innerText)!==value)throw Error('Control moved')
             el.focus()
             el.click()
-          }else if(kind==='type' && !input.value && document.activeElement===input && rest.at(-1)==='city'){
+          }else if(kind==='type' && !input.value && document.activeElement===input && rest.at(-1)===input.id){
             input.value=value
             input.dispatchEvent(new Event('input',{bubbles:true}))
             if(input.value===value)return 'verifiedField'
@@ -72,6 +72,14 @@ with sync_playwright() as pw:
         assert city.input_value() == "Hyderabad" and site.evaluate("sent.splice(0)") == [["click","City"]]
         site.get_by_text("Start over").click()
         expect(city).to_be_hidden()
-        print("PASS draft and overwrite refusal at",width,flush=True)
+        site.locator("#mode").click()
+        prompt.fill("Tap Edit then fill form city Hyderabad, country India")
+        prompt.press("Enter")
+        expect(message).to_contain_text("Verified 2 fields",timeout=10000)
+        expect(site.locator("output")).to_contain_text("Both fields match")
+        assert site.evaluate("sent.splice(0)") == [["click","Edit"],["click","City"],["type","Hyderabad"],["click","Country"],["type","India"]]
+        assert site.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        site.locator("#mode").click()
+        print("PASS single draft, overwrite refusal and multiple fields at",width,flush=True)
     assert not failures, failures
     browser.close()

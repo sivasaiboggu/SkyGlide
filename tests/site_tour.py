@@ -33,18 +33,29 @@ with sync_playwright() as pw:
         )
         page.set_default_timeout(10000)
         page.on("pageerror", lambda e: errors.append(str(e)))
+        page.add_init_script("""
+          Object.defineProperty(window,'speechSynthesis',{value:{
+            getVoices:()=>[{lang:'en-US',localService:false},{lang:'en-GB',localService:true}],
+            addEventListener(){}, speak(s){window.demoVoice=[s.voice.localService,s.text]}, cancel(){window.cancelled=true}
+          }})
+          window.SpeechSynthesisUtterance=class {constructor(text){this.text=text}}
+        """)
         page.goto((site / "index.html").as_uri())
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), width
         links = page.locator('a[href*="/releases/"]').evaluate_all("a=>a.map(l=>l.href)")
         assert set(links) == downloads | {release + "tag/" + tag}, links
         for ext in (".apk", ".exe"):
             assert page.locator(f'a[href$="{ext}"]').count() == 2
-        for key, expected in (("form","Hyderabad"), ("clip","Clouds at sunrise"), ("math","576")):
+        for key, expected in (("form","Hyderabad"), ("clip","Clouds at sunrise"), ("math","576"), ("memory","Project Maple")):
             page.locator(f"[data-demo={key}]").press("Enter")
             assert page.locator(f"#{key}").is_visible()
             assert expected in page.locator("#output").inner_text()
             assert page.locator("[data-demo][aria-pressed=true]").count() == 1
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), width
+        page.locator("#speak").click()
+        assert page.evaluate("demoVoice") == [True,"Your project is Maple."]
+        page.locator("[data-demo=math]").click()
+        assert page.evaluate("window.cancelled")
         assert page.locator("video, iframe").count() == 0
         page.locator('a[href="tour.html"]').click()
         assert page.locator("html").get_attribute("data-motion") == "off"

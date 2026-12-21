@@ -78,3 +78,10 @@ test('Nyx requires explicit routing, separate live intent and safe tasks',()=>{
  assert.match(A.nyxResult('{"status":"done","answer":"Green"}'),/Green/)
  assert.equal(A.nyxResult('{"status":"unknown","command":"type this"}'),'Check the app')
 })
+
+test('unavailable Nyx may resolve simple local navigation only',()=>{
+ assert.equal(A.localAlternative('Nyx: scroll down'),'scroll down')
+ assert.equal(A.localAlternative('Nyx tap the Search'),'click Search')
+ for(const q of ['Nyx live','Nyx: haiku: scroll down','Nyx: scroll down then open Calculator','Nyx: click delete','Nyx: compare prices','Nyx: open terminal','Nyx: share window'])
+  assert.equal(A.localAlternative(q),null)
+})

@@ -105,3 +105,10 @@ test('the notebook is local data with exact keys, bounded storage and no executa
  for(let i=0;i<25;i++)run('Add task item '+i)
  assert.equal(rows.length,20)
 })
+
+test('natural field order stays a single literal in the target app',()=>{
+ assert.deepEqual(R.context('In Chrome put Hyderabad into the City field'),{app:'Chrome',action:'fill City with Hyderabad'})
+ assert.deepEqual(R.formPlan('Type blue sky in the Search box'),{name:'search',text:'blue sky',actions:[]})
+ assert.equal(R.formPlan('put 123 into password'),null)
+ assert.equal(R.formPlan('put tea then tap edit in the title').actions.length,0)
+})

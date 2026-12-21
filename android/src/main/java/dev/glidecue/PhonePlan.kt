@@ -95,6 +95,9 @@ internal fun launcherKey(label: String): String = when (val key = label.trim().l
     "calc", "calci", "claculator" -> "calculator"
     "googlechrome" -> "chrome"
     "googlemaps" -> "maps"
+    "microsoftedge" -> "edge"
+    "bravebrowser" -> "brave"
+    "vlcforandroid" -> "vlc"
     else -> key
 }
 
@@ -133,7 +136,7 @@ internal fun phoneStages(text: String): List<PhonePlan>? {
     if (groups.size !in 2..3) return null
     val stages = groups.map { group ->
         val name = opens.matchEntire(group.first())!!.groupValues[1]
-        if (launcherKey(name) !in setOf("calculator","settings","clock","chrome","youtube","maps","firefox","spotify")) return null
+        if (launcherKey(name) !in setOf("calculator","settings","clock","chrome","youtube","maps","firefox","spotify","edge","brave","vlc","youtubemusic")) return null
         val actions = group.drop(1).map { scopedCommand(it) }
         val stage = if (actions.isEmpty()) PhonePlan(name, emptyList())
             else phonePlan("Open $name then " + actions.joinToString(" then ")) ?: return null
@@ -153,5 +156,9 @@ internal fun matchesHandoff(name: String, pkg: String): Boolean = when (launcher
     "maps" -> pkg == "com.google.android.apps.maps"
     "firefox" -> pkg == "org.mozilla.firefox"
     "spotify" -> pkg == "com.spotify.music"
+    "brave" -> pkg == "com.brave.browser"
+    "edge" -> pkg == "com.microsoft.emmx"
+    "vlc" -> pkg == "org.videolan.vlc"
+    "youtubemusic" -> pkg == "com.google.android.apps.youtube.music"
     else -> false
 }

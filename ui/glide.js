@@ -128,6 +128,15 @@ $('login').onclick=()=>session('connect')
 $('model').onchange=()=>{model=$('model').value}
 $('refresh').onclick=()=>session('status')
 $('usage').onclick=()=>call('planUsage')
+$('liquidCall').onclick=async()=>{
+ if(page!=='settings')return
+ const message=$('liquidStatus')
+ try{
+  cancel()
+  await call('liquidCall')
+  message.textContent='Check your browser. If the page is unavailable, start LiquidLilly or reconnect the local tunnel.'
+ }catch(e){message.textContent=error(e)}
+}
 $('logout').onclick=async()=>{stopMic();await session('logout');if(!connected){step=1;await save();wizard(1)}}
 $('grant').onchange=()=>{$('share').checked=$('grant').checked}
 $('pictures').onchange=()=>{$('images').checked=$('pictures').checked}
@@ -947,7 +956,17 @@ async function run(text,spoken=false){
   if(/^nyx\b/i.test(normalized)){
    const job=Assisted.nyxRequest(normalized)
    if(!job)throw Error('Try “Nyx: compare the visible prices” or “Nyx live”.')
-   if(!await call('nyxReady'))throw Error('Install Nyx separately in its default Windows folder and configure its provider. See Settings → Nyx.')
+   if(!await call('nyxReady')){
+    if(id!==epoch)return
+    const local=Assisted.localAlternative(normalized)
+    running=false
+    if(local)return await run(local,spoken)
+    if(job.live)return report('Nyx Live is unavailable. Use the SkyGlide mic for commands or open LiquidLilly in Settings for conversation.','Voice')
+    const goal=job.goal.slice(job.goal.indexOf(': ')+2)
+    report('Nyx is unavailable. Continue with SkyGlide? Assist me shares your request and visible control names with your selected ChatGPT model.','Choose a route')
+    controls([['Edit request',()=>editDraft(goal)],['Use Assist me',()=>{if(id===epoch)run('Assist me, '+goal,true)}]])
+    return
+   }
    if(id!==epoch)return
    handsFree=false
    await stopMic()

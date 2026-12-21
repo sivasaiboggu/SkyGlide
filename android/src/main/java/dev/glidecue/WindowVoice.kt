@@ -27,6 +27,26 @@ class WindowVoice : Service() {
     private var stopped = false
     private var misses = 0
     private var continuous = false
+    private var inputs: InputRoutes? = null
+    private val restart = Runnable { listen() }
+    private fun schedule(delay: Long) {
+        handler.removeCallbacks(restart)
+        if (!stopped) handler.postDelayed(restart, delay)
+    }
+    private fun watchInputs() {
+        val manager = getSystemService(android.media.AudioManager::class.java) ?: return
+        inputs = InputRoutes(manager, handler) {
+            if (valid()) {
+                release()
+                meter.reset()
+                misses = 0
+                recovery.progress()
+                context.remember(null, now())
+                caption.text = "Input changed · reconnecting…"
+                schedule(450L)
+            } else end()
+        }.also { it.start() }
+    }
     private val watchdog = Runnable {
         if (!valid() || !continuous) end() else reconnect()
     }
@@ -34,7 +54,7 @@ class WindowVoice : Service() {
         release()
         meter.reset()
         caption.text = "Reconnecting to speech…"
-        handler.postDelayed({ listen() }, recovery.retryDelay() ?: 6000L)
+        schedule(recovery.retryDelay() ?: 6000L)
     }
     private fun arm(timeout: Long) {
         handler.removeCallbacks(watchdog)
@@ -119,6 +139,7 @@ class WindowVoice : Service() {
             true -> {
                 if (!owner.attachVoice(ticket, panel, ::end)) return end()
                 watch()
+                runCatching { watchInputs() }
                 listen()
             }
         }
@@ -172,7 +193,8 @@ class WindowVoice : Service() {
                     if (!current()) return
                     if (continuous && (error == SpeechRecognizer.ERROR_AUDIO || error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
                         error == SpeechRecognizer.ERROR_CLIENT || error == SpeechRecognizer.ERROR_NETWORK ||
-                        error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED)) {
+                        error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || error == SpeechRecognizer.ERROR_SERVER ||
+                        error == SpeechRecognizer.ERROR_TOO_MANY_REQUESTS || error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED)) {
                         reconnect()
                         return
                     }
@@ -225,7 +247,7 @@ class WindowVoice : Service() {
             else -> "Choose one visible control, then try again"
         }
         meter.reset()
-        handler.postDelayed({ listen() }, silenceDelay(misses))
+        schedule(silenceDelay(misses))
     }
 
     private fun release() {
@@ -238,6 +260,8 @@ class WindowVoice : Service() {
     private fun end() {
         if (stopped) return
         stopped = true
+        inputs?.close()
+        inputs = null
         handler.removeCallbacksAndMessages(null)
         release()
         cue?.detachVoice(ticket)

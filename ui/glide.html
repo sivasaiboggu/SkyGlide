@@ -205,6 +205,9 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <label class="tile"><div><strong>Read replies aloud</strong><small>Use your Windows voice. Say “Repeat answer” to hear it again.</small></div><input type="checkbox" id="speak"></label>
 <details class="tile advanced"><summary>Local notebook</summary>
 <small>Try “Remember my project is Maple”, “Recall project”, “List memories” or “Forget project”. Use “Add task review slides”, “Next task”, “Finish task review slides” or “Forget task review slides”. Up to 20 entries on this PC. Saved tasks are reminders only. Keep secrets out.</small></details>
+<details class="tile advanced"><summary>LiquidLilly · local conversation</summary>
+<small>Use your own LiquidLilly server on 127.0.0.1 port 8765. Check the server before allowing audio. Start and end the call in your browser. This call has no desktop control.</small>
+<button type="button" id="liquidCall">Open local call</button><small id="liquidStatus" role="status"></small></details>
 <details class="tile advanced"><summary>Nyx · optional Windows runtime</summary>
 <small>Use a trusted Nyx installation in its default folder. Configure its provider separately. Try “Nyx: compare these prices” or “Nyx live” for screen and voice. Each session needs approval. Stop or double Esc ends it.</small>
 <label><input type="checkbox" id="nyxRecord"> Save Nyx run recordings locally this session</label>
@@ -216,7 +219,7 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <img style="width:100%;border-radius:12px" id="replayFrame" hidden alt="Saved local preview">
 <output id="frameTime"></output><input id="frameIndex" aria-label="Preview frame" type="range" min="0" max="0" value="0" hidden>
 <button id="forgetLog">Clear history</button></details>
-<div class="tile inputCard"><strong>Updates · RC33</strong>
+<div class="tile inputCard"><strong>Updates · RC34</strong>
 <div class="row"><label><input type="checkbox" id="autoUpdate"> Check GitHub automatically</label></div>
 <div class="row"><label><input type="checkbox" id="stage"> Download new installers automatically</label></div>
 <small id="updateState" role="status">Installation requires your confirmation.</small>

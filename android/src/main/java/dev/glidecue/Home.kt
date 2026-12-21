@@ -630,6 +630,14 @@ internal fun Home(host: Main) {
                                             }
                                         }
                                         Action("Voice setup and speech test") { talk() }
+                                        Setting(R.drawable.sg_mic, "LiquidLilly call",
+                                            "Open your own local server on port 8765. Start and end audio in the browser. No device control.") {
+                                            clear()
+                                            runCatching {
+                                                host.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("http://127.0.0.1:8765/"))
+                                                    .addCategory(Intent.CATEGORY_BROWSABLE))
+                                            }.onFailure { feedback = "A browser and a configured local LiquidLilly connection are required." }
+                                        }
                                         Heading("App updates")
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                             Text("Check GitHub automatically", Modifier.weight(1f))

@@ -28,6 +28,7 @@ with sync_playwright() as pw:
         if(op==='maintenance'){
           return {Tag:window.updateTag||'',Ready:!!window.updateTag&&arg==='stageUpdate'}
         }
+        if(op==='nyxReady')return !window.noNyx
         if(op==='onboarding')return !!window.pendingSetup
         if(op==='personal')return prefs
         if(op==='speechProfiles')return [['en-IN','English (India)'],['en-US','English (United States)']]
@@ -288,6 +289,11 @@ with sync_playwright() as pw:
     expect(el("approve")).to_be_hidden()
     assert act_count() == 4
     el("gear").click()
+    page.locator("summary",has_text="LiquidLilly").click()
+    el("liquidCall").click()
+    expect(el("liquidStatus")).to_contain_text("browser")
+    assert page.evaluate("calls.filter(c=>c[0]==='liquidCall').length===1")
+    page.locator("summary",has_text="LiquidLilly").click()
     el("devices").select_option("")
     el("done").click()
     el("mic").click()
@@ -505,6 +511,15 @@ with sync_playwright() as pw:
     el("approve").click()
     expect(el("message")).to_contain_text("External check")
     assert page.evaluate("calls.filter(c=>c[0]==='act').at(-1).slice(2)")==["nyx","live: compare the visible prices","text","off"]
+    page.evaluate("window.noNyx=true")
+    before=act_count()
+    submit("Nyx: scroll down")
+    page.wait_for_function("n=>calls.filter(c=>c[0]==='act').length>n",arg=before)
+    assert page.evaluate("calls.filter(c=>c[0]==='act').at(-1)[2]") == "scroll"
+    submit("Nyx: compare the visible prices")
+    expect(el("choices").get_by_text("Use Assist me")).to_be_visible()
+    assert act_count()==before+1
+    page.evaluate("window.noNyx=false")
     submit("Change the background color to blue")
     assert page.evaluate("calls.some(c=>c.join('|')==='caption|background|blue')")
     submit("Create a folder called Sketches in Documents")

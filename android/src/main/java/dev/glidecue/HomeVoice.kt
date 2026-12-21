@@ -2,8 +2,6 @@ package dev.glidecue
 
 import android.app.KeyguardManager
 import android.content.Context
-import android.media.AudioDeviceCallback
-import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
@@ -35,7 +33,7 @@ internal class HomeVoice(private val context: Context) {
     private var session = 0
     private var continuous = false
     private val audio = context.getSystemService(AudioManager::class.java)
-    private var devices: AudioDeviceCallback? = null
+    private var devices: InputRoutes? = null
     private var restart: Runnable? = null
 
     // Android chooses the physical device. Re-open the selected speech service
@@ -49,25 +47,16 @@ internal class HomeVoice(private val context: Context) {
 
     private fun watchInputs(ticket: Int, onCommand: (String) -> Unit) {
         val manager = audio ?: return
-        fun sources() = manager.getDevices(AudioManager.GET_DEVICES_INPUTS).map { it.id }.toSet()
-        var ids = sources()
-        val callback = object : AudioDeviceCallback() {
-            private fun changed() {
-                if (!running || ticket != session) return
-                val current = sources()
-                if (ids == current) return
-                ids = current
+        devices = InputRoutes(manager, handler) {
+            if (running && ticket == session) {
                 repeatShortcut.clear()
+                recovery.progress()
                 release()
                 phase = Phase.RETRY
                 caption = "Input changed · reconnecting…"
                 schedule(ticket, onCommand, 450)
             }
-            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) = changed()
-            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) = changed()
-        }
-        manager.registerAudioDeviceCallback(callback, handler)
-        devices = callback
+        }.also { it.start() }
     }
     private fun unlocked() = context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked == false
 
@@ -241,7 +230,7 @@ internal class HomeVoice(private val context: Context) {
         phase = Phase.IDLE
         running = false
         session++
-        devices?.let { callback -> runCatching { audio?.unregisterAudioDeviceCallback(callback) } }
+        devices?.close()
         devices = null
         restart = null
         handler.removeCallbacksAndMessages(null)

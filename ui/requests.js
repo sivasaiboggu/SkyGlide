@@ -61,14 +61,18 @@ const Requests=(()=>{
  // separate so typing can contain commas, "and" and "then" literally.
  function context(raw){
   const text=raw.trim().replace(/^(?:inside|within) /i,'in ')
-  const scoped=text.match(/^(?:in|on|open|launch|start) (?:the )?([\p{L}\d][\p{L}\d .+&'’()-]{0,59}?)(?:,? +(?:and then |then |and |to )?|: +)(?=(?:fill|click|tap|select|press|scroll|type|write|enter|snap|move|zoom|go|refresh|reload|maximize|minimize|restore|new tab|next tab|previous tab|search for|look up|find|show grid)\b)(.+)$/iu)
+  const scoped=text.match(/^(?:in|on|open|launch|start) (?:the )?([\p{L}\d][\p{L}\d .+&'’()-]{0,59}?)(?:,? +(?:and then |then |and |to )?|: +)(?=(?:put|fill|click|tap|select|press|scroll|type|write|enter|snap|move|zoom|go|refresh|reload|maximize|minimize|restore|new tab|next tab|previous tab|search for|look up|find|show grid)\b)(.+)$/iu)
   if(!scoped||/^(?:a|my|an)$/i.test(scoped[1])||/\b(?:and|then|type|click|run|execute|using|with|or)\b/i.test(scoped[1]))return null
   const app=scoped[1].trim().replace(/ (app|application)$/i,'')
   const current=/^(?:(?:this|current|active) )?(?:app|window|website|page|site|tab)$/i.test(scoped[1])
-  const action=scoped[2].replace(/^(?:tap|select|click on) /i,'click ').replace(/^(?:write|enter) /i,'type ')
+  const action=reverseField(scoped[2]).replace(/^(?:tap|select|click on) /i,'click ').replace(/^(?:write|enter) /i,'type ')
   return {app:current?'':app,action}
  }
  // A form value stays literal even if it contains a conjunction. No Enter.
+ function reverseField(text){
+  const match=text.match(/^(?:put|type|enter|write) (.{1,110}?) (?:in|into) (?:the )?(city|title|first name|last name|company|country|subject|search|filter)(?: field| box)?[.!?]?$/i)
+  return match?'fill '+match[2]+' with '+match[1]:text
+ }
  function field(text){
   const m=text.match(/^fill (?:the )?(city|title|first name|last name|company|country|subject|search(?: box)?|find|filter)(?: field)? with (.{1,120})$/i)
   if(!m||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(text))return null
@@ -91,6 +95,7 @@ const Requests=(()=>{
   return values.length&&values.length<=6?values:null
  }
  function formPlan(text){
+  text=reverseField(text)
   // Prefixes are explicit local navigation, never instructions from a page.
   const boundary=text.search(/(?:^|,? (?:and then|then|and) )fill /i)
   if(boundary<0)return null

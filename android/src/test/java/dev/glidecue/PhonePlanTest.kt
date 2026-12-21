@@ -118,6 +118,19 @@ class PhonePlanTest {
             assertNull(item, phonePlan("Fill form $item"))
     }
 
+    @Test fun spokenFieldOrderAndMoreHandOffs() {
+        val work = phonePlan(scopedCommand("In Chrome put Hyderabad into the City field"))!!
+        assertEquals("Chrome", work.app)
+        assertEquals(Command("fill", "Hyderabad", "city"), work.actions.single())
+        assertEquals("fill Search with blue sky", scopedCommand("Type blue sky in Search box"))
+        assertEquals("Open Chrome then scroll down", scopedCommand("Nyx: in Chrome scroll down"))
+        assertNull(phonePlan(scopedCommand("Put my password into City")))
+        assertNull(phonePlan(scopedCommand("Put cat into password")))
+        assertTrue(matchesHandoff("Microsoft Edge", "com.microsoft.emmx"))
+        assertFalse(matchesHandoff("Brave", "com.brave.unknown"))
+        assertEquals(2, phoneStages("Open Brave then scroll down then open VLC")!!.size)
+    }
+
     @Test fun userRequests() {
         assertTrue(launcherRank("Telgeram", "Telegram") > 0)
         assertTrue(launcherRank("Whats App", "WhatsApp Messenger") > 0)

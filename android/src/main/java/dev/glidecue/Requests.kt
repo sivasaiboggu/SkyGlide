@@ -90,7 +90,15 @@ internal class RepeatShortcut {
     }
 }
 
-internal fun scopedCommand(text: String): String {
+private val placeDraft = Regex("""(?i)(?:put|type|enter|write) (.{1,110}?) (?:in|into) (?:the )?(city|title|first name|last name|company|country|subject|search|filter)(?: field| box)?[.!?]?""")
+internal fun scopedCommand(raw: String): String {
+    // A local alias never loads an external runtime or introduces provider instructions.
+    val text = raw.replace(Regex("""(?i)^nyx[:,]? +(?=(?:open|in|on|tap|scroll|fill|click|launch) )"""), "")
+    placeDraft.matchEntire(text)?.let {
+        val (value, field) = it.destructured
+        val candidate = "fill $field with $value"
+        return if (namedDraft(candidate) != null) candidate else text
+    }
     if (text.length > 200 || siteSearch(text) != null || draftFrame(text) == null) return text
     // Preserve literal content. Only introduce a sequence for a complete,
     // explicitly requested movement repeated a bounded number of times.
@@ -112,13 +120,18 @@ internal fun scopedCommand(text: String): String {
         val current = Regex("""(?i)(?:this |current )?(?:app|page|website|window)""").matches(name)
         return (if (current) "" else "Open $name then ") + "fill Search with " + query.groupValues[2]
     }
-    val match = Regex("""(?i)^(?:in|on|open|launch|start) (?:the )?([\p{L}\d][\p{L}\d .+&'()-]{0,59}?)(?:,? +(?:and then |then |and |to )?|: +)(tap|click|scroll|find|circle|underline|fill) (.+)$""")
+    val match = Regex("""(?i)^(?:in|on|open|launch|start) (?:the )?([\p{L}\d][\p{L}\d .+&'()-]{0,59}?)(?:,? +(?:and then |then |and |to )?|: +)(tap|click|scroll|find|circle|underline|fill|put|type|enter|write) (.+)$""")
         .matchEntire(text) ?: return text
     val (name, verb, tail) = match.destructured
     if (Regex("""(?i)\b(?:and|then|type|tap|click|run|execute|or)\b""").containsMatchIn(name)) return text
     val action = if (verb.equals("click", true)) "tap" else verb.lowercase()
     val prefix = if (Regex("""(?i)(?:this |current )?(?:app|page|website|window)""").matches(name)) "" else "Open $name then "
     val step = "$action $tail"
+    if (action in setOf("put", "type", "enter", "write")) {
+        val draft = placeDraft.matchEntire(step) ?: return text
+        val candidate = "fill " + draft.groupValues[2] + " with " + draft.groupValues[1]
+        return if (namedDraft(candidate) != null) prefix + candidate else text
+    }
     return prefix + if (action == "fill") step else
         step.replace(Regex("""(?i) and (?=(?:tap|click|scroll|find|circle|underline|fill) )"""), " then ")
 }

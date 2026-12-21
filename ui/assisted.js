@@ -96,12 +96,25 @@ const Assisted=(()=>{
   const provider=driver?driver[1].toLowerCase():'live'
   return {live,provider,goal:live?'':provider+': '+goal}
  }
+ function localAlternative(request){
+  // A provider selector is deliberate. Only unqualified requests can use SkyGlide.
+  const match=request.match(/^nyx[:,]? +([^:]{1,200})$/i)
+  if(!match||blocked(match[1])||policy.sensitive.test(match[1]))return null
+  try{if(!nyxRequest(request))return null}catch{return null}
+  const q=match[1].trim()
+  if(engine.teaching(q)||policy.privateView.test(q)||/\b(?:and|then|avoid|never|except|unless|don't|not|if|without)\b/i.test(q))return null
+  const action=engine.direct(q)
+  if(action&&!action.project&&['open','scroll','window','media','answer'].includes(action.kind)&&
+     !engine.restricted.test(action.value||'')&&action.value!=='terminal')return q
+  if(/^(?:tap|click|select) (?:the )?(?:home|menu|search|library|filter|view|next|previous|help|downloads)$/i.test(q))return q.replace(/^(?:tap|select|click) (?:the )?/i,'click ')
+  return null
+ }
  function nyxResult(raw){
   const r=JSON.parse(raw)
   const status=({done:'Nyx reported completion',unverified:'Result unverified',halted:'Stopped',blocked_by_site:'Site blocked the task',timeout:'Timed out'})[r?.status]
   const reply=typeof r?.answer==='string'?r.answer:typeof r?.summary==='string'?r.summary:''
   return (typeof status==='string'?status:'Check the app')+(reply&&!blocked(reply)?'\n'+reply.slice(0,360):'')
  }
- return {nyxRequest,nyxResult,automatic,observe,decide,history,instructions,blocked,watchKey,drag}
+ return {localAlternative,nyxRequest,nyxResult,automatic,observe,decide,history,instructions,blocked,watchKey,drag}
 })()
 if(typeof module!=='undefined')module.exports=Assisted

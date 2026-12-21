@@ -603,6 +603,38 @@ with sync_playwright() as pw:
     expect(el("label")).to_have_text("Guide")
     assert act_count()==before+1
     assert page.evaluate("calls.filter(c=>c[0]==='mark').at(-1)[2]==='point'")
+    # Replan exactly once when a control moves. The first call must not run.
+    page.evaluate("""() => {
+      const orig=window.hostBridge
+      window.targets=[['Search',300,210]]
+      window.hostBridge=async raw=>{
+        const [,op,arg]=raw.split('|').map(decodeURIComponent)
+        if(op!=='account'||!JSON.parse(arg).Desktop)return orig(raw)
+        const q=window.replan=JSON.parse(arg)
+        const n=q.History.length
+        if(n===2)return JSON.stringify({Answer:'Checked the new target'})
+        if(!n)window.targets=[['Search',440,200]]
+        return JSON.stringify({Call:{name:'click',namespace:'desktop',arguments:JSON.stringify({value:'s'+n+'e0'}),call_id:'new_'+n}})
+      }
+    }""")
+    before=act_count()
+    submit("Assist me click Search")
+    expect(el("message")).to_have_text("Checked the new target")
+    assert act_count()==before+1
+    assert page.evaluate("JSON.parse(replan.History[0].Output).status.startsWith('not sent') && calls.filter(c=>c[0]==='act').at(-1)[4]==='440'")
+    # No movement on a stagnant page. Stop after the first scroll.
+    before=act_count()
+    submit("Scroll to Downloads")
+    expect(el("message")).to_contain_text("No further visible change")
+    assert act_count()==before+1
+    before=act_count()
+    submit("Scroll to Downloads")
+    page.wait_for_function("n=>calls.filter(c=>c[0]==='act').length>n",arg=before)
+    el("cancel").click()
+    page.evaluate("window.targets=[['Downloads',100,200]]")
+    page.wait_for_timeout(400)
+    assert act_count()==before+1 and not el("approve").is_visible()
+    print("PASS stale observation recovery, unchanged screen and interrupted search")
     print("PASS local routine save/run/forget and scroll to label")
     print("PASS five simulated dispatches each for Calculator, Notepad and Wikipedia")
     print("PASS ten diagnostic phrases, assisted review, guide, call history, target change and log privacy")

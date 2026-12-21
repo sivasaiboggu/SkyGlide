@@ -41,6 +41,7 @@ with sync_playwright() as pw:
         for choice in ("cancel", "approve"):
             page.locator("[data-task=assist]").press("Enter")
             assert scene.get_attribute("data-step") == "review"
+            assert "Share" in page.locator("#task-request").text_content()
             page.locator("#task-" + choice).press("Enter")
             assert scene.get_attribute("data-step") == choice
             assert page.locator(".task-review").is_hidden()

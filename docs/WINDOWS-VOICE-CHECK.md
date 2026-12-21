@@ -1,3 +1,5 @@
+> For the current release, use the [RC27 microphone and task checklist](../DEVICE-CHECKS.md). The earlier review workflow below is historical.
+
 # Does voice control feel responsive?
 
 Separate **recognition**, **showing a review**, and **carrying out an action**. A fast animation or fast transcript parser says nothing about the time a user waits for the microphone or a window to respond.

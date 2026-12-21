@@ -8,16 +8,31 @@ SkyGlide is an open-source voice and keyboard assistant for Windows and Android.
 
 ## Download SkyGlide
 
-**[RC26 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.26)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50745231247)
+**[RC27 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.27)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50755572530)
 
 | Platform | Preview | Requirements |
 | --- | --- | --- |
-| Windows | [Download the unsigned installer (60.20 MB)](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.26/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
-| Android | [Download the development APK (1.77 MB)](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.26/SkyGlide-rc.apk) | Android 8 or newer |
+| Windows | [Download the unsigned installer (60.20 MB)](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.27/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
+| Android | [Download the development APK (1.78 MB)](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.27/SkyGlide-rc.apk) | Android 8 or newer |
 
-[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.26/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.26)
+[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.27/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.27)
 
 These are test builds. Check the file hash before installing. A temporary Android signing key can prevent an in-place upgrade. Use a separate test device or profile to avoid losing existing app data.
+
+## Try a task
+
+| Try saying or typing | What to expect |
+| --- | --- |
+| “Scroll down until you see Downloads” | In a supported window, look for an exact label and point at it. SkyGlide stops after six scrolls or when it cannot verify progress. On Android open the floating bar over the target app. |
+| “Remember routine study as open Notepad then snap left” | Save a Windows layout without running it. |
+| “Remember routine reading as open Settings then scroll down” | Save an Android shortcut. Running it requires Quick navigation and Accessibility. |
+| “List routines” or “Show routine study” | Inspect the names or steps stored on this device. |
+| “Run routine study” or “Forget routine study” | Run or remove the Windows shortcut. Use “reading” for the Android example. |
+| “Open Settings and scroll down twice” | On Android, wait for a scroll event in that window after each movement. |
+
+Use ordinary speech mode or type these examples. **Commands only** has a smaller vocabulary. Routines are local to each device. Use a short English name, no private details. Each device can store eight routines with up to eight steps. Only supported navigation steps qualify. Text drafts, search queries and arbitrary clicks cannot be saved. Android routines begin with a supported app and include navigation.
+
+[See RC27 tests, limitations and design sources](docs/RC27.md)
 
 ## Windows
 
@@ -36,11 +51,11 @@ These are test builds. Check the file hash before installing. A temporary Androi
 | Request | What to expect |
 | --- | --- |
 | “Guide me to Search” | The assistant can highlight a visible control or explain. It cannot click, type, scroll or open an app in this mode. |
-| “Assist me, click Search” | Check the highlighted control, action and window. Approve once to invoke it, or cancel to end the task. |
-| “Assist me, open Notepad then type Pick up milk” | Review the launch and the literal text separately. If the app cannot be verified or the field is protected, the task stops. |
+| “Assist me, click Search” | An explicitly named, unique Search control can run directly. SkyGlide reads the controls again afterward. |
+| “Assist me, open Notepad then type Pick up milk” | The named launch can run directly. Check the literal draft before insertion. If the app cannot be verified or the field is protected, the task stops. |
 | “Circle Search” | Local highlighting by name also works without an account or control sharing. |
 
-Each assisted task can use up to 25 ChatGPT turns, including the final answer. It may consume more plan usage than a direct command. The app sends control names again after each approved input. It checks the window and current controls before offering the next step. An approved launch can change the active app. If a target changes unexpectedly, check the app and start again. **Cancel** discards the remaining task. **Settings → Recent actions** shows the last 50 input categories and times for this session. Use **Clear history** to empty it.
+Each assisted task can use up to 25 ChatGPT turns, including the final answer. It may consume more plan usage than a direct command. The app sends control names again after each input. It checks the window and current controls before offering the next step. An explicit launch can change the active app. If a target changes unexpectedly, check the app and start again. **Cancel** discards the remaining task. **Settings → Recent actions** shows the last 50 input categories and times for this session. Use **Clear history** to empty it.
 
 The Windows tool loop uses [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations), streamed Responses requests and a desktop tool namespace. The client accepts a single completed call at a time, pairs it with a result and trims earlier control lists. The model receives a fresh list of control names after each step. Check the actual destination to confirm success. Browser support uses Windows accessibility controls. Private pages, frames, custom canvas controls, file upload, drag gestures and arbitrary coordinate clicks are outside the assisted tool set. Never use it for passwords or financial tasks.
 
@@ -142,7 +157,9 @@ The portable Windows archive is in dist. For the installer, follow the installer
 
 [Hardware test checklist](DEVICE-CHECKS.md) · [How to contribute](CONTRIBUTING.md)
 
-The RC26 [Windows speech replay](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50745231247/job/156590406113) produced 28 exact, confident transcripts from 32 synthetic clips. All six quiet clips matched, five with high confidence. The simulated desktop recorded 25 exact actions, one review, one pointer guide, three uncertain results and two other results. The [panel test](tests/glide_panel.py) passed five simulated requests each for Calculator, Notepad and Wikipedia. It also checked the Calculator button order and display readback for 7 + 6. The [native check](tests/calculator.cpp) skipped arithmetic because the runner lacked modern Calculator. These tests cannot establish accuracy for a particular headset, language, or room.
+The [RC27 Windows speech replay](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50755572530/job/156623413631) produced 28 exact, confident transcripts from 32 synthetic clips. All six quiet clips matched, five with high confidence. The simulated desktop recorded 25 exact actions, one review, one pointer guide, three uncertain results and two other results. The [panel test](tests/glide_panel.py) passed five simulated requests each for Calculator, Notepad and Wikipedia. It also checked the Calculator button order and display readback for 7 + 6. The [native check](tests/calculator.cpp) skipped arithmetic because the runner lacked modern Calculator. These tests cannot establish accuracy for a particular headset, language, or room.
+
+All 17 instrumentation tests passed on each Android emulator (Android 8 and 15) with no skips. See the [test results and limitations](docs/RC27.md) before testing on your own device.
 
 The benchmark times 20,000 local command parses. It excludes microphone capture, recognition, network time and Windows input delivery. Use the dispatch measurements in Settings and the device checklist for those separate checks.
 

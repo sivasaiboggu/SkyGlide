@@ -154,16 +154,19 @@ with sync_playwright() as pw:
                 totals['other']+=1
         print('Controller replay of synthetic Windows speech',totals)
         assert len(cases)>=32 and totals['exact action']>=18
-    reset()
-    if not p.evaluate("document.querySelector('#bar').classList.contains('listening')"):
-        p.click('#mic')
-        p.evaluate("signal('micReady','')")
-    p.evaluate("hold=true;void signal('heard','Open Calculator then snap left')")
-    wait_steps(1)
-    say('stop')
-    p.evaluate('hold=false')
-    p.wait_for_timeout(170)
-    assert steps()==['calculator']
+    # Cancel a delayed launch repeatedly to catch late actions.
+    for trial in range(20):
+        reset()
+        if not p.evaluate("document.querySelector('#bar').classList.contains('listening')"):
+            p.click('#mic')
+            p.evaluate("signal('micReady','')")
+        p.evaluate("hold=true;void signal('heard','Open Calculator then snap left')")
+        wait_steps(1)
+        say('stop')
+        p.evaluate('hold=false')
+        p.wait_for_timeout(170)
+        assert steps()==['calculator']
+    print("PASS 20 delayed launches interrupted by Stop without a later snap")
     assert p.evaluate('cloudCalls===0')
     print('PASS 24 single voice routes, changed partial, typed steering, target review and stop')
     checks={'mark':marker,'private':private,'send':send,'long chain':long_chain,'steer':steer}

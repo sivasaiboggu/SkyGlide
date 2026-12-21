@@ -231,8 +231,8 @@
   const actions = area.querySelector('.task-review')
   const copy = {
     guide: 'Search is highlighted. Nothing was clicked.',
-    review: 'Click Search in Notes and check the updated controls?',
-    approve: 'Search opened. The example now shows an empty search field.',
+    review: 'Click Share in the sample Notes app?',
+    approve: 'The sample share menu opened. Nothing was sent.',
     cancel: 'Cancelled. Nothing changed in Notes.'
   }
   function show(step) {
@@ -240,9 +240,9 @@
     actions.hidden = step !== 'review'
     const guide = step === 'guide'
     modes.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.task === (guide ? 'guide' : 'assist'))))
-    area.querySelector('#task-request').textContent = guide ? '“Guide me to Search”' : '“Assist me, click Search”'
+    area.querySelector('#task-request').textContent = guide ? '“Guide me to Search”' : '“Assist me, click Share”'
     area.querySelector('#task-result').textContent = copy[step]
-    area.querySelector('.task-field span').textContent = step === 'approve' ? 'Search notes…' : 'Search'
+    area.querySelector('.task-field span').textContent = guide ? 'Search' : step === 'approve' ? 'Share options' : 'Share'
   }
   modes.forEach(button => button.addEventListener('click', () => show(button.dataset.task === 'guide' ? 'guide' : 'review')))
   for (const choice of ['cancel', 'approve']) {

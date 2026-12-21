@@ -260,7 +260,7 @@ jobs:
 
   preview:
     name: Publish direct preview downloads
-    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == 'c0aadb466c8209a3fbbce784187b60e6a36ab8cb' && github.event.head_commit.message == 'Release RC32 with OCR, editable diagrams, local replay and reviewed MCP tools'))
+    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '597a68e55e009b285a5bc350b2493fa01691547b' && github.event.head_commit.message == 'Handle Android capture failures with the SDK error code and rebuild RC32'))
     needs: [android, device, installer, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 5

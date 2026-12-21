@@ -622,7 +622,7 @@ class Cue : AccessibilityService() {
                             ?.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
                     } catch (_: RuntimeException) { null }
                     finally { buffer.close() }
-                    if (image == null) { onFailure(0); return }
+                    if (image == null) { onFailure(AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERNAL_ERROR); return }
                     val reader = com.google.mlkit.vision.text.TextRecognition.getClient(
                         com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS)
                     try {
@@ -640,14 +640,14 @@ class Cue : AccessibilityService() {
                     } catch (_: RuntimeException) {
                         reader.close()
                         image.recycle()
-                        onFailure(0)
+                        onFailure(AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERNAL_ERROR)
                     }
                 }
             }
             try {
                 if (android.os.Build.VERSION.SDK_INT >= 34) takeScreenshotOfWindow(windowId, mainExecutor, callback)
                 else takeScreenshot(android.view.Display.DEFAULT_DISPLAY, mainExecutor, callback)
-            } catch (_: RuntimeException) { callback.onFailure(0) }
+            } catch (_: RuntimeException) { callback.onFailure(AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERNAL_ERROR) }
         }
         handler.postDelayed({ capture() }, 400)
     }

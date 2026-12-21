@@ -174,6 +174,8 @@ with sync_playwright() as pw:
     page.set_viewport_size(dict(width=552,height=695))
     el("gear").click()
     expect(el("notice")).to_have_text("Connected to ChatGPT")
+    el("providers").click()
+    assert page.evaluate("calls.some(c=>c[0]==='preferences')")
     # Capture the complete scrollable sheet, including its footer.
     if "--gallery" in sys.argv:
         height = el("settings").evaluate("s=>s.scrollHeight")

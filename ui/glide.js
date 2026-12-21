@@ -152,6 +152,7 @@ for(const grip of document.querySelectorAll('.grip'))grip.onmousedown=e=>{e.prev
 for(const id of ['scene','setupDrag','settingsDrag','handle','listeningState','intro'])$(id).onmousedown=e=>{if(e.button===0&&!e.target.closest('button')){e.preventDefault();call('drag')}}
 let levelTest='',peak=0,checking=false,profile='',attempts=0
 $('speechSettings').onclick=()=>call('speechSettings')
+$('providers').onclick=()=>call('preferences')
 async function checkUpdates(){
  if(checking)return
  checking=true

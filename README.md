@@ -8,14 +8,14 @@ SkyGlide is an open-source voice and keyboard assistant for Windows and Android.
 
 ## Download SkyGlide
 
-**[RC24 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.24)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50723739106)
+**[RC25 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.25)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50741581915)
 
 | Platform | Preview | Requirements |
 | --- | --- | --- |
-| Windows | [Download the unsigned installer (60.19 MB)](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.24/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
-| Android | [Download the development APK (1.77 MB)](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.24/SkyGlide-rc.apk) | Android 8 or newer |
+| Windows | [Download the unsigned installer (60.19 MB)](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.25/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
+| Android | [Download the development APK (1.77 MB)](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.25/SkyGlide-rc.apk) | Android 8 or newer |
 
-[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.24/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.24)
+[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.25/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.25)
 
 These are test builds. Check the file hash before installing. A temporary Android signing key can prevent an in-place upgrade. Use a separate test device or profile to avoid losing existing app data.
 
@@ -29,6 +29,21 @@ These are test builds. Check the file hash before installing. A temporary Androi
 4. In **Screen sharing**, decide whether to share control names or allow previews. Leave both off for private windows. “Share window, explain this chart” shows you the image first. Only **Share once** sends it. The image response is read-only.
 5. Open the bar with **Ctrl + Shift + Space**. Tap the microphone once to keep listening across commands. Say “Stop” or tap the square to end the session.
 
+### Guide me or Assist me
+
+[Try the interactive example](https://skyglide.pages.dev/#assisted) without granting access. For a real task, select a ChatGPT model, turn on **Settings → Control names**, and focus a non-private window with accessible controls.
+
+| Request | What to expect |
+| --- | --- |
+| “Guide me to Search” | The assistant can highlight a visible control or explain. It cannot click, type, scroll or open an app in this mode. |
+| “Assist me, click Search” | Check the highlighted control, action and window. Approve once to invoke it, or cancel to end the task. |
+| “Assist me, open Notepad then type Pick up milk” | Review the launch and the literal text separately. If the app cannot be verified or the field is protected, the task stops. |
+| “Circle Search” | Local highlighting by name also works without an account or control sharing. |
+
+Each assisted task can use up to 25 ChatGPT turns, including the final answer. It may consume more plan usage than a direct command. The app sends control names again after each approved input. It checks the window and current controls before offering the next step. An approved launch can change the active app. If a target changes unexpectedly, check the app and start again. **Cancel** discards the remaining task. **Settings → Recent actions** shows the last 50 input categories and times for this session. Use **Clear history** to empty it.
+
+The Windows tool loop uses [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations), streamed Responses requests and a desktop tool namespace. The client accepts a single completed call at a time, pairs it with a result and trims earlier control lists. The model receives a fresh list of control names after each step. Check the actual destination to confirm success. Browser support uses Windows accessibility controls. Private pages, frames, custom canvas controls, file upload, drag gestures and arbitrary coordinate clicks are outside the assisted tool set. Never use it for passwords or financial tasks.
+
 ### Try a task
 
 Use a short app name or a common alias. SkyGlide checks the installed list locally and tolerates small spelling changes. If two names match on Windows, choose a result or say “Second one”. For apps already in front, try “On this page scroll down” or “Click Search”. Commands work best with visible, accessible controls. A canvas, protected window, custom game interface or background tab may expose no controls. Some apps reuse a process that Windows cannot tie to a new launch. In that case, focus the app and give the next instruction.
@@ -37,6 +52,7 @@ Direct searches support YouTube, GitHub, Google, Google Maps, Wikipedia, Reddit,
 
 | Say or type | What happens |
 | --- | --- |
+| In Calculator multiply forty-eight by seventeen | Opens Standard Calculator and checks for 816. Android shows the result locally. |
 | In Calculator add 7+6 | Opens Windows Calculator and uses its Standard buttons. Only a matching display is reported as verified. Otherwise the bar shows the local answer and a warning. |
 | Open YouTube and search for red pandas | Opens the results for that query, without typing into a random tab. |
 | In Telegram scroll down | Launches a matching installed app and checks the foreground process before scrolling. |
@@ -56,7 +72,9 @@ Direct searches support YouTube, GitHub, Google, Google Maps, Wikipedia, Reddit,
 
 ### Voice and troubleshooting
 
-The installer includes Whisper Base for local recognition on AVX2 PCs. Automatic follows the default Windows input by device ID. When a driver sends only digital silence for five seconds, SkyGlide retries the same microphone once without communications effects. It also adjusts quiet recordings so that a single loud click has less influence on speech volume. A selected headset stays pinned. The separate Windows speech profiles and **Commands only** remain available for compatibility. The portable build can require a Windows speech language.
+The installer includes Whisper Base for local recognition on AVX2 PCs. Automatic follows the default Windows input by device ID. When a driver sends only digital silence for two seconds, SkyGlide retries the same microphone once without communications effects. It also adjusts quiet recordings so that a single loud click has less influence on speech volume. A selected headset stays pinned. The separate Windows speech profiles and **Commands only** remain available for compatibility. The portable build can require a Windows speech language.
+
+For a headset check, choose **Settings → Microphone → Record & replay 3s**. Speak normally and listen to the local sample. It plays aloud. Next choose **Check 10 phrases**. Read one English phrase at a time after the listening prompt. Uncertain phrases count as misses. The last phrase, “Stop listening”, is part of the test. The score measures exact matches for these ten phrases only. Repeat after restarting and compare Automatic with your selected headset. No test phrase runs a task.
 
 - **No signal** — Check hardware mute and Windows input volume. In Settings choose **Test input level** and speak. **Test system audio** only measures speaker playback.
 - **Signal but wrong words** — Try **On device · English**, Hindi or Telugu if available. Check the language and reconnect a missing headset. Switch off **Commands only** for dictation.
@@ -123,12 +141,12 @@ The portable Windows archive is in dist. For the installer, follow the installer
 
 [Hardware test checklist](DEVICE-CHECKS.md) · [How to contribute](CONTRIBUTING.md)
 
-The [Windows speech replay](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50723739106/job/156522700826) produced 28 exact, confident transcripts from 32 synthetic clips. All six quiet clips matched, five with high confidence. The simulated desktop recorded 25 exact actions, one review, one pointer guide, three uncertain results and two other results. The [panel test](tests/glide_panel.py) also checks the button order for 7 + 6 and the display readback against a simulated Calculator. The [native check](tests/calculator.cpp) skips when modern Calculator is unavailable on the runner. These tests cannot establish accuracy for a particular headset, language, or room.
+The RC25 [Windows speech replay](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50741581915/job/156579077079) produced 28 exact, confident transcripts from 32 synthetic clips. All six quiet clips matched, five with high confidence. The simulated desktop recorded 25 exact actions, one review, one pointer guide, three uncertain results and two other results. The [panel test](tests/glide_panel.py) passed five simulated requests each for Calculator, Notepad and Wikipedia. It also checked the Calculator button order and display readback for 7 + 6. The [native check](tests/calculator.cpp) skipped arithmetic because the runner lacked modern Calculator. These tests cannot establish accuracy for a particular headset, language, or room.
 
 The benchmark times 20,000 local command parses. It excludes microphone capture, recognition, network time and Windows input delivery. Use the dispatch measurements in Settings and the device checklist for those separate checks.
 
 ## Credits
 
-SkyGlide is [MIT licensed](LICENSE). The plan connection and one-step proposal flow draw on [Freedive](https://github.com/sivasaiboggu/freedive). See [third-party notices](NOTICE.txt) for dependencies. The Windows voice design also draws on a review of [Open Skydive](https://github.com/Valen-Team/open-skydive) and [DeskDive](https://github.com/lymvista/DeskDive). SkyGlide is an independent project.
+SkyGlide is [MIT licensed](LICENSE). The plan connection and one-step proposal flow draw on [Freedive](https://github.com/sivasaiboggu/freedive). See [third-party notices](NOTICE.txt) for dependencies. The Windows voice design also draws on a review of [Open Skydive](https://github.com/Valen-Team/open-skydive) and [DeskDive](https://github.com/lymvista/DeskDive). SkyGlide is an independent project and is not affiliated with OpenAI.
 
 Design references include the [whisper.cpp stream example](https://github.com/ggml-org/whisper.cpp/tree/master/examples/stream) for continuous capture, [Playwright MCP](https://github.com/microsoft/playwright-mcp) for locating controls by accessible names and [Flow Launcher](https://github.com/Flow-Launcher/Flow.Launcher) for app and site lookup. SkyGlide uses Windows UI Automation and Android Accessibility for supported interactions.

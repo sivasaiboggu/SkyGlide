@@ -94,7 +94,7 @@
     ready: ['SkyGlide is ready', 'Open the bar and try “Draw a line from Start to Stop”. The labels disappear after 30 seconds.'],
     bar: ['Compact SkyGlide command bar with a microphone and settings gear', 'Try “In Calculator add 7+6”. Drag the SkyGlide logo to move the bar.'],
     listening: ['Compact listening bar with the SkyGlide logo, input level and Stop button', 'Watch the blue bars respond as you speak. Tap the square to stop listening. Review sensitive actions before approving.'],
-    settings: ['Windows recording device picker and sample account', 'Test the mic, set your action speed and add custom instructions. Realtime voice is optional and billed separately.'],
+    settings: ['Windows recording device picker and sample account', 'Record a three-second sample and try Check 10 phrases. You can also set your action speed. Realtime voice is optional and billed separately.'],
     account: ['ChatGPT sign-in panel', 'Connect your plan for ChatGPT replies or continue with local shortcuts. You can test your microphone either way.']
   }
   let pauseTour
@@ -221,4 +221,37 @@
   }))
   video.addEventListener('timeupdate', update)
   update()
+})()
+
+// This example has no device or account connection.
+;(() => {
+  const area = document.getElementById('assisted')
+  const scene = area.querySelector('.task-scene')
+  const modes = [...area.querySelectorAll('[data-task]')]
+  const actions = area.querySelector('.task-review')
+  const copy = {
+    guide: 'Search is highlighted. Nothing was clicked.',
+    review: 'Click Search in Notes and check the updated controls?',
+    approve: 'Search opened. The example now shows an empty search field.',
+    cancel: 'Cancelled. Nothing changed in Notes.'
+  }
+  function show(step) {
+    scene.dataset.step = step
+    actions.hidden = step !== 'review'
+    const guide = step === 'guide'
+    modes.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.task === (guide ? 'guide' : 'assist'))))
+    area.querySelector('#task-request').textContent = guide ? '“Guide me to Search”' : '“Assist me, click Search”'
+    area.querySelector('#task-result').textContent = copy[step]
+    area.querySelector('.task-field span').textContent = step === 'approve' ? 'Search notes…' : 'Search'
+  }
+  modes.forEach(button => button.addEventListener('click', () => show(button.dataset.task === 'guide' ? 'guide' : 'review')))
+  for (const choice of ['cancel', 'approve']) {
+    area.querySelector('#task-' + choice).addEventListener('click', () => {
+      show(choice)
+      modes[1].focus({preventScroll:true})
+    })
+  }
+  area.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !actions.hidden) area.querySelector('#task-cancel').click()
+  })
 })()

@@ -2,9 +2,9 @@ name: Website checks and Cloudflare Pages
 on:
   push:
     branches: [main]
-    paths: ['website/**', 'tools/film/timeline.json', 'tests/site_tour.py', '.github/workflows/website.yml']
+    paths: ['website/**', 'tools/verify_downloads.py', 'tools/film/timeline.json', 'tests/site_tour.py', '.github/workflows/website.yml']
   pull_request:
-    paths: ['website/**', 'tools/film/timeline.json', 'tests/site_tour.py', '.github/workflows/website.yml']
+    paths: ['website/**', 'tools/verify_downloads.py', 'tools/film/timeline.json', 'tests/site_tour.py', '.github/workflows/website.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,6 +27,9 @@ jobs:
         run: CHROME="$(command -v google-chrome)" python tests/glide_panel.py --gallery
       - name: Test both galleries, releases, motion and video playback
         run: CHROME="$(command -v google-chrome)" python tests/site_tour.py
+      - name: Verify public installers and release checksums before publishing
+        if: github.event_name != 'pull_request'
+        run: python tools/verify_downloads.py
       - name: Save the tested Pages bundle for dashboard deployments
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

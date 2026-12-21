@@ -274,3 +274,32 @@ html[data-motion=on] .play-steps[aria-pressed=true]{background:linear-gradient(9
 html[data-motion="on"] .console:is([data-phase="playing"],[data-phase="paused"]) .example-calc{--origin:50%;animation:app-place 1.16s ease both}
 html[data-motion="on"] .console:is([data-phase="playing"],[data-phase="paused"]) .example-note{--origin:-50%;animation:app-place 1.16s 1.24s ease both}
 html[data-motion="on"] .console[data-phase="paused"] .example-apps>div{animation-play-state:paused}
+
+/* Sample window for the two reviewed task modes. */
+.try-task{display:grid;grid-template-columns:5fr 6fr;align-items:center;gap:clamp(26px,6vw,84px);margin-block:clamp(64px,10vw,142px)}
+.task-intro h2{font-size:clamp(2rem,4vw,3.7rem);line-height:1.04;letter-spacing:-.055em;margin:14px 0 20px}
+.task-intro>p:not(.edition){max-width:42ch;color:#43536b}
+.task-modes,.task-review{display:flex;gap:8px;flex-wrap:wrap}
+.task-modes{margin-top:22px}
+.try-task button{font:inherit;font-weight:700;border:1px solid #adc3e1;color:#193b64;background:#fff;border-radius:30px;padding:10px 18px}
+.try-task button[aria-pressed=true],#task-approve{color:#fff;background:#174dab;border-color:#174dab}
+.try-task button:hover{box-shadow:0 2px 9px #19395733}
+.task-scene{border-radius:28px;background:linear-gradient(150deg,#accffe,#e6f3ff 48%,#a5dadc);padding:clamp(20px,4vw,56px);min-width:0;color:#133258}
+.task-window,.task-reply{background:#fcfeff;box-shadow:0 12px 32px #173c6b21;border-radius:17px}
+.task-window{width:90%;margin:0 auto;padding:18px 20px 32px}
+.task-window>div{display:flex;align-items:center;gap:6px}
+.task-window i{border-radius:50%;height:9px;width:9px;background:#acc4df}
+.task-window div:first-child span{margin-left:auto;font-size:.85rem}
+.task-field{margin:20px 0 14px;background:#ebf2fb;border-radius:10px;padding:10px 14px;position:relative}
+.task-field img{position:absolute;right:-14px;bottom:-14px;display:none}
+[data-step=guide] .task-field,[data-step=review] .task-field{outline:3px solid #1968d3;outline-offset:3px}
+[data-step=guide] .task-field img,[data-step=review] .task-field img{display:block}
+[data-step=approve] .task-field span{border-left:2px solid #174dab;color:#526782;padding-left:4px}
+.task-window b{display:block;padding:10px 0;border-bottom:1px solid #dfebf9;font-size:.93rem}
+.task-reply{margin-top:-18px;position:relative;display:grid;grid-template-columns:auto 1fr;gap:10px 12px;padding:18px;min-height:158px;align-content:center}
+.task-reply p{font-size:.92rem;color:#415771;margin:4px 0 0}
+.task-review{grid-column:1/-1;justify-content:end}
+.task-review button{font-size:.9rem}
+html[data-motion=on] .task-field img{animation:task-arrive .45s ease-out}
+@keyframes task-arrive{from{transform:translate(-30px,26px);opacity:0}}
+@media(max-width:760px){.try-task{grid-template-columns:1fr}.task-reply{min-height:190px}.task-window{width:96%}.task-scene{padding:18px}.task-reply{padding:14px;gap:8px}.task-review button{padding:10px 14px}}

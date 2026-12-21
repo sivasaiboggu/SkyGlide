@@ -8,7 +8,9 @@
 
 **Manual takeover and preferences.** During a pending Windows task SkyGlide requests mouse and keyboard input notifications to cancel queued actions. It does not save keystrokes or pointer movements. Custom instructions are stored with Windows user encryption and included with ChatGPT planning requests. Keep private details out of them.
 
-**Audio diagnostics.** The six-second level tests read microphone input or default speaker playback in memory. They do not transcribe, save or upload those samples. Recognized requests can still go to your selected ChatGPT model.
+**Assisted tasks on Windows.** “Assist me” and “Guide me” require a connected model and Control names. The app shares the request and a list of up to 60 control names with ChatGPT. Names can contain private information. Later turns can include fresh names, prior calls and outcomes, including any proposed typing. Up to 25 model requests may be made in one task. This mode sends no screenshots. Review each proposed input before it runs. Guide mode only explains or highlights. Cancel ends the task. Recent actions stores up to 50 timestamps, input categories and outcomes in memory only. Use Clear history or exit to remove them.
+
+**Audio diagnostics.** The three-second replay stays in memory and plays through your speakers or headphones. The ten-phrase test compares recognition results locally and does not execute them. The score stays in the settings panel for the session. The six-second level tests read microphone input or default speaker playback in memory. They do not transcribe, save or upload those samples. Recognized requests can still go to your selected ChatGPT model.
 
 **App and site requests.** App matching compares names on your device. A request like “Search YouTube for rain sounds” opens a results URL in the browser or its associated app. The named service receives the search and it may appear in history. Windows can check the browser address locally to verify the destination before a follow-up step.
 

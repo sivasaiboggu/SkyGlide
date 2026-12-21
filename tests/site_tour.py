@@ -37,6 +37,16 @@ with sync_playwright() as pw:
         assert page.evaluate(
             "Array.from(document.links).filter(l=>l.hash&&l.href.startsWith('file:')).every(l=>document.getElementById(l.hash.slice(1)))"
         )
+        scene = page.locator(".task-scene")
+        for choice in ("cancel", "approve"):
+            page.locator("[data-task=assist]").press("Enter")
+            assert scene.get_attribute("data-step") == "review"
+            page.locator("#task-" + choice).press("Enter")
+            assert scene.get_attribute("data-step") == choice
+            assert page.locator(".task-review").is_hidden()
+        page.locator("[data-task=guide]").press("Enter")
+        assert scene.get_attribute("data-step") == "guide"
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), width
         for mode, decision, expected in [
             ("find", None, "done"),
             ("arrange", None, "done"),

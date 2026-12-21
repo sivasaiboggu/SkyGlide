@@ -8,7 +8,7 @@ The [website workflow](../.github/workflows/website.yml) checks site changes on 
 
 For direct upload, set the repository Actions secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` for the owning account. Follow [Cloudflare’s Pages token guide](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/) and scope Pages Edit to that account. Run **Website checks and Cloudflare Pages** on main. Without these secrets the workflow checks the site and records a skipped deployment. Confirm the publish step ran before announcing a release. A separate Pages Git integration can also serve this folder. Use one deployment mechanism.
 
-After verification, the workflow also saves a SkyGlide-Pages ZIP for seven days. To deploy manually, upload the ZIP to the existing skyglide production project. Check the live download targets against the release tag.
+For production pushes the workflow also checks the public EXE and APK against the release checksums before saving the bundle. After verification, the workflow saves a SkyGlide-Pages ZIP for seven days. To deploy manually, upload the ZIP to the existing skyglide production project. Check the live download targets against the release tag.
 
 The browser demo runs locally. The Pages `_headers` file disables camera, microphone, location and display capture on the site. Keep it at the root of any direct upload alongside `index.html`. The native apps request permissions separately.
 
@@ -22,4 +22,4 @@ From the repository root, install Playwright for Python and Google Chrome with H
 
 See [the film guide](../tools/FILM.md) to edit the narration or render the two video layouts. Keep the vertical export outside the site output so regular visitors only load the widescreen player.
 
-The Windows tour shows RC24. The setup test simulates a clean launch, an interactive reinstall and a returning user independently. The Android tour includes the bar and its options from the API 35 gallery. Keep direct downloads on the last published preview until the next release has both packages and checksums. The release job accepts a manual **Build and check** run on main or the single pinned release commit specified in the workflow. Ordinary pushes do not publish installers.
+The Windows gallery shows RC25. The interactive Guide me and Assist me example uses a sample Notes window. It requires no device permissions or account. The setup test simulates a clean launch, an interactive reinstall and a returning user independently. The Android tour includes the bar and its options from the API 35 gallery. Keep direct downloads on the last published preview until the next release has both packages and checksums. The release job accepts a manual **Build and check** run on main or the single pinned release commit specified in the workflow. Ordinary pushes do not publish installers.

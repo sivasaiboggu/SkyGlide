@@ -15,7 +15,7 @@ import java.time.ZoneId
 internal data class LauncherApp(val title: String, val component: ComponentName)
 
 @Suppress("DEPRECATION")
-internal fun Activity.launchers(): List<LauncherApp> {
+internal fun android.content.Context.launchers(): List<LauncherApp> {
     val query = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     return packageManager.queryIntentActivities(query, 0).mapNotNull { entry ->
         val info = entry.activityInfo
@@ -69,18 +69,31 @@ internal fun Activity.launcherHint(name: String): String {
 
 // Run only an explicit local chain, never text supplied by another app.
 internal fun Activity.runPhonePlan(text: String, quick: Boolean, ticket: Long? = null): String {
-    val plan = phonePlan(text) ?: return "Try “Open Settings then scroll down”. Ask for sensitive steps separately."
+    val plans = phoneStages(text) ?: return "Try “Open Settings then scroll down”. Ask for sensitive steps separately."
     if (!quick) return "Quick navigation is off. Run one step at a time or turn it on in Settings."
     val service = Cue.active ?: return "Set up Glide and enable Accessibility to control another app."
     if (ticket != null && !service.currentPanel(ticket)) return "Reopen Glide over the target app."
-    if (plan.app == null && ticket == null) return "Name the app first or use the floating bar over it."
-    val selected = plan.app?.let { resolveLauncher(it) ?: return launcherHint(it) }
-    if (selected != null) {
-        val request = PhoneResult.Preview(Destination.APP, selected.title, "Open ${selected.title}")
-        if (!request.immediate(selected.component.packageName, true)) return "Open that app yourself."
-        val result = executePhoneAction(request, selected)
+    if (plans.first().app == null && ticket == null) return "Name the app first or use the floating bar over it."
+    val stages = plans.map { plan ->
+        val selected = plan.app?.let { name ->
+            val match = resolveLauncher(name) ?: return launcherHint(name)
+            if (plans.size > 1 && !matchesHandoff(name, match.component.packageName))
+                return "Choose a supported app by its exact name."
+            if (!PhoneResult.Preview(Destination.APP, match.title, "Open ${match.title}")
+                    .immediate(match.component.packageName, true)) return "Open that app yourself."
+            match
+        }
+        PhoneStage(selected, plan.actions)
+    }
+    if (stages.mapNotNull { it.launcher?.component?.packageName }.distinct().size < plans.size && plans.size > 1)
+        return "Use a different app for each handoff."
+    val first = stages.first().launcher
+    if (first != null) {
+        val result = executePhoneAction(PhoneResult.Preview(Destination.APP, first.title, "Open ${first.title}"), first)
         if (result != "Handed off to Android.") return result
     }
-    service.runSteps(selected?.component?.packageName, plan.actions)
+    service.runSteps(first?.component?.packageName, stages.first().actions, stages.drop(1))
     return ""
 }
+
+internal data class PhoneStage(val launcher: LauncherApp?, val actions: List<Command>)

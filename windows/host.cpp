@@ -608,6 +608,56 @@ bool same(){
  RECT r;return bound==target&&region(bound,r)&&EqualRect(&r,&area)&&title(bound)==boundTitle;
 }
 bool hit(POINT p){return GetAncestor(WindowFromPoint(p),GA_ROOT)==bound;}
+// A drag never comes from the model. Validate a single drawing surface
+// and both endpoints, then issue a short, indivisible button-down/up batch.
+struct PaintStroke {
+ int view=-1;
+ POINT start{},end{};
+ vector<COLORREF> from,to;
+} stroke;
+bool paintSurface(POINT start,POINT end){
+ if(!ua||!appMatches(bound,"paint")||!hit(start)||!hit(end))return false;
+ Com<IUIAutomationElement> first,last;
+ BOOL sameElement=FALSE,password=TRUE,enabled=FALSE;
+ CONTROLTYPEID type{};
+ RECT bounds{};
+ if(FAILED(ua->ElementFromPoint(start,&first.p))||!first.p||
+    FAILED(ua->ElementFromPoint(end,&last.p))||!last.p||
+    FAILED(ua->CompareElements(first.p,last.p,&sameElement))||!sameElement||
+    FAILED(first->get_CurrentIsPassword(&password))||password||
+    FAILED(first->get_CurrentIsEnabled(&enabled))||!enabled||
+    FAILED(first->get_CurrentControlType(&type))||
+    FAILED(first->get_CurrentBoundingRectangle(&bounds))||
+    !PtInRect(&bounds,start)||!PtInRect(&bounds,end))return false;
+ if(type!=UIA_PaneControlTypeId&&type!=UIA_DocumentControlTypeId&&type!=UIA_CustomControlTypeId&&type!=UIA_ImageControlTypeId)return false;
+ for(int i=1;i<16;i++){
+  POINT q{start.x+(end.x-start.x)*i/16,start.y+(end.y-start.y)*i/16};
+  if(!hit(q))return false;
+ }
+ return true;
+}
+bool sendStroke(POINT start,POINT end){
+ int left=GetSystemMetrics(SM_XVIRTUALSCREEN),top=GetSystemMetrics(SM_YVIRTUALSCREEN);
+ int width=GetSystemMetrics(SM_CXVIRTUALSCREEN),height=GetSystemMetrics(SM_CYVIRTUALSCREEN);
+ if(width<2||height<2)return false;
+ INPUT batch[19]{};
+ for(auto& in:batch)in.type=INPUT_MOUSE;
+ for(int i=0;i<=16;i++){
+  auto& m=batch[i?i+1:0].mi;
+  m.dwFlags=MOUSEEVENTF_MOVE|MOUSEEVENTF_ABSOLUTE|MOUSEEVENTF_VIRTUALDESK|MOUSEEVENTF_MOVE_NOCOALESCE;
+  m.dx=LONG((start.x-left+(end.x-start.x)*i/16)*65535LL/(width-1));
+  m.dy=LONG((start.y-top+(end.y-start.y)*i/16)*65535LL/(height-1));
+ }
+ batch[1].mi.dwFlags=MOUSEEVENTF_LEFTDOWN;
+ batch[18].mi.dwFlags=MOUSEEVENTF_LEFTUP;
+ for(int key:{VK_LBUTTON,VK_RBUTTON,VK_MBUTTON,VK_CONTROL,VK_MENU,VK_SHIFT,VK_LWIN,VK_RWIN})
+  if(GetAsyncKeyState(key)<0)return false;
+ LASTINPUTINFO info{sizeof info};
+ if(!same()||GetForegroundWindow()!=bound||!GetLastInputInfo(&info)||info.dwTime!=armedAt)return false;
+ UINT sent=SendInput(19,batch,sizeof(INPUT));
+ if(sent>=2&&sent<19)SendInput(1,&batch[18],sizeof(INPUT));
+ return sent==19;
+}
 // Ctrl+W can close an entire document elsewhere. Only target known browser windows.
 bool browserWindow(HWND w){
  auto path=executable(w);
@@ -840,7 +890,7 @@ bool emptyField(IUIAutomationElement* field,Com<IUIAutomationValuePattern>& patt
 }
 string speakingTurn;
 void halt(){
- guardTask(false);
+ guardTask(false);stroke={};
  revokeLiveVoice();
  speakingTurn.clear();Background::pending={};Notepad::clear();
  armed=false;visionTicket=-1;liveTicket=0;releaseField();
@@ -1259,6 +1309,10 @@ void bridge(const char* id,const char* raw,void*){
  // Resolve the actual foreground app even if a request beats the polling timer.
  HWND foreground=GetForegroundWindow();
  const bool watching=arg=="image"&&a[3]=="local";
+ // The user may click the consent button on our own bar. Only return
+ // focus to the original bound window, never an unrelated foreground app.
+ if(watching&&!a[4].empty()&&foreground==bar&&bound&&bound==target&&same()&&focus())
+  foreground=GetForegroundWindow();
  if(watching&&!a[4].empty()&&(!bound||bound!=foreground||boundPid!=processId(bound)||
     a[4]!=to_string((uintptr_t)bound)+":"+to_string(boundPid))){
   bad("Window changed. Live preview ended.");return;
@@ -1441,6 +1495,30 @@ void bridge(const char* id,const char* raw,void*){
  if(!::launch(value)&&!installedApp(value=="chrome"?"Google Chrome":value=="vs code"?"Visual Studio Code":value)){bad("Windows could not launch this shortcut. Check the installation or default browser.");return;}done("true");return;}
  if(atoi(arg.c_str())!=ticket||sensitiveApp(bound)||boundPid!=processId(bound)||!same()||!focus()||(kind!="window"&&protectedFocus())){
  bad("Focus changed or the field is protected. Ask again.");return;}
+ if(kind=="paintDrag"){
+  int u=atoi(a[7].c_str()),v=atoi(a[8].c_str());
+  POINT start=xy(x,y),end=xy(u,v);
+  unmark();DwmFlush();
+  if(x<0||x>999||y<0||y>999||u<0||u>999||v<0||v>999||
+     (start.x==end.x&&start.y==end.y)||!paintSurface(start,end)){
+   stroke={};bad("Choose two visible cells on the same Paint canvas.");return;
+  }
+  if(op=="mark"){
+   stroke={ticket,start,end,sample(start),sample(end)};
+   if(!reduced)mark(start,"","",200);
+   done("true");return;
+  }
+  PaintStroke proposed=std::move(stroke);stroke={};
+  if(proposed.view!=ticket||proposed.start.x!=start.x||proposed.start.y!=start.y||
+     proposed.end.x!=end.x||proposed.end.y!=end.y||
+     proposed.from.empty()||proposed.to.empty()||sample(start)!=proposed.from||sample(end)!=proposed.to||
+     protectedFocus()||!guarding||takenOver||!sendStroke(start,end)){
+   bad("Drag stopped. Check the canvas before trying again.");return;
+  }
+  ++ticket;lastPoint=end;
+  if(!reduced)mark(end,"","",0,true);
+  done("true");return;
+ }
  if(kind=="key"&&(value=="new tab"||value=="close tab"||value=="reopen tab"||value=="address bar")&&!browserWindow(bound)){
   bad("Select a supported browser window first, then try the tab command again.");return;
  }

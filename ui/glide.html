@@ -163,7 +163,7 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <div class="pad" id="sharing" hidden>
 <div class="example"><img src="LOGO" alt=""><span>Try “Share window — explain this chart” to preview a single image.</span></div>
 <label class="tile"><div><strong>Share control names</strong><small>Include up to 60 visible names with ChatGPT requests. Names may contain private text.</small></div><input id="grant" type="checkbox"></label>
-<label class="tile"><div><strong>Allow window previews</strong><small>Review one image before sending it to ChatGPT. Check for private information. No live recording.</small></div><input id="pictures" type="checkbox"></label></div>
+<label class="tile"><div><strong>Allow window previews</strong><small>Review one image or approve up to six changes in one minute. Check for private information.</small></div><input id="pictures" type="checkbox"></label></div>
 <div id="alert" role="alert"></div>
 <footer><button id="prev">Back</button><span class="dots" id="progress">1 of 6</span><button class="primary" id="next">Get started</button><button class="grip" aria-label="Drag to resize">◢</button></footer>
 </section>
@@ -190,13 +190,13 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <div class="tile"><div><strong>Automatic navigation</strong><small>Chain up to eight steps with “then”. Sensitive actions pause for review. Press Esc twice to stop.</small></div></div>
 <label class="tile"><div><strong>Continuous listening</strong><small>Say a command or question. Start other requests with “Hey SkyGlide”. Say “Stop” to finish.</small></div><input type="checkbox" id="continuous"></label>
 <label class="tile"><div><strong>Control names</strong><small>Share up to 60 control names with ChatGPT. “Assist me” checks again after each approved step. “Guide me” only points or explains.</small></div><input type="checkbox" id="share"></label>
-<label class="tile"><div><strong>Window previews</strong><small>Say “Share window” followed by a question. Check the image before you send it.</small></div><input type="checkbox" id="images"></label>
+<label class="tile"><div><strong>Window previews</strong><small>“Share window” sends one approved image. “Explain changes in this window” asks before sharing up to six.</small></div><input type="checkbox" id="images"></label>
 <label class="tile"><div><strong>Read replies aloud</strong><small>Use your Windows voice.</small></div><input type="checkbox" id="speak"></label>
 <details class="tile advanced"><summary>Recent actions</summary>
 <small>Last 50 inputs this session. No transcripts, window names or typed text.</small>
 <output id="journal" style="display:block;white-space:pre-line;max-height:160px;overflow:auto;font-size:14px">No recent actions.</output>
 <button id="forgetLog">Clear history</button></details>
-<div class="tile inputCard"><strong>Updates · RC27</strong>
+<div class="tile inputCard"><strong>Updates · RC28</strong>
 <div class="row"><label><input type="checkbox" id="autoUpdate"> Check GitHub automatically</label></div>
 <div class="row"><label><input type="checkbox" id="stage"> Download new installers automatically</label></div>
 <small id="updateState" role="status">Installation requires your confirmation.</small>

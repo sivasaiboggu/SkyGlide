@@ -258,7 +258,7 @@ jobs:
 
   preview:
     name: Publish direct preview downloads
-    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '46a8903978d35abae71c308f80867b0ffa6762e2' && github.event.head_commit.message == 'Release RC28 with opt-in window explanations and verified app handoffs'))
     needs: [android, device, installer, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -269,7 +269,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: v0.12.0-rc.27
+      TAG: v0.12.0-rc.28
     steps:
       - name: Check whether this preview is already published
         id: version
@@ -324,6 +324,6 @@ jobs:
           done
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-            --title "SkyGlide 0.12.0 release candidate 27" \
-            --notes "RC27 adds opt-in local routines, scroll-to-label guidance and more flexible spoken command sequences. Routine Windows navigation can run without repeated approval. Sensitive or ambiguous steps still need review or manual completion. Android checks the active app and waits for scroll events. Unsigned Windows installer and temporary Android development key. Use on test devices. Real microphone and live account results depend on your setup." \
+            --title "SkyGlide 0.12.0 release candidate 28" \
+            --notes "RC28 adds opt-in explanations of changes in one Windows window, Paint grid drags, voice pause tuning and Android handoffs across up to three supported apps. Sharing changed images requires explicit permission. Sensitive or uncertain steps stay gated. Unsigned Windows preview and temporary Android signing key. Test on a spare device." \
             SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk SHA256SUMS.txt gallery/{home,review,tools,settings}.png

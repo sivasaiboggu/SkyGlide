@@ -53,3 +53,18 @@ test('local routines have a closed vocabulary and revalidate at recall',()=>{
  assert.equal(memory.parse('Type run routine work',saved),null)
  assert.throws(()=>memory.parse('Remember routine work as open Paint',saved))
 })
+
+test('drag syntax requires two explicit, distinct grid cells',()=>{
+ assert.deepEqual(A.drag('Drag from cell 32 to cell 39.').map(p=>[p.x,p.y]),[[150,583],[850,583]])
+ for(const text of ['Drag 1 to 61','drag 4 to 4','drag 0 to 15','drag 1 to 2 then pay','do not drag 1 to 2','drag download to delete'])assert.equal(A.drag(text),null)
+ assert.throws(()=>step('paintDrag','32','Drag 32 to 39'))
+})
+test('a shared view requires a named non-private window and stable identity',()=>{
+ const view={...frame,image:'test'}
+ for(const change of [{title:'Mail'},{title:'Login'},{title:'Wallet'},{title:'OTP'},{title:''},{pid:0},{image:''}]){
+  assert.throws(()=>A.watchKey({...view,...change}))
+ }
+ for(const change of [{title:'Another tab'},{pid:12},{windowId:11}]){
+  assert.notEqual(A.watchKey(view),A.watchKey({...view,...change}))
+ }
+})

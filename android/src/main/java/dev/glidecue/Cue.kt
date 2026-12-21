@@ -269,8 +269,9 @@ class Cue : AccessibilityService() {
         stepPanel = null
     }
 
-    internal fun runSteps(destination: String?, commands: List<Command>) {
-        if (locked() || commands.isEmpty() || commands.size > 8 || commands.any { !it.windowRoutine() }) return
+    internal fun runSteps(destination: String?, commands: List<Command>, remaining: List<PhoneStage> = emptyList()) {
+        if (locked() || (commands.isEmpty() && destination == null) || commands.size > 8 ||
+            commands.any { !it.windowRoutine() } || remaining.size > 2) return
         cancel()
         val token = session
         val expected = destination ?: app
@@ -297,6 +298,29 @@ class Cue : AccessibilityService() {
         var awaitingTap = false
         var scrolls = 0
         fun stop(reason: String) { cancel(); message(reason) }
+        fun completeStage() {
+            val stage = remaining.firstOrNull()
+            if (stage == null) {
+                clearSteps()
+                message(if (commands.isEmpty()) "App opened." else "Scroll detected.")
+                return
+            }
+            val next = stage.launcher ?: return stop("Missing destination.")
+            val target = next.component.packageName
+            val root = rootInActiveWindow
+            if (locked() || token != session || active !== this || root == null ||
+                root.windowId != windowId || root.packageName?.toString() != expected ||
+                root.findFocus(Node.FOCUS_INPUT)?.isPassword == true ||
+                !matchesHandoff(next.title, target) || stage.actions.any { !it.windowRoutine() })
+                return stop("App or field changed. Stopped.")
+            try {
+                if (next !in launchers()) return stop("App changed. Stopped.")
+                startActivity(Intent.makeMainActivity(next.component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: RuntimeException) {
+                return stop("Android could not open the next app.")
+            }
+            runSteps(target, stage.actions, remaining.drop(1))
+        }
         fun advance() {
             if (token != session || active !== this) return
             if (locked()) return cancel()
@@ -312,12 +336,13 @@ class Cue : AccessibilityService() {
             if (!bound) { app = expected; windowId = root.windowId; bound = true }
             if (root.windowId != windowId || root.findFocus(Node.FOCUS_INPUT)?.isPassword == true)
                 return stop("Window or field changed. Stopped.")
+            if (commands.isEmpty()) return completeStage()
             if (sentAt >= 0) {
                 val eventTime = if (awaitingTap) lastChange else lastScroll
                 if (eventTime < sentAt) { handler.postDelayed({ advance() }, 80); return }
                 sentAt = -1
                 awaitingTap = false
-                if (index == commands.size) { clearSteps(); message("Scroll detected."); return }
+                if (index == commands.size) return completeStage()
             }
             val action = commands[index]
             if (action.verb == "seekDown" || action.verb == "seekUp") {

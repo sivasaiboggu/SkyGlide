@@ -4,6 +4,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PhonePlanTest {
+    @Test fun crossAppStagesAreExplicitAndBounded() {
+        val chain = phoneStages("Open Settings then scroll down twice then open Clock then open Calculator.")!!
+        assertEquals(listOf("Settings", "Clock", "Calculator"), chain.map { it.app })
+        assertEquals(listOf(Command("down"), Command("down")), chain.first().actions)
+        assertTrue(chain.last().actions.isEmpty())
+        assertTrue(matchesHandoff("Clock","com.android.deskclock"))
+        assertFalse(matchesHandoff("Clock","com.example.copy"))
+        assertFalse(matchesHandoff("Calculator","com.android.settings"))
+        assertEquals(1,phoneStages("Open Settings then scroll down")?.size)
+        for (phrase in listOf("Type open Clock then open Maps", "Open Chrome then tap Send then open Calculator",
+            "Open Settings then open bank", "Open Clock then open Chrome then open Maps then open Settings",
+            "Open Clock then open Calculator then pay", "Open Settings then tap Search then open Chrome",
+            "Open Settings then note open Clock then open Calculator", "Open Clock then open Calculator then type password"))
+            assertNull(phrase,phoneStages(phrase))
+    }
+
     @Test fun boundedNavigation() {
         assertEquals(listOf(Command("down"),Command("down")),
             phonePlan(scopedCommand("Open Settings and scroll down twice"))?.actions)

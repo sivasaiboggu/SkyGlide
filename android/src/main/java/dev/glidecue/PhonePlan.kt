@@ -63,3 +63,43 @@ internal fun PhoneResult.Preview.immediate(pkg: String = "", explicit: Boolean):
 internal fun privateText(text: String) = Regex(
     """(?i)@|\d{5}|(?:\d[ -]?){10}|\b(address|phone|password|passcode|bank|pin|otp|secret|token|credentials?|api key|private key|credit card|account number)\b"""
 ).containsMatchIn(text)
+
+// Resolve every destination before opening anything. A model or accessibility
+// label cannot introduce a handoff. Only user-named navigation is composable.
+internal fun phoneStages(text: String): List<PhonePlan>? {
+    if (text.length > 200 || draftFrame(text) == null || !isSequence(text)) return null
+    val parts = separator.split(text.trim().trimEnd('.', '!', '?'))
+    val opens = Regex("""(?i)(?:open|launch) (?:the )?([a-z0-9][a-z0-9 ]{0,36}?)(?: app)?""")
+    if (parts.drop(1).none { opens.matches(it) }) return phonePlan(text)?.let { listOf(it) }
+    if (parts.size !in 2..8 || !opens.matches(parts.first())) return null
+    val groups = mutableListOf<MutableList<String>>()
+    for (part in parts) {
+        if (opens.matches(part)) groups.add(mutableListOf())
+        else if (!Regex("""(?i)(?:scroll (?:up|down)(?: (?:twice|three times))?|tap (?:search|home|library|menu|view|filter|help))""").matches(part)) return null
+        groups.last().add(part)
+    }
+    if (groups.size !in 2..3) return null
+    val stages = groups.map { group ->
+        val name = opens.matchEntire(group.first())!!.groupValues[1]
+        if (launcherKey(name) !in setOf("calculator","settings","clock","chrome","youtube","maps","firefox","spotify")) return null
+        val actions = group.drop(1).map { scopedCommand(it) }
+        val stage = if (actions.isEmpty()) PhonePlan(name, emptyList())
+            else phonePlan("Open $name then " + actions.joinToString(" then ")) ?: return null
+        if (stage.actions.lastOrNull()?.verb == "tap" && group !== groups.last()) return null
+        stage
+    }
+    if (stages.sumOf { it.actions.size + 1 } > 8) return null
+    return stages
+}
+
+internal fun matchesHandoff(name: String, pkg: String): Boolean = when (launcherKey(name)) {
+    "settings" -> pkg == "com.android.settings"
+    "clock" -> pkg in setOf("com.android.deskclock","com.google.android.deskclock","com.sec.android.app.clockpackage")
+    "calculator" -> pkg in setOf("com.android.calculator2","com.google.android.calculator","com.sec.android.app.popupcalculator")
+    "chrome" -> pkg == "com.android.chrome"
+    "youtube" -> pkg == "com.google.android.youtube"
+    "maps" -> pkg == "com.google.android.apps.maps"
+    "firefox" -> pkg == "org.mozilla.firefox"
+    "spotify" -> pkg == "com.spotify.music"
+    else -> false
+}

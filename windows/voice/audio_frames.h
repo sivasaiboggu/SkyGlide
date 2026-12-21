@@ -15,8 +15,9 @@ inline int pauseFrames(std::string text,bool confident){
  for(char& c:text)c=char(std::tolower((unsigned char)c));
  while(!text.empty()&&std::string(" .!?,").find(text.back())!=std::string::npos)text.pop_back();
  auto word=text.substr(text.find_last_of(' ')+1);
- for(auto tail:{"then","and","next","open","click","type","search","for","to","the","with","on","into","press","please","plus","minus","times","divided","multiply","add","in","by"})
+ for(auto tail:{"then","and","next","open","click","type","search","for","to","the","with","on","into","press","please","plus","minus","times","divided","multiply","add","in","by","until","see","find","drag","from","cell","snap","scroll","move","routine","as","tell","show","switch"})
   if(word==tail)return 95;
+ // A complete Stop still takes precedence over the extended pause.
  if(confident&&(text=="stop"||text=="cancel"||text=="stop listening"))return 36;
  return 0;
 }

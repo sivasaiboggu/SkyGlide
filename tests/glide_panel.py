@@ -150,6 +150,25 @@ with sync_playwright() as pw:
     expect(el("label")).to_have_text("ChatGPT")
     assert page.evaluate("last.Image==='/9j/2Q==' && last.Text==='explain this chart'")
     assert act_count()==1
+    # An explicit session shares the reviewed image only after consent.
+    previous=page.evaluate("calls.filter(c=>c[0]==='account').length")
+    submit("Explain changes in this window")
+    expect(el("approve")).to_have_text("Share for 1 min")
+    el("cancel").click()
+    assert page.evaluate("calls.filter(c=>c[0]==='account').length")==previous
+    submit("Explain changes in this window")
+    el("approve").click()
+    expect(el("label")).to_have_text("Sharing · 1/6")
+    assert page.evaluate("last.Image==='/9j/2Q==' && !last.Desktop")
+    assert act_count()==1
+    page.evaluate("signal('target','Other window')")
+    expect(el("label")).to_have_text("Stopped")
+    assert not page.evaluate("document.querySelector('#preview').hasAttribute('src')")
+    submit("Drag from cell 32 to cell 39")
+    page.wait_for_function("()=>calls.some(c=>c[0]==='mark'&&c[2]==='paintDrag')")
+    el("cancel").click()
+    page.wait_for_timeout(350)
+    assert act_count()==1
     submit("Start My Editor")
     expect(el("approve")).to_be_hidden()
     assert act_count()==2

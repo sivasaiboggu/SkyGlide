@@ -6,6 +6,8 @@
 #include <iostream>
 using D=VoiceCapture::Detector;
 int main(){
+ for(auto unfinished:{"Scroll down until","drag from cell","remember routine study as","switch","snap","Scroll down until you see"})
+  assert(VoiceCapture::pauseFrames(unfinished,true)==95);
  using VoiceCapture::shortcutText;
  for(auto phrase:VoiceCapture::shortcuts)assert(!shortcutText(phrase).empty());
  assert(shortcutText(L"  OPEN Calculator and then Snap Left. ")==L"open calculator then snap left");

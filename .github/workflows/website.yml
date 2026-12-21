@@ -2,9 +2,9 @@ name: Website checks and Cloudflare Pages
 on:
   push:
     branches: [main]
-    paths: ['website/**', 'tools/verify_downloads.py', 'tools/film/timeline.json', 'tests/site_tour.py', '.github/workflows/website.yml']
+    paths: ['website/**', 'tools/verify_downloads.py', 'tools/film/timeline.json', 'tests/site_tour.py', 'tests/practice_page.py', '.github/workflows/website.yml']
   pull_request:
-    paths: ['website/**', 'tools/verify_downloads.py', 'tools/film/timeline.json', 'tests/site_tour.py', '.github/workflows/website.yml']
+    paths: ['website/**', 'tools/verify_downloads.py', 'tools/film/timeline.json', 'tests/site_tour.py', 'tests/practice_page.py', '.github/workflows/website.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,6 +25,8 @@ jobs:
       - run: python -m pip install playwright
       - name: Capture the current Windows setup and voice controls
         run: CHROME="$(command -v google-chrome)" python tests/glide_panel.py --gallery
+      - name: Exercise the packaged command bar against the practice page
+        run: CHROME="$(command -v google-chrome)" python tests/practice_page.py
       - name: Test both galleries, releases, motion and video playback
         run: CHROME="$(command -v google-chrome)" python tests/site_tour.py
       - name: Verify public installers and release checksums before publishing

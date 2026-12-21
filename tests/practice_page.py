@@ -1,0 +1,77 @@
+"""Connect the packaged panel to the real practice DOM. Only the OS bridge is simulated."""
+import os
+import subprocess
+import sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+root = Path(__file__).resolve().parents[1]
+subprocess.run([sys.executable, "windows/build.py", "--ui"], cwd=root, check=True)
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=os.getenv("CHROME"))
+    site = browser.new_page()
+    site.goto((root / "website/practice.html").as_uri())
+    site.set_default_timeout(8000)
+    failures = []
+    site.on("pageerror", lambda error: failures.append(str(error)))
+    # Keep the packaged UI in its own document and the site's controls visible.
+    panel = (root / "dist/Windows/panel.html").read_text(encoding="utf-8")
+    site.evaluate("""html => {
+      window.sent=[]
+      window.bridge=async raw=>{
+        const [,op,arg,kind,value,...rest]=raw.split('|').map(decodeURIComponent)
+        if(op==='personal')return JSON.stringify({glide:{ready:true,localMode:true,autoUpdate:false}})
+        if(op==='onboarding')return false
+        if(op==='account')throw Error('This task must stay local')
+        const input=document.querySelector('#city')
+        if(op==='look'){
+          const labels=[]
+          for(const el of document.querySelectorAll(arg==='fields'?'input':'button:enabled,input')){
+            const r=el.getBoundingClientRect()
+            if(r.width && r.height)labels.push([el.getAttribute('aria-label')||el.innerText,
+              Math.round(1000*(r.left+r.width/2)/innerWidth),Math.round(1000*(r.top+r.height/2)/innerHeight)])
+          }
+          return {id:5,windowId:'90',pid:42,title:document.title,labels}
+        }
+        if(op==='mark' && rest.at(-1)==='city' && input.value==='' && document.activeElement===input)return 'draft'
+        if(op==='act'){
+          sent.push([kind,value])
+          if(kind==='click'){
+            const el=document.elementFromPoint(Number(rest[0])*innerWidth/1000,Number(rest[1])*innerHeight/1000)
+            if(!el || (el.getAttribute('aria-label')||el.innerText)!==value)throw Error('Control moved')
+            el.focus()
+            el.click()
+          }else if(kind==='type' && !input.value && document.activeElement===input && rest.at(-1)==='city'){
+            input.value=value
+            input.dispatchEvent(new Event('input',{bubbles:true}))
+            if(input.value===value)return 'verifiedField'
+          }else throw Error('Unexpected input')
+        }
+        return true
+      }
+      const frame=document.createElement('iframe')
+      frame.style='position:fixed;left:-800px;width:668px;height:440px'
+      frame.srcdoc=html.replace('<title>', '<script>window.hostBridge=parent.bridge</script><title>')
+      document.body.append(frame)
+    }""",panel)
+    bar = site.frame_locator("iframe")
+    city = site.get_by_role("textbox", name="City")
+    prompt = bar.locator("#command")
+    message = bar.locator("#message")
+    for width in (360,390,768,1024,1440):
+        site.set_viewport_size(dict(width=width,height=820))
+        prompt.fill("Tap Edit then fill City with Hyderabad")
+        prompt.press("Enter")
+        expect(message).to_contain_text("Verified the draft", timeout=10000)
+        expect(site.locator("output")).to_contain_text("Both steps complete")
+        assert site.evaluate("sent.splice(0)") == [["click","Edit"],["click","City"],["type","Hyderabad"]]
+        assert site.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        prompt.fill("Fill City with London")
+        prompt.press("Enter")
+        expect(message).to_contain_text("Nothing entered",timeout=10000)
+        assert city.input_value() == "Hyderabad" and site.evaluate("sent.splice(0)") == [["click","City"]]
+        site.get_by_text("Start over").click()
+        expect(city).to_be_hidden()
+        print("PASS draft and overwrite refusal at",width,flush=True)
+    assert not failures, failures
+    browser.close()

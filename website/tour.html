@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+
+<html lang="en" data-motion="on"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Product tour | SkyGlide</title>
+<meta name="description" content="Try SkyGlide on Windows and Android. Explore the voice controls, see real Android screens and download the open-source previews. Connect an eligible ChatGPT plan and review sensitive actions.">
+<meta name="theme-color" content="#bfe4ff"><link rel="icon" href="glide.svg" type="image/svg+xml">
+<link rel="preload" href="skyscape.webp" as="image" fetchpriority="high">
+<link rel="preload" href="DMSans_700Bold.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="skyglide.css">
+<link rel="stylesheet" href="polish.css">
+<script defer src="demo.js"></script>
+<script defer src="motion.js"></script>
+<script defer src="flight.js"></script>
+<script defer src="interactions.js"></script>
+<meta property="og:title" content="SkyGlide | Your devices, by voice">
+<meta property="og:description" content="See SkyGlide on Windows and Android. Choose a ChatGPT model, speak or type a request and review sensitive actions.">
+<link rel="canonical" href="https://skyglide.pages.dev/tour">
+<meta property="og:url" content="https://skyglide.pages.dev/">
+<meta property="og:image" content="https://skyglide.pages.dev/flight-poster.jpg">
+<meta property="og:image:alt" content="SkyGlide. Two devices. One voice.">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:type" content="website">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top wrap">
+ <a class="brand" href="./"><img src="glide.svg" alt="" width="33" height="33">SkyGlide</a>
+ <nav id="top-nav" aria-label="Main"><a href="#demo">Demo</a><a href="#features">Features</a><a href="#windows">Windows</a><a href="#android">Android</a><a href="#faq">FAQ</a></nav>
+ <div class="nav-actions"><a class="nav-source" href="https://github.com/sivasaiboggu/SkyGlide">GitHub</a><a class="top-download" href="#downloads">Downloads</a><button id="mobile-menu" type="button" aria-label="Open menu" aria-controls="top-nav" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24"><path d="M2 8h20M2 16h20" fill="none" stroke="currentColor" stroke-width="2"></path></svg></button></div>
+</header>
+<main id="main">
+ <section class="hero" aria-labelledby="headline">
+  <div class="sky" aria-hidden="true"></div>
+  <div class="pitch">
+   <h1 id="headline"><span>Your devices,</span> <em>by voice.</em></h1>
+   <p class="intro">Search YouTube, draft a note or scroll to a button. Save the steps you use every day as a routine on your device.</p>
+   <div class="hero-ctas">
+    <a class="btn primary" href="https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.31/SkyGlide-Setup-x64-unsigned.exe" aria-label="Download for Windows, unsigned RC31 EXE" aria-describedby="build-info"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path fill="currentColor" d="M2 3.5 11 2v9H2zm10-1.7L22 .4V11H12zM2 12h9v9l-9-1.4zm10 0h10v10.6L12 21z"></path></svg><span><span class="long-label">Download for </span>Windows<span class="short-label"> .exe</span></span></a>
+    <a class="btn ghost" href="https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.31/SkyGlide-rc.apk" aria-label="Download for Android, RC31 APK signed with a development key" aria-describedby="build-info"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="currentColor"><path d="M1 18a11 11 0 0 1 5.1-9L4 5.4a.8.8 0 0 1 1.4-.8l2.2 3.7a12 12 0 0 1 8.8 0l2.2-3.7a.8.8 0 0 1 1.4.8L17.9 9a11 11 0 0 1 5.1 9ZM7 12a1.2 1.2 0 1 0 .01 2.4A1.2 1.2 0 0 0 7 12m10 0a1.2 1.2 0 1 0 .01 2.4A1.2 1.2 0 0 0 17 12" fill-rule="evenodd"/></svg><span><span class="long-label">Download for </span>Android<span class="short-label"> .apk</span></span></a>
+   </div>
+   <p class="fine" id="build-info">RC31 for Windows and Android · <a href="practice.html">Try a real task ↗</a></p>
+   <a class="demo-link" href="#film"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 2q0-2 2-1l10 6q2 1 0 2L5 15q-2 1-2-1Z"/></svg>Archive · 2:26</a> <a class="demo-link" href="#demo">Try the demo</a>
+  </div>
+  <div class="airspace" data-example="0">
+   <svg class="contrail" aria-hidden="true" viewBox="0 0 1440 320" preserveAspectRatio="none">
+    <defs>
+     <lineargradient id="haze"><stop stop-color="white" stop-opacity="0"></stop><stop offset=".26" stop-color="white"></stop><stop offset=".59" stop-color="#fff"></stop><stop offset="1" stop-color="#fff"></stop></lineargradient>
+    </defs>
+    <path id="route" d="M-70 166 C160 321 484 153 365 80 C254 10 213 265 585 256 S974 115 1066 86" fill="none" stroke="url(#haze)" stroke-width="2.6" pathLength="1"></path>
+   </svg>
+   <div class="flyer" aria-hidden="true">
+    <svg class="buddy" viewBox="0 0 120 120">
+     <defs>
+      <radialgradient id="porcelain" cx=".38" cy=".28" r=".77"><stop stop-color="#fff"></stop><stop offset=".48" stop-color="#f9fbff"></stop><stop offset=".79" stop-color="#d5e5ff"></stop><stop offset=".92" stop-color="#9ab6ed"></stop><stop offset="1" stop-color="#6c91d4"></stop></radialgradient>
+      <lineargradient id="lip" x2=".4" y2="1"><stop stop-color="white"></stop><stop offset="1" stop-color="#93b4e8"></stop></lineargradient>
+      <path id="wing" d="M10 29 Q6 8 25 12 Q58 20 102 40 Q119 49 104 58 L79 65 Q72 67 69 74 L57 101 Q47 117 39 100 Q21 64 10 29Z"></path>
+     </defs>
+     <use href="#wing" fill="#7e9bd6" transform="translate(0 4)"></use>
+     <use href="#wing" fill="url(#porcelain)" stroke="url(#lip)" stroke-width="2"></use>
+     <g class="gaze" fill="#10204b" transform="rotate(-6 52 52)"><g class="blink"><ellipse cx="40" cy="50" rx="5.8" ry="9.7"></ellipse><ellipse cx="65" cy="50" rx="5.8" ry="9.7"></ellipse></g></g>
+    </svg>
+   </div>
+   <div class="examples" role="group" aria-label="Preview voice commands">
+    <button class="utterance" type="button" aria-label="“Where’s the Search button?” Show the next example voice command">
+      <span class="levels" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      <span class="phrase">“Where’s the Search button?”</span>
+    </button>
+    <div class="example-nav">
+     <button aria-label="Find example" aria-pressed="true"></button><button aria-label="Move example" aria-pressed="false"></button><button aria-label="Mark example" aria-pressed="false"></button>
+    </div>
+   </div>
+   <div class="arrival" aria-hidden="true">
+    <span class="symbol"></span><span class="target">Search</span>
+    <svg viewBox="0 0 148 58" preserveAspectRatio="none"><path pathLength="1" d="M110 6C58 -4 4 10 6 31S92 61 130 43S115 -2 50 7"></path></svg>
+   </div>
+  </div>
+  <button type="button" id="sky-motion" aria-label="Pause page motion"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path class="pause-bars" d="M6 4h4v16H6zm8 0h4v16h-4z"></path><path class="start-bars" d="M6 3v18l14-9z"></path></svg></button>
+ </section>
+ <section class="demo wrap" id="demo" aria-labelledby="demo-heading">
+  <h2 class="try-heading">Try a <em>voice command.</em></h2>
+  <div class="demo-mast"><span><i></i> Interactive desktop</span><button id="motion-toggle" class="motion-toggle" type="button" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h4l2-6 4 10 2-5h4"></path></svg><span>Motion on</span></button></div>
+  <noscript><p class="demo-noscript">The browser demo needs JavaScript. <a href="windows-pointer.mp4">Watch the Windows recording instead</a>.</p></noscript>
+  <div class="console" data-scene="find" data-progress="0" data-phase="ready" data-paused="false">
+   <div class="console-top"><div><img src="glide.svg" alt="" width="23" height="23"><h2 id="demo-heading">SkyGlide for Windows</h2></div><span class="preview-tag"><i aria-hidden="true"></i> BROWSER SIMULATION</span></div>
+   <div class="demo-body">
+    <div class="modes" role="group" aria-label="Choose a demo">
+     <p class="panel-label">TRY A COMMAND</p>
+     <button type="button" data-mode="arrange" aria-pressed="false"><span class="mode-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"></rect><path d="M10 5v14"></path></svg></span>Arrange apps</button>
+     <button type="button" data-mode="find" aria-pressed="true"><span class="mode-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"></circle><path d="m15 15 5 5"></path></svg></span>Find a control</button>
+     <button type="button" data-mode="review" aria-pressed="false"><span class="mode-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m12 3 7 3v5c0 4-2.7 7-7 10-4.3-3-7-6-7-10V6z"></path><path d="m9 12 2 2 4-4"></path></svg></span>Send email</button>
+     <p class="mode-note">Choose an example, then play it. Nothing on your real desktop will move.</p>
+    </div>
+    <div class="stage" aria-label="Illustration of a Windows desktop in the browser">
+     <div class="deskline"><span><i aria-hidden="true"></i> Sample desktop</span><span class="stage-small">SAMPLE WORKSPACE</span></div>
+     <div class="sample-win" aria-hidden="true"><div class="win-head"><i></i><span>Atlas / Workspace</span><span>− &nbsp; □ &nbsp; ×</span></div><div class="win-content"><div class="faux-side"><b>Workspace</b><span>Overview</span><span>Files</span><span>Archive</span></div><div class="faux-main"><span>YOUR WORKSPACE</span><strong>Field notes</strong><div class="faux-folders"><div><b></b>Reference</div><div><b></b>Drafts</div></div><em><svg viewBox="0 0 24 24" width="13" height="13"><circle cx="10.5" cy="10.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"></circle><path d="m15 15 5 5" fill="none" stroke="currentColor" stroke-width="1.8"></path></svg>Search</em></div></div></div>
+     <div class="example-apps" aria-hidden="true">
+      <div class="example-calc"><b>Calculator</b><strong>0</strong><i><span>7</span><span>8</span><span>9</span><span>÷</span><span>4</span><span>5</span><span>6</span><span>×</span><span>1</span><span>2</span><span>3</span><span>−</span><span>.</span><span>0</span><span>=</span><span>+</span></i></div>
+      <div class="example-note"><b>Notepad</b><i></i></div>
+      <div class="example-inbox"><b>Outlook</b><strong>Sent</strong><i></i><i></i></div>
+     </div>
+     <div class="stage-taskbar" aria-hidden="true"><span></span><svg width="13" height="13" viewBox="0 0 24 24"><path fill="currentColor" d="M2 3.5 11 2v9H2zm10-1.7L22 .4V11H12zM2 12h9v9l-9-1.4zm10 0h10v10.6L12 21z"></path></svg><b></b><img src="glide.svg" width="15" height="15" alt=""><span>12:00</span></div>
+     <svg class="guide-signal" width="600" height="310" aria-hidden="true" focusable="false" preserveAspectRatio="none" viewBox="0 0 663.8875122070312 335"><path pathLength="100" d="M195.2 278.3 C275.7 162.7 421.7 182.3 493.3 218.7"></path></svg>
+     <div class="guide" aria-hidden="true"><img src="glide.svg" width="24" height="24" alt=""><span>SkyGlide</span></div>
+    <div class="bar"><img src="glide.svg" width="25" height="25" alt=""><div class="bar-text"><b>SkyGlide</b><span id="bar-state">Ready for your command</span></div><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
+    </div>
+    <div class="control">
+     <p class="prompt-label">COMMAND LOG</p>
+     <p class="command" id="command">“Where’s the Search button?”</p>
+     <p class="desc" id="scene-desc">Find a control without clicking. The SkyGlide logo marks Search while your pointer stays in place.</p>
+     <div class="action-log"><img src="glide.svg" alt="" width="20" height="20"><p id="feedback" class="feedback" role="status">No microphone or screen access in this demo.</p></div>
+     <div class="demo-actions">
+      <div class="play-row" id="play-controls"><button type="button" id="play" class="play"><span aria-hidden="true">►</span><span id="play-text">Play demo</span></button><button type="button" id="reset" class="reset">Reset</button></div>
+      <div id="review-controls" role="group" aria-label="Review the proposed step" aria-describedby="review-hint" hidden=""><button type="button" class="cancel" id="cancel" disabled="">Cancel</button><button type="button" class="allow" id="allow" disabled="">Allow once</button></div>
+      <p class="review-hint" id="review-hint"><kbd>Esc</kbd> cancels the step.</p>
+     </div>
+    </div>
+   </div>
+   <div class="trace">
+    <span class="trace-title">Demo trace</span>
+    <ol class="trace-steps" aria-label="Demo stages">
+     <li id="trace-request" aria-current="step"><i aria-hidden="true"></i>Command</li>
+     <li id="trace-action" aria-current="false"><i aria-hidden="true"></i><span id="trace-action-label">Locate</span></li>
+     <li id="trace-outcome" aria-current="false"><i aria-hidden="true"></i><span id="trace-outcome-label">Outcome</span></li>
+    </ol>
+    <a id="example-detail" class="example-detail" href="#feature-find">About this feature</a>
+   </div>
+  </div>
+  <details class="status-guide" id="status-guide">
+   <summary><span class="status-guide-icon" aria-hidden="true"><svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path d="M3 12h5l2-5 4 10 2-5h5"></path></svg></span><span>What the demo’s bar means</span></summary>
+   <div class="status-guide-inner">
+    <p>Preview the messages from this browser demo. This guide won’t run it or use your mic.</p>
+    <fieldset class="status-options" id="status-options"><legend>Preview a status</legend>
+     <label><input type="radio" name="sg-status" value="ready" checked=""><span>Ready</span></label>
+     <label><input type="radio" name="sg-status" value="working"><span>Working</span></label>
+     <label><input type="radio" name="sg-status" value="paused"><span>Paused</span></label>
+     <label><input type="radio" name="sg-status" value="review"><span>Review</span></label>
+     <label><input type="radio" name="sg-status" value="done"><span>Done</span></label>
+     <label><input type="radio" name="sg-status" value="cancelled"><span>Cancelled</span></label>
+    </fieldset>
+    <ul class="status-examples" aria-live="polite" aria-atomic="true">
+     <li data-status-example="ready"><div class="status-pill" aria-hidden="true"><img src="glide.svg" width="22" height="22" alt=""><b>SkyGlide</b><span>Ready for your command</span><i></i></div><div><h3>Ready</h3><p>Pick an example and press Play demo. Nothing is running yet.</p></div></li>
+     <li data-status-example="working" hidden=""><div class="status-pill" aria-hidden="true"><img src="glide.svg" width="22" height="22" alt=""><b>SkyGlide</b><span>Looking for Search</span><i></i></div><div><h3>Working</h3><p>The example is playing inside the sample desktop. Use Pause demo when you need a moment.</p></div></li>
+     <li data-status-example="paused" hidden=""><div class="status-pill" aria-hidden="true"><img src="glide.svg" width="22" height="22" alt=""><b>SkyGlide</b><span>Demo paused</span><i></i></div><div><h3>Paused</h3><p>Resume demo continues from where you paused. Reset returns it to the ready state.</p></div></li>
+     <li data-status-example="review" hidden=""><div class="status-pill" aria-hidden="true"><img src="glide.svg" width="22" height="22" alt=""><b>SkyGlide</b><span>Waiting for your approval</span><i></i></div><div><h3>Waiting for review</h3><p>Nothing moves unless you choose Allow once. Press Esc inside the demo or choose Cancel to stop.</p></div></li>
+     <li data-status-example="done" hidden=""><div class="status-pill" aria-hidden="true"><img src="glide.svg" width="22" height="22" alt=""><b>SkyGlide</b><span>Search is marked</span><i></i></div><div><h3>Done</h3><p>Check the marked button or the sample window. Replay demo starts the example again.</p></div></li>
+     <li data-status-example="cancelled" hidden=""><div class="status-pill" aria-hidden="true"><img src="glide.svg" width="22" height="22" alt=""><b>SkyGlide</b><span>Step cancelled</span><i></i></div><div><h3>Cancelled</h3><p>The reviewed step didn’t run. You can replay it or choose a different example.</p></div></li>
+    </ul>
+   </div>
+  </details>
+  <div class="trust-strip" aria-label="Preview facts">
+   <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5H4v14h4M16 5h4v14h-4m-5 1 2-16"></path></svg> Open source</span>
+   <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 8v8m4-11v14m6-10v6m4-8v10"></path></svg> Voice or text</span>
+   <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 3 12 8-6 2-4 6z"></path><path d="M16 5h4m-2-2v4"></path></svg> Separate guide pointer</span>
+   <span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 7 3v5c0 4-2.7 7-7 10-4.3-3-7-6-7-10V6z"></path><path d="m9 12 2 2 4-4"></path></svg> Review sensitive actions</span>
+  </div>
+ </section>
+ <section class="try-task wrap" id="assisted" aria-labelledby="task-title">
+  <div class="task-intro">
+   <p class="edition">Windows · Interactive example</p>
+   <h2 id="task-title">Point it out.<br><em>Or help me do it.</em></h2>
+   <p>Compare finding Search with making a change that needs review. In the app, connect ChatGPT and enable Control names. This example uses a sample window and leaves your mic off.</p>
+   <div role="group" aria-label="Example mode" class="task-modes">
+    <button type="button" data-task="guide" aria-pressed="true">Guide me</button>
+    <button type="button" data-task="assist" aria-pressed="false">Assist me</button>
+   </div>
+  </div>
+  <div class="task-scene" data-step="guide">
+   <div class="task-window" aria-hidden="true">
+    <div><i></i><i></i><i></i><span>Notes</span></div>
+    <div class="task-field"><svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg><span>Search</span><img src="glide.svg" width="33" height="33" alt=""></div>
+    <b>Weekend plans</b><b>Reading list</b>
+   </div>
+   <div class="task-reply">
+    <img src="glide.svg" alt="" width="30" height="30">
+    <div role="status"><strong id="task-request">“Guide me to Search”</strong><p id="task-result">Search is highlighted. Nothing was clicked.</p></div>
+    <div class="task-review" hidden><button type="button" id="task-cancel">Cancel</button><button type="button" id="task-approve">Approve</button></div>
+   </div>
+  </div>
+ </section>
+ <section class="mobile-preview wrap" id="android" aria-labelledby="android-title">
+  <div class="phone-copy">
+   <p class="edition">Android · Try it</p>
+   <h2 id="android-title">Meet <em>Glide.</em></h2>
+   <p>Try a command and decide whether to run it. This demo uses sample replies and leaves your microphone off.</p>
+   <div class="phone-examples" role="group" aria-label="Phone command examples">
+    <button type="button" aria-pressed="true" data-sample="math">In Calculator add 7+6</button>
+    <button type="button" aria-pressed="false" data-sample="timer">Timer for 5 minutes</button>
+    <button type="button" aria-pressed="false" data-sample="search">Search YouTube</button>
+    <button type="button" aria-pressed="false" data-sample="private">Private search</button>
+    <button type="button" aria-pressed="false" data-sample="draft">Change Wi-Fi</button>
+   </div>
+   <p class="phone-caption">Try “On YouTube search for rain sounds”. Routine searches open results directly. A search containing an email address needs your approval.</p>
+   <a href="https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.31/SkyGlide-rc.apk">Get the Android preview ↗</a> <a class="screen-link" href="#screens">See app screens ↓</a>
+  </div>
+  <div class="phone-stage">
+   <div class="phone-demo">
+    <div class="phone-art"><svg aria-hidden="true" viewBox="0 0 300 210"><circle cx="228" cy="83" r="23" fill="#fff4cf"/><path d="M0 122C96 57 183 187 300 109V210H0Z" fill="#a6c3e1"/><path d="M0 151C96 214 183 88 300 139V210H0Z" fill="#718ec6"/><path d="M0 181C96 116 183 246 300 168V210H0Z" fill="#fffaf3"/><circle cx="150" cy="107" r="52" fill="white" opacity=".28"/></svg><img src="glide.svg" width="86" height="86" alt=""><span>SkyGlide</span></div>
+    <strong>Hi, I’m Glide.</strong>
+    <p>What can I do on your phone?</p>
+    <div class="phone-response" role="status" aria-live="polite" aria-atomic="true">
+     <div id="phone-goal">In Calculator add 7+6</div>
+     <b id="phone-result">7 + 6 = 13</b>
+    </div>
+    <div class="phone-controls" hidden>
+     <button type="button" id="phone-cancel">Cancel</button>
+     <button type="button" id="phone-confirm">Confirm</button>
+    </div>
+    <small>Example · Interactive preview</small>
+   </div>
+  </div>
+ </section>
+ <section class="screens wrap" id="screens" aria-labelledby="screens-heading">
+  <div class="screen-copy">
+   <p class="edition">Android 15 · Emulator</p>
+   <h2 id="screens-heading">On your <em>phone.</em></h2>
+   <p id="screen-summary" aria-live="polite">Tap the mic to allow recording, or type a request. Choose Set up Glide to use the floating bar over other apps.</p>
+   <button type="button" hidden class="play-steps" id="screen-play" aria-pressed="false">Play Android tour</button>
+   <div class="screen-list" role="group" aria-label="Android screenshots">
+    <button type="button" aria-pressed="true" data-screen="home"><span>01</span>Home</button>
+    <button type="button" aria-pressed="false" data-screen="bar"><span>02</span>Floating bar</button>
+    <button type="button" aria-pressed="false" data-screen="options"><span>03</span>Bar settings</button>
+    <button type="button" aria-pressed="false" data-screen="review"><span>04</span>Review an action</button>
+    <button type="button" aria-pressed="false" data-screen="tools"><span>05</span>Phone tools</button>
+    <button type="button" aria-pressed="false" data-screen="settings"><span>06</span>Settings</button>
+   </div>
+  </div>
+  <a class="capture" href="android/home.png" target="_blank" rel="noopener" aria-label="Open the selected screenshot in a new tab">
+   <img width="320" height="640" loading="lazy" src="android/home.png" alt="Glide Home with the model picker, microphone and Set up Glide button">
+  </a>
+ </section>
+ <section class="screens wrap" id="windows" aria-labelledby="pc-heading">
+  <div class="screen-copy">
+   <p class="edition">Windows · RC31 preview</p>
+   <h2 id="pc-heading">At your <em>desk.</em></h2>
+   <p id="pc-summary" aria-live="polite">The animated welcome shows how listening works. Your microphone stays off until you turn it on.</p>
+   <button type="button" hidden class="play-steps" id="panel-play" aria-pressed="false">Play Windows tour</button>
+   <div class="screen-list" role="group" aria-label="Windows panel previews">
+    <button type="button" aria-pressed="true" data-panel="welcome"><span>01</span>Welcome</button>
+    <button type="button" aria-pressed="false" data-panel="account"><span>02</span>ChatGPT</button>
+    <button type="button" aria-pressed="false" data-panel="access"><span>03</span>Microphone</button>
+    <button type="button" aria-pressed="false" data-panel="sharing"><span>04</span>Screen sharing</button>
+    <button type="button" aria-pressed="false" data-panel="shortcut"><span>05</span>Shortcuts</button>
+    <button type="button" aria-pressed="false" data-panel="stop"><span>06</span>Stopping</button>
+    <button type="button" aria-pressed="false" data-panel="ready"><span>07</span>Ready</button>
+    <button type="button" aria-pressed="false" data-panel="bar"><span>08</span>Floating bar</button>
+    <button type="button" aria-pressed="false" data-panel="listening"><span>09</span>Listening</button>
+    <button type="button" aria-pressed="false" data-panel="settings"><span>10</span>Settings</button>
+   </div>
+   <a class="screen-link" href="windows-pointer.mp4">Watch the scripted pointer demo ↗</a>
+  </div>
+  <a class="panel-shot" href="windows/welcome.png" target="_blank" rel="noopener" aria-label="Open the Windows panel in a new tab">
+   <img width="668" height="578" loading="lazy" src="windows/welcome.png" alt="SkyGlide welcome with a listening example">
+  </a>
+ </section>
+ <section class="features wrap" id="features" aria-labelledby="features-heading">
+  <div class="section-lead reveal"><p class="edition">How it works</p><h2 id="features-heading">Speak naturally.<br><em>Stay in control.</em></h2><p>Combine Windows tasks in one request. SkyGlide checks the target as it goes and pauses for sensitive actions.</p></div>
+  <div class="cards">
+   <article id="feature-arrange" class="card reveal" data-motion-example="arrange">
+    <div class="feature-preview feature-voice" aria-hidden="true"><span class="scene-index">WINDOWS</span><div class="mini-voice"><img class="tiny-icon" src="glide.svg" alt="" width="22" height="22"><div class="mini-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><b>Listening</b></div></div>
+    <div class="card-body"><p class="eyelabel">Arrange</p><h3>Move a window.</h3><p>Try “Open Calculator then snap left”. SkyGlide waits for Calculator before moving it.</p><a href="#demo" data-example="arrange">Try moving a window</a></div>
+   </article>
+   <article id="feature-find" class="card reveal" data-motion-example="find">
+    <div class="feature-preview feature-point" aria-hidden="true"><span class="scene-index">GUIDE</span><div class="mini-window"><i></i><i></i><b>Search</b></div><svg viewBox="0 0 26 30" class="mini-pointer"><path d="M2 2v22l6-5 4 8 4-2-4-8h9z" fill="#ffac82" stroke="#5a210d" stroke-width="1.4"></path></svg></div>
+    <div class="card-body"><p class="eyelabel">Find</p><h3>See where to look.</h3><p>Say “Guide me to Search” to highlight a visible control without clicking it.</p><a href="#demo" data-example="find">Try finding a control</a></div>
+   </article>
+   <article id="feature-review" class="card reveal" data-motion-example="review">
+    <div class="feature-preview feature-review" aria-hidden="true"><span class="scene-index">REVIEW</span><div class="mini-review"><strong>Review a step</strong><div>Send email?</div><span>Allow once</span><span>Cancel</span></div></div>
+    <div class="card-body"><p class="eyelabel">Review</p><h3>Check private actions.</h3><p>Check the recipient and message before sending. Approve once or cancel.</p><a href="#demo" data-example="review">Try reviewing a step</a></div>
+   </article>
+  </div>
+ </section>
+ <section class="recording wrap" id="film" aria-labelledby="film-title">
+  <div class="film-copy">
+   <p class="edition">Product tour · 2 min 26 sec</p>
+   <h2 id="film-title" class="reveal">From phone <em>to PC.</em></h2>
+   <p>This archive shows the old local models. RC31 uses your selected ChatGPT model and checks supported actions on your device. Play the <a href="#windows">Windows tour</a> or <a href="#screens">Android tour</a> for the current release.</p>
+   <div class="chapters" role="group" aria-label="Play a chapter"><button type="button" data-time="0.000">0:00　Start</button><button type="button" data-time="9.250">0:09　Android</button><button type="button" data-time="24.875">0:24　Voice</button><button type="button" data-time="56.125">0:56　Windows</button><button type="button" data-time="73.333">1:13　Mic test</button><button type="button" data-time="100.333">1:40　Review</button><button type="button" data-time="116.292">1:56　ChatGPT</button><button type="button" data-time="126.958">2:06　Privacy</button></div>
+   <div role="status" id="chapter-status"></div>
+   <div class="film-links"><a href="SkyGlide.mp4" download>Save the tour ↓</a><a id="windows-demo" href="windows-pointer.mp4">Scripted Windows demo ↗</a></div>
+  </div>
+  <figure class="film">
+   <video controls playsinline preload="none" poster="flight-poster.jpg" aria-label="SkyGlide walkthrough with open captions" width="1280" height="720"><source src="SkyGlide.mp4" type="video/mp4"><a href="SkyGlide.mp4">Open the film</a></video>
+   <figcaption>RC9 screens and illustrations · Synthetic narration · Open captions</figcaption>
+   <details class="transcript"><summary>Read the transcript</summary>
+   <p>What if you could move a window without putting down your coffee? Meet SkyGlide, an open source assistant for Android and Windows.</p>
+   <p>On Android, try five miles to kilometers. A little over eight. Unit conversions work even when your phone is offline.</p>
+   <p>Ask for a five minute timer. Check the duration, then confirm to hand it over to Clock.</p>
+   <p>On supported phones, tap the mic and wait for the listening signal. Say your next command, or say stop to finish.</p>
+   <p>Ask to open the camera. With previews on, you can always change your mind.</p>
+   <p>In Phone tools, find a place, pick a date, or plan a focus session. Try the practice list before turning on screen access.</p>
+   <p>Auto checks local commands first. On supported phones with Gemini Nano ready, other typed questions open as drafts.</p>
+   <p>On your PC, choose local mode to get started without an account. The welcome guide walks you through access and the keyboard shortcut.</p>
+   <p>Use the shortcut shown in the guide to bring up SkyGlide. Type a request, or turn on the microphone when you’re ready.</p>
+   <p>On Windows, pick your microphone and replay a short recording. Choose <strong>Check 10 phrases</strong> to test recognition without running commands.</p>
+   <p>Say, snap this window left. Then say, the other side, to move it back across.</p>
+   <p>Where’s the search button? A separate guide points it out, leaving your mouse exactly where it was.</p>
+   <p>While you explain, mark a detail right on the window. Clear the marks when you’re done.</p>
+   <p>For a longer task, ask for a walkthrough. Review each step, change it, or drop a later step.</p>
+   <p>The full installer includes Whisper for speech, and a local planner. For longer conversations, connect a compatible local model.</p>
+   <p>On either device, you can sign in with an eligible ChatGPT account. Send a typed question. The answer stays text and can’t control your device.</p>
+   <p>The microphone starts off. Say stop listening to mute it. Cloud voice is optional and paid. Sharing a window needs separate approval.</p>
+   <p>Explore the demos, download a preview, or read the open source code. Visit skyglide.pages.dev.</p>
+   </details>
+  </figure>
+ </section>
+ <section class="privacy wrap" aria-labelledby="privacy-heading"><div class="privacy-inner reveal"><div class="privacy-copy"><p class="smallcap">YOUR PERMISSIONS</p><h2 id="privacy-heading">Your mic starts <em>off.</em></h2><p>Voice starts on device where supported. Optional Windows Realtime sends live audio to OpenAI and costs extra. The Android phone service may send audio to its provider. On Windows, sharing control names and previewing a window are separate choices. Check the preview before sending one image or allowing up to six images over one minute.</p><a href="https://github.com/sivasaiboggu/SkyGlide/blob/main/PRIVACY.md">Read the privacy notes</a></div><dl><div><dt>Default microphone</dt><dd>Off</dd></div><div><dt>Extra speech download</dt><dd>Not needed</dd></div><div><dt>Android phone speech</dt><dd>Opt in</dd></div></dl></div></section>
+ <section class="faq wrap" id="faq" aria-labelledby="faq-heading"><div><p class="smallcap">FAQ</p><h2 id="faq-heading">Before you <em>install.</em></h2></div><div class="questions">
+  <details><summary>Can I play a video or a game?</summary><p>Say “Play rain sounds on YouTube” to look for a video. Some sites require a tap. Say “Play 2048” to let SkyGlide play on the original game site toward a score of 300. Touch the board to take over. Both commands open external websites.</p></details>
+  <details><summary>How can I hear answers?</summary><p>On Windows, turn on Read replies aloud. In Android Home settings, turn on Read answers aloud and use an installed offline voice. For a separate live voice provider on Windows, see the <a href="https://github.com/sivasaiboggu/SkyGlide/blob/main/docs/RC31.md">Nyx setup guide</a>.</p></details>
+  <details><summary>How do I try SkyGlide on Android?</summary><p>Use a test device running Android 8 or newer. The <a href="https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.31/SkyGlide-rc.apk">RC31 APK</a> uses a temporary development key and may conflict with an earlier installation. Use a separate profile if needed. Check the <a href="https://github.com/sivasaiboggu/SkyGlide/blob/main/PRIVACY.md">privacy notes</a> before enabling speech or Accessibility.</p></details>
+  <details id="restricted"><summary>Android says “Restricted setting”. What can I use?</summary><p>Open SkyGlide and stay on Home. Type a command or tap the mic and allow microphone access. Timers and shortcuts work here. The floating guide and actions inside other apps need Accessibility. Read <strong>Settings → Screen access</strong> before granting access. A managed phone may block changes.</p></details>
+  <details><summary>Which Windows PCs are supported?</summary><p>The RC31 installer is an unsigned Windows 10/11 x64 preview. You need WebView2. Whisper is included for local speech on AVX2 PCs. Other PCs can use installed Windows speech profiles. See the <a href="https://github.com/sivasaiboggu/SkyGlide#download-skyglide">release instructions</a> for details.</p></details>
+  <details><summary>Where do the downloads come from?</summary><p>Both buttons link directly to release files on GitHub. Your browser may show its own download confirmation. An unsigned preview can also trigger a Windows warning.</p></details>
+  <details><summary>When should I use Guide me or Assist me?</summary><p>On Windows, connect an eligible ChatGPT plan and turn on Control names for a non-private window. Say “Guide me to Search” to point without clicking. Say “Assist me, click Search” to activate a unique Search button. An explicit routine step can run directly. SkyGlide checks the controls again afterward. Each task allows up to 40 model turns. Cancel ends the task. <a href="#assisted">Try the example</a>.</p></details>
+  <details><summary>How can I test a task inside a website?</summary><p>Open the <a href="practice.html">practice page</a> with SkyGlide installed. Say “Tap Edit then fill City with Hyderabad”. The page checks the result locally. SkyGlide looks for a unique, empty field and checks the text after writing. If the browser hides the field name, stop and try a different page. No form is submitted.</p></details>
+  <details><summary>What can I do inside an app?</summary><p>Try “In Calculator add 7+6” on Windows. SkyGlide checks for 13 on the display and tells you if it could only calculate locally. Android shows the answer in SkyGlide. On either device, try “On YouTube search for rain sounds”. For another app, try “In Chrome scroll down” or “Click Search”. Controls must be visible and accessible. Android needs Accessibility to control other apps.</p></details>
+  <details><summary>Do I have to say the full app name?</summary><p>Use a short name or a common alias. SkyGlide checks close matches on your device. If there are several options, pick one. In the Windows bar you can also say “First one” or “Second one”.</p></details>
+  <details><summary>How do I control browser tabs?</summary><p>Focus a Chrome, Edge, Firefox, Brave, Opera, Vivaldi or Comet window. Try “New tab”, “Next tab”, “Close this tab” or “Reopen the last closed tab”. These shortcuts run locally. Check for unsaved work before closing a tab.</p></details>
+  <details><summary>Can ChatGPT see my screen?</summary><p>Screen sharing starts off. In Windows setup or Settings, you can share control names or enable window previews. Say “Share window, explain this chart”, check the preview for private information, then select <strong>Share once</strong> or <strong>Cancel</strong>. “Explain changes in this window” asks separately before sending up to six images in one minute. New content can be private. Stop ends sharing. Image answers cannot trigger actions.</p></details>
+  <details><summary>How do I keep listening?</summary><p>Start the mic once. On Windows the mic stays active during processing and pauses for read-aloud. On Android, stay on Home or use the floating mic for commands in one app. Switching apps ends that session. Use the on-screen controls to approve a sensitive step. Say “Stop” while listening, or turn off Continuous listening in Settings for single requests.</p></details>
+  <details><summary>Can I open two apps together?</summary><p>On Windows, try “Open Calculator then snap left then open Notepad then snap right”. Press Esc twice or use the start shortcut to stop. Moving the mouse or pressing a key cancels queued actions. Earlier steps stay in place.</p></details>
+  <details><summary>Can I write on my screen?</summary><p>On Windows, say “Draw a line from Start to Stop” and then “Write Thank you on my desktop”. The labels let clicks pass through. Try “Change the background color to blue” or “Clear labels”. On Android, tap the floating logo and say “Write on screen Buy milk” or choose Draw in the sliders menu.</p></details>
+  <details><summary>How do I move setup?</summary><p>Interactive installs reopen setup. Use Settings → Replay setup anytime. Drag the top strip to move setup or Settings. Resize from the lower right corner. Press Ctrl + Shift + Space to bring SkyGlide back.</p></details>
+  <details><summary>What if Windows speech fails?</summary><p>Choose your headset, then press <strong>Test</strong>. If a saved language fails, choose <strong>Retry with automatic speech</strong> to keep the same microphone. The installer includes local speech for AVX2 PCs, including English shortcuts in Commands only mode. For silence, check mute and input volume, then run <strong>Test input level</strong>. The system audio test measures speaker playback only.</p></details>
+  <details><summary>Does live voice use my ChatGPT plan?</summary><p>Local speech works without an API key. Connect an eligible ChatGPT plan for planning and questions. Optional Windows Realtime streams your microphone to OpenAI using a short-lived API secret and separate billing. <a href="https://github.com/sivasaiboggu/SkyGlide#optional-realtime-voice-for-windows">Read the setup guide</a>.</p></details>
+  <details><summary>Can I work across Android apps?</summary><p>With Accessibility and Quick navigation enabled, try “Open Settings then scroll down then open Clock”. SkyGlide checks the apps before starting and waits for the scroll. It can visit up to three supported apps. Tap Stop to end the task.</p></details>
+  <details><summary>How do I drag in Paint?</summary><p>Open a blank canvas in Windows Paint. Say “Show grid”, then name two visible cells on the same canvas, such as “Drag from cell 32 to cell 39”. The selected Paint tool determines the result.</p></details>
+  <details><summary>Can SkyGlide remember my shortcuts?</summary><p>Yes. On Windows, try “Remember routine study as open Notepad then snap left”. On Android, try “Remember routine reading as open Settings then scroll down”. Use “Run routine study” or “Run routine reading” on that device. You can list, show or forget routines. Each device stores up to eight. A routine cannot store a draft, screen image or microphone recording.</p></details>
+  <details><summary>Which steps need approval?</summary><p>Routine navigation and recognized empty fields can run directly. Sending, paying, deleting, changing permissions or using an uncertain target requires review or stops the task. Stop cancels pending actions and leaves completed work in place.</p></details>
+  <details><summary>How do updates work?</summary><p>SkyGlide checks GitHub at launch and every six hours while running. Settings lets you turn checks off. RC31 can automatically download verified Windows installers. You can switch this off. Check the release before installing. Android preview signing keys may change.</p></details>
+  <details><summary>How do I test my microphone?</summary><p>On Windows, use <strong>Allow &amp; test mic</strong> in setup or open the gear beside the mic. Choose a recording device, press <strong>Record &amp; replay 3s</strong> and listen to the sample. Then select <strong>Check 10 phrases</strong> to measure English recognition without executing commands. Check <strong>Access</strong> if it stays flat. On Android, open <strong>Settings → Voice setup and speech test</strong>. A mic test runs no commands.</p></details>
+  <details><summary>What happens when I choose ChatGPT?</summary><p>Sign in through your browser on this device. Select an available model. ChatGPT can answer a question or propose a plan. On Windows, SkyGlide checks every step before starting. Routine shortcuts can run automatically. Assist me can run explicit navigation directly and asks for review when needed. If you reach a usage limit, built-in shortcuts still work. If access expires, choose Reconnect.</p></details>
+  <details><summary>Do I need a subscription or API key?</summary><p>For ChatGPT commands, use an eligible ChatGPT plan. No API key is required. Plan limits and workspace rules apply. Android also has built-in phone tools.</p></details>
+ </div></section>
+ <section class="finish wrap" id="downloads" aria-labelledby="download-title">
+  <div>
+   <h2 id="download-title">Get <em>SkyGlide.</em></h2>
+   <p>Test on a spare device. <a href="https://github.com/sivasaiboggu/SkyGlide/actions/runs/50787965905">See RC31 build checks ↗</a></p>
+   <div class="platforms">
+    <article>
+     <h3><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path fill="currentColor" d="M2 3.5 11 2v9H2zm10-1.7L22 .4V11H12zM2 12h9v9l-9-1.4zm10 0h10v10.6L12 21z"></path></svg> Windows</h3>
+     <p>Windows 10 or 11 · x64 with WebView2</p>
+     <a class="btn primary" href="https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.31/SkyGlide-Setup-x64-unsigned.exe">Download Windows .exe</a>
+     <p>RC31 · Unsigned installer</p>
+     <a href="https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.31/SHA256SUMS.txt">Checksum</a> · <a href="https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.31">Release notes</a>
+    </article>
+    <article>
+     <h3><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="currentColor"><path d="M1 18a11 11 0 0 1 5.1-9L4 5.4a.8.8 0 0 1 1.4-.8l2.2 3.7a12 12 0 0 1 8.8 0l2.2-3.7a.8.8 0 0 1 1.4.8L17.9 9a11 11 0 0 1 5.1 9ZM7 12a1.2 1.2 0 1 0 .01 2.4A1.2 1.2 0 0 0 7 12m10 0a1.2 1.2 0 1 0 .01 2.4A1.2 1.2 0 0 0 17 12" fill-rule="evenodd"/></svg> Android</h3>
+     <p>Android 8 or newer · <a href="#android">Try the demo</a></p>
+     <a class="btn primary" href="https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.31/SkyGlide-rc.apk">Download Android .apk</a>
+     <p>RC31 · Temporary development key</p>
+     <a href="https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.31/SHA256SUMS.txt">Checksums</a> · <a href="https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.31">Release notes</a>
+    </article>
+   </div>
+  </div>
+ </section>
+</main>
+<footer class="footer wrap"><a class="brand" href="./"><img src="glide.svg" alt="" width="27" height="27">SkyGlide</a><span>Open source for Windows and Android</span><a href="https://github.com/sivasaiboggu/SkyGlide">View on GitHub</a></footer>
+</body></html>

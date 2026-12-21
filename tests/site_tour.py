@@ -13,7 +13,7 @@ release = "https://github.com/sivasaiboggu/SkyGlide/releases/"
 readme = (site.parent / "README.md").read_text()
 tags = set(re.findall(re.escape(release) + r"download/([^/]+)/", readme))
 assert len(tags) == 1, tags
-html = (site / "index.html").read_text()
+html = (site / "tour.html").read_text()
 assert "Only Share once sends" not in html
 for example in ("Explain changes in this window", "Drag from cell 32 to cell 39", "Open Settings then scroll down then open Clock"):
     assert example in html and example in readme, example
@@ -34,6 +34,19 @@ with sync_playwright() as pw:
         page.set_default_timeout(10000)
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto((site / "index.html").as_uri())
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), width
+        links = page.locator('a[href*="/releases/"]').evaluate_all("a=>a.map(l=>l.href)")
+        assert set(links) == downloads | {release + "tag/" + tag}, links
+        for ext in (".apk", ".exe"):
+            assert page.locator(f'a[href$="{ext}"]').count() == 2
+        for key, expected in (("form","Hyderabad"), ("clip","Clouds at sunrise"), ("math","576")):
+            page.locator(f"[data-demo={key}]").press("Enter")
+            assert page.locator(f"#{key}").is_visible()
+            assert expected in page.locator("#output").inner_text()
+            assert page.locator("[data-demo][aria-pressed=true]").count() == 1
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), width
+        assert page.locator("video, iframe").count() == 0
+        page.locator('a[href="tour.html"]').click()
         assert page.locator("html").get_attribute("data-motion") == "off"
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), width
         assert page.locator('a[href$=".apk"]').count() >= 2
@@ -177,7 +190,7 @@ with sync_playwright() as pw:
         page.on("console", lambda msg: errors.append(msg.text) if msg.text.startswith("Blocked by site policy:") else None)
         requested = []
         page.on("request", lambda r: requested.append(r.url))
-        page.goto("https://tour.test/index.html")
+        page.goto("https://tour.test/tour.html")
         assert page.evaluate("""() => ['camera','microphone','geolocation','display-capture']
             .every(name => !document.featurePolicy.allowsFeature(name))""")
         assert not any(url.endswith(".mp4") for url in requested)

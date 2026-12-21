@@ -1,6 +1,6 @@
 # SkyGlide website
 
-The public landing page lives in this folder. The Windows application uses the separate `ui/` directory.
+The homepage uses index.html, home.css and home.js. The full interactive walkthrough lives in tour.html. Update the release links in both pages and the root README together. The Windows application uses the separate `ui/` directory.
 
 ## Cloudflare Pages
 
@@ -14,7 +14,7 @@ The browser demo runs locally. The Pages `_headers` file disables camera, microp
 
 ## Updating downloads
 
-When publishing a new preview, update both download links for that platform in `index.html`, along with the checksum, release notes, requirements and signing details. Keep the release tag and file names in sync with the repository README. The site tests compare both sets of download links. After publishing the release, run `python tools/verify_downloads.py` to stream both installers and verify their file headers and their SHA-256 hashes against the published checksum list. Repeat with `--live` after deployment to check production links too. Check publisher identity separately.
+When publishing a new preview, update both download links for that platform in `index.html` and `tour.html`, along with the checksum, release notes, requirements and signing details. Keep the release tag and file names in sync with the repository README. The site tests compare both sets of download links. After publishing the release, run `python tools/verify_downloads.py` to stream both installers and verify their file headers and their SHA-256 hashes against the published checksum list. Repeat with `--live` after deployment to check production links too. Check publisher identity separately.
 
 ## Check the tour and gallery
 

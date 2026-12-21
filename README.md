@@ -2,28 +2,45 @@
 
 # SkyGlide
 
-SkyGlide is an open-source voice and keyboard assistant for Windows and Android. Try **“In Calculator add 7+6”** on Windows or **“On YouTube search for rain sounds”** on either device. Built-in shortcuts run locally. Connect an eligible ChatGPT plan for questions and help turning a request into supported actions.
+Speak or type to open apps, move through a page, fill a draft or play a video on Windows and Android. Start with a local command. Connect an eligible ChatGPT plan for questions and help with more complex requests.
+
+[Product tour](https://skyglide.pages.dev/tour) · [Try a task](https://skyglide.pages.dev/practice) · [Windows setup](#windows) · [Android setup](#android) · [Voice and troubleshooting](#voice-and-troubleshooting)
 
 [Website](https://skyglide.pages.dev/) · [Build checks](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml) · [Privacy](PRIVACY.md) · [Report a problem](https://github.com/sivasaiboggu/SkyGlide/issues)
 
 ## Download SkyGlide
 
-**[RC29 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.29)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50776095786)
+**[RC31 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.31)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50787965905)
 
 | Platform | Preview | Requirements |
 | --- | --- | --- |
-| Windows | [Download the unsigned installer (60.20 MB)](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.29/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
-| Android | [Download the development APK (1.78 MB)](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.29/SkyGlide-rc.apk) | Android 8 or newer |
+| Windows | [Download the unsigned installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.31/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
+| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.31/SkyGlide-rc.apk) | Android 8 or newer |
 
-[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.29/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.29)
+[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.31/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.31)
 
 These are test builds. Check the file hash before installing. A temporary Android signing key can prevent an in-place upgrade. Use a separate test device or profile to avoid losing existing app data.
+
+## Start here
+
+| Say or type | What happens |
+| --- | --- |
+| **Play 2048** | Opens the [original public board](https://gabrielecirulli.github.io/2048/) in a separate player. SkyGlide reads the tiles, chooses arrow keys and checks the displayed score. Touch the board or press a key to take over. |
+| **Play rain sounds on YouTube** | Looks for the first supported video result. Tap the player if the site prevents automatic playback. To choose a video yourself, say “Search YouTube for rain sounds”. |
+| **Fill form first name Maya, city Hyderabad** | With those empty fields visible, SkyGlide checks each draft after writing. The form stays unsubmitted. Existing values, duplicates or unsupported fields can stop the task. |
+| **18 times 4** | Calculate locally. For spoken replies, turn on **Read replies aloud** on Windows or **Read answers aloud** in Android Home settings. |
+
+**Playback uses the network.** A game request opens GitHub Pages. A video request shares the search terms with YouTube. Website changes, consent screens, regional restrictions and playback policies can interrupt the task. The controller stops at a displayed score of 300 or higher, an unreadable or unchanged board, game over, 150 moves or 90 seconds. It never resets a saved game. The target is a score, not a guaranteed result.
+
+**Stop a task** using Stop on the bar. On Windows you can also press Escape twice. On Android close the player or use Back. A completed action cannot be undone by stopping the next one.
+
+[RC31 scope, test evidence and Nyx setup](docs/RC31.md)
 
 ## Try a task
 
 Open the [practice page](https://skyglide.pages.dev/practice) with the app installed. Keep it visible. On Windows press **Ctrl + Shift + Space**. On Android enable **Quick navigation** and **Accessibility**, then tap the floating logo over the page. Type **“Tap Edit then fill City with Hyderabad”**. After the page confirms both steps, choose **Start over** and try the same sentence by voice. If typing works but speech fails, check the transcript and microphone test.
 
-The local fill command supports City, Title, First name, Last name, Search, Search box, Find and Filter. Use sample values. The command checks for one visible field and refuses to overwrite content. It stops after checking the draft. The destination app can still react to changes, including live searches. Keep sensitive information out of requests.
+The local fill command supports City, Title, First name, Last name, Company, Country, Subject, Search, Search box, Find and Filter. Use sample values. The command checks for one visible field and refuses to overwrite content. It stops after checking the draft. The destination app can still react to changes, including live searches. Keep sensitive information out of requests.
 
 | Try saying or typing | What to expect |
 | --- | --- |
@@ -41,7 +58,7 @@ The local fill command supports City, Title, First name, Last name, Search, Sear
 
 Use ordinary speech mode or type these examples. **Commands only** has a smaller vocabulary. Routines are local to each device. Use a short English name, no private details. Each device can store eight routines with up to eight steps. Only supported navigation steps qualify. Text drafts, search queries and arbitrary clicks cannot be saved. Android routines begin with a supported app and include navigation.
 
-[See RC29 tests, limitations and design sources](docs/RC29.md)
+
 
 ## Windows
 
@@ -112,6 +129,12 @@ For a headset check, choose **Settings → Microphone → Record & replay 3s**. 
 - **Recognition works but no task runs** — Check the transcript. If it is right, select **Use this**. An early partial transcript never starts an action. For a click, name a visible control or try “Show grid”. For a question, check ChatGPT sign-in, model and usage. A new foreground window can invalidate a pending action.
 - **Shortcuts** — Ctrl + Shift + D toggles the mic, Ctrl + Shift + comma opens Settings, and Ctrl + Shift + period stops a task.
 
+**Workspace sign-in denied.** If you see `3p_delegated_access_policy_denied`, your workspace has denied delegated access. Ask your workspace administrator to review the external access policy. Local commands still work. No microphone setting changes that decision.
+
+### Optional Nyx session on Windows
+
+Install [Nyx](https://github.com/Kryzern/Nyx) separately in its default Windows folder and configure its provider. In SkyGlide, focus a non-private app and say “Nyx live” for a spoken session or type “Nyx: compare the visible prices”. Check the target window and provider before approving. Nyx can receive the display, including other visible apps, and live mode also receives microphone audio. Its provider can charge separately. Recording is opt-in. See [privacy](PRIVACY.md).
+
 ### Optional Realtime voice for Windows
 
 The regular microphone works without an API key. **Realtime is a separate, billable OpenAI API preview**. It streams live audio, including pauses and background sounds, to OpenAI until stopped. It requires a temporary client secret. A ChatGPT subscription alone does not pay for this mode. The current tests simulate the connection.
@@ -166,6 +189,7 @@ node tools/benchmark-commands.js
 (cd windows/account && go test ./...)
 python tests/glide_panel.py
 python tests/voice_dispatch.py
+python tests/player_browser.py
 python windows/build.py
 python tests/windows_icon.py
 gradle -p android testDebugUnitTest testReleaseUnitTest assembleRelease lintDebug lintRelease
@@ -177,14 +201,10 @@ The portable Windows archive is in dist. For the installer, follow the installer
 
 [Hardware test checklist](DEVICE-CHECKS.md) · [How to contribute](CONTRIBUTING.md)
 
-The [RC29 Windows speech replay](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50776095786/job/156692525580) produced 28 exact, confident transcripts from 32 synthetic clips. All six quiet clips matched, five with high confidence. The simulated desktop recorded 25 exact actions, one review, one pointer guide, three uncertain results and two other results. The [panel test](tests/glide_panel.py) passed five simulated requests each for Calculator, Notepad and Wikipedia. It also checked the Calculator button order and display readback for 7 + 6. The [native check](tests/calculator.cpp) skipped arithmetic because the runner lacked modern Calculator. These tests cannot establish accuracy for a particular headset, language, or room.
-
-All 17 instrumentation tests passed on each Android emulator (Android 8 and 15) with no skips. See the [test results and limitations](docs/RC29.md) before testing on your own device.
-
-The benchmark times 20,000 local command parses. It excludes microphone capture, recognition, network time and Windows input delivery. Use the dispatch measurements in Settings and the device checklist for those separate checks.
+See [RC31 verification](docs/RC31.md) for the checks and limitations. The [earlier RC29 speech replay](docs/RC29.md) used synthetic clips. It cannot establish microphone quality on your device.
 
 ## Credits
 
-SkyGlide is [MIT licensed](LICENSE). The plan connection and one-step proposal flow draw on [Freedive](https://github.com/sivasaiboggu/freedive). See [third-party notices](NOTICE.txt) for dependencies. The Windows voice design also draws on a review of [Open Skydive](https://github.com/Valen-Team/open-skydive) and [DeskDive](https://github.com/lymvista/DeskDive). SkyGlide is an independent project and is not affiliated with OpenAI.
+SkyGlide is [MIT licensed](LICENSE). The plan connection and one-step proposal flow draw on [Freedive](https://github.com/sivasaiboggu/freedive). The optional Windows integration uses a separate [Nyx installation](https://github.com/Kryzern/Nyx). The board controller operates the existing site by Gabriele Cirulli. See [third-party notices](NOTICE.txt) for dependencies. The Windows voice design also draws on a review of [Open Skydive](https://github.com/Valen-Team/open-skydive) and [DeskDive](https://github.com/lymvista/DeskDive). SkyGlide is an independent project and is not affiliated with OpenAI.
 
 Design references include the [whisper.cpp stream example](https://github.com/ggml-org/whisper.cpp/tree/master/examples/stream) for continuous capture, [Playwright MCP](https://github.com/microsoft/playwright-mcp) for locating controls by accessible names and [Flow Launcher](https://github.com/Flow-Launcher/Flow.Launcher) for app and site lookup. SkyGlide uses Windows UI Automation and Android Accessibility for supported interactions.

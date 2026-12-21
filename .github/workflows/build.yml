@@ -37,6 +37,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_change.py
       - run: python tests/glide_panel.py
       - run: python tests/voice_dispatch.py
+      - run: python tests/player_browser.py
       - run: cd windows/account && go test ./...
       - run: python -m unittest discover -s tests -p test_speech_comparison.py
       - run: python windows/build.py
@@ -258,7 +259,7 @@ jobs:
 
   preview:
     name: Publish direct preview downloads
-    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '3d9c0de288cfa4c319107e2bf3e7a30fa66cbc59' && github.event.head_commit.message == 'Add voice-controlled playback and spoken answers on Windows and Android for RC31'))
+    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     needs: [android, device, installer, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 5

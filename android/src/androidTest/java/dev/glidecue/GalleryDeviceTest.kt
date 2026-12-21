@@ -56,7 +56,7 @@ class GalleryDeviceTest {
         val request = Intent(app, Request::class.java).putExtra("package","test.reader")
             .putExtra("session", 5L).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         ActivityScenario.launch<Request>(request).use {
-            ui.onNodeWithText("Ask Glide…").assertIsDisplayed()
+            ui.onNodeWithText("Talk or type…").assertIsDisplayed()
             picture("bar")
             ui.onNodeWithContentDescription("Glide settings").performClick()
             ui.onNodeWithText("Quick navigation").assertIsDisplayed()

@@ -13,7 +13,7 @@ test('guided clicks only point and the model sees no geometry or private fields'
  assert.throws(()=>step('scroll','down','Find Search',true))
  assert.throws(()=>A.observe({...frame,title:'Outlook'},0))
  assert.equal(step('scroll','down').kind,'scroll')
- assert.equal(step('press_keys','tab').value,'tab')
+ for(const name of ['tab','shift tab','page up','page down','go back','go forward'])assert.equal(step('press_keys',name).value,name)
 })
 test('hostile controls, changed ids, duplicated labels and secret typing cannot direct actions',()=>{
  for(const args of [['click','s0e1'],['click','s0e2'],['press_keys','enter'],['open_app','terminal'],['open_app','chrome'],['type_text','other','type ok'],['type_text','otp','type otp'],['eval','bad']])assert.throws(()=>step(...args))

@@ -32,7 +32,7 @@ with sync_playwright() as pw:
         if(op==='personal')return prefs
         if(op==='speechProfiles')return [['en-IN','English (India)'],['en-US','English (United States)']]
         if(op==='calcDisplay')return window.calcScreen||'Display is 0'
-        if(op==='act'&&rest[0]==='calcKey')window.calcScreen=rest[1]==='='?'Display is 13':'Display is 0'
+        if(op==='act'&&rest[0]==='calcKey')window.calcScreen=rest[1]==='='?'Display is '+(window.product||13):'Display is 0'
         if(op==='launched')return window.waitLaunch?false:'9:42'
         if(op==='placed')return true
         if(op==='appNames')return ['My Editor','Telegram Desktop','WhatsApp Desktop','Zoom Workplace','Studio Lite','Studio Pro','Uninstall Studio']
@@ -540,6 +540,20 @@ with sync_playwright() as pw:
     el("gear").click()
     expect(el("journal")).to_contain_text("click · sent")
     assert "Edit" not in el("journal").text_content()
+    el("done").click()
+    page.evaluate("window.changed=false;window.product=816;window.blank=true;window.waitPlan=false")
+    for i in range(5):
+        submit("In Calculator multiply forty-eight by seventeen")
+        expect(el("message")).to_contain_text("816 · Verified in Calculator")
+        assert page.evaluate("calls.filter(c=>c[2]==='calcKey').slice(-7).map(c=>c[3]).join('')")== "C48*17="
+        submit("Open Notes and type Pick up milk")
+        expect(el("message")).to_have_text("Dispatched 2 steps.")
+        assert page.evaluate("calls.filter(c=>c[0]==='emptyNote').at(-1)[2]==='Pick up milk'")
+        assert page.evaluate("calls.filter(c=>c[0]==='writeEmptyNote').length")==i+1
+        submit("Open wikipedia.org, search for Ada Lovelace")
+        expect(el("message")).to_contain_text("Opening search results")
+        assert page.evaluate("calls.filter(c=>c[0]==='act').at(-1).slice(2,5)")==["site","Ada Lovelace","wikipedia"]
+    print("PASS five simulated dispatches each for Calculator, Notepad and Wikipedia")
     print("PASS ten diagnostic phrases, assisted review, guide, call history, target change and log privacy")
     assert not errors, errors
     browser.close()

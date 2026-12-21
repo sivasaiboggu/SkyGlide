@@ -222,6 +222,7 @@ const phrases=['Open Calculator','Open Notepad','Scroll down','Scroll up','Show 
 let practice=null
 $('practice').onclick=async()=>{
  if(practice||mic||replay){stopMic();feedback('Test stopped');return}
+ if(authBusy)return feedback('Wait for the account check to finish, then try again.')
  practice={index:0,hits:0}
  $('practice').textContent='Stop check'
  $('score').textContent='1 / 10 · Say “'+phrases[0]+'”'
@@ -687,6 +688,8 @@ async function assist(task,id,guide){
    if(c&&seen.has(c.call_id))throw Error('Repeated tool request. Task stopped.')
    if(c)seen.add(c.call_id)
    const a=c?Assisted.decide(c,view.screen,task,guide):{reply:response.Answer}
+   if(a.kind&&a.kind!=='point'&&turns.at(-1)?.action===JSON.stringify([a.kind,a.value,view.screen.key,view.screen.public.map(r=>r.name)]))
+    throw Error('The controls did not change. Check the last step in the app before trying again.')
    if(a.reply?.trim()){
     running=false
     return answerAloud(a.reply,id)
@@ -717,7 +720,7 @@ async function assist(task,id,guide){
     const next=await read(n+1,expected)
     if(!active())return
     const changed=JSON.stringify(next.screen.public.map(r=>r.name))!==JSON.stringify(current.screen.public.map(r=>r.name))
-    turns.push({Call:c,Output:{status:'input sent',controlsChanged:changed,controls:next.screen.public}})
+    turns.push({Call:c,action:JSON.stringify([a.kind,a.value,current.screen.key,current.screen.public.map(r=>r.name)]),Output:{status:'input sent',controlsChanged:changed,controls:next.screen.public}})
     return step(next)
    }
    return propose(a,current.frame,id,false,after,progress+' · '+Engine.describe(a),true)
@@ -1018,12 +1021,12 @@ window.signal=(name,data)=>{
   $('score').textContent='Starting next phrase…'
   return Promise.resolve(stopped).then(()=>{
    if(practice!==session||page!=='settings'||mic)return
-   $('score').textContent=(session.index+1)+' / 10 · Say “'+phrases[session.index]+'”'
-   feedback(detail)
+   $('score').textContent=(session.hits)+' matched · '+(session.index+1)+' / 10 · Say “'+phrases[session.index]+'”'
    return listen(true)
   })
  }
  if(name==='routeChanged'||name==='micRetry'){
+  if(practice){stopMic();return feedback(data||'Input changed. Restart the phrase check.')}
   if(stream){cancel();report(data||'Input changed. Reconnect Realtime voice.','Microphone');return}
   const test=mic==='test',probe=levelTest
   stopMic()
@@ -1073,9 +1076,9 @@ window.signal=(name,data)=>{
  }
  if(name==='timeout')data=heardSound?'Audio detected but no words recognized. Check your speech language.':'No speech detected. Choose a microphone in Settings and check Access.'
  if(name==='partial'&&data){
+  if(Routing.secrets.test(data))return
   if(!Routing.noise(data)&&!running&&!review&&mic==='on')partialDraft={text:data,at:performance.now()}
   if(flight&&/^wait\b/i.test(data.trim()))pausePlan()
-  if(Routing.secrets.test(data))return
   prepare(data)
   heardSound=true
   if(handsFree&&/^(?:stop|cancel|stop listening)[.!]?$/i.test(data.trim()))return cancel()

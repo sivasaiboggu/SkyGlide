@@ -72,7 +72,7 @@ function appMatches(query,installed){
  }
  return ranks.find(r=>r.length)||[]
 }
-const keys=['enter','tab','up','down','left','right','escape','space','backspace','page up','page down','find','new tab','close tab','reopen tab','address bar','select all','undo','copy','paste','next tab','previous tab','zoom in','zoom out','reset zoom','go back','go forward','refresh','home','end','full screen','large icons','details view','next desktop','previous desktop']
+const keys=['enter','tab','shift tab','up','down','left','right','escape','space','backspace','page up','page down','find','new tab','close tab','reopen tab','address bar','select all','undo','copy','paste','next tab','previous tab','zoom in','zoom out','reset zoom','go back','go forward','refresh','home','end','full screen','large icons','details view','next desktop','previous desktop']
 const arrangements=['snap left','snap right','maximize','minimize','restore','center','show desktop','restore windows','task view','undo layout']
 const sound=['volume up','volume down','toggle mute','play pause','next track','previous track']
 const kinds=['answer','point','click','double','key','type','scroll','open','window','switch','media','search','grid','list']

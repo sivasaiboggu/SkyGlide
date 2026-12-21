@@ -257,7 +257,7 @@ jobs:
 
   preview:
     name: Publish direct preview downloads
-    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '7596e6e6c2ce1e8b924e4ef83effe681f209adcd' && github.event.head_commit.message == 'Release RC25 with reviewed desktop tools and a ten-phrase voice check'))
+    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '540d1e523b50fccee06e492cbe1611487dc358c2' && github.event.head_commit.message == 'Release RC25 with verified navigation keys and repeated task checks'))
     needs: [android, device, installer, desktop]
     runs-on: ubuntu-24.04
     timeout-minutes: 5

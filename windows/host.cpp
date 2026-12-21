@@ -615,6 +615,7 @@ bool browserWindow(HWND w){
  return false;
 }
 bool keyInput(string arg){
+ if(arg=="shift tab")return shortcut({VK_SHIFT,VK_TAB});
  if(arg=="close tab")return browserWindow(bound)&&shortcut({VK_CONTROL,'W'});
  if(arg=="reopen tab")return browserWindow(bound)&&shortcut({VK_CONTROL,VK_SHIFT,'T'});
  if(arg=="next tab")return shortcut({VK_CONTROL,VK_TAB});

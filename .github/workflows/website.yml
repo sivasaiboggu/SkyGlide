@@ -2,10 +2,20 @@ name: Website checks and Cloudflare Pages
 on:
   push:
     branches: [main]
-    paths: ['website/**', 'tools/verify_downloads.py', 'tools/film/timeline.json', 'tests/site_tour.py', 'tests/practice_page.py', '.github/workflows/website.yml']
+    paths: ['website/**', 'tools/verify_downloads.py', 'tools/refresh_downloads.py', 'tests/refresh_downloads.py', 'tools/film/timeline.json', 'tests/site_tour.py', 'tests/practice_page.py', '.github/workflows/website.yml']
   pull_request:
-    paths: ['website/**', 'tools/verify_downloads.py', 'tools/film/timeline.json', 'tests/site_tour.py', 'tests/practice_page.py', '.github/workflows/website.yml']
+    paths: ['website/**', 'tools/verify_downloads.py', 'tools/refresh_downloads.py', 'tests/refresh_downloads.py', 'tools/film/timeline.json', 'tests/site_tour.py', 'tests/practice_page.py', '.github/workflows/website.yml']
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      published_tag:
+        type: string
+        required: true
+    secrets:
+      CLOUDFLARE_ACCOUNT_ID:
+        required: false
+      CLOUDFLARE_API_TOKEN:
+        required: false
 permissions:
   contents: read
 concurrency:
@@ -22,6 +32,13 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: '3.12'
+      - name: Check release link generation
+        run: python tests/refresh_downloads.py
+      - name: Render the verified preview in the deployment workspace
+        if: inputs.published_tag != ''
+        env:
+          TAG: ${{ inputs.published_tag }}
+        run: python tools/refresh_downloads.py "$TAG" "$GITHUB_RUN_ID"
       - run: python -m pip install playwright
       - name: Capture the current Windows setup and voice controls
         run: CHROME="$(command -v google-chrome)" python tests/glide_panel.py --gallery
@@ -32,6 +49,14 @@ jobs:
       - name: Verify public installers and release checksums before publishing
         if: github.event_name != 'pull_request'
         run: python tools/verify_downloads.py
+      - name: Reject stale download links
+        if: github.repository == 'sivasaiboggu/SkyGlide' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft == false) | .tag_name' > "$RUNNER_TEMP/tags"
+          python tools/refresh_downloads.py --check-tags "$RUNNER_TEMP/tags"
       - name: Save the tested Pages bundle for dashboard deployments
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
@@ -67,6 +92,11 @@ jobs:
       - name: Install Wrangler
         if: steps.connection.outputs.ready == 'true'
         run: npm install --prefix "$RUNNER_TEMP/pages" --no-fund --no-audit wrangler@4.176.0
+      - name: Verify the main branch still matches
+        if: steps.connection.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
       - name: Publish skyglide.pages.dev
         if: steps.connection.outputs.ready == 'true'
         env:

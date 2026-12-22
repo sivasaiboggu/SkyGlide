@@ -2,6 +2,14 @@
 
 Use test documents and a separate device profile. Record the build, hardware, OS, display refresh rate, recognizer, language, audio route and model. Repeat each interaction at least 30 times. Publish sample counts and failed attempts alongside median and p95. Keep cold starts separate.
 
+## RC34 device checks
+
+1. Compare Home, floating voice and the Android window guide. Connect a headset during a pause, disconnect while speaking, then reconnect twice. Confirm one final action at most, no stale command and no restart after Stop. Repeat with a USB microphone and the Windows Automatic option.
+2. In the [practice page](https://skyglide.pages.dev/practice) open Edit, say **Put Hyderabad into the City field**, then repeat with a new value. Confirm the existing text stays unchanged. Repeat in a non-private third-party form with a blank City field.
+3. With Nyx absent, say **Nyx: scroll down** over a long page. Try **Nyx: compare the visible prices** and verify nothing is shared until choosing Assist me. With Nyx configured, reject the screen prompt and verify no session starts.
+4. With your [LiquidLilly host](docs/RC34.md#optional-liquidlilly-conversation) ready, check mute, interruptions, End call and microphone release. Ensure the call never triggers a device action. Separately test provider sign-in, reconnect after expiry and logout with a test account.
+5. Repeat the earlier checks on RC34. Record the observed results separately for each OS.
+
 ## RC33 device checks
 
 1. Repeat the earlier checks below using RC33. Verify each app on a fresh profile and after an upgrade. Run 20 real tasks per platform, log the output and record the first failing step. Keep blocked and unverified outcomes separate.

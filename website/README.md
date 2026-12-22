@@ -14,6 +14,12 @@ The browser demo runs locally. The Pages `_headers` file disables camera, microp
 
 The Android demo includes eight examples. The optional voice button appears only if the browser reports an installed English voice. It reads fixed examples and never opens a microphone. The practice page can check one or two fields without submitting a form.
 
+## Publishing an approved preview
+
+When a manual **Build and check** release creates a new preview, the deployment job calls this same website workflow. The job renders the new tag and build link in its temporary workspace, runs the browser tests and verifies the public bytes. It also rejects a stale preview version. The deployment job checks main again before calling Cloudflare. Without the two secrets, download the tested Pages bundle and upload it in the dashboard.
+
+To keep source links synchronized, run `python tools/refresh_downloads.py v0.12.0-rc.34 50842585527` with the actual tag and build run number. Review the resulting changes, refresh the release notes and commit both files. An automatic deployment never writes to the main branch. The matching tag check is scoped to the current 0.12.0 preview series.
+
 ## Updating downloads
 
 When publishing a new preview, update every download link for that platform in `index.html`, along with the checksum, release notes, requirements and signing details. Keep the release tag and file names in sync with the repository README. The site tests compare the homepage and README download links. After publishing the release, run `python tools/verify_downloads.py` to stream both installers and verify their file headers and their SHA-256 hashes against the published checksum list. Repeat with `--live` after deployment to check production links too. Check publisher identity separately.

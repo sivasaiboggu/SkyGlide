@@ -72,6 +72,12 @@ with sync_playwright() as pw:
         assert city.input_value() == "Hyderabad" and site.evaluate("sent.splice(0)") == [["click","City"]]
         site.get_by_text("Start over").click()
         expect(city).to_be_hidden()
+        site.locator("#edit").click()
+        prompt.fill("Put Hyderabad into the City field")
+        prompt.press("Enter")
+        expect(message).to_contain_text("Verified the draft", timeout=10000)
+        expect(site.locator("output")).to_contain_text("Both steps complete")
+        assert site.evaluate("sent.splice(0)") == [["click","City"],["type","Hyderabad"]]
         site.locator("#mode").click()
         prompt.fill("Tap Edit then fill form city Hyderabad, country India")
         prompt.press("Enter")

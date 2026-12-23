@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
 subprocess.run([sys.executable,'windows/build.py','--ui'],cwd=root,check=True)
-doc=(root/'dist/Windows/panel.html').read_text()
+doc=(root/'dist/Windows/panel.html').read_text(encoding='utf-8')
 with sync_playwright() as w:
  b=w.chromium.launch(executable_path=os.getenv('CHROME'),args=['--no-sandbox'])
  p=b.new_page(viewport={'width':1280,'height':720})

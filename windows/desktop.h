@@ -133,7 +133,10 @@ bool searchWeb(string query,bool chrome,const string& provider="google"){
   {"maps","https://www.google.com/maps/search/?api=1&query="},{"github","https://github.com/search?q="},
   {"wikipedia","https://en.wikipedia.org/w/index.php?search="},{"reddit","https://www.reddit.com/search/?q="},
   {"bing","https://www.bing.com/search?q="},{"duckduckgo","https://duckduckgo.com/?q="},
-  {"spotify","https://open.spotify.com/search/"},{"amazon","https://www.amazon.in/s?k="}
+  {"spotify","https://open.spotify.com/search/"},{"amazon","https://www.amazon.in/s?k="},
+  {"stackoverflow","https://stackoverflow.com/search?q="},{"mdn","https://developer.mozilla.org/en-US/search?q="},
+  {"hackernews","https://hn.algolia.com/?q="},{"arxiv","https://arxiv.org/search/?searchtype=all&query="},
+  {"x","https://x.com/search?q="}
  };
  auto destination=sites.find(provider);
  if(destination==sites.end())return false;

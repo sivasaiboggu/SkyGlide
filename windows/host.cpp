@@ -721,7 +721,10 @@ static const map<string,wstring> webApps={
  {"google drive",L"https://drive.google.com/"},{"linkedin",L"https://www.linkedin.com/"},
  {"instagram",L"https://www.instagram.com/"},{"netflix",L"https://www.netflix.com/"},
  {"google docs",L"https://docs.google.com/"},{"google meet",L"https://meet.google.com/"},
- {"whatsapp web",L"https://web.whatsapp.com/"},{"reddit",L"https://www.reddit.com/"}
+ {"whatsapp web",L"https://web.whatsapp.com/"},{"reddit",L"https://www.reddit.com/"},
+ {"slack",L"https://app.slack.com/client/"},{"notion",L"https://www.notion.so/"},
+ {"figma",L"https://www.figma.com/"},{"teams web",L"https://teams.microsoft.com/"},
+ {"twitch",L"https://www.twitch.tv/"},{"x",L"https://x.com/"}
 };
 bool launch(string name){
  auto site=webApps.find(name);
@@ -749,6 +752,25 @@ bool launch(string name){
  return (INT_PTR)ShellExecuteW(bar,L"open",path.c_str(),nullptr,nullptr,SW_SHOWNORMAL)>32;
 }
 struct Handle{HINTERNET h{};~Handle(){if(h)WinHttpCloseHandle(h);}};
+// A reachability check, never authentication. Do not send audio or follow redirects.
+bool liquidReady(){
+ Handle sess{WinHttpOpen(L"SkyGlide/0.12",WINHTTP_ACCESS_TYPE_NO_PROXY,nullptr,nullptr,0)};
+ if(!sess.h||!WinHttpSetTimeouts(sess.h,1500,1500,1500,1500))return false;
+ Handle conn{WinHttpConnect(sess.h,L"127.0.0.1",8765,0)};
+ if(!conn.h)return false;
+ Handle req{WinHttpOpenRequest(conn.h,L"GET",L"/",nullptr,nullptr,nullptr,0)};
+ DWORD policy=WINHTTP_OPTION_REDIRECT_POLICY_NEVER,code=0,len=sizeof code;
+ if(!req.h||!WinHttpSetOption(req.h,WINHTTP_OPTION_REDIRECT_POLICY,&policy,sizeof policy)||
+    !WinHttpSendRequest(req.h,nullptr,0,nullptr,0,0,0)||!WinHttpReceiveResponse(req.h,nullptr)||
+    !WinHttpQueryHeaders(req.h,WINHTTP_QUERY_STATUS_CODE|WINHTTP_QUERY_FLAG_NUMBER,nullptr,&code,&len,nullptr)||code!=200)return false;
+ string pageText;char buf[2048];DWORD n;
+ for(int i=0;i<8;i++){
+  if(!WinHttpReadData(req.h,buf,sizeof buf,&n)||!n)break;
+  pageText.append(buf,n);
+  if(pageText.find("<title>LiquidLilly</title>")!=string::npos&&pageText.find("/call.js")!=string::npos)return true;
+ }
+ return false;
+}
 // Only text conversations publish partial output. Never stream action JSON.
 void postChat(int gen,string payload){
  struct Chunk{int generation;string data;};
@@ -824,8 +846,17 @@ void testLevel(int id,UINT device,bool playback,bool sampleTest){
 // Reveal the already-sized WebView by clipping its region. Resizing the
 // WebView on every animation frame would trigger repeated browser layouts.
 struct Reveal { int width,height,radius,from; ULONGLONG start; } reveal{};
+bool floatingLogo=false;
 void clipBar(int w,int h,int radius){
- HRGN region=CreateRoundRectRgn(0,0,w+1,h+1,radius,radius);
+ // The transparent area around the movable logo belongs to the underlying app.
+ int dpi=GetDpiForWindow(bar);
+ int top=floatingLogo?MulDiv(76,dpi,96):0;
+ HRGN region=CreateRoundRectRgn(0,top,w+1,h+1,radius,radius);
+ if(region&&floatingLogo){
+  int d=MulDiv(68,dpi,96),x=(w-d)/2;
+  HRGN logo=CreateEllipticRgn(x,0,x+d+1,d+1);
+  if(logo){CombineRgn(region,region,logo,RGN_OR);DeleteObject(logo);}
+ }
  if(region&&!SetWindowRgn(bar,region,TRUE))DeleteObject(region);
 }
 void revealFrame(){
@@ -853,13 +884,15 @@ void resizeBar(int height){
  if(!height)h=int(352*k+0.9);
  else if(w!=r.right-r.left)x=(r.left+r.right-w)/2;
  x=max(int(desk.left),min(x,int(desk.right)-w));y=max(int(desk.top),min(y,int(desk.bottom)-h));
- int radius=(compactNative||height<=66)?h:int(38*k);
+ bool previousLogo=floatingLogo;
+ floatingLogo=!sheet&&!compactNative&&height>=142&&h>=MulDiv(142,GetDpiForWindow(bar),96);
+ int radius=floatingLogo&&height==142?int(66*k):(compactNative||height<=66)?h:int(38*k);
  bool expand=opening&&!compactNative&&height>66;
- if(!opening&&!compactNative&&height&&w==r.right-r.left&&h==r.bottom-r.top&&x==r.left&&y==r.top)return;
+ if(previousLogo==floatingLogo&&!opening&&!compactNative&&height&&w==r.right-r.left&&h==r.bottom-r.top&&x==r.left&&y==r.top)return;
  KillTimer(bar,6);reveal.start=0;
  SetWindowPos(bar,sheet?HWND_NOTOPMOST:HWND_TOPMOST,x,y,w,h,SWP_NOACTIVATE|SWP_SHOWWINDOW);
  if(expand&&!reduced&&SetTimer(bar,6,16,nullptr)){
-   reveal={w,h,radius,min(h,int(66*k)),GetTickCount64()};revealFrame();
+   reveal={w,h,radius,min(h,int((floatingLogo?142:66)*k)),GetTickCount64()};revealFrame();
  }else clipBar(w,h,radius);
  if(expand||compactNative)opening=false;
  if(dock)placeDock();
@@ -916,7 +949,7 @@ void bridge(const char* id,const char* raw,void*){
  auto done=[&](string result){reply(web,id,0,result.c_str());};
  auto bad=[&](string reason){reply(web,id,1,quote(reason).c_str());};
  string op=a[1];string arg=a[2];
- if(op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
+ if(op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
   bad("Unavailable in this edition.");return;
  }
  if(locked&&op!="stop"&&op!="dock"&&op!="size"&&op!="quit"&&op!="config"&&op!="init"&&!(op=="mic"&&arg=="off")){
@@ -974,6 +1007,9 @@ void bridge(const char* id,const char* raw,void*){
  if(op=="tourDone"){
  DWORD flag=1;RegSetKeyValueW(HKEY_CURRENT_USER,reg,L"Tour",REG_DWORD,&flag,sizeof flag);
  done("true");return;
+ }
+ if(op=="liquidReady"){
+  thread([seq=string(id)](){reply(web,seq.c_str(),0,liquidReady()?"true":"false");}).detach();return;
  }
  if(op=="liquidCall"){
   // Settings-only handoff. No caller-controlled URLs, audio, or tokens.
@@ -1780,7 +1816,12 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
  static UINT interval=30;
  UINT next=(listening||armed||watch.hwnd||dockBusy||Ink::active()||IsWindowVisible(marker)||IsWindowVisible(grid))?16:60;
  if(next!=interval){SetTimer(bar,1,next,nullptr);interval=next;}
- static bool esc=false,spoken=false;
+ static bool esc=false,spoken=false,f12=false;
+ bool interrupt=GetAsyncKeyState(VK_F12)<0;
+ if(interrupt&&!f12&&(guarding||listening||armed||watch.hwnd||IsWindowVisible(bar))){
+  ++micEpoch;listening=false;Captions::clear();halt();event("stop");
+ }
+ f12=interrupt;
  bool down=GetAsyncKeyState(VK_ESCAPE)<0;
  if(down&&!esc){DWORD now=GetTickCount();if(lastEsc&&now-lastEsc<800){++micEpoch;listening=false;Captions::clear();halt();event("stop");}lastEsc=now;}esc=down;
  HWND current=GetForegroundWindow();

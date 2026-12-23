@@ -4,6 +4,8 @@ test('only allowlisted apps and keys',()=>{
  assert.throws(()=>E.check({kind:'key',value:'win+r'}))
  assert.equal(E.direct('open Calculator.').value,'calculator')
  assert.equal(E.direct('open file explorer').value,'explorer')
+ assert.equal(E.direct('open Slack').value,'slack')
+ assert.equal(E.direct('open Twitter').value,'x')
 })
 test('guide never sends input',()=>{
  for(const kind of ['click','double','scroll','type','open','key'])assert.ok(['point','answer'].includes(E.review({kind},'guide').kind))

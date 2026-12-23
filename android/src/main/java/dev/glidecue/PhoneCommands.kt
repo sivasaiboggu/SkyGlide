@@ -14,7 +14,7 @@ internal sealed interface PhoneResult {
     data class Practice(val name: String, val open: Boolean) : PhoneResult
     data object Unknown : PhoneResult
 }
-internal enum class Destination { CAMERA, WIFI, SETTINGS, TIMER, PLACE, SEARCH, SITE, PLAY, CALENDAR, APP }
+internal enum class Destination { CAMERA, WIFI, SETTINGS, TIMER, PLACE, SEARCH, SITE, PLAY, CALENDAR, APP, EMAIL, CONTACT, MUSIC, WEB, LIQUID }
 
 // Match package identity after a unique launcher label match. A lookalike
 // label, an unknown app or a private destination always goes through review.
@@ -34,6 +34,46 @@ internal fun diagramRequest(text: String): String? {
     if (text.length > 200 || text.any { it.isISOControl() }) return null
     return Regex("""(?i)(?:please )?(?:(?:draw|create|make|show) (?:a )?)?((?:flow ?chart|bar chart)\b.*)""")
         .matchEntire(text.trim())?.groupValues?.get(1)
+}
+
+internal val browserTargets = mapOf(
+    "slack" to "https://app.slack.com/client/", "notion" to "https://www.notion.so/",
+    "figma" to "https://www.figma.com/", "teams" to "https://teams.microsoft.com/",
+    "twitch" to "https://www.twitch.tv/", "x" to "https://x.com/",
+    "skyglide practice" to "https://skyglide.pages.dev/practice"
+)
+
+// Consume even malformed private drafts locally so they cannot fall through to a planner.
+internal fun reviewedHandoff(raw: String): PhoneResult? {
+    val phrase = raw.trim().replaceFirst(Regex("""(?i)^(?:(?:can|could|would) you )?(?:please )?"""), "")
+    val invalid = PhoneResult.Answer("Check the address or name and ask for one action at a time.")
+    val mail = Regex("""(?i)^(?:email|compose an email to|draft an email to)\b""")
+    val contact = Regex("""(?i)^(?:add|new|create) (?:a )?contact\b(?: for\b)?""")
+    val music = Regex("""(?i)^play (?:some )?music\b""")
+    if (Regex("""(?i)(?:open|start) (?:a )?liquid ?lilly(?: call)?[.!?]?""").matches(phrase))
+        return PhoneResult.Preview(Destination.LIQUID, "", "Open your local LiquidLilly server? Check the server before allowing microphone access in your browser.")
+    Regex("""(?i)open (.+?) (?:on the web|in (?:the )?browser|web)[.!?]?""").matchEntire(phrase)?.let {
+        val name = it.groupValues[1].lowercase()
+        if (name in browserTargets) return PhoneResult.Preview(Destination.WEB, name, "Open ${browserTargets[name]}")
+    }
+    val prefix = listOf(mail, contact, music).firstOrNull { it.containsMatchIn(phrase) } ?: return null
+    if (raw.length > 200 || raw.any { it.isISOControl() || it in '\u2028'..'\u202e' || it in '\u2066'..'\u2069' }) return invalid
+    val value = phrase.replaceFirst(prefix, "").trim()
+    if (value.length > 100 || Regex("""(?i)\b(?:then|submit|pay|delete|send|upload)\b|://""").containsMatchIn(value)) return invalid
+    if (prefix === mail) {
+        if (!Regex("""(?i)[a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*@(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}""").matches(value)) return invalid
+        return PhoneResult.Preview(Destination.EMAIL, value, "Draft an email to $value")
+    }
+    if (privateText(value)) return invalid
+    if (prefix === contact) {
+        if (!Regex("""[\p{L}][\p{L}\p{M} .'’-]{0,79}""").matches(value)) return invalid
+        return PhoneResult.Preview(Destination.CONTACT, value, "Draft a contact for “$value”")
+    }
+    if (value.endsWith("on YouTube", true)) return null
+    if (value.isBlank()) return PhoneResult.Preview(Destination.MUSIC, "", "Open your music player")
+    if (!value.startsWith("by ", true) || value.length > 83) return invalid
+    val artist = value.drop(3).trim()
+    return PhoneResult.Preview(Destination.MUSIC, artist, "Play music by “$artist”")
 }
 
 internal object PhoneCommands {
@@ -58,6 +98,7 @@ internal object PhoneCommands {
 
     fun parse(raw: String, choices: List<String>, last: String?): PhoneResult {
         if (raw.length > 200 || raw.any { it.isISOControl() || it in '\u2028'..'\u202e' || it in '\u2066'..'\u2069' }) return PhoneResult.Unknown
+        reviewedHandoff(raw)?.let { return it }
         val clean = raw.trim().trimEnd('?', '!', '.').trim().replace(Regex(" +"), " ")
         val play = clean.replaceFirst(Regex("""(?i)^(?:(?:can|could|would) you )?(?:please )?"""), "")
         if (Regex("""(?i)play (?:2048|20 48|twenty forty[ -]eight) (?:until|to|up to) (?:the |a )?128(?: tile)?""").matches(play))

@@ -6,14 +6,14 @@ from playwright.sync_api import sync_playwright
 
 site = Path(__file__).resolve().parents[1] / "website"
 errors = []
-headers = dict(line.strip().split(": ", 1) for line in (site / "_headers").read_text().splitlines()[1:])
+headers = dict(line.strip().split(": ", 1) for line in (site / "_headers").read_text(encoding="utf-8").splitlines()[1:])
 assert "microphone=()" in headers["Permissions-Policy"]
 assert "frame-ancestors 'none'" in headers["Content-Security-Policy"]
 release = "https://github.com/sivasaiboggu/SkyGlide/releases/"
-readme = (site.parent / "README.md").read_text()
+readme = (site.parent / "README.md").read_text(encoding="utf-8")
 tags = set(re.findall(re.escape(release) + r"download/([^/]+)/", readme))
 assert len(tags) == 1, tags
-html = (site / "index.html").read_text()
+html = (site / "index.html").read_text(encoding="utf-8")
 assert "Only Share once sends" not in html
 for example in ("Explain changes in this window", "Drag from cell 32 to cell 39", "Open Settings then scroll down then open Clock"):
     assert example in html and example in readme, example
@@ -22,7 +22,7 @@ downloads = {release + f"download/{tag}/{name}" for name in (
     "SkyGlide-Setup-x64-unsigned.exe", "SkyGlide-rc.apk", "SHA256SUMS.txt"
 )}
 assert all(link in readme for link in downloads)
-timeline = json.loads((site.parent / "tools/film/timeline.json").read_text())
+timeline = json.loads((site.parent / "tools/film/timeline.json").read_text(encoding="utf-8"))
 with sync_playwright() as pw:
     browser = pw.chromium.launch(
         executable_path=os.getenv("CHROME"), args=["--no-sandbox"]

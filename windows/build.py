@@ -8,7 +8,7 @@ controller=(root/'android/src/main/assets/play.js').read_text(encoding="utf-8")
 studio=(root/'android/src/main/assets/studio.html').read_text(encoding='utf-8')
 assert doc.count('@@TOKEN@@')==1
 pathlib.Path('windows/document.h').write_text('const char* page=R"GC('+doc+')GC";\nconst char* playController=R"PLAY('+controller+')PLAY";\nconst char* studioPage=R"STUDIO('+studio+')STUDIO";', encoding='utf-8')
-pathlib.Path('windows/settings_page.h').write_text('const char* settingsPage=R"WEB('+''+')WEB";',encoding='utf-8')
+pathlib.Path('windows/settings_page.h').write_text('const char* settingsPage=R"WEB('+read('providers.html')+')WEB";',encoding='utf-8')
 pathlib.Path('windows/live_page.h').write_text('const char* liveVoicePage=R"LIVE('+''+')LIVE";',encoding='utf-8')
 out=root/'dist'/'Windows'
 out.mkdir(exist_ok=True,parents=True)

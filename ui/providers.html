@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Model connection · SkyGlide</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(#c7e6ff,#edf4ff 60%,#fff6ed);min-height:100vh;color:#122344;font:16px/1.55 "Segoe UI",sans-serif;padding:6vh 16px}main{max-width:560px;margin:auto;padding:clamp(22px,5vw,42px);background:#fff;border-radius:28px;box-shadow:0 20px 80px #213f7521}h1{font-size:30px;letter-spacing:-.04em;margin:6px 0}strong{color:#1457bf}p,small{color:#445579}label{font-weight:600;display:block;margin:18px 0 8px}input,select,button{color:inherit;background:#f0f5ff;font:inherit;padding:12px;border-radius:14px;border:1px solid #bfcee7}input:not([type=checkbox]),select{width:100%}button{cursor:pointer;font-weight:600;margin:14px 4px 0 0}button:disabled{opacity:.55;cursor:wait}#save{background:#194fce;color:white}output{display:block;color:#104ba1;padding-top:16px}input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #1862f7;outline-offset:2px}
+</style>
+<main><strong>SkyGlide</strong><h1>Connect a model</h1>
+<p>Local commands always work. To use this model, save it and select it in the floating bar’s settings. Other requests go to the model as text only.</p>
+<fieldset id="fields" disabled style="border:0;margin:0;padding:0;min-width:0">
+<label for="provider">Provider</label><select id="provider">
+<option value="basic">Local commands only</option><option value="local">Ollama · this PC</option><option value="studio">LM Studio · this PC</option><option value="cloud">OpenAI</option><option value="gemini">Gemini</option><option value="claude">Claude</option></select>
+<div id="modelBox" hidden><label for="model">Model ID</label><input id="model" maxlength="100" autocomplete="off" spellcheck="false"><small id="help"></small></div>
+<div id="credentials" hidden><label for="key">Provider API key</label><input id="key" maxlength="512" type="password" autocomplete="off"><label><input type="checkbox" id="remember"> Remember key for this Windows account</label>
+<small>Hosted requests can cost money. Leave this off to forget the key when SkyGlide exits. Selecting another provider replaces the previous connection.</small></div>
+<button id="save">Save</button><button id="test">Test connection</button><button id="clear">Disconnect</button></fieldset>
+<output id="status" role="status">Opening your connection…</output>
+<p>Only use this page if you opened it from SkyGlide. The private link expires after 15 minutes.</p></main>
+<script>
+const $=s=>document.getElementById(s),token=location.hash.slice(1)
+history.replaceState(null,'',location.pathname)
+let saved={}
+function options(){
+ const p=$('provider').value,same=p===saved.provider
+ $('credentials').hidden=['local','studio','basic'].includes(p)
+ $('modelBox').hidden=p==='basic'
+ $('model').value=same?saved.model:''
+ $('key').value=''
+ $('key').placeholder=same&&saved.hasKey?'Leave blank to keep your key':''
+ $('remember').checked=!!(same&&saved.flags?.endsWith('1'))
+ $('help').textContent=({local:'Start Ollama on port 11434. Use the exact installed model name.',studio:'Start the local server on port 1234 and use its loaded model ID.'})[p]||'Use a chat model available to your account.'
+}
+async function action(op){
+ $('fields').disabled=true
+ $('status').textContent='Connecting…'
+ try{
+  if(!token)throw Error()
+  const p=$('provider').value
+  const body=op==='read'?op:[op,p,$('model').value.trim(),'00000'+Number(!$('credentials').hidden&&$('remember').checked),$('key').value.trim(),'keep'].map(encodeURIComponent).join('|')
+  const res=await fetch('/settings',{method:'POST',headers:{'X-Glide':token},body,cache:'no-store',credentials:'omit',redirect:'error'})
+  if(!res.ok)throw Error()
+  const data=await res.json()
+  if(typeof data==='string')$('status').textContent=data
+  else{
+   saved=data
+   $('provider').value=data.provider
+   options()
+   $('status').textContent=op==='save'?'Saved. Return to the SkyGlide bar to choose how to use it.':'Connected to SkyGlide.'
+  }
+  $('fields').disabled=false
+ }catch{$('key').value='';$('status').textContent='Open a new connection page in SkyGlide Settings.'}
+}
+$('provider').onchange=options
+$('save').onclick=()=>action('save')
+$('test').onclick=()=>action('test')
+$('clear').onclick=()=>{$('provider').value='basic';options();action('save')}
+addEventListener('pagehide',()=>{$('key').value=''})
+action('read')
+</script></html>

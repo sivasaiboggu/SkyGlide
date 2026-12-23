@@ -11,7 +11,7 @@ out = Path("out")
 out.mkdir(exist_ok=True)
 clock = 0
 timeline = []
-for i, (key, a, b, *phrases) in enumerate(json.load(open("script.json"))):
+for i, (key, a, b, *phrases) in enumerate(json.load(open("script.json", encoding="utf-8"))):
     start = clock
     clock += 15 if i else 26
     cues = []
@@ -33,5 +33,5 @@ for i, (key, a, b, *phrases) in enumerate(json.load(open("script.json"))):
     timeline.append(dict(key=key, a=a, b=b, start=start, end=clock, cues=cues))
     print(key, start / 24, clock / 24, flush=True)
 Path("timeline.json").write_text(
-    json.dumps(timeline, indent=2, ensure_ascii=False) + "\n"
+    json.dumps(timeline, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
 )

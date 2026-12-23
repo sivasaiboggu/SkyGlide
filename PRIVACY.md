@@ -12,6 +12,10 @@
 
 **External MCP clients.** SkyAccount can run as a Windows standard-input/output server. Each supported tool request shows a local decision. Permitting the controls tool can disclose visible labels and positions to the connected client, which can have its own storage and provider settings.
 
+**Optional Windows models.** Manage models opens a temporary loopback page for Ollama, LM Studio, OpenAI, Gemini or Claude. Testing contacts the selected server. Saving a model and opting in for this session allows unmatched prompts to go there as text, including speech transcripts. Keep private text out of prompts. Screen labels and images are excluded from this route. The provider may retain requests and charge for use. A remembered key is protected for the current Windows account. Disconnect to clear it. Separate ChatGPT and Nyx features have their own sharing controls.
+
+**Android app handoffs.** Review the destination and content before opening an email or contact draft, a music request or an external web page. The receiving app gets the reviewed information. Complete or discard drafts in that app.
+
 **Optional LiquidLilly conversation.** Opening the local call stops SkyGlide voice input and opens the browser at `http://127.0.0.1:8765/`. Verify the service and any tunnel destination before granting microphone access. On Start call the browser sends microphone and playback audio to that service. Its operator controls processing and retention. Use End call in that browser to stop it. SkyGlide cannot close a separate browser call. No screen, task or notebook data is included by SkyGlide.
 
 **Optional Nyx integration.** Nyx runs as a separate application on Windows. Review the prompt before sending a goal and sharing the monitor. The image can include other apps and notifications. Live mode also shares microphone audio. Nyx uses its own provider, data practices and billing. Local run recording is off by default. If you enable it, review the recorded frames and remove them in Nyx. Nyx may keep its own history even when recording is off.

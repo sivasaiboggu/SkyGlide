@@ -32,6 +32,16 @@ var client = &http.Client{Timeout: 75 * time.Second, CheckRedirect: func(*http.R
 var invalid = errors.New("invalid response")
 var codec = base64.RawURLEncoding
 
+// The key source is replaceable in tests so token checks never need the network.
+type jwk struct{ Kty, Kid, E, N string }
+type keySet struct{ Keys []jwk }
+
+var fetchKeys = func() keySet {
+	var keys keySet
+	read(auth+"/.well-known/jwks.json", nil, "", &keys)
+	return keys
+}
+
 type profile struct {
 	Host, Client, Subject, Label, ID, Access, Refresh, Scope string
 	Until                                                    int64
@@ -124,10 +134,7 @@ func verify(raw, issued, nonce string) (string, string) {
 	var header struct{ Kid, Alg string }
 	must(json.Unmarshal(decode(parts[0]), &header))
 	need(header.Alg == "RS256" && header.Kid != "")
-	var keys struct {
-		Keys []struct{ Kty, Kid, E, N string }
-	}
-	read(auth+"/.well-known/jwks.json", nil, "", &keys)
+	keys := fetchKeys()
 	verified := false
 	for _, k := range keys.Keys {
 		if k.Kty != "RSA" || k.Kid != header.Kid {

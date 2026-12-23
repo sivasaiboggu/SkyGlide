@@ -150,6 +150,42 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
  #bar.busy #handle,#bar.talking #handle{animation:replyPulse 1.2s ease-in-out infinite alternate}
  @keyframes replyPulse{to{filter:drop-shadow(0 0 6px #2776e3);transform:translateY(-2px) rotate(5deg)}}
 }
+/* Keep the logo and the input in distinct native hit regions. */
+#bar{--gain:0;background:linear-gradient(116deg,#f8fbff,#ecf1ff);color:#172546;border-color:#a2b5dc}
+#bar #command{color:#142248;min-width:0}
+#bar #command::placeholder{color:#506485}
+#bar #gear{color:#3d5078}
+#bar #mic,#bar #send{background:#224fd0;color:#fff;box-shadow:0 3px 8px #142f8a35}
+#bar.listening #mic{background:#ba2744;color:#fff;width:40px;height:40px}
+#bar.listening{border-color:#70dcf4;background:linear-gradient(115deg,#101b39,#16284e 65%,#112344);box-shadow:inset 0 0 0 1px #8cbaf047;color:#fff}
+#bar.listening #gear{color:#cae5ff}
+#bar.listening #details{background:#f5f9ff;color:#142b43}
+#bar.listening .wave b{background:#76eedb;box-shadow:0 0 7px #79f5ee77}
+#bar #listeningState{cursor:move;gap:12px}
+#bar #handle{animation:none;filter:none;cursor:move;width:34px;height:34px}
+#bar #handle img{width:100%;height:100%;pointer-events:none;border-radius:50%}
+#bar #composer{gap:7px}
+#bar #heard{letter-spacing:.01em}
+#bar #label{min-width:0;overflow-wrap:anywhere}
+#bar button:focus-visible{outline:3px solid #519dff;outline-offset:2px}
+@media(min-height:142px){
+ body:has(#bar:not([hidden])){padding-top:76px}
+ #bar:not([hidden]){animation:none}
+ #bar #composer{padding-left:20px}
+ #bar:not([hidden]) #handle{animation:none;filter:none;position:fixed;left:calc(50% - 34px);top:0;width:68px;height:68px;margin:0;
+  border-radius:50%;display:grid;place-items:center;isolation:isolate;
+  background:radial-gradient(circle at 40% 24%,#76e8ff,#325dea 53%,#0e1945 85%);box-shadow:inset 0 0 0 1px #ffffff9c}
+ #bar #handle img{width:51px;height:51px;clip-path:circle(49%);transform:scale(calc(1 + var(--gain)*.13));transition:transform 90ms linear}
+ #bar #handle:before,#bar #handle:after{content:"";position:absolute;inset:3px;border-radius:50%;pointer-events:none}
+ #bar #handle:before{background:conic-gradient(from 20deg,#74fcdf00,#87ffeb,transparent 32%,#ddb0ff,transparent 75%);opacity:.55;mask:radial-gradient(transparent 58%,#000 61%)}
+ #bar #handle:after{background:radial-gradient(ellipse at 50% 0%,#fff9,transparent 43%);box-shadow:inset 0 -2px 5px #0f238722}
+ #bar.listening #handle:before,#bar.talking #handle:before,#bar.busy #handle:before{opacity:1;animation:glideOrbit 2.3s linear infinite}
+ #bar.busy #handle:before{animation-duration:1.2s}
+ #bar.listening #handle{box-shadow:inset 0 0 10px #90ffed}
+}
+@keyframes glideOrbit{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#bar #handle:before,#bar #handle img{animation:none!important;transform:none!important;transition:none!important}}
+@media(forced-colors:active){#bar #handle,#bar button{border:1px solid ButtonText}}
 </style>
 <section id="setup" class="sheet">
 <header id="setupDrag"><span class="row"><img src="LOGO" alt="">SkyGlide</span><span class="row"><button id="minimize" aria-label="Hide setup to tray">—</button><button class="icon" id="exit" aria-label="Quit SkyGlide">✕</button></span></header>
@@ -179,10 +215,15 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <footer><button id="prev">Back</button><span class="dots" id="progress">1 of 6</span><button class="primary" id="next">Get started</button><button class="grip" aria-label="Drag to resize">◢</button></footer>
 </section>
 <section id="bar" class="pill" hidden>
-<form id="composer"><img draggable="false" src="LOGO" id="handle" title="Drag SkyGlide" alt="SkyGlide"><div id="listeningState"><span class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span><span id="heard" role="status"></span></div><input id="command" autocomplete="off" maxlength="500" placeholder="Control computer" aria-label="Control computer"><button id="send" class="icon" type="submit" aria-label="Send request"><svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button><button type="button" id="mic" class="icon" aria-label="Microphone"></button><button class="icon" type="button" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.7 2.7 2 .9 2.5-1.2 2.2 3.8-2 1.9v3.8l2 1.9-2.2 3.8-2.5-1.2-2 .9L14 22h-4l-.7-2.7-2-.9-2.5 1.2-2.2-3.8 2-1.9V10L2.6 8.2l2.2-3.8 2.5 1.2 2-.9z"/><circle cx="12" cy="12" r="3.4"/></svg></button></form>
+<form id="composer"><div id="handle" title="Drag SkyGlide"><img draggable="false" src="LOGO" alt="SkyGlide"></div><div id="listeningState"><span class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span><span id="heard" role="status"></span></div><input id="command" autocomplete="off" maxlength="500" placeholder="Control computer" aria-label="Control computer"><button id="send" class="icon" type="submit" aria-label="Send request"><svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button><button type="button" id="mic" class="icon" aria-label="Microphone"></button><button class="icon" type="button" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.7 2.7 2 .9 2.5-1.2 2.2 3.8-2 1.9v3.8l2 1.9-2.2 3.8-2.5-1.2-2 .9L14 22h-4l-.7-2.7-2-.9-2.5 1.2-2.2-3.8 2-1.9V10L2.6 8.2l2.2-3.8 2.5 1.2 2-.9z"/><circle cx="12" cy="12" r="3.4"/></svg></button></form>
 <div id="details" hidden><img id="preview" hidden alt="Window image to send to ChatGPT"><p id="message" role="status"></p><div id="choices"></div><div class="row"><span id="label"></span><button id="cancel">Dismiss</button><button class="primary" id="approve" hidden>Approve</button></div></div></section>
 <section id="settings" hidden class="sheet"><header id="settingsDrag"><div class="row" id="drag"><img src="LOGO" alt="">SkyGlide</div><button class="icon" id="back" aria-label="Close settings">✕</button></header>
 <div class="pad"><div class="row"><h1>Settings</h1><button id="replay">Replay setup</button></div><output id="performance"></output><div id="accountSlot"></div>
+<div class="tile inputCard"><strong>Model connection</strong>
+<small id="providerStatus" role="status">Local commands work without an account.</small>
+<button id="providers">Manage models ↗</button>
+<label id="providerRow" hidden><input type="checkbox" id="useProvider"> <span id="providerName"></span></label>
+<small>Optional for this session. Send unmatched requests as text to this model instead of ChatGPT. No screenshots or labels. Hosted providers may charge. Local commands stay on this PC.</small></div>
 <div class="tile inputCard"><div><strong>Microphone</strong><small id="meter" role="status">Select an input and say a few words.</small></div><progress id="level" max="100" value="0" aria-label="Input level"></progress><select id="devices" aria-label="Recording device"><option value="">Automatic · Windows input</option></select><select id="recognizer" aria-label="Windows speech language"></select><div class="row"><button id="test">Test</button><button id="inputs">Input</button><button id="privacy">Access</button><button id="speechSettings">Speech</button></div>
 <button id="autoSpeech" hidden>Retry with automatic speech</button>
 <div class="row"><button id="meterOnly">Test input level</button><button id="playback">Test system audio</button></div>
@@ -207,9 +248,9 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <small>Try “Remember my project is Maple”, “Recall project”, “List memories” or “Forget project”. Use “Add task review slides”, “Next task”, “Finish task review slides” or “Forget task review slides”. Up to 20 entries on this PC. Saved tasks are reminders only. Keep secrets out.</small></details>
 <details class="tile advanced"><summary>LiquidLilly · local conversation</summary>
 <small>Use your own LiquidLilly server on 127.0.0.1 port 8765. Check the server before allowing audio. Start and end the call in your browser. This call has no desktop control.</small>
-<button type="button" id="liquidCall">Open local call</button><small id="liquidStatus" role="status"></small></details>
+<button type="button" id="checkCall">Check local server</button><button type="button" id="liquidCall">Open local call</button><small id="liquidStatus" role="status"></small></details>
 <details class="tile advanced"><summary>Nyx · optional Windows runtime</summary>
-<small>Use a trusted Nyx installation in its default folder. Configure its provider separately. Try “Nyx: compare these prices” or “Nyx live” for screen and voice. Each session needs approval. Stop or double Esc ends it.</small>
+<button id="checkRuntime" type="button">Check installation</button><small id="nyxStatus" role="status"></small><small>Use a trusted Nyx installation in its default folder. Configure its provider separately. Try “Nyx: compare these prices” or “Nyx live” for screen and voice. Each session needs approval. Stop or double Esc ends it.</small>
 <label><input type="checkbox" id="nyxRecord"> Save Nyx run recordings locally this session</label>
 <small>Recordings can include private content. Even with recording off, Nyx can keep task history. No key is needed in SkyGlide.</small></details>
 <details class="tile advanced"><summary>Recent actions</summary>
@@ -219,7 +260,7 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <img style="width:100%;border-radius:12px" id="replayFrame" hidden alt="Saved local preview">
 <output id="frameTime"></output><input id="frameIndex" aria-label="Preview frame" type="range" min="0" max="0" value="0" hidden>
 <button id="forgetLog">Clear history</button></details>
-<div class="tile inputCard"><strong>Updates · RC35</strong>
+<div class="tile inputCard"><strong>Updates · RC36</strong>
 <div class="row"><label><input type="checkbox" id="autoUpdate"> Check GitHub automatically</label></div>
 <div class="row"><label><input type="checkbox" id="stage"> Download new installers automatically</label></div>
 <small id="updateState" role="status">Installation requires your confirmation.</small>

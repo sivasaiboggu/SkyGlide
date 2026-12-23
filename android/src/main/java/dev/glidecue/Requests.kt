@@ -38,9 +38,14 @@ internal val searchSites = mapOf(
     "bing" to "https://www.bing.com/search?q=",
     "duckduckgo" to "https://duckduckgo.com/?q=",
     "spotify" to "https://open.spotify.com/search/",
-    "amazon" to "https://www.amazon.in/s?k="
+    "amazon" to "https://www.amazon.in/s?k=",
+    "stackoverflow" to "https://stackoverflow.com/search?q=",
+    "mdn" to "https://developer.mozilla.org/en-US/search?q=",
+    "hackernews" to "https://hn.algolia.com/?q=",
+    "arxiv" to "https://arxiv.org/search/?searchtype=all&query=",
+    "x" to "https://x.com/search?q="
 )
-private const val providers = "you ?tube|google maps|maps|google|git ?hub|wikipedia|reddit|bing|duck ?duck ?go|spotify|amazon"
+private const val providers = "you ?tube|google maps|maps|google|git ?hub|wikipedia|reddit|bing|duck ?duck ?go|spotify|amazon|stack ?overflow|hacker ?news|mdn|arxiv|x"
 private val before = Regex("""(?i)(?:(?:in|on|open|launch|use) )?($providers)[,. ]+ *(?:(?:and then|then|and|to) )?(?:search(?: for)?|look up|find) (.+)""")
 private val after = Regex("""(?i)(?:search(?: for)?|look up|find) (.+) (?:on|in|using) ($providers)""")
 private val named = Regex("""(?i)search ($providers) for (.+)""")

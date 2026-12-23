@@ -2,7 +2,7 @@ const Engine=(()=>{
 const apps=['edge','word','excel','powerpoint','firefox','brave','spotify','whatsapp','teams','outlook','comet','postman','antigravity','zoom','discord','vs code','chrome','terminal','notepad','calculator','paint','browser','settings','explorer','pictures','downloads','documents','music','videos','display settings','sound settings','calendar','clock','snipping tool']
 // The app index never leaves the embedded panel. Resolve to a real display
 // name, then let Windows validate its identity again at launch.
-const webApps=['youtube','gmail','google','github','chatgpt','google maps','google drive','linkedin','instagram','netflix','google docs','google meet','whatsapp web','reddit']
+const webApps=['youtube','gmail','google','github','chatgpt','google maps','google drive','linkedin','instagram','netflix','google docs','google meet','whatsapp web','reddit','slack','notion','figma','teams web','twitch','x']
 const aliases=new Map(Object.entries({
  'you tube':'youtube','u tube':'youtube','youtube.com':'youtube','yt':'youtube',
  'g mail':'gmail','google mail':'gmail','g male':'gmail','chat g p t':'chatgpt','chat gpt':'chatgpt',
@@ -19,6 +19,7 @@ const aliases=new Map(Object.entries({
  'visual studio code editor':'vs code','vscode':'vs code',
  'you toob':'youtube','u tub':'youtube','you tub':'youtube','you too':'youtube','utube':'youtube',
  'githab':'github','micro soft edge':'edge','chrom':'chrome','crome':'chrome','google browser':'chrome',
+ 'twitter':'x','tweet deck':'x',
  'note pat':'notepad','calculator please':'calculator','power point':'powerpoint',
  'note pad':'notepad','google maps website':'google maps'
 }))

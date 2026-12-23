@@ -28,6 +28,8 @@ with sync_playwright() as pw:
         if(op==='maintenance'){
           return {Tag:window.updateTag||'',Ready:!!window.updateTag&&arg==='stageUpdate'}
         }
+        if(op==='config')return {provider:'local',model:'example:3b'}
+        if(op==='chat')return JSON.stringify({done:true,message:{content:JSON.stringify({answer:'Paris'})}})
         if(op==='nyxReady')return !window.noNyx
         if(op==='onboarding')return !!window.pendingSetup
         if(op==='personal')return prefs
@@ -114,7 +116,7 @@ with sync_playwright() as pw:
     expect(el("title")).to_have_text("SkyGlide is ready")
     shot("ready")
     el("next").click()
-    page.set_viewport_size(dict(width=406, height=66))
+    page.set_viewport_size(dict(width=406, height=142))
     expect(el("command")).to_be_visible()
     shot("bar")
     el("mic").click()
@@ -122,7 +124,10 @@ with sync_playwright() as pw:
     expect(el("command")).to_have_attribute("placeholder","Listening…")
     expect(el("heard")).to_have_text("Listening…")
     expect(el("mic")).to_have_accessible_name("Stop listening")
-    page.set_viewport_size(dict(width=326, height=66))
+    page.set_viewport_size(dict(width=326, height=142))
+    box=el("handle").bounding_box()
+    assert box and box["width"] == 68 and box["y"] < 5
+    assert el("mic").bounding_box()["y"] > box["y"] + box["height"]
     shot("listening")
     page.evaluate("signal('level','65');signal('partial','Open')")
     expect(el("heard")).to_have_text("Open")
@@ -815,6 +820,26 @@ with sync_playwright() as pw:
     expect(el("message")).to_contain_text("Forgot")
     assert page.evaluate("calls.filter(c=>c[0]==='mark' && c[2]==='point').length") == 2
     print("PASS live guides, fresh coordinates, cancellation and voice modes")
+    page.goto(panel+"?returning")
+    el("gear").click()
+    expect(el("useProvider")).not_to_be_checked()
+    el("providers").click()
+    page.wait_for_function("()=>calls.some(c=>c[0]==='preferences')")
+    el("useProvider").check()
+    el("done").click()
+    submit("What is the capital of France?")
+    expect(el("message")).to_contain_text("Paris")
+    assert page.evaluate("""()=>{
+      const msgs=calls.filter(c=>c[0]==='chat'), req=JSON.parse(msgs[0][3])
+      return msgs.length===1 && msgs[0][1]==='local' && !msgs[0][2] &&
+       req.model==='example:3b' && JSON.parse(req.messages[1].content).labels.length===0 &&
+       !window.last && !calls.some(c=>c[0]==='act')
+    }""")
+    page.evaluate("signal('configured',{provider:'studio',model:'next'})")
+    el("gear").click()
+    expect(el("useProvider")).not_to_be_checked()
+    expect(el("providerStatus")).to_contain_text("LM Studio")
+    print("PASS provider selection, text-only request and session reset")
     assert not errors, errors
     browser.close()
     print("PASS onboarding, speech profiles, multi-step plans, target checks, approval, cancellation, stale replies, labels, logout")

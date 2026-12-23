@@ -251,6 +251,12 @@ class Request : ComponentActivity() {
             if (recentAnswer.isEmpty()) hint = "No recent answer to repeat." else answer(recentAnswer, repeat = true)
             return
         }
+        reviewedHandoff(raw)?.let {
+            reset()
+            draft = ""
+            phone(it, explicit = true)
+            return
+        }
         localNote(raw)?.let {
             draft = ""
             answer(it, note = true)

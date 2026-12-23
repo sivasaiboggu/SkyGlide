@@ -12,13 +12,14 @@ test('spoken and typed calculator expressions stay numeric',()=>{
  assert.equal(R.parse('in calculator subtract 4 from 9').value,'9-4')
  for(const q of ['in calculator add 7+6 then pay','in calculator multiply 5+6','in calculator add 7;alert(1)'])assert.equal(R.parse(q),null)
 })
-test('ten fixed sites, never URLs supplied by a transcript',()=>{
- for(const name of ['You Tube','Google','Maps','Git Hub','Reddit','Wikipedia','Bing','Duck Duck Go','Spotify','Amazon']){
+test('fixed sites, never URLs supplied by a transcript',()=>{
+ for(const name of ['You Tube','Google','Maps','Git Hub','Reddit','Wikipedia','Bing','Duck Duck Go','Spotify','Amazon','Stack Overflow','Hacker News','MDN','arXiv','X']){
   for(const q of ['Open '+name+' and search for A & B','search '+name+' for A & B','find A & B on '+name]){
    assert.deepEqual(R.parse(q),{kind:'site',provider:name.toLowerCase().replaceAll(' ',''),value:'A & B'})
   }
  }
  assert.equal(R.parse('search https://bad.example for demo'),null)
+ assert.equal(R.parse('search xbox for demo'),null)
  assert.equal(R.parse('search github for hello\nworld'),null)
 })
 test('requests bind the app, preserve literal tails and reject unsafe plans',()=>{

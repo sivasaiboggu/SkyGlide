@@ -241,6 +241,12 @@ internal fun Home(host: Main) {
             else present(PhoneResult.Answer(recentAnswer), repeat = true)
             return
         }
+        reviewedHandoff(text)?.let {
+            voice.stop()
+            command = ""
+            present(it, explicit = true)
+            return
+        }
         host.localNote(text)?.let {
             command = ""
             present(PhoneResult.Answer(it), localNote = true)
@@ -638,10 +644,12 @@ internal fun Home(host: Main) {
                                         Setting(R.drawable.sg_mic, "LiquidLilly call",
                                             "Open your own local server on port 8765. Start and end audio in the browser. No device control.") {
                                             clear()
-                                            runCatching {
-                                                host.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("http://127.0.0.1:8765/"))
-                                                    .addCategory(Intent.CATEGORY_BROWSABLE))
-                                            }.onFailure { feedback = "A browser and a configured local LiquidLilly connection are required." }
+                                            go(Page.HOME)
+                                            submit("Open LiquidLilly")
+                                        }
+                                        Action("Practice SkyGlide in your browser ↗") {
+                                            go(Page.HOME)
+                                            submit("Open SkyGlide practice in browser")
                                         }
                                         Heading("App updates")
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -659,6 +667,15 @@ internal fun Home(host: Main) {
                                         Row {
                                             TextButton({ checkNow() }, enabled = !checking) { Text("Check now") }
                                             TextButton({ releases() }) { Text("Releases ↗") }
+                                        }
+                                        if (newerVersion(release, releaseTag)) {
+                                            Text("Test APK · The signing key can change between previews. Keep existing data on a separate profile.")
+                                            Action("Download $release APK ↗") {
+                                                apkDownload(release)?.let { link ->
+                                                    runCatching { host.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
+                                                        .onFailure { releases() }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -926,7 +943,9 @@ private fun HomeDialog(sheet: Sheet, host: Main, last: String?, command: String,
                         if (timer) Text("Choose 1 to 1,440 minutes.")
                     }
                     Sheet.BROWSE -> for (sample in listOf("5 miles to km","What time is it?", "Timer for 5 minutes",
-                        "Map Hyderabad", "Search for red pandas", "Open camera")) {
+                        "Map Hyderabad", "Search for red pandas", "Open camera",
+                        "Draft an email to hello@example.com", "Add contact Maya", "Play music",
+                        "Search Stack Overflow for Kotlin", "Open SkyGlide practice in browser", "Open LiquidLilly")) {
                         Action(sample) { run(sample) }
                     }
                     Sheet.PRACTICE -> {

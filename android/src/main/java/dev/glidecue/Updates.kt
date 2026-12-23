@@ -4,7 +4,7 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 import org.json.JSONArray
 
-internal const val releaseTag = "v0.12.0-rc.35"
+internal const val releaseTag = "v0.12.0-rc.36"
 internal const val releasePage = "https://github.com/sivasaiboggu/SkyGlide/releases"
 private val pattern = Regex("""v(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})(?:-rc\.([1-9][0-9]{0,5}))?""")
 
@@ -16,6 +16,9 @@ internal fun newerVersion(tag: String, installed: String): Boolean {
     }
     return false
 }
+
+internal fun apkDownload(tag: String): String? =
+    if (pattern.matches(tag)) "$releasePage/download/$tag/SkyGlide-rc.apk" else null
 
 internal fun checkRelease(): String {
     val connection = URL("https://api.github.com/repos/sivasaiboggu/SkyGlide/releases?per_page=15").openConnection() as HttpsURLConnection
@@ -45,7 +48,8 @@ internal fun checkRelease(): String {
             val assets = item.getJSONArray("assets")
             if ((0 until assets.length()).any {
                 val a = assets.getJSONObject(it)
-                a.optString("state") == "uploaded" && a.optString("name") == "SkyGlide-rc.apk"
+                a.optString("state") == "uploaded" && a.optString("name") == "SkyGlide-rc.apk" &&
+                    a.optString("browser_download_url") == apkDownload(tag) && a.optLong("size") > 0
             }) best = tag
         }
         return best

@@ -27,7 +27,7 @@ const Requests=(()=>{
   const a=String(Number(m[2])),b=String(Number(m[4]))
   return {kind:'math',value:a+op+b}
  }
- const providers='you ?tube|google maps|maps|google|git ?hub|wikipedia|reddit|bing|duck ?duck ?go|spotify|amazon'
+ const providers='you ?tube|google maps|maps|google|git ?hub|wikipedia|reddit|bing|duck ?duck ?go|spotify|amazon|stack ?overflow|hacker ?news|mdn|arxiv|x'
  const before=new RegExp('^(?:(?:on|in|open|launch|go to|use) )?('+providers+')[,. ]+ *(?:(?:and then|then|and|to) )?(?:search(?: for)?|look up|find) (.+)$','i')
  const after=new RegExp('^(?:search(?: for)?|look up|find) (.+) (?:on|in|using) ('+providers+')[.!?]*$','i')
  const site=new RegExp('^search ('+providers+') for (.+)$','i')

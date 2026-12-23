@@ -49,6 +49,26 @@ class PhoneCommandsTest {
         assertTrue(parse("Open it", "Cove") is PhoneResult.Answer)
         assertTrue(parse("Open it") is PhoneResult.Answer)
     }
+    @Test fun draftsAndMusicAreReviewedHandoffs() {
+        assertEquals(Destination.EMAIL, (parse("email hello@example.com") as PhoneResult.Preview).target)
+        assertEquals("hello@example.com", (parse("compose an email to hello@example.com") as PhoneResult.Preview).value)
+        assertEquals(Destination.CONTACT, (parse("add contact Ada Lovelace") as PhoneResult.Preview).target)
+        assertEquals("Ada Lovelace", (parse("new contact Ada Lovelace") as PhoneResult.Preview).value)
+        assertEquals(Destination.MUSIC, (parse("play music") as PhoneResult.Preview).target)
+        assertEquals("Arijit Singh", (parse("play some music by Arijit Singh") as PhoneResult.Preview).value)
+        for (s in listOf("email not-an-address", "email a@b", "add contact ", "play music by \u202e",
+            "email a@example.com?bcc=b@bad.com", "email a%0d@example.org", "add contact Maya then delete")) {
+            assertFalse(parse(s) is PhoneResult.Preview)
+            assertNotNull(reviewedHandoff(s))
+        }
+        assertNull(apkDownload("../anything"))
+        assertEquals("$releasePage/download/$releaseTag/SkyGlide-rc.apk", apkDownload(releaseTag))
+        for (s in listOf("open Slack in browser", "open LiquidLilly", "add contact Maya", "email a@b.com", "play music")) {
+            val item = parse(s) as PhoneResult.Preview
+            assertFalse(item.immediate(explicit = true))
+            assertFalse(item.immediate(explicit = false))
+        }
+    }
     @Test fun quietTurnsBackOff() {
         assertTrue(silenceDelay(3) > silenceDelay(1))
         assertEquals(1500L, silenceDelay(5000))

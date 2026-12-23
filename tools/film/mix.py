@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from scipy.io.wavfile import read, write
 
-scenes = json.load(open("timeline.json"))
+scenes = json.load(open("timeline.json", encoding="utf-8"))
 rate = 24000
 frames = scenes[-1]["end"]
 bed = np.zeros((frames * 1000, 2), dtype="float32")

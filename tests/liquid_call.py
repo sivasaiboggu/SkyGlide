@@ -34,7 +34,7 @@ class Stub:
 
 
 async def test():
-    for source in ("windows/host.cpp", "android/src/main/java/dev/glidecue/Home.kt"):
+    for source in ("windows/host.cpp", "android/src/main/java/dev/glidecue/PhoneActions.kt"):
         assert (ROOT / source).read_text().count(URL) == 1
     model = Stub()
     server = web.AppRunner(app(model, 8765))

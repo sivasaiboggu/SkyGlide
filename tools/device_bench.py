@@ -24,10 +24,13 @@ ANDROID = ["Open Settings", "Open Calculator", "Open Clock", "Open Wi-Fi",
            "Draft a message meet at noon", "Open Settings then scroll down",
            "Open Wi-Fi then tap Wi-Fi"]
 
+MAIL = "Type Thanks for sharing the agenda"
+FEED = "Open Feeder then scroll down"
+
 def tasks():
     return [*("In Calculator " + q for q, _ in CALC), *("Open " + f for f in FOLDERS),
             *("Fill " + field + " with " + val for field, val in FIELDS),
-            "Type Thank you for the update", "Click Edit", *BROWSER, *ANDROID]
+            "Type Thank you for the update", "Click Edit", *BROWSER, *ANDROID, MAIL, FEED]
 
 def wait(check, timeout=12):
     deadline = time.monotonic() + timeout
@@ -45,7 +48,38 @@ def measure(prompt, send, verify):
     print(json.dumps(dict(task=prompt, verified=True,
           end_to_end_ms=round((time.perf_counter()-start)*1000))), flush=True)
 
-def windows():
+def outlook_reply(send):
+    # A disposable, disconnected Outlook profile and an already open test reply only.
+    import win32com.client
+    app = win32com.client.GetActiveObject("Outlook.Application")
+    inspector = app.ActiveInspector()
+    if not inspector:
+        raise RuntimeError("Open an isolated Outlook reply first")
+    draft = inspector.CurrentItem
+
+    def check_target():
+        if (not app.Session.Offline or draft.Class != 43 or draft.Sent or
+                draft.Subject != "RE: SkyGlide benchmark" or draft.Recipients.Count or
+                draft.Attachments.Count):
+            raise RuntimeError("Require an offline, unaddressed test reply with no attachments")
+
+    check_target()
+    editor = inspector.WordEditor
+    before = editor.Content.Text
+    phrase = MAIL.removeprefix("Type ")
+    if phrase in before or "SkyGlide test invitation" not in before:
+        raise RuntimeError("Use the isolated test invitation with an empty reply")
+    inspector.Activate()
+    editor.Range(0, 0).Select()
+
+    def verified():
+        check_target()
+        return editor.Content.Text == phrase + before
+
+    measure(MAIL, send, verified)
+
+
+def windows(mail=False):
     from pywinauto import Desktop
     from pywinauto.keyboard import send_keys
     from playwright.sync_api import sync_playwright
@@ -59,6 +93,8 @@ def windows():
         if not field.has_keyboard_focus():
             raise RuntimeError("Command field lost focus")
         field.type_keys("^a" + text + "{ENTER}", with_spaces=True, pause=.025)
+    if mail:
+        return outlook_reply(send)
     def display():
         for app in desktop.windows(title="Calculator"):
             for value in app.descendants(auto_id="CalculatorResults"):
@@ -119,7 +155,15 @@ def windows():
         measure(BROWSER[8], send, lambda: second.url == file.as_uri()+"?second")
         browser.close()
 
-def android(serial):
+def feed_moved(before, after):
+    # Retained article labels must move up together. A refresh, a blank screen
+    # or a changed toolbar alone cannot count as a scroll.
+    deltas = [before[name] - after[name] for name in before.keys() & after.keys()
+              if before[name] - after[name] > 24]
+    return any(sum(abs(d - other) < 8 for other in deltas) >= 2 for d in deltas)
+
+
+def android(serial, feed=False):
     if not re.fullmatch(r"emulator-\d+", serial):
         raise SystemExit("Use an isolated Android emulator")
     def shell(*args):
@@ -139,19 +183,40 @@ def android(serial):
         shell("input","tap",str((x+r)//2),str((y+b)//2))
     def send(prompt):
         shell("am","start","-W","-n","dev.glidecue/.Main")
-        field=find(tree(),"android.widget.EditText")
+        field=wait(lambda:find(tree(),"android.widget.EditText"))
         tap(field)
         shell("input","keyevent","KEYCODE_MOVE_END")
         if field.get("text"):
             shell("input","keyevent",*(["KEYCODE_DEL"] * min(200,len(field.get("text")))))
         shell("input","text",prompt.replace(" ","%s"))
-        nodes=tree()
-        assert find(nodes,prompt) is not None
-        tap(find(nodes,"Run"))
+        def ready():
+            nodes = tree()
+            return find(nodes, "Run") if find(nodes, prompt) is not None else None
+        tap(wait(ready))
         if prompt.startswith("Draft"):
-            tap(find(tree(),"Confirm"))
+            tap(wait(lambda:find(tree(),"Confirm")))
     def visible(pattern):
         return any(re.fullmatch(pattern,n.get("package","")) for n in tree())
+    if feed:
+        def articles():
+            labels = {}
+            for node in tree():
+                if node.get("package") != "com.nononsenseapps.feeder":
+                    continue
+                name = node.get("text", "").strip()
+                if len(name) < 16:
+                    continue
+                _, y, _, _ = map(int, re.findall(r"-?\d+", node.get("bounds", "")))
+                labels[name] = y if name not in labels else None
+            return {k:v for k,v in labels.items() if v is not None}
+        send("Open Feeder")
+        def ready_feed():
+            rows = articles()
+            return rows if len(rows) >= 5 else None
+        initial = wait(ready_feed)
+        wait(lambda: articles() == initial)
+        return measure(FEED, send, lambda:feed_moved(initial, articles()))
+
     for prompt, package in zip(ANDROID[:3], [r"com\.android\.settings",r"com\.(google\.android\.calculator|android\.calculator2)",r"com\.(google\.android|android)\.deskclock"]):
         measure(prompt,send,lambda:visible(package))
     measure(ANDROID[3],send,lambda:any(n.get("package")=="com.android.settings" and
@@ -178,7 +243,7 @@ def android(serial):
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("suite",choices=["list","windows","android"])
+    parser.add_argument("suite",choices=["list","windows","android","outlook","feed"])
     parser.add_argument("--serial",default="")
     options=parser.parse_args()
     assert len(set(tasks()))==len(tasks())>=30
@@ -186,7 +251,9 @@ if __name__=="__main__":
         print(*tasks(),sep="\n")
     elif os.environ.get("SKYGLIDE_DISPOSABLE")!="yes":
         raise SystemExit("Use a disposable test profile and set SKYGLIDE_DISPOSABLE=yes")
-    elif options.suite=="windows":
-        windows()
+    elif not __debug__:
+        raise SystemExit("Assertions must be enabled for device checks")
+    elif options.suite in ("windows", "outlook"):
+        windows(mail=options.suite == "outlook")
     else:
-        android(options.serial)
+        android(options.serial, feed=options.suite == "feed")

@@ -8,7 +8,7 @@ Checked items require passing evidence. An existing route or a source inspection
 ## 1 · Microphone
 - [ ] WASAPI device IDs, automatic default recovery, explicit pins, busy, silent, denied and missing device diagnostics and privacy shortcut
 - [ ] Output selection for replay, speech and system-audio testing
-- [ ] PCM16 mono, VAD, resampling and bounded audio packets
+- [x] Synthetic PCM16 mono, VAD, resampling and bounded audio packet checks in tests/audio_frames.cpp and tests/gemini-live.test.js
 - [ ] Acoustic echo and noise processing, real Bluetooth, exclusive use, sleep and network recovery
 - [ ] Android permission rationale, settings link, foreground service, audio focus, competing capture and battery guidance
 - [ ] Level meter and private record/replay on both platforms, synthetic tests and device checklist
@@ -45,6 +45,15 @@ Checked items require passing evidence. An existing route or a source inspection
 - [ ] Remove stale paths, dependencies and assets with removal log
 - [ ] At least 30 real-state tasks spanning forms, calculator, Explorer, tabs, email, settings, Android launch, draft, Wi-Fi and feed
 - [ ] Measure local dispatch below 100 ms, cloud action below 1.5 s and interruption below 200 ms on devices
-- [ ] Unit, integration, lint, CI and platform packaging
-- [ ] Five-minute README, architecture, safety and troubleshooting
-- [ ] Publish previews and checksums, sync links and verify Cloudflare production
+- [x] Windows and Android CI, UI integration, Android lint and preview packaging passed in [run 51353139143](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51353139143)
+- [x] [Five-minute README and architecture](README.md#five-minute-quick-start), [safety and troubleshooting](docs/RC37.md)
+- [x] [Published preview binaries and checksums](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.37). README and landing page agree per tests/refresh_downloads.py.
+- [ ] Verify Cloudflare production with the new release links
+
+## Evidence and outstanding acceptance
+
+The Windows job passed 98 Node tests plus C++ audio and capture tests, Go tests and the packaged panel simulations. It exercised 24 voice routes, interruption during delayed launches, cancelled countdowns, held-mic release and suppression of overlapping speech. Both Android emulator jobs finished 18 tests each on API 26 and 35. The installer job built the per-user preview. The release job published the unsigned installer and development APK. These checks are separate from physical-device testing.
+
+The [38-scenario driver](tools/device_bench.py) lists 31 Windows and seven Android tasks. A populated task list and routing microbenchmarks do not establish a pass. The browser reply fixture uses a local text field. The Android scrolling check uses Settings. Independent live mail and feed tests remain open.
+
+For unverified items use the [manual device checklist](docs/RC37.md#device-checklist). Local headset interruption sends overlapping words to review. Screen watching is explicit and bounded. The QR channel supports a single PC-to-phone app launch per grant. Unrestricted cross-device sessions, acoustic playback-reference cancellation, automatic cloud token renewal and complete result verification across apps remain open.

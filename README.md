@@ -12,20 +12,46 @@
 
 ## Download SkyGlide
 
-**[RC35 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.35)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51287111295)
+**[RC37 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.37)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51353139143)
 
 | Platform | Preview | Requirements |
 | --- | --- | --- |
-| Windows | [Download the unsigned installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.35/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
-| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.35/SkyGlide-rc.apk) | Android 8 or newer |
+| Windows | [Download the unsigned installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.37/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
+| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.37/SkyGlide-rc.apk) | Android 8 or newer |
 
-[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.35/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.35)
+[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.37/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.37)
 
 These are test builds. Check the file hash before installing. A temporary Android signing key can prevent an in-place upgrade. Use a separate test device or profile to avoid losing existing app data.
 
-## What’s on main
+## Five-minute quick start
 
-The buttons above link to the published preview. For **RC36** changes, see the [setup guide](docs/RC36.md) and [candidate builds](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml?query=branch%3Amain).
+1. Install the preview on a test profile. On Windows, drag setup by its header or resize it from the lower corner. Start with local commands. No account is needed.
+2. **Check sound first.** Choose **Settings → Microphone → Record & replay 3s** on Windows or **Settings → Microphone test** on Android. Listen for a clear recording. If the meter is flat, see [microphone troubleshooting](docs/RC37.md#test-sound-before-testing-recognition).
+3. Tap the mic and say **Open Calculator**. Windows also offers **Ctrl + F8** for a single local English request. Try **In Calculator add 7 plus 6** and check the display. Android can calculate locally on Home.
+4. Try **Write Thank you on my screen**. Drag the logo out of the way. Say **Stop** to finish. On Windows, F12 or Esc twice also stops. For the Android floating control, enable Accessibility from Set up Glide.
+5. On the same private Wi-Fi, say **On my phone, open Spotify** to the PC. On Android open **Settings → Scan PC code**. Scan the one-time QR and check the app name and package before approving. Each request needs a fresh code.
+
+[Safety and microphone guide](docs/RC37.md) · [Changelog](CHANGELOG.md) · [Device benchmarks](docs/RC37.md#benchmarks) · [Research](RESEARCH.md) · [Acceptance status](PLAN.md)
+
+### How actions reach an app
+
+~~~mermaid
+flowchart TD
+  A[Mic or text] --> B[Local command router]
+  B --> C[Supported shortcut]
+  B --> D[Optional model]
+  C --> E[Policy and review]
+  D --> E
+  E --> F[Bound Windows window]
+  E --> G[Android accessibility]
+  E --> H[One-time LAN handoff]
+  H --> I[Phone review]
+  I --> J[Foreground app check]
+  F --> K[Observe result]
+  G --> K
+  J --> K
+  K --> L[Bar and optional speech]
+~~~
 
 | Platform | Try this | What to expect |
 | --- | --- | --- |
@@ -42,7 +68,7 @@ The buttons above link to the published preview. For **RC36** changes, see the [
 - **Android** — Open **Choose a model** to use built-in commands, check Gemini Nano availability or connect a ChatGPT plan. Model suggestions require review.
 - **Optional services** — ChatGPT plan access depends on account eligibility. API usage, Realtime and external Nyx sessions may cost money. [Local calls and integration setup](docs/RC36.md#optional-windows-integrations).
 
-## Start here
+## Local commands
 
 **Forms and voice** · Try **Put Hyderabad into the City field** on an empty form. Android reconnects its window guide when microphone inputs change. Windows can handle simple Nyx navigation locally when the runtime is absent. Both clients offer an [optional LiquidLilly browser call](docs/RC34.md#optional-liquidlilly-conversation) with a server you operate.
 
@@ -101,7 +127,7 @@ Use ordinary speech mode or type these examples. **Commands only** has a smaller
 
 ## Windows
 
-[![SkyGlide command bar](website/windows/bar.png)](docs/RC36.md)
+[![SkyGlide command bar](website/windows/bar.png)](docs/RC37.md)
 
 1. Run the installer and open SkyGlide. The seven setup screens also appear after an interactive reinstall. Use **Settings → Replay setup** to start again.
 2. Sign in through your browser and choose an available ChatGPT model, or choose **Continue with local commands**. Your plan and workspace determine which models are available.
@@ -158,6 +184,10 @@ Direct searches support YouTube, GitHub, Google, Google Maps, Wikipedia, Reddit,
 
 ### Voice and troubleshooting
 
+**Headset users** can turn on **Continuous listening**, **Read replies aloud** and **Interrupt replies**. Check overlapping words before using them. On speakers, keep interruption off to reduce echo. Choose an explicit output for replies and replay if Windows has routed audio elsewhere.
+
+**Screen access** stays separate from listening. Use **Watch this window** for a bounded local preview. Check sensitive content before granting model access. Read [the safety boundaries](docs/RC37.md#control-and-consent) before using a new app.
+
 The installer includes Whisper Base for local recognition on AVX2 PCs. Automatic follows the default Windows input by device ID. When a driver sends only digital silence for two seconds, SkyGlide retries the same microphone once without communications effects. It also adjusts quiet recordings so that a single loud click has less influence on speech volume. A selected headset stays pinned. With **Commands only** enabled, the bundled recognizer accepts a fixed list of English shortcuts. An installed Windows speech profile is optional on these PCs. For older headset drivers without a modern endpoint ID, SkyGlide checks the selected device number and unique name before recording. The portable build can require a Windows speech language.
 
 For a headset check, choose **Settings → Microphone → Record & replay 3s**. Speak normally and listen to the local sample. It plays aloud. Next choose **Check 10 phrases**. Read one English phrase at a time after the listening prompt. Uncertain phrases count as misses. The last phrase, “Stop listening”, is part of the test. The score measures exact matches for these ten phrases only. Repeat after restarting and compare Automatic with your selected headset. No test phrase runs a task.
@@ -175,6 +205,8 @@ For a headset check, choose **Settings → Microphone → Record & replay 3s**. 
 Install [Nyx](https://github.com/Kryzern/Nyx) separately in its default Windows folder and configure its provider. In SkyGlide, focus a non-private app and say “Nyx live” for a spoken session or type “Nyx: compare the visible prices”. Check the target window and provider before approving. Nyx can receive the display, including other visible apps, and live mode also receives microphone audio. Its provider can charge separately. Recording is opt-in. See [privacy](PRIVACY.md).
 
 ### Optional Realtime voice for Windows
+
+**Gemini Live preview.** Use a short-lived [Gemini Live session token](https://ai.google.dev/gemini-api/docs/live-api/ephemeral-tokens) beginning with **auth_tokens/** for the next mic session. This sends 40 ms, 16 kHz mono microphone packets to Google. Only input transcripts enter the command router. Model-generated output is ignored. Provider billing, model availability and network restrictions apply. Never paste a permanent API key into this field. Live accounts and audio still need device validation.
 
 The regular microphone works without an API key. **Realtime is a separate, billable OpenAI API preview**. It streams live audio, including pauses and background sounds, to OpenAI until stopped. It requires a temporary client secret. A ChatGPT subscription alone does not pay for this mode. The current tests simulate the connection.
 
@@ -197,6 +229,8 @@ Paste only the temporary `ek_` value in **Settings → Realtime voice**, then cl
 </details>
 
 ## Android
+
+Use **Microphone test** to check capture without a speech service. **Read one screen** is an optional one-frame local OCR path using Android screen sharing and a visible control overlay. Choose a single app when available. **Draft a message meet at noon** opens an unsent draft with no recipient in a compatible messaging app after review. **Swipe left** is available from the floating review panel.
 
 <img src="website/android/home.png" width="236" alt="Glide on Home"> <img src="website/android/bar.png" width="236" alt="Floating command bar"> <img src="website/android/options.png" width="236" alt="Glide bar options">
 
@@ -240,7 +274,7 @@ The portable Windows archive is in dist. For the installer, follow the installer
 
 [Hardware test checklist](DEVICE-CHECKS.md) · [How to contribute](CONTRIBUTING.md)
 
-See [RC35 verification and device checks](docs/RC35.md#verification) and [earlier RC34 checks](docs/RC34.md). The [earlier RC29 speech replay](docs/RC29.md) used synthetic clips. It cannot establish microphone quality on your device.
+See [RC37 device checks](docs/RC37.md#device-checklist), [RC35 verification and device checks](docs/RC35.md#verification) and [earlier RC34 checks](docs/RC34.md). The [earlier RC29 speech replay](docs/RC29.md) used synthetic clips. It cannot establish microphone quality on your device.
 
 ## Credits
 

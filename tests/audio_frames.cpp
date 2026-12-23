@@ -6,7 +6,7 @@
 #include <iostream>
 using D=VoiceCapture::Detector;
 int main(){
- for(auto unfinished:{"Scroll down until","drag from cell","remember routine study as","switch","snap","Scroll down until you see"})
+ for(auto unfinished:{"When I say","Let me know when","Watch","Preview","Scroll down until","drag from cell","remember routine study as","switch","snap","Scroll down until you see"})
   assert(VoiceCapture::pauseFrames(unfinished,true)==95);
  using VoiceCapture::shortcutText;
  for(auto phrase:VoiceCapture::shortcuts)assert(!shortcutText(phrase).empty());
@@ -119,6 +119,27 @@ int main(){
  for(int i=0;i<6;i++)feed(3000);
  for(int i=0;i<64;i++)feed(60);
  assert(feed(60)==D::reject&&vad.impulse);
+ // A hesitant phrase survives another 700 ms gap. A confident Stop
+ // always uses 360 ms, even with the learned margin still active.
+ vad=D();
+ feed(0);
+ for(int gap:{50,55,70}){
+  for(int i=0;i<30;i++)feed(600);
+  for(int i=0;i<gap;i++)assert(feed(0)==D::more);
+ }
+ assert(vad.extra==12);
+ for(int i=0;i<30;i++)feed(600);
+ for(int i=1;i<=36;i++){
+  std::fill_n(frame,160,short(0));
+  assert(vad.feed(frame,36)==(i==36?D::complete:D::more));
+ }
+ for(int margin:{12,8,4,0}){
+  assert(vad.extra==margin);
+  for(int i=0;i<30;i++)feed(600);
+  for(int i=1;i<65+margin;i++)assert(feed(0)==D::more);
+  assert(feed(0)==D::complete);
+ }
+ std::cout<<"PASS adaptive pauses, early stop and decay\n";
  // Accelerated frame count equivalent to two hours. This checks detector
  // state only. It cannot test the Windows audio driver or wall-clock uptime.
  vad=D();

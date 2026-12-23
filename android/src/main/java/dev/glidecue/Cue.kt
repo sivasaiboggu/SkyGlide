@@ -59,6 +59,7 @@ class Cue : AccessibilityService() {
     private var app = ""
     private var windowId = -1
     private var followingUntil = 0L
+    private var watchingLabel = false
     private val updateHeadings = Runnable {
         val root = rootInActiveWindow
         if (!canFollow(root)) cancel()
@@ -70,6 +71,60 @@ class Cue : AccessibilityService() {
             root != null && root.windowId == windowId && root.packageName?.toString() == app &&
             root.findFocus(Node.FOCUS_INPUT)?.isPassword != true
 
+    private fun watchControl(root: Node, label: String): Boolean {
+        if (watchLabel("watch for $label")?.label != label || button?.isShown != true ||
+            Regex("(?i)bank|wallet|payment|terminal|termux|password|authenticator").containsMatchIn(app)) return false
+        followingUntil = SystemClock.elapsedRealtime() + 60_000
+        if (!canFollow(root)) { followingUntil = 0; return false }
+        watchingLabel = true
+        markFollowing()
+        val token = session
+        var previous: Rect? = null
+        fun scan() {
+            if (token != session || !watchingLabel) return
+            val current = rootInActiveWindow
+            if (current == null || !canFollow(current) || button?.isShown != true) {
+                cancel()
+                return
+            }
+            // Count exact, visible names. A partial scan cannot prove uniqueness.
+            val pending = java.util.ArrayDeque<Node>()
+            pending.add(current)
+            var available = 1200
+            var match: Rect? = null
+            while (pending.isNotEmpty()) {
+                val node = pending.removeFirst()
+                if (node.windowId != windowId || node.packageName?.toString() != app || node.isPassword) continue
+                if (node.isVisibleToUser && node.isEnabled && !node.isEditable &&
+                    listOf(node.text, node.contentDescription).any { it?.toString()?.trim().equals(label, true) }) {
+                    if (match != null) {
+                        cancel()
+                        message("Several controls match. Choose a unique label.")
+                        return
+                    }
+                    match = Rect().also(node::getBoundsInScreen)
+                }
+                if (node.childCount > available) {
+                    cancel()
+                    message("Too many controls. Try a smaller window.")
+                    return
+                }
+                available -= node.childCount
+                for (i in 0 until node.childCount) node.getChild(i)?.let { pending.add(it) }
+            }
+            if (match != null && !match.isEmpty && match == previous && canFollow(rootInActiveWindow)) {
+                cancel()
+                if (!showHighlight(match, "circle")) message("The target changed. Watch stopped.")
+                return
+            }
+            previous = match
+            handler.postDelayed({ scan() }, 600)
+        }
+        message("Watching this window. Tap the floating icon to stop.")
+        handler.post { scan() }
+        return true
+    }
+
     private fun follow(root: Node): Boolean {
         if (android.os.Build.VERSION.SDK_INT < 28) return false
         followingUntil = SystemClock.elapsedRealtime() + 60_000
@@ -77,17 +132,21 @@ class Cue : AccessibilityService() {
             followingUntil = 0
             return false
         }
+        markFollowing()
+        val token = session
+        handler.postDelayed({ if (token == session) cancel() }, 60_000)
+        return true
+    }
+
+    private fun markFollowing() {
         button?.apply {
-            contentDescription = getString(R.string.stop_follow)
+            contentDescription = if (watchingLabel) "Stop watching" else getString(R.string.stop_follow)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(0xff102034.toInt())
                 setStroke((3 * resources.displayMetrics.density).toInt(), 0xff83f4d5.toInt())
             }
         }
-        val token = session
-        handler.postDelayed({ if (token == session) cancel() }, 60_000)
-        return true
     }
     private fun locked() = getSystemService(KeyguardManager::class.java).isDeviceLocked
     private fun message(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
@@ -510,6 +569,7 @@ class Cue : AccessibilityService() {
                 putCharSequence(Node.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, command.label)
             })
         }
+        if (command.verb == "watchLabel") return watchControl(root, command.label)
         if (command.verb == "follow") return follow(root)
         when (command.verb) {
             "home" -> return performGlobalAction(GLOBAL_ACTION_HOME)
@@ -782,7 +842,7 @@ class Cue : AccessibilityService() {
         if (followingUntil != 0L) {
             if (!canFollow(rootInActiveWindow)) {
                 cancel()
-            } else if (event?.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
+            } else if (!watchingLabel && event?.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED &&
                     event.windowId == windowId && event.packageName?.toString() == app) {
                 clearHighlight()
                 handler.removeCallbacks(updateHeadings)
@@ -804,6 +864,7 @@ class Cue : AccessibilityService() {
         editor = null
         stopVoice?.invoke()
         if (followingUntil != 0L) {
+            watchingLabel = false
             followingUntil = 0
             button?.setBackgroundColor(0)
             button?.contentDescription = getString(R.string.review_voice)

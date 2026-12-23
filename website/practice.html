@@ -13,12 +13,20 @@
 <h1>Try a <em>real task.</em></h1>
 <p>Keep this page in view. Open the SkyGlide bar on your PC or phone and say or type the request below.</p>
 <blockquote>“Tap Edit then fill City with Hyderabad”</blockquote>
-<button id="mode" type="button" aria-pressed="false">Try two fields instead</button>
+<div class="switcher"><button id="mode" type="button" aria-pressed="false">Try two fields instead</button>
+<button id="watch" type="button" aria-pressed="false" aria-controls="arrival">Try a delayed button</button></div>
 <p class="hint">On Windows, use Ctrl + Shift + Space. On Android, tap the floating logo with Quick navigation and Accessibility on.</p>
 </section>
 <section class="card" aria-label="Practice card">
 <div class="scene"><img src="sky.webp" alt=""><span>Travel notebook</span></div>
-<div class="sheet">
+<div class="sheet" id="arrival" hidden>
+<p class="tag">Label watch · RC35 or later</p>
+<h2>Check in for your trip</h2>
+<p id="notice" role="status"></p>
+<button id="pass" type="button" hidden>Boarding pass</button>
+<button id="restart" type="button">Restart timer</button>
+</div>
+<div class="sheet" id="notebook">
 <div class="row"><h2>Weekend trip</h2><button id="edit" type="button" aria-controls="fields" aria-expanded="false">Edit</button></div>
 <div id="fields" hidden><label for="city">City</label>
 <input id="city" aria-label="City" placeholder="City" autocomplete="off" maxlength="120" spellcheck="false">

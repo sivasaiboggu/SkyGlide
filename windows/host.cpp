@@ -517,7 +517,7 @@ string capture(RECT r,const vector<RECT>& masks){
 }
 vector<POINT> badges;
 bool hotkeys[4]{};
-string controls(HWND h,bool buttons=false,bool fields=false){
+string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false){
  if(buttons)badges.clear();
  if(!ua)return "[]";
  Com<IUIAutomationElement> root;Com<IUIAutomationCondition> cond;Com<IUIAutomationElementArray> list;
@@ -530,12 +530,19 @@ string controls(HWND h,bool buttons=false,bool fields=false){
  if(FAILED(ua->ElementFromHandle(h,&root.p))||!root.p||
  FAILED(ua->CreatePropertyCondition(UIA_IsOffscreenPropertyId,v,&cond.p))||
  FAILED(root->FindAllBuildCache(TreeScope_Descendants,cond.p,cache.p,&list.p))||!list.p)return "[]";
- int n=0;list->get_Length(&n);string s="[";
+ int n=0;
+ if(FAILED(list->get_Length(&n))||(guide&&n>400))return "null";
+ string s="[";
  for(int i=0;i<min(n,400);++i){
  Com<IUIAutomationElement> el;BOOL secret=TRUE;RECT r{};BSTR name=nullptr;
  if(FAILED(list->GetElement(i,&el.p))||!el.p||FAILED(el->get_CachedIsPassword(&secret))||secret||
  FAILED(el->get_CachedBoundingRectangle(&r))||r.right<=r.left||r.bottom<=r.top)continue;
  int x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;
+ if(guide){
+  CONTROLTYPEID type{};BOOL enabled=FALSE;
+  if(FAILED(el->get_CachedControlType(&type))||type==UIA_EditControlTypeId||
+     FAILED(el->get_CachedIsEnabled(&enabled))||!enabled||GetAncestor(WindowFromPoint({x,y}),GA_ROOT)!=h)continue;
+ }
  if(fields){
   CONTROLTYPEID type{};BOOL enabled=FALSE;
   if(FAILED(el->get_CachedControlType(&type))||type!=UIA_EditControlTypeId||
@@ -1324,6 +1331,11 @@ void bridge(const char* id,const char* raw,void*){
  }
  // Resolve the actual foreground app even if a request beats the polling timer.
  HWND foreground=GetForegroundWindow();
+ // Reject a changed foreground before enumerating another window's labels.
+ if(arg=="labels"&&a[3]=="watchLabel"&&!a[4].empty()&&
+    (!bound||foreground!=bound||!same()||boundPid!=processId(bound)||a[4]!=to_string((uintptr_t)bound)+":"+to_string(boundPid))){
+  bad("Window changed. Watch stopped.");return;
+ }
  const bool reading=arg=="ocr";
  if(reading)arg="image";
  const bool watching=!reading&&arg=="image"&&a[3]=="local";
@@ -1363,7 +1375,11 @@ void bridge(const char* id,const char* raw,void*){
  bound=target;boundPid=processId(bound);boundTitle=title(bound);
  if(boundTitle.find("SkyGlide settings")!=string::npos||boundTitle.find("GlideCue settings")!=string::npos){bad("Switch away from SkyGlide settings first.");return;}
  if(arg!="layout"&&protectedFocus()){bad("Focus a non-password control in the target app.");return;}
- string names=arg=="basic"||arg=="layout"||arg=="image"?"[]":controls(bound,arg=="buttons",arg=="fields");
+ const bool guideLabels=arg=="labels"&&(a[3]=="watchLabel"||a[3]=="guideRepeat");
+ string names=arg=="basic"||arg=="layout"||arg=="image"?"[]":controls(bound,arg=="buttons",arg=="fields",guideLabels);
+ if(guideLabels&&(names=="null"||!same()||GetForegroundWindow()!=bound||protectedFocus())){
+  bad("Cannot verify this view. Try a smaller, stable window.");return;
+ }
  string image;
  if(arg=="image"){
  // Hide both the owned Win32 pill and the composer for our own snapshots.

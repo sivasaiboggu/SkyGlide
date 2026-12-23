@@ -13,6 +13,7 @@ internal fun Command.canNavigate() = when (verb) {
 internal fun Command.previewLabel(): String = when (verb) {
     "type" -> "Insert into the empty field: $label"
     "tap" -> "Tap “$label”"
+    "watchLabel" -> "Watch this window for “$label” for up to one minute. Highlight only."
     "follow" -> "Show visible headings for one minute"
     "notifications" -> "Open notifications"
     "note" -> "Show note: $label"
@@ -35,6 +36,8 @@ internal fun speechRoute(phone: Boolean, local: Boolean, system: Boolean): Guide
 // Insertion is available only from the foreground bar, never the hands-free parser.
 internal fun panelCommand(words: String, now: Long): Command? {
     if (words.length > 120 || draftFrame(words) == null) return null
+    val watch = watchLabel(words)
+    if (watch != null) return watch
     val insert = Regex("""^type +(.+)$""", RegexOption.IGNORE_CASE).matchEntire(words)
     if (insert != null) return Command("type", insert.groupValues[1].trim())
     return Natural().resolve(words, now)
@@ -49,4 +52,16 @@ internal fun quickVoiceTap(options: List<String>, confidence: Float?): Command? 
     val first = parseCommand(options.first()) ?: return null
     if (first.verb != "tap" || !first.windowRoutine()) return null
     return first.takeIf { options.drop(1).all { it.equals(options.first(), true) } }
+}
+
+// Available only through the visible command panel. A background recognizer,
+// model proposal or saved action cannot authorize a monitoring session.
+private val watchStart = Regex("""(?i)^(?:(?:watch|wait) for|(?:tell|let) me (?:know )?when)\b""")
+internal fun wantsWatch(words: String) = watchStart.containsMatchIn(words.trim())
+private val watchRequest = Regex("""(?i)(?:(?:watch|wait) for|(?:tell|let) me (?:know )?when) +(.+?)(?: (?:appears|shows up|is visible))?[.!?]*""")
+internal fun watchLabel(words: String): Command? {
+    val label = watchRequest.matchEntire(words.trim())?.groupValues?.get(1)?.trim() ?: return null
+    if (label.isBlank() || label.length > 70 || privateText(label) || draftFrame(label) == null ||
+        !safeToInvoke(label) || Regex("""(?i)\b(then|code|private|wallet|incognito)\b""").containsMatchIn(label)) return null
+    return Command("watchLabel", label)
 }

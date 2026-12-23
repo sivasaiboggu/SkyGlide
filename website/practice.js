@@ -51,3 +51,37 @@ function reset(){
   edit.focus()
   check()
 }
+
+// Exercise the installed app against a real, delayed accessible control.
+// The page has no access to the client and cannot verify an OS overlay.
+const watch = document.querySelector('#watch')
+const arrival = document.querySelector('#arrival')
+const notebook = document.querySelector('#notebook')
+const pass = document.querySelector('#pass')
+const notice = document.querySelector('#notice')
+const restart = document.querySelector('#restart')
+let arrivalTimer
+function startArrival(){
+  clearTimeout(arrivalTimer)
+  pass.hidden = true
+  notice.textContent = 'Give SkyGlide the command now. A button will appear in 12 seconds and stay here until you reset.'
+  arrivalTimer = setTimeout(()=>{
+    pass.hidden = false
+    notice.textContent = 'The button is ready. Look for the circle from SkyGlide. No click is needed.'
+  },12000)
+}
+watch.addEventListener('click',()=>{
+  const active = arrival.hidden
+  clearTimeout(arrivalTimer)
+  arrival.hidden = !active
+  notebook.hidden = active
+  mode.hidden = active
+  watch.setAttribute('aria-pressed',String(active))
+  watch.textContent = active ? 'Return to the notebook' : 'Try a delayed button'
+  prompt.textContent = active ? '“Watch for Boarding pass”' : extra.hidden ? single : '“Tap Edit then fill form city Hyderabad, country India”'
+  if(active)startArrival()
+})
+restart.addEventListener('click',startArrival)
+pass.addEventListener('click',()=>{
+  notice.textContent = 'You opened the sample pass. No trip was booked. Restart to practise highlighting it without clicking.'
+})

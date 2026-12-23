@@ -8,6 +8,14 @@ Speak or type to open apps, move through a page, fill a draft or play a video on
 
 [Website](https://skyglide.pages.dev/) · [Build checks](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml) · [Privacy](PRIVACY.md) · [Report a problem](https://github.com/sivasaiboggu/SkyGlide/issues)
 
+## New in the RC35 source
+
+- **Watch for Downloads** circles a stable label in one window on Windows or Android. Try it on the [practice page](https://skyglide.pages.dev/practice) with **Try a delayed button**.
+- **When I say study mode, open Notepad then snap left** saves a Windows shortcut. On Android, try **When I say study mode, open Settings then scroll down**. Check it with **Preview study mode** before saying **Study mode**.
+- Windows understands **Highlight that** and **The other way** for 20 seconds after a guide or scroll. Voice capture adapts to repeated pauses within a phrase.
+
+[Device walkthrough, test coverage and nine reference projects](docs/RC35.md) · These commands require RC35 or later.
+
 ## Download SkyGlide
 
 **[RC34 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.34)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50842585527)

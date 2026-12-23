@@ -273,7 +273,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: v0.12.0-rc.34
+      TAG: v0.12.0-rc.35
     steps:
       - name: Check whether this preview is already published
         id: version
@@ -329,8 +329,8 @@ jobs:
           done
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-            --title "SkyGlide 0.12.0 release candidate 34" \
-            --notes "RC34 restores input tracking in the Android window guide, expands app handoffs and natural field commands, adds local Windows navigation when Nyx is absent and links both clients to an optional user-hosted LiquidLilly call. Also includes local OCR, editable SVG and draw.io diagrams, a 128 tile goal, opt-in local Windows frame review and reviewed MCP tools. Android screen reading requires explicit consent and Android 11 or later. Third-party websites may require interaction. Live hardware testing remains open. Optional Windows Nyx sessions use a separate installation and provider, share screen and optional audio after consent, and may incur fees. Sensitive or uncertain steps stay gated. Unsigned Windows preview and temporary Android signing key. Test on a spare device." \
+            --title "SkyGlide 0.12.0 release candidate 35" \
+            --notes "RC35 adds on-device label watching and saved navigation modes on Windows and Android. Windows also supports short-lived follow-up commands and adapts the end of a phrase to repeated pauses. Android screen reading requires explicit consent and Android 11 or later. Third-party websites may require interaction. Live hardware testing remains open. Optional Windows Nyx sessions use a separate installation and provider, share screen and optional audio after consent, and may incur fees. Sensitive or uncertain steps stay gated. Unsigned Windows preview and temporary Android signing key. Test on a spare device." \
             SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk SHA256SUMS.txt gallery/{home,review,tools,settings}.png
           echo "new_tag=$TAG" >> "$GITHUB_OUTPUT"
 

@@ -4,6 +4,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PhonePlanTest {
+    @Test fun watchRequiresExplicitReviewAndCannotBecomeABackgroundAction() {
+        for (request in listOf("Watch for Downloads", "Wait for Downloads.", "Tell me when Downloads appears", "Let me know when Downloads is visible")) {
+            val command = panelCommand(request, 0)!!
+            assertEquals("watchLabel", command.verb)
+            assertEquals("Downloads", command.label)
+            assertFalse(command.canNavigate())
+            assertFalse(command.windowRoutine())
+            assertTrue(command.previewLabel().contains("Highlight only"))
+        }
+        for (label in listOf("password", "123456", "a@b", "Downloads then tap Send", "Pay", "Private"))
+            assertNull(watchLabel("Watch for $label"))
+        assertNull(watchLabel("Type watch for Downloads"))
+        assertNull(storedRoute("open settings then watch for Downloads"))
+    }
+
     @Test fun notebookIsDataOnly() {
         var rows = emptyList<Entry>()
         fun run(q: String): String {

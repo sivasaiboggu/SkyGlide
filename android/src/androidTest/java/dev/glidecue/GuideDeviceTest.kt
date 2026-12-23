@@ -18,6 +18,22 @@ import org.junit.Test
 class GuideDeviceTest {
     @get:Rule val ui = createEmptyComposeRule()
 
+    @Test fun voiceModeRequiresExplicitRegistrationAndSupportsPreview() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val route = "open settings then scroll down"
+        app.localRoutine("Remove fixture mode")
+        try {
+            assertNull(app.localRoutine("When I say fixture mode, open settings then tap Pay")?.plan)
+            assertNull(app.localRoutine("fixture mode"))
+            assertTrue(app.localRoutine("When I say fixture mode, $route")!!.message.startsWith("Saved"))
+            assertEquals(route, app.localRoutine("Preview fixture mode")?.message)
+            assertNull(app.localRoutine("Preview fixture mode")?.plan)
+            assertEquals(route, app.localRoutine("Fixture mode.")?.plan)
+            assertNull(app.localRoutine("Type fixture mode"))
+        } finally { app.localRoutine("Remove fixture mode") }
+        assertNull(app.localRoutine("fixture mode"))
+    }
+
     @Test fun localRoutineIsRevalidatedAndCanBeForgotten() {
         val app = ApplicationProvider.getApplicationContext<Context>()
         val before = app.checkSelfPermission(Manifest.permission.RECORD_AUDIO)

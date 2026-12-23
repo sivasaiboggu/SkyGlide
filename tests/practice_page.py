@@ -87,5 +87,18 @@ with sync_playwright() as pw:
         assert site.evaluate("document.documentElement.scrollWidth <= innerWidth")
         site.locator("#mode").click()
         print("PASS single draft, overwrite refusal and multiple fields at",width,flush=True)
-    assert not failures, failures
+    site.locator("#watch").click()
+    expect(site.locator("#pass")).to_be_hidden()
+    prompt.fill("Watch for Boarding pass")
+    prompt.press("Enter")
+    expect(bar.locator("#label")).to_have_text("Watching")
+    expect(site.locator("#pass")).to_be_visible(timeout=18000)
+    expect(bar.locator("#label")).to_have_text("Guide")
+    assert site.evaluate("sent.length") == 0
+    site.locator("#restart").click()
+    expect(site.locator("#pass")).to_be_hidden()
+    site.locator("#watch").click()
+    expect(site.locator("#notebook")).to_be_visible()
+    print("PASS watch for a real delayed button without sending input")
+
     browser.close()

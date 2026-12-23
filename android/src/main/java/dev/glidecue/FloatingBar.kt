@@ -283,7 +283,11 @@ class Request : ComponentActivity() {
         if (words.isEmpty() || words.length > 200) { hint = "Try a shorter request."; return }
         if (endConversation(words)) return finish()
         if (words.equals("draw", true) || words.equals("draw on screen", true)) { voice.stop(); drawing = true; return }
-        if (isSequence(words)) {
+        if (wantsWatch(words) && watchLabel(words) == null) {
+            hint = "Choose one non-private label, like “Watch for Downloads”."
+            return
+        }
+        if (isSequence(words) && !wantsWatch(words)) {
             voice.stop()
             hint = runPhonePlan(words, quick, ticket)
             if (hint.isEmpty()) finish()

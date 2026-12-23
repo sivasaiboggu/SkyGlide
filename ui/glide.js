@@ -309,12 +309,17 @@ async function listen(test=false,again=false,probe=''){
 }
 $('mic').onclick=()=>handsFree?cancel():listen()
 $('test').onclick=$('check').onclick=()=>listen(true)
-let continuation=null,flight=null
+let continuation=null,flight=null,guideReference=null,guideTimer
+function setGuide(reference=null){
+ clearTimeout(guideTimer)
+ guideReference=reference
+ if(reference)guideTimer=setTimeout(()=>setGuide(),Math.max(0,reference.until-performance.now()))
+}
 function cancel(clear=true){
  if(flight){const f=flight;flight=null;clearTimeout(f.timer);f.release?.()}
  clearTimeout(readTimer);clearTimeout(resumeTimer);waitingVoice=false
  partialDraft=lastDraft=null
- if(clear){$('temporary').value='';handsFree=false;call('caption','clear')}
+ if(clear){setGuide();$('temporary').value='';handsFree=false;call('caption','clear')}
  ++epoch;clearTimeout(deadline);review=null;running=false;if(clear||!handsFree)stopMic()
  call('stop','all').catch(()=>{})
  $('command').placeholder='Control computer'
@@ -323,7 +328,7 @@ function cancel(clear=true){
 $('cancel').onclick=()=>{
  if(running||waitingVoice)return cancel()
  if(review){if(review.args)recordAction(review.args[1],'cancelled');cancel(false);resume();return}
- call('caption','clear');report()
+ setGuide();call('caption','clear');report()
 }
 async function inputs(){
  try{
@@ -902,9 +907,24 @@ async function answerAloud(text,id,label='ChatGPT',once=false){
 const readScreen=/^(?:read (?:the |this )?(?:screen|window|visible text)(?: aloud)?|scan (?:the |this )?(?:screen|window)|ocr)[.!?]*$/i
 function routedVoice(text){
  const q=commandText(text)
- return Requests.notebook(q)||/^(repeat (?:that|answer)|say that again)[.!?]*$/i.test(q)||readScreen.test(q)||Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
+ return LiveGuide.accepts(q)||Routines.shortcut(q,prefs.localRoutines)||Requests.notebook(q)||/^(repeat (?:that|answer)|say that again)[.!?]*$/i.test(q)||readScreen.test(q)||Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
 }
 
+async function watchLabel(label,id){
+ const observe=LiveGuide.watcher(label),end=performance.now()+60000
+ report('Looking for “'+label+'” in this window for up to one minute. Nothing will be clicked.','Watching')
+ let expected=''
+ while(id===epoch&&running&&performance.now()<end){
+  const frame=await call('look','labels','watchLabel',expected)
+  if(id!==epoch)return
+  if(performance.now()>=end)break
+  const found=observe(frame)
+  if(found)return propose(found,frame,id,true)
+  expected=frame.windowId+':'+frame.pid
+  await new Promise(resolve=>setTimeout(resolve,500))
+ }
+ if(id===epoch){running=false;report('No stable match within a minute.','Guide')}
+}
 async function run(text,spoken=false){
  text=text.trim()
  if(flight&&running&&!review){
@@ -917,6 +937,8 @@ async function run(text,spoken=false){
  if(page!=='bar'||!text||authBusy||(!spoken&&(running||mic)))return
  if(spoken&&(review||$('label').textContent==='Working'))return
  if(!spoken)handsFree=false
+ const priorGuide=guideReference
+ setGuide()
  cancel(false);const id=epoch;running=true;startedAt=performance.now()
  $('command').value=''
  if(Routing.secrets.test(text)||/ek_\w+/.test(text)){running=false;report('Complete this sensitive step yourself in the app.','Stopped');return}
@@ -928,6 +950,14 @@ async function run(text,spoken=false){
   const share=text.match(/^share (?:this |the )?window\b[ ,.:—-]*(.*)$/i)
   if(share)return await shareOnce(share[1],id)
   const normalized=commandText(text)
+  if(LiveGuide.accepts(normalized)){
+   const label=LiveGuide.label(normalized)
+   if(label)return await watchLabel(label,id)
+   if(!priorGuide||performance.now()>=priorGuide.until)throw Error('No recent guide or scroll. Name the control or direction.')
+   const frame=await call('look',priorGuide.label?'labels':'basic','guideRepeat')
+   if(id!==epoch)return
+   return await propose(LiveGuide.repeat(normalized,priorGuide,frame,performance.now()),frame,id,true)
+  }
   if(/^(repeat (?:that|answer)|say that again)[.!?]*$/i.test(normalized)){
    running=false
    if(!lastSpokenAnswer)return report('No recent answer to repeat.','SkyGlide')
@@ -1238,8 +1268,9 @@ async function propose(a,frame,id,safe,after=null,progress='',assisted=false,lit
  }
  if(id!==epoch)return
  running=false
- if(['point','grid'].includes(a.kind)){report(Engine.describe(a),'Guide');return}
- const item={id,args,after,progress,expires:performance.now()+30000}
+ const reference=!after&&!assisted?LiveGuide.remember(a,frame,performance.now()):null
+ if(['point','grid'].includes(a.kind)){setGuide(reference);report(Engine.describe(a),'Guide');return}
+ const item={id,args,after,progress,reference,expires:performance.now()+30000}
  if(safe)return apply(item)
  startedAt=0;review=item
  deadline=setTimeout(()=>{if(review?.id===id){cancel(false);report('Request expired. Ask again.','Stopped');resume()}},30000)
@@ -1265,6 +1296,7 @@ async function apply(item){
   await call('arm')
   if(item.id!==epoch)return
   const result=item.draft?await call('writeEmptyNote',item.draft):await call('act',...item.args)
+  if(item.id===epoch&&item.reference)setGuide(item.reference)
   recordAction(item.args[1],result==='verifiedField'?'verified':'sent')
   if(item.id===epoch&&item.after)return await item.after(result)
   if(item.id===epoch&&result==='verifiedField'){measure();running=false;report('Verified the draft in the field. Nothing submitted.','SkyGlide');return}
@@ -1289,6 +1321,7 @@ window.signal=(name,data)=>{
  if(name==='takeover'&&(running||review||flight)){cancel();report('You took over. Remaining steps cancelled.','Stopped');return}
  if(name==='focus'&&page==='bar'&&(running||review||mic||handsFree))return cancel()
  if(name==='target'||name==='voiceAnchorLost'){
+  setGuide()
   partialDraft=lastDraft=null;stream?.discard()
   if(appOptions.length||$('label').textContent==='Heard')report()
  }

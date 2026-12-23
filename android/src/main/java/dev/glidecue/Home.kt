@@ -262,6 +262,11 @@ internal fun Home(host: Main) {
             return
         }
         command = routine?.plan ?: scopedCommand(text.trim())
+        if (wantsWatch(command)) {
+            feedback = if (watchLabel(command) == null) "Choose one non-private label, like “Watch for Downloads”."
+                else "Tap Glide over the app you want to watch and repeat the request."
+            return
+        }
         if (isSequence(command)) {
             voice.stop()
             feedback = host.runPhonePlan(command, quick)
@@ -902,6 +907,8 @@ private fun HomeDialog(sheet: Sheet, host: Main, last: String?, command: String,
                         }
                     }
                     Sheet.ACCESS -> {
+                        Text("Try “When I say reading mode, open Settings then scroll down”. Use “Preview reading mode” to check it or “Remove reading mode” to forget it.")
+                        Text("In Glide over an app, try “Watch for Downloads”. A circle marks the label when it appears. Tap Glide to stop.")
                         Text("Enable SkyGlide voice controls in Android Accessibility to use Glide over apps. Glide reads labels locally to navigate. It asks before inserting text or tapping unfamiliar controls.")
                         if (android.os.Build.VERSION.SDK_INT >= 33) {
                             Text("Android may restrict Accessibility for downloaded apps. If access is blocked, you can stay in Home. Only change permissions for software you trust. Managed devices may prevent changes.")

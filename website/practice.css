@@ -38,3 +38,15 @@ blockquote{margin-bottom:2px}
 #fields:not([hidden]):has(#extra:not([hidden])) #extra{grid-column:2;grid-row:1/3;min-width:0}
 #fields input{min-width:0;padding:11px 8px}
 @media(max-width:760px){main:has(#mode[aria-pressed=true]) .scene{display:none}}
+
+.switcher{display:flex;gap:4px 16px;flex-wrap:wrap;align-items:center}
+#watch,#restart{padding:6px 0;font-size:15px;text-decoration:underline;text-underline-offset:4px}
+#watch{background:transparent;color:#164eb8}
+#restart{display:block;background:transparent;color:#164eb8;margin-top:10px}
+#notice{margin:14px 0;min-height:4.5em;color:#38527a}
+#arrival h2{margin-top:6px}
+#pass{background:#164eb8;color:#fff;padding:12px 18px}
+@media(prefers-reduced-motion:no-preference){
+  #pass:not([hidden]){animation:arrive .3s ease-out}
+  @keyframes arrive{from{opacity:0;transform:translateY(5px)}}
+}

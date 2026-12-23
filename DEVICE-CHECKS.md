@@ -2,6 +2,10 @@
 
 Use test documents and a separate device profile. Record the build, hardware, OS, display refresh rate, recognizer, language, audio route and model. Repeat each interaction at least 30 times. Publish sample counts and failed attempts alongside median and p95. Keep cold starts separate.
 
+## RC35 device checks
+
+Run the [watch, saved modes, follow-ups and microphone walkthrough](docs/RC35.md#try-it-on-a-device) first. Record the device, OS, speech engine, recognition text and actual result for each step. Repeat the earlier regression checks below.
+
 ## RC34 device checks
 
 1. Compare Home, floating voice and the Android window guide. Connect a headset during a pause, disconnect while speaking, then reconnect twice. Confirm one final action at most, no stale command and no restart after Stop. Repeat with a USB microphone and the Windows Automatic option.

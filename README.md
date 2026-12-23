@@ -8,7 +8,7 @@ Speak or type to open apps, move through a page, fill a draft or play a video on
 
 [Website](https://skyglide.pages.dev/) · [Build checks](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml) · [Privacy](PRIVACY.md) · [Report a problem](https://github.com/sivasaiboggu/SkyGlide/issues)
 
-## New in the RC35 source
+## New in RC35
 
 - **Watch for Downloads** circles a stable label in one window on Windows or Android. Try it on the [practice page](https://skyglide.pages.dev/practice) with **Try a delayed button**.
 - **When I say study mode, open Notepad then snap left** saves a Windows shortcut. On Android, try **When I say study mode, open Settings then scroll down**. Check it with **Preview study mode** before saying **Study mode**.
@@ -18,20 +18,20 @@ Speak or type to open apps, move through a page, fill a draft or play a video on
 
 ## Download SkyGlide
 
-**[RC34 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.34)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/50842585527)
+**[RC35 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.35)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51287111295)
 
 | Platform | Preview | Requirements |
 | --- | --- | --- |
-| Windows | [Download the unsigned installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.34/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
-| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.34/SkyGlide-rc.apk) | Android 8 or newer |
+| Windows | [Download the unsigned installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.35/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
+| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.35/SkyGlide-rc.apk) | Android 8 or newer |
 
-[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.34/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.34)
+[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.35/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.35)
 
 These are test builds. Check the file hash before installing. A temporary Android signing key can prevent an in-place upgrade. Use a separate test device or profile to avoid losing existing app data.
 
 ## Start here
 
-**New in RC34** · Try **Put Hyderabad into the City field** on an empty form. Android reconnects its window guide when microphone inputs change. Windows can handle simple Nyx navigation locally when the runtime is absent. Both clients offer an [optional LiquidLilly browser call](docs/RC34.md#optional-liquidlilly-conversation) with a server you operate.
+**Forms and voice** · Try **Put Hyderabad into the City field** on an empty form. Android reconnects its window guide when microphone inputs change. Windows can handle simple Nyx navigation locally when the runtime is absent. Both clients offer an [optional LiquidLilly browser call](docs/RC34.md#optional-liquidlilly-conversation) with a server you operate.
 
 **Memory and speech** · The floating Android bar can read answers using an installed offline voice. Both apps can repeat an answer, recall a detail and track tasks on this device. The notebook is separate from ChatGPT and app-control routines.
 
@@ -227,7 +227,7 @@ The portable Windows archive is in dist. For the installer, follow the installer
 
 [Hardware test checklist](DEVICE-CHECKS.md) · [How to contribute](CONTRIBUTING.md)
 
-See [RC34 verification](docs/RC34.md) for the checks and limitations. The [earlier RC29 speech replay](docs/RC29.md) used synthetic clips. It cannot establish microphone quality on your device.
+See [RC35 verification and device checks](docs/RC35.md#verification) and [earlier RC34 checks](docs/RC34.md). The [earlier RC29 speech replay](docs/RC29.md) used synthetic clips. It cannot establish microphone quality on your device.
 
 ## Credits
 

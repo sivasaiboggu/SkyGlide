@@ -960,6 +960,7 @@ string speakingTurn;
 #include "player.h"
 #include "tools.h"
 void halt(){
+ Speech::renderSession=-1;
  Player::stop();
  guardTask(false);stroke={};
  revokeLiveVoice();
@@ -1325,7 +1326,17 @@ void bridge(const char* id,const char* raw,void*){
  }
  if(op=="say"&&!arg.empty()&&!Playback::route(a[3])){bad("Speech output unavailable. Select a connected output in Settings.");return;}
  if(op=="say"&&arg.empty())PlaySoundW(nullptr,nullptr,0);
- if(op=="say"&&voice)voice->Speak(wide(arg).c_str(),SPF_ASYNC|SPF_PURGEBEFORESPEAK|SPF_IS_NOT_XML,nullptr);
+ if(op=="say"){
+  Speech::renderSession=-1;
+  if(listening&&voice&&!arg.empty()&&a[4]=="duplex"){
+   lock_guard<mutex> guard(Speech::renderLock);
+   Speech::renderOutput=a[3];Speech::renderSession=micEpoch.load();
+  }
+  if(!voice||FAILED(voice->Speak(wide(arg).c_str(),SPF_ASYNC|SPF_PURGEBEFORESPEAK|SPF_IS_NOT_XML,nullptr))){
+   Speech::renderSession=-1;
+   if(!arg.empty()){bad("Speech output failed. Check your speakers.");return;}
+  }
+ }
  if(op=="appNames"){done(appNames());return;}
  if(op=="taskGuard"){
   if(!guardTask(arg=="begin")){bad("Manual input monitoring unavailable.");return;}
@@ -1905,7 +1916,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
  if(valid(current)&&current!=target){Notepad::clear();badges.clear();unmark();target=current;event("target",sensitiveApp(target)?"Protected window":title(target));}
  POINT p{};GetCursorPos(&p);Ink::hover(p,current);if(abs(lastPoint.x-p.x)>6||abs(lastPoint.y-p.y)>6){event("move");lastPoint=p;}
  if(voice){SPVOICESTATUS st{};if(SUCCEEDED(voice->GetStatus(&st,nullptr))){
- bool speaking=st.dwRunningState==SPRS_IS_SPEAKING;if(spoken&&!speaking)event("quiet");spoken=speaking;}}
+ bool speaking=st.dwRunningState==SPRS_IS_SPEAKING;if(spoken&&!speaking){Speech::renderSession=-1;event("quiet");}spoken=speaking;}}
  return 0;}
  if(msg==WM_MOVING){
  RECT& r=*reinterpret_cast<RECT*>(l);

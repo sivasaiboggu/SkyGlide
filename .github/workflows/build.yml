@@ -30,6 +30,7 @@ jobs:
         run: echo "CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - run: node --test tests/*.test.js
       - run: g++ -std=c++17 -Wall -Wextra -pedantic tests/audio_frames.cpp -o /tmp/audio_frames && /tmp/audio_frames
+      - run: g++ -std=c++17 -O2 -Wall -Wextra -pedantic tests/duplex.cpp -o /tmp/duplex && /tmp/duplex
       - name: Check price label parsing and comparison
         run: g++ -std=c++17 -Wall -Wextra -pedantic tests/price_labels.cpp -o /tmp/price-labels && /tmp/price-labels
       - name: Check microphone packet readiness and stall timeouts

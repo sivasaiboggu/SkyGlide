@@ -39,7 +39,9 @@ inline float inputScale(const short* pcm,int n){
  int ignored=count/40,bucket=255;
  while(bucket>0&&ignored>=histogram[bucket])ignored-=histogram[bucket--];
  const int reference=std::min(peak,(bucket+1)*128);
- if(reference>1750)return std::min(16.f,28000.f/peak)/32768.f;
+ // An isolated impulse may exceed the reference by 10x. Limit the
+ // influence of that single outlier instead of attenuating the whole phrase.
+ if(reference>1750)return std::min(16.f,28000.f/std::min(peak,reference*2))/32768.f;
  return std::min(48.f,28000.f/reference)/32768.f;
 }
 struct Conditioner {

@@ -65,7 +65,7 @@ function report(text='',label=''){
 function save(){
  const guidance=$('guidance').value.trim().slice(0,420)
  if(Routing.secrets.test(guidance)||/ek_\w+/.test(guidance))return Promise.reject(Error('Remove sensitive information from custom instructions.'))
- prefs.glide={policies:Object.fromEntries([...policyInputs].map(([k,input])=>[k,input.value])),model,device,output,profile,pace:$('pace').value,guidance,commandsOnly:$('commandsOnly').checked,localMode,autoUpdate:$('autoUpdate').checked,stage:$('stage').checked,share:$('share').checked,images:$('images').checked,interrupt:$('interrupt').checked,speak:$('speak').checked,continuous:$('continuous').checked,ready:step===7}
+ prefs.glide={policies:Object.fromEntries([...policyInputs].map(([k,input])=>[k,input.value])),model,device,output,profile,pace:$('pace').value,guidance,commandsOnly:$('commandsOnly').checked,localMode,autoUpdate:$('autoUpdate').checked,stage:$('stage').checked,share:$('share').checked,images:$('images').checked,duplex:$('duplex').checked,interrupt:$('interrupt').checked,speak:$('speak').checked,continuous:$('continuous').checked,ready:step===7}
  return call('savePersonal',JSON.stringify(prefs)).then(ok=>{if(!ok)throw Error('Could not save settings.')})
 }
 function wizard(n){
@@ -338,8 +338,15 @@ async function listen(test=false,again=false,probe='',hold=false){
   try{
    const live=openVoice(key,{
     ready:()=>call('mic','on','realtime',device,'continuous',liveName==='Gemini'?'gemini':'','mixed').catch(()=>{if(stream===live)fail('Microphone unavailable.')}),
-    interrupt:()=>{if(running||review)cancel(false);feedback('Hearing you · '+liveName)},
-    heard:words=>window.signal(words?'heard':'unclear',words),
+    interrupt:()=>{
+     if(waitingVoice&&$('duplex').checked)window.signal('soundStart','')
+     if(running||review)cancel(false)
+     feedback('Hearing you · '+liveName)
+    },
+    heard:words=>{
+     if(waitingVoice&&$('duplex').checked)window.signal('soundStart','')
+     window.signal(words?'heard':'unclear',words)
+    },
     error:fail
    })
    stream=live
@@ -1029,10 +1036,13 @@ async function answerAloud(text,id,label='ChatGPT',once=false){
   $('bar').classList.add('talking')
   $('cancel').textContent='Stop reading'
   waitingVoice=true
-  if(!stream&&!(mic==='on'&&handsFree&&$('interrupt').checked))await stopMic()
+  const duplex=mic==='on'&&handsFree&&$('duplex').checked
+  if(!stream&&!duplex&&!(mic==='on'&&handsFree&&$('interrupt').checked))await stopMic()
   if(id!==epoch||!waitingVoice)return
   readTimer=setTimeout(()=>{if(id===epoch&&waitingVoice){call('say','');$('bar').classList.remove('talking');$('cancel').textContent='Dismiss';waitingVoice=false;resume()}},90000)
-  await call('say',text,output)
+  if(duplex)feedback('Listening · echo control')
+  try{await call('say',text,output,duplex?'duplex':'')}
+  catch(e){window.signal('quiet','');report(error(e),'Speech output')}
  }
 }
 
@@ -1544,9 +1554,9 @@ window.signal=(name,data)=>{
  }
  if(name==='configured'){cancel();providerConfig(data);return}
  if(name==='locked'){$('useProvider').checked=false;clearLog();$('logVoice').checked=false;$('keepFrames').checked=false}
+ if(name==='referenceLost'){feedback(data);return}
  if(name==='realtimePCM'){
-  // Keep the live socket, but never send our own spoken answer back as a command.
-  if(!waitingVoice && performance.now()>=echoUntil)stream?.append(data)
+  if($('duplex').checked||(!waitingVoice&&performance.now()>=echoUntil))stream?.append(data)
   return
  }
  if(name==='takeover'&&(running||review||flight)){cancel();report('You took over. Remaining steps cancelled.','Stopped');return}
@@ -1648,7 +1658,7 @@ window.signal=(name,data)=>{
  }
  if(name==='soundEnd'&&mic==='on'&&!review&&!running){listeningHint('Recognizing…');return}
  if(name==='soundStart'){
-  if(waitingVoice&&handsFree&&!stream){
+  if(waitingVoice&&handsFree&&(!stream||$('duplex').checked)){
    overlap=true
    call('say','')
    window.signal('quiet','')
@@ -1787,6 +1797,7 @@ async function boot(){
   const value=prefs.glide?.policies?.[key]
   select.value=['Ask','Never','Go ahead'].includes(value)?value:'Ask'
  }
+ $('duplex').checked=prefs.glide?.duplex===true
  $('interrupt').checked=prefs.glide?.interrupt===true
  $('continuous').checked=prefs.glide?.continuous!==false
  $('images').checked=!!prefs.glide?.images;$('share').checked=!!prefs.glide?.share;$('speak').checked=!!prefs.glide?.speak

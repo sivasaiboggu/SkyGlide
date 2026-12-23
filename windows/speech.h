@@ -2,7 +2,9 @@
 #include "voice/capture_watch.h"
 #include "voice/native_pcm.h"
 #include "voice/audio_frames.h"
+#include "voice/duplex.h"
 namespace Speech {
+#include "render_reference.h"
 string request(bool decode,string body,int generation){
  Handle session{WinHttpOpen(L"SkyGlide/0.12",WINHTTP_ACCESS_TYPE_NO_PROXY,nullptr,nullptr,0)};
  if(!session.h)return {};
@@ -119,6 +121,7 @@ VoiceCapture::Start communications(int id,WAVEFORMATEX fmt,HANDLE signal,Consume
  if(FAILED(hr=device->QueryInterface(IID_IMMEndpoint,(void**)&endpoint.p))||
     FAILED(hr=endpoint->GetDataFlow(&flow))||flow!=(playback?eRender:eCapture))return failed();
  if(id!=micEpoch)return Start::handled;
+ RenderReference reference;
  VoiceCapture::NativePcm converter;
  bool native=false;
  auto begin=[&](bool processing,const VoiceCapture::Watch* startup=nullptr)->HRESULT{
@@ -184,6 +187,7 @@ VoiceCapture::Start communications(int id,WAVEFORMATEX fmt,HANDLE signal,Consume
    }
   }
   DWORD ready=WaitForSingleObject(signal,40);
+  if(!diagnostic&&!playback)reference.drain(id,devices.p,fmt.nSamplesPerSec);
   if(ready!=WAIT_OBJECT_0&&ready!=WAIT_TIMEOUT){ok=false;break;}
   // Some shared-mode drivers queue PCM but miss the event notification.
   // On the bounded wait timeout, poll the same endpoint. GetBuffer returns
@@ -214,7 +218,10 @@ VoiceCapture::Start communications(int id,WAVEFORMATEX fmt,HANDLE signal,Consume
     if(abs(int(sample))>8)hadSignal=true;
     if(!hadSignal)++silentFrames;
     frame[used++]=sample;
-    if(used==fmt.nSamplesPerSec/100){consume(frame,used*sizeof(short));used=0;}
+    if(used==fmt.nSamplesPerSec/100){
+     if(reference.source.p&&renderSession==id)reference.filter.reduce(frame,int(used));
+     consume(frame,used*sizeof(short));used=0;
+    }
    });
    if(FAILED(hr=capture->ReleaseBuffer(frames))){ok=false;break;}
    if(processing&&!hadSignal&&silentFrames>=fmt.nSamplesPerSec*2)break;
@@ -266,6 +273,7 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
  HANDLE signal=CreateEventW(nullptr,FALSE,FALSE,nullptr);
  auto decoding=make_shared<atomic<bool>>(false);
  VoiceCapture::Conditioner filter;
+ VoiceCapture::StreamLevel levels;int interruptionFrames=0;
  VoiceCapture::Detector gate(endpointMs());VoiceAnchor anchor{};
  string pre,clip;
  unique_ptr<promise<bool>> pending;
@@ -290,7 +298,7 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
   }
   if(engine)++engine->revision;
   SecureZeroMemory(clip.data(),clip.size());SecureZeroMemory(pre.data(),pre.size());
-  filter={};pre.clear();clip.clear();gate=VoiceCapture::Detector(gate.endpoint*10);
+  filter={};levels={};interruptionFrames=0;pre.clear();clip.clear();gate=VoiceCapture::Detector(gate.endpoint*10);
  };
  auto consume=[&](const short* samples,DWORD length){
   // End the utterance with silence. Never decode samples recorded after key-up.
@@ -316,7 +324,17 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
   }
   if(streaming){
    if(length!=(gemini?320u:480u)||id!=micEpoch)return;
-   memcpy(packet+filled,samples,length);filled+=length;
+   short clean[240];
+   memcpy(clean,samples,length);
+   levels.apply(clean,int(length/2));
+   if(renderSession==id){
+    int sum=0;
+    for(unsigned i=0;i<length/2;i++)sum+=abs(int(samples[i]));
+    if(sum>int(length/2)*170){
+     if(++interruptionFrames==5)post("soundStart","",id);
+    }else interruptionFrames=0;
+   }else interruptionFrames=0;
+   memcpy(packet+filled,clean,length);filled+=length;
    if(filled==4*length){
     post("realtimePCM",b64(packet,filled),id);filled=0;
     SecureZeroMemory(packet,sizeof packet);

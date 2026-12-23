@@ -63,6 +63,11 @@ try:
         passed += matched and path.stem in ('open pictures', 'scroll down', 'show grid')
         print('Voice check synthetic', path.stem, status, result.value, round(time.monotonic()-start, 3))
     if clips:
+        def transcript(value):
+            return value.lower().strip().rstrip(".!?").replace("skyglide", "sky glide")
+        exact = sum(transcript(actual) == transcript(expected) for expected, _, actual in replay)
+        print("Normalized transcript matches including review-only drafts", exact, "of", len(replay))
+        assert exact >= 29, "Transcript regression"
         # These come from the disposable build directory, never from the mic.
         (fixtures / 'speech-fixtures.json').write_text(json.dumps(replay), encoding='utf-8')
         print("Exact confident matches on synthetic clips", recognized, "of", len(clips))

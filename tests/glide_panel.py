@@ -819,6 +819,19 @@ with sync_playwright() as pw:
     assert page.evaluate("calls.filter(c=>c[0]==='say').at(-1)[1]===''")
     assert act_count()==before
     page.evaluate("signal('stop','')")
+    page.evaluate("""() => {
+      document.getElementById('duplex').checked=true
+      document.getElementById('mic').click()
+      signal('micReady','shared')
+      signal('heard','Repeat answer')
+    }""")
+    expect(el("cancel")).to_have_text("Stop reading")
+    assert page.evaluate("calls.filter(c=>c[0]==='say').at(-1)[3]==='duplex'")
+    page.evaluate("signal('soundStart','');signal('heard','Open Calculator')")
+    expect(el("label")).to_have_text("Heard")
+    assert act_count()==before
+    page.evaluate("signal('stop','')")
+    print("PASS duplex playback opts in explicitly, interruption stays in review")
     print("PASS hold / release and no automatic execution of playback overlap")
     print("PASS one-shot repeat, stop, finish and no repeat dispatch")
     page.goto(panel + "?returning")

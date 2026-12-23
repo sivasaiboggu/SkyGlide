@@ -1,4 +1,10 @@
-# RC38 acceptance plan
+# RC39 acceptance plan
+
+- [x] Synthetic delayed playback, concurrent speech and quiet input checks with tests/duplex.cpp at 16 and 24 kHz. Real room acoustics and latency need separate measurement.
+- [ ] Verify opt-in speaker reference capture, provider streaming during replies, Stop and safe overlap handling.
+- [ ] Compare normalized transcripts with the expected phrases separately from automatic actions.
+- [ ] Verify QR sessions, Android-to-PC requests, PC-to-Android requests, expiration and revocation.
+- [ ] Verify release downloads, production links and CI.
 
 Checked items require passing evidence. An existing route or a source inspection alone does not establish device performance.
 

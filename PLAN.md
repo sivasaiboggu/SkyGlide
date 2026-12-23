@@ -1,4 +1,4 @@
-# RC37 acceptance plan
+# RC38 acceptance plan
 
 Checked items require passing evidence. An existing route or a source inspection alone does not establish device performance.
 
@@ -13,7 +13,11 @@ Checked items require passing evidence. An existing route or a source inspection
 - [ ] Android permission rationale, settings link, foreground service, audio focus, competing capture and battery guidance
 - [ ] Level meter and private record/replay on both platforms, synthetic tests and device checklist
 
+- [x] Generated PCM detector regression with 153 cases in `python tests/voice_endpoints.py` covering background noise, quiet speech and speech from the first sample. This checks endpoint boundaries only.
+- [x] Android grant, denial and dismissal callbacks, idle state across recreation and screen-sharing cancellation passed on [API 26 and 35](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51414006680). These activity tests simulate the permission result.
+
 ## 2 · Conversation
+- [x] [Two local WebRTC negotiations](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51415893943) and packaged OpenAI and Gemini session tests passed. Each checks pre-capture consent using simulated peers.
 - [ ] Continuous turns, interruption, mid-task additions, spoken replies verified against actual state
 - [ ] Window-grounded references while listening and reliable context expiry
 - [ ] Gemini Live, OpenAI Realtime, compatible endpoints and local speech/Ollama with credential vaults and reconnect
@@ -45,14 +49,18 @@ Checked items require passing evidence. An existing route or a source inspection
 - [ ] Remove stale paths, dependencies and assets with removal log
 - [ ] At least 30 real-state tasks spanning forms, calculator, Explorer, tabs, email, settings, Android launch, draft, Wi-Fi and feed
 - [ ] Measure local dispatch below 100 ms, cloud action below 1.5 s and interruption below 200 ms on devices
-- [x] Windows and Android CI, UI integration, Android lint and preview packaging passed in [run 51353139143](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51353139143)
+- [x] Windows and Android CI, UI integration, Android lint and preview packaging passed in [RC38 run 51416188731](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51416188731) and [run 51353139143](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51353139143)
 - [x] [Five-minute README and architecture](README.md#five-minute-quick-start), [safety and troubleshooting](docs/RC37.md)
-- [x] [Published preview binaries and checksums](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.37). README and landing page agree per tests/refresh_downloads.py.
-- [x] Verified the [production homepage](https://skyglide.pages.dev/) after uploading all 40 files from the [checked Pages bundle](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51411929799). All nine visible release links pointed to RC37 after reload. The dashboard upload was manual because the Actions deployment credentials were absent.
+- [x] [Published preview binaries and checksums](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.38). README and landing page agree per tests/refresh_downloads.py.
+- [x] Verified the [production homepage](https://skyglide.pages.dev/) after uploading all 40 files from the [checked RC38 Pages bundle](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51416188731/job/158879916139). After propagation all ten release links pointed to RC38 and the build link pointed to run 51416188731. Both public binary checksums matched. The ZIP matched the GitHub artifact digest and its homepage was byte-identical to the synchronized source. The dashboard upload was manual because the Actions deployment credentials were absent.
+
+- [x] Forty distinct device prompts and benchmark guard tests, including a negative feed change check. Four tests passed with `python -m unittest discover -s tests -p test_device_bench.py`.
 
 ## Evidence and outstanding acceptance
 
-The [post-release build](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51411929982) also passed. The Windows job passed 98 Node tests plus C++ audio and capture tests, Go tests and the packaged panel simulations. It exercised 24 voice routes, interruption during delayed launches, cancelled countdowns, held-mic release and suppression of overlapping speech. Both Android emulator jobs finished 18 tests each on API 26 and 35. The installer job built the per-user preview. The release job published the unsigned installer and development APK. These checks are separate from physical-device testing.
+The [RC38 installer replay](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51416188731/job/158875729192) recorded 25 exact actions, one review, one pointer response, three uncertain cases and two other outcomes across 32 synthetic Windows speech trials. Both emulator jobs completed 21 tests each. Windows CI also ran the local WebRTC, provider and benchmark guard tests. No cloud-provider audio or physical headset was used.
+
+For RC37, the [post-release build](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51411929982) also passed. The Windows job passed 98 Node tests plus C++ audio and capture tests, Go tests and the packaged panel simulations. It exercised 24 voice routes, interruption during delayed launches, cancelled countdowns, held-mic release and suppression of overlapping speech. Both Android emulator jobs finished 18 tests each on API 26 and 35. The installer job built the per-user preview. The release job published the unsigned installer and development APK. These checks are separate from physical-device testing.
 
 The [40-scenario driver](tools/device_bench.py) lists 32 Windows and eight Android tasks. Browser reply and Settings scroll are fixtures. Separate Outlook and Feeder checks inspect the draft body and article positions. Device runs are outstanding. A populated task list and routing microbenchmarks do not establish a pass.
 

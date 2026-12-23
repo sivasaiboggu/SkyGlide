@@ -21,6 +21,10 @@ Reviewed the [comparison index](https://github.com/95percentile/awesome-skydive)
 | [graseeel/Versailles](https://github.com/graseeel/Versailles/tree/b842de97694453d9510cd2f22300dc5398aea03d) | Local simple commands and a visible confirmation pill are useful. Preserve speech through hesitations ([#481](https://github.com/graseeel/Versailles/issues/481)) and discard corrected partials ([#473](https://github.com/graseeel/Versailles/issues/473)). |
 | [web-casa/divemakeup](https://github.com/web-casa/divemakeup/tree/e82d8c275c0932722c97cf38fb7ff1f21009c0ca) | Observe before acting and prioritize cancellation. Avoid default unattended input. Treat ambiguous geometry and privilege mismatches as blockers ([#23](https://github.com/web-casa/divemakeup/issues/23) and [#19](https://github.com/web-casa/divemakeup/issues/19)). |
 
+## Additional OpenDive comparison
+
+[Alezander9/OpenDive](https://github.com/Alezander9/OpenDive/tree/e1df44043f2f48eb2af555d347c53d505b8398de) keeps a click-through HUD separate from the model’s drawings. Its Windows speech input queues mic buffers and allows an 800 ms trailing pause. The tick loop overlaps input processing and model work. For SkyGlide, separate guidance from clickable controls and measure the delay from the end of speech. Keep final transcript checks and independent app-state assertions. A first mouse event by itself cannot prove task success.
+
 ## Platform decisions
 
 - Use [UIA cached properties](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-cachingforclients) and [patterns](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-controlpatternsoverview) with fresh identity checks. Bind [graphics capture](https://learn.microsoft.com/en-us/windows/win32/api/windows.graphics.capture.interop/nf-windows-graphics-capture-interop-igraphicscaptureiteminterop-createforwindow) to an HWND and discard stale frames on resize. Never send an unmasked fallback.

@@ -409,10 +409,20 @@ with sync_playwright() as pw:
     submit("Click Send")
     expect(el("approve")).to_be_visible()
     el("cancel").click()
+    submit("Click Send but don't submit")
+    expect(el("message")).to_contain_text("Nothing submitted")
+    submit("Click I'm not a robot")
+    expect(el("message")).to_contain_text("Robot check")
     submit("Click Pay")
     expect(el("approve")).to_be_visible()
     assert act_count()==before+1
     el("cancel").click()
+    submit("Click Pay")
+    el("approve").click()
+    expect(el("message")).to_contain_text("to cancel")
+    el("cancel").click()
+    page.wait_for_timeout(3100)
+    assert act_count()==before+1
     page.evaluate("window.targets.push(['Search',120,345])")
     submit("Click Search")
     expect(el("message")).to_contain_text("Several controls match")
@@ -792,6 +802,24 @@ with sync_playwright() as pw:
     page.evaluate("signal('quiet','')")
     expect(el("cancel")).to_have_text("Dismiss")
     assert act_count()==before
+    page.evaluate("signal('holdVoice','')")
+    assert page.evaluate("calls.filter(c=>c[0]==='mic').at(-1)[2]==='hold'")
+    page.evaluate("signal('releaseVoice','')")
+    expect(el("message")).to_contain_text("Hold Ctrl")
+    page.evaluate("""() => {
+      document.getElementById('interrupt').checked=true
+      document.getElementById('continuous').checked=true
+      document.getElementById('mic').click()
+      signal('micReady','')
+      signal('heard','Repeat answer')
+    }""")
+    expect(el("cancel")).to_have_text("Stop reading")
+    page.evaluate("signal('soundStart','');signal('heard','Open Calculator')")
+    expect(el("label")).to_have_text("Heard")
+    assert page.evaluate("calls.filter(c=>c[0]==='say').at(-1)[1]===''")
+    assert act_count()==before
+    page.evaluate("signal('stop','')")
+    print("PASS hold / release and no automatic execution of playback overlap")
     print("PASS one-shot repeat, stop, finish and no repeat dispatch")
     page.goto(panel + "?returning")
     expect(el("bar")).to_be_visible()

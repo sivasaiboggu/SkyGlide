@@ -366,6 +366,8 @@ function direct(text){
  if(/^(?:open|create|start) (?:a )?new (?:browser )?tab$/.test(k))return {kind:'key',value:'new tab'}
  if(/^(?:reopen|restore|undo closing) (?:the )?(?:last )?(?:closed )?tab$/.test(k))return {kind:'key',value:'reopen tab'}
  if(/^(?:go|move|switch) to (?:the )?(next|previous) tab$/.test(k))return {kind:'key',value:k.includes('next')?'next tab':'previous tab'}
+ if(k==='reload')return {kind:'key',value:'refresh'}
+ if(k==='back')return {kind:'key',value:'go back'}
  if(/^(?:refresh|reload) (?:this |the |current |the current )?(?:page|tab)$/.test(k))return {kind:'key',value:'refresh'}
  if(/^(?:go|scroll) to (?:the )?(top|bottom)(?: of (?:this |the )?page)?$/.test(k))return {kind:'key',value:k.includes('top')?'home':'end'}
  const focus=q.match(/^(?:switch(?: back)? to|focus|bring up|go to) (?:the )?(.+)/)

@@ -51,7 +51,8 @@ HWND bar,target,marker;
 WNDPROC oldproc;
 string token;
 int checkEpoch=-1; // Accessed only on the WebView thread.
-atomic<int> epoch{1},micEpoch{0};
+atomic<int> epoch{1},micEpoch{0},releasedMic{-1};
+bool holdingVoice=false;
 atomic<int> localShortcutsEpoch{-1};
 atomic<unsigned> voiceFocusEpoch{0};
 struct VoiceAnchor { HWND window=nullptr;unsigned focus=0;int revocation=-1; };
@@ -964,7 +965,7 @@ void bridge(const char* id,const char* raw,void*){
  auto done=[&](string result){reply(web,id,0,result.c_str());};
  auto bad=[&](string reason){reply(web,id,1,quote(reason).c_str());};
  string op=a[1];string arg=a[2];
- if(op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
+ if(op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
   bad("Unavailable in this edition.");return;
  }
  if(locked&&op!="stop"&&op!="dock"&&op!="size"&&op!="quit"&&op!="config"&&op!="init"&&!(op=="mic"&&arg=="off")){
@@ -1189,10 +1190,14 @@ void bridge(const char* id,const char* raw,void*){
   done("{\"id\":"+quote(to_string((uintptr_t)w)+":"+to_string(processId(w)))+
        ",\"title\":"+quote(title(w))+"}");return;
  }
+ if(op=="lockPC"){
+  if(locked||!LockWorkStation()){bad("Windows could not lock this session.");return;}
+  done("true");return;
+ }
  if(op=="ready"){
   if(!bound||!valid(bound)||bound!=GetForegroundWindow()||boundPid!=processId(bound)||
      (arg!=to_string(ticket)&&!(completedTicket>=0&&ticket==completedTicket+1&&arg==to_string(completedTicket)))||sensitiveApp(bound)){bad("Focus changed. I stopped the sequence.");return;}
-  done(IsWindowEnabled(bound)&&!IsHungAppWindow(bound)?"true":"false");return;
+  done(IsWindowEnabled(bound)&&!IsHungAppWindow(bound)&&settled(bound,ticket)?"true":"false");return;
  }
  if(op=="placed"){
   if(!bound||!valid(bound)||bound!=target||GetForegroundWindow()!=bound||
@@ -1284,6 +1289,7 @@ void bridge(const char* id,const char* raw,void*){
  }
  if(op=="quit"){PostMessage(bar,WM_CLOSE,0,0);}
  if(op=="mic"){int id=++micEpoch;checkEpoch=arg=="test"?id:-1;listening=arg=="on"||id==checkEpoch;if(!listening)meter={};if(listening){
+  if(a[3]=="hold"&&!holdingVoice){listening=false;bad("Hold Ctrl + F8 until you finish speaking.");return;}
   thread(mic,id,id==checkEpoch,a[4],arg=="on"&&a[5]=="continuous",a[3],a[6],a[7]=="commands").detach();
  }}
  if(op=="phrase"){
@@ -1799,6 +1805,21 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
  if(msg==WM_DEVICECHANGE&&sheet)event("inputsChanged");
  if(msg==WM_TIMER&&w==13){Captions::tick();return 0;}
  if(msg==WM_MOVE&&dock&&compactNative)placeDock();
+ if(msg==WM_TIMER&&w==14){
+  if(GetAsyncKeyState(VK_F8)>=0){
+   KillTimer(h,14);holdingVoice=false;
+   if(listening)releasedMic=micEpoch.load();
+   event("releaseVoice");
+  }
+  return 0;
+ }
+ if(msg==WM_HOTKEY&&w==5){
+  if(!guarding&&!listening&&!holdingVoice){
+   holdingVoice=true;SetTimer(h,14,20,nullptr);
+   ShowWindow(h,SW_SHOWNOACTIVATE);event("holdVoice");
+  }
+  return 0;
+ }
  if(msg==WM_HOTKEY){if(w==4||w==3){ShowWindow(h,SW_SHOW);SetForegroundWindow(h);event(w==4?"preferences":"toggleMic");return 0;}if(w==1&&!guarding&&!listening){ShowWindow(h,SW_SHOW);SetForegroundWindow(h);event("focus");}else{++micEpoch;listening=false;Captions::clear();halt();event("stop");}return 0;}
  if(msg==WM_TIMER&&w==12){Captions::clear();return 0;}
  if(msg==WM_TIMER&&w==11){
@@ -1819,6 +1840,11 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
    clipBar(width,height,int(34*scale));
   }
   int x=max(d.left,min(r.left,d.right-width)),y=max(d.top,min(r.top,d.bottom-height));
+  if(!sizing){
+   const int snap=int(18*scale);
+   if(x-d.left<snap)x=d.left;else if(d.right-x-width<snap)x=d.right-width;
+   if(y-d.top<snap)y=d.top;else if(d.bottom-y-height<snap)y=d.bottom-height;
+  }
   SetWindowPos(bar,nullptr,x,y,width,height,SWP_NOACTIVATE|SWP_NOZORDER);
   return 0;
  }
@@ -1912,6 +1938,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR args,int){
  if(SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION,0,&animations,0))reduced=!animations;
  Ink::init(inst);createDock(inst);
  WTSRegisterSessionNotification(bar,NOTIFY_FOR_THIS_SESSION);
+ RegisterHotKey(bar,5,MOD_CONTROL|MOD_NOREPEAT,VK_F8);
  hotkeys[3]=RegisterHotKey(bar,4,MOD_CONTROL|MOD_SHIFT|MOD_NOREPEAT,VK_OEM_COMMA);
  GetCursorPos(&lastPoint);resizeBar(0);SetTimer(bar,1,30,nullptr);
  hotkeys[0]=RegisterHotKey(bar,1,MOD_CONTROL|MOD_SHIFT|MOD_NOREPEAT,VK_SPACE);

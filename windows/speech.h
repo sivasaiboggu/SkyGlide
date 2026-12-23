@@ -293,6 +293,12 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
   filter={};pre.clear();clip.clear();gate=VoiceCapture::Detector(gate.endpoint*10);
  };
  auto consume=[&](const short* samples,DWORD length){
+  // End the utterance with silence. Never decode samples recorded after key-up.
+  static const short quiet[240]{};
+  if(id==releasedMic){
+   if(length>sizeof quiet)return;
+   samples=quiet;
+  }
   int peak=0;
   for(unsigned i=0;i<length/sizeof(short);++i)peak=max(peak,abs(int(samples[i])));
   if(sampleTest){

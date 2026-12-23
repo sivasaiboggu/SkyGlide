@@ -82,26 +82,14 @@ bool approved(const Observation& w){
    (active==bar||active==w.hwnd)&&GetTickCount64()<w.expires&&
    (w.pinnedTitle.empty()||title(w.hwnd)==w.pinnedTitle)&&processId(w.hwnd)==w.pid&&executable(w.hwnd)==w.path;
 }
-int visualChanges(RECT box){
- if(!watch.remaining||watch.pinnedTitle.empty()||watch.provider.empty()||
-    GetForegroundWindow()!=watch.hwnd||(listening&&!watch.voice)||Ink::active()||
-    IsWindowVisible(grid)||IsWindowVisible(marker)||GetTickCount64()<watch.nextScan)return 0;
- vector<RECT> masks;
- RECT frame{};
- if(!approved(watch)||protectedFocus()||!masksFor(watch.hwnd,box,masks)||!masks.empty()||
-    !region(watch.hwnd,frame)||!EqualRect(&box,&frame)||GetForegroundWindow()!=watch.hwnd)return 0;
- // Exclude the user-selected strip from the source rectangle itself.
- if(watch.strip=="top")frame.top+=(frame.bottom-frame.top)/4;
- if(watch.strip=="left")frame.left+=(frame.right-frame.left)/3;
- if(watch.strip=="right")frame.right-=(frame.right-frame.left)/3;
- if(frame.right-frame.left<48||frame.bottom-frame.top<36)return 0;
+bool sampleWindow(RECT frame,int (&levels)[108]){
  HDC screen=GetDC(nullptr);
  if(!screen)return 0;
  HDC mem=CreateCompatibleDC(screen);
  BITMAPINFO info{};info.bmiHeader={sizeof(BITMAPINFOHEADER),48,-36,1,32,BI_RGB};
  void* data=nullptr;
  HBITMAP bmp=mem?CreateDIBSection(mem,&info,DIB_RGB_COLORS,&data,nullptr,0):nullptr;
- int levels[108]{};bool ok=false;
+ bool ok=false;
  if(bmp){
   auto old=SelectObject(mem,bmp);
   if(old&&SetStretchBltMode(mem,COLORONCOLOR)&&
@@ -123,6 +111,40 @@ int visualChanges(RECT box){
  }
  if(mem)DeleteDC(mem);
  ReleaseDC(nullptr,screen);
+ return ok;
+}
+// Require two independent foreground observations. Retain only coarse levels.
+bool settled(HWND hwnd,int action){
+ static int prior[108]{},last=-1;
+ static HWND owner=nullptr;
+ static ULONGLONG at=0;
+ RECT frame{};int levels[108]{};
+ if(!region(hwnd,frame)||protectedFocus()||!sampleWindow(frame,levels)||
+    GetForegroundWindow()!=hwnd){last=-1;return false;}
+ const auto now=GetTickCount64();
+ bool stable=action==last&&owner==hwnd&&now-at<400;
+ if(stable&&now-at<16)return false;
+ for(unsigned i=0;i<108;i++){
+  if(abs(prior[i]-levels[i])>1)stable=false;
+  prior[i]=levels[i];
+ }
+ owner=hwnd;last=stable?-1:action;at=now;
+ return stable;
+}
+int visualChanges(RECT box){
+ if(!watch.remaining||watch.pinnedTitle.empty()||watch.provider.empty()||
+    GetForegroundWindow()!=watch.hwnd||(listening&&!watch.voice)||Ink::active()||
+    IsWindowVisible(grid)||IsWindowVisible(marker)||GetTickCount64()<watch.nextScan)return 0;
+ vector<RECT> masks;
+ RECT frame{};
+ if(!approved(watch)||protectedFocus()||!masksFor(watch.hwnd,box,masks)||!masks.empty()||
+    !region(watch.hwnd,frame)||!EqualRect(&box,&frame)||GetForegroundWindow()!=watch.hwnd)return 0;
+ // Exclude the user-selected strip from the source rectangle itself.
+ if(watch.strip=="top")frame.top+=(frame.bottom-frame.top)/4;
+ if(watch.strip=="left")frame.left+=(frame.right-frame.left)/3;
+ if(watch.strip=="right")frame.right-=(frame.right-frame.left)/3;
+ if(frame.right-frame.left<48||frame.bottom-frame.top<36)return 0;
+ int levels[108]{};bool ok=sampleWindow(frame,levels);
  if(!ok||!approved(watch)||GetForegroundWindow()!=watch.hwnd||protectedFocus())return 0;
  return watch.visual.update(levels);
 }

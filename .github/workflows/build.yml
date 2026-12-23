@@ -273,7 +273,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: v0.12.0-rc.36
+      TAG: v0.12.0-rc.37
     steps:
       - name: Check whether this preview is already published
         id: version
@@ -329,8 +329,8 @@ jobs:
           done
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-            --title "SkyGlide 0.12.0 release candidate 36" \
-            --notes "RC36 adds the floating SkyGlide listening indicator, session-only model selection and local voice server checks on Windows, reviewed drafts and music requests on Android, and new web shortcuts on both platforms. Android screen reading requires explicit consent and Android 11 or later. Third-party websites may require interaction. Live hardware testing remains open. Optional Windows Nyx sessions use a separate installation and provider, share screen and optional audio after consent, and may incur fees. Sensitive or uncertain steps stay gated. Unsigned Windows preview and temporary Android signing key. Test on a spare device." \
+            --title "SkyGlide 0.12.0 release candidate 37" \
+            --notes "RC37 adds Windows WASAPI device selection, local hold-to-talk and headset interruption, action review timers, and an Android microphone level and replay test. Android screen reading requires explicit consent and Android 11 or later. Third-party websites may require interaction. Live hardware testing remains open. Optional Windows Nyx sessions use a separate installation and provider, share screen and optional audio after consent, and may incur fees. Sensitive or uncertain steps stay gated. Unsigned Windows preview and temporary Android signing key. Test on a spare device." \
             SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk SHA256SUMS.txt gallery/{home,review,tools,settings}.png
           echo "new_tag=$TAG" >> "$GITHUB_OUTPUT"
 

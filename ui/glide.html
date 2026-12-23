@@ -232,6 +232,9 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <div class="row"><button id="practice">Check 10 phrases</button><small id="score" role="status">English · no actions</small></div>
 <small>Level tests last six seconds. System audio only measures playback and never sends commands.</small></div>
 <small>For longer requests you can also turn the mic off, focus the command field and press Win + H. Windows voice typing may use online speech. Check the text and press Enter.</small>
+<details class="tile advanced"><summary>Action approvals</summary>
+<small>Ask requires a click. Go ahead starts a three-second countdown for direct, named controls. Private fields and other safety checks stay protected.</small>
+<div id="policies"></div></details>
 <details class="tile advanced"><summary>Action speed &amp; instructions</summary>
 <label>Action speed<select id="pace"><option>Deliberate</option><option selected>Balanced</option><option>Fast</option></select></label>
 <label>Custom instructions<textarea rows="3" id="guidance" maxlength="420" placeholder="For example, keep answers short."></textarea></label>
@@ -244,6 +247,7 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <label class="tile"><div><strong>Continuous listening</strong><small>Say a command or question. Start other requests with “Hey SkyGlide”. Say “Stop” to finish.</small></div><input type="checkbox" id="continuous"></label>
 <label class="tile"><div><strong>Control names</strong><small>Share up to 60 control names with ChatGPT. “Assist me” checks again after each approved step. “Guide me” only points or explains.</small></div><input type="checkbox" id="share"></label>
 <label class="tile"><div><strong>Window previews</strong><small>“Read this window” uses local Windows OCR. “Share window” sends one approved image. “Explain changes in this window” asks before sharing up to six.</small></div><input type="checkbox" id="images"></label>
+<label class="tile"><div><strong>Interrupt replies · headset</strong><small>Keep the local microphone on while speaking. Check overlapping words before use. Hold Ctrl + F8 for one local English request.</small></div><input type="checkbox" id="interrupt"></label>
 <label class="tile"><div><strong>Read replies aloud</strong><small>Use your Windows voice. Say “Repeat answer” to hear it again.</small></div><input type="checkbox" id="speak"></label>
 <details class="tile advanced"><summary>Local notebook</summary>
 <small>Try “Remember my project is Maple”, “Recall project”, “List memories” or “Forget project”. Use “Add task review slides”, “Next task”, “Finish task review slides” or “Forget task review slides”. Up to 20 entries on this PC. Saved tasks are reminders only. Keep secrets out.</small></details>
@@ -261,7 +265,7 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <img style="width:100%;border-radius:12px" id="replayFrame" hidden alt="Saved local preview">
 <output id="frameTime"></output><input id="frameIndex" aria-label="Preview frame" type="range" min="0" max="0" value="0" hidden>
 <button id="forgetLog">Clear history</button></details>
-<div class="tile inputCard"><strong>Updates · RC36</strong>
+<div class="tile inputCard"><strong>Updates · RC37</strong>
 <div class="row"><label><input type="checkbox" id="autoUpdate"> Check GitHub automatically</label></div>
 <div class="row"><label><input type="checkbox" id="stage"> Download new installers automatically</label></div>
 <small id="updateState" role="status">Installation requires your confirmation.</small>

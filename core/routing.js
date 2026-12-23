@@ -39,6 +39,24 @@ const Routing=(()=>{
   return !q||q.length>500||q.split(/\bthen\b/i).some(looped)||secrets.test(q)||/^(?:\[.*\]|\(.*\)|[♪♫]+|thank you(?: for watching)?|subtitles by .*)[.!?]*$/i.test(q)||
    /\b(\w+)(?: +\1){4,}\b/i.test(q)||/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/.test(q)
  }
- return {privateView,sensitive,secrets,neutral,directSend,normal,steer,timer,noise}
+ const challenge=/\b(?:(?:re|h)?captcha|robot check|(?:i am|i['’]?m) not a robot|verify (?:that )?you(?: are|['’]re) (?:a )?human|human verification)\b/i
+ const veto=/\b(?:do\s+not|don['’]?t|never|without|avoid|no)\s+(?:(?:ever|actually|please|also|press|click|hit|automatically)\s+)*(?:send(?:ing)?|submit(?:ting)?|post(?:ing)?|publish(?:ing)?)\b/i
+ const categories={
+  send:/\b(send|submit|reply|post|publish|share|upload|forward message)\b/i,
+  delete:/\b(delete|erase|remove|discard|wipe|empty trash|move to trash|overwrite)\b/i,
+  payment:/\b(pay|payment|transfer|donate|authorize|wire money)\b/i,
+  purchase:/\b(purchase|buy|order|subscribe|checkout|place bid|book now)\b/i,
+  password:/\b(passcode|password|pin code|security code|sign in|log in)\b/i,
+  settings:/\b(lock pc|lock computer|change settings|save changes|enable|disable|turn on|turn off|install|uninstall|allow|grant|permissions?|reset device|apply changes)\b/i
+ }
+ function risks(action,title=''){
+  if(!action||!['click','key','lock','installed','type'].includes(action.kind))return []
+  const value=action.kind==='type'?action.fieldName||'':action.value||''
+  const result=Object.keys(categories).filter(k=>categories[k].test(value))
+  if(action.kind==='click'&&/\b(settings|control panel)\b/i.test(title)&&!result.includes('settings'))result.push('settings')
+  if(action.kind==='key'&&/^(enter|paste)$/.test(value))result.push('send')
+  return result
+ }
+ return {challenge,veto,categories,risks,privateView,sensitive,secrets,neutral,directSend,normal,steer,timer,noise}
 })()
 if(typeof module!=='undefined')module.exports=Routing

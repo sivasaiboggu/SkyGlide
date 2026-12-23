@@ -226,6 +226,7 @@ internal fun Home(host: Main) {
         focus.clearFocus()
         silence()
         if (!spoken || !continuous) voice.stop()
+        voiceStopReason(text)?.let { clear(); feedback = it; return }
         if (text.isBlank()) { feedback = "What can I do on your phone?"; return }
         if (endConversation(text)) { clear(); return }
         if (spoken && pending != null) return

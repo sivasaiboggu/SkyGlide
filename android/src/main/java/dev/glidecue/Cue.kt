@@ -187,6 +187,11 @@ class Cue : AccessibilityService() {
                 dragging = true
             }
             if (!dragging) return super.dispatchTouchEvent(event)
+            if (event.actionMasked == MotionEvent.ACTION_UP && isAttachedToWindow) {
+                val limit = (resources.displayMetrics.widthPixels - width).coerceAtLeast(0)
+                params.x = if (params.x > limit / 2) limit else 0
+                manager.updateViewLayout(this, params)
+            }
             if (event.actionMasked == MotionEvent.ACTION_MOVE && isAttachedToWindow) {
                 val screen = resources.displayMetrics
                 val limit = ((screen.heightPixels - height) / 2).coerceAtLeast(0)
@@ -555,6 +560,7 @@ class Cue : AccessibilityService() {
     }
 
     private fun perform(command: Command, root: Node, beforeInput: () -> Unit = {}): Boolean {
+        voiceStopReason(command.label)?.let { message(it); return false }
         if (command.verb == "tap" && !safeToInvoke(command.label)) {
             message("Complete this sensitive step yourself in the app.")
             return false

@@ -1,6 +1,9 @@
 package dev.glidecue
 
 import android.app.*
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
@@ -25,6 +28,28 @@ class WindowVoice : Service() {
     private var ticket = 0L
     private var deadline = 0L
     private var stopped = false
+    private var muted = false
+    private var focusLost = false
+    private var focusRequest: AudioFocusRequest? = null
+    private fun requestSpeechFocus(): Boolean {
+        val manager = getSystemService(AudioManager::class.java) ?: return false
+        val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            .setOnAudioFocusChangeListener({ change ->
+                if (!stopped) {
+                    focusLost = change != AudioManager.AUDIOFOCUS_GAIN
+                    if (focusLost) {
+                        release()
+                        meter.reset()
+                        caption.text = "Audio paused"
+                        if (change == AudioManager.AUDIOFOCUS_LOSS) end()
+                    } else if (!muted) schedule(250)
+                }
+            }, handler).build()
+        focusRequest = request
+        return manager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+    }
     private var misses = 0
     private var continuous = false
     private var inputs: InputRoutes? = null
@@ -36,6 +61,7 @@ class WindowVoice : Service() {
     private fun watchInputs() {
         val manager = getSystemService(android.media.AudioManager::class.java) ?: return
         inputs = InputRoutes(manager, handler) {
+            if (muted || focusLost) return@InputRoutes
             if (valid()) {
                 release()
                 meter.reset()
@@ -113,7 +139,24 @@ class WindowVoice : Service() {
             }
             panel.addView(android.widget.ImageView(this).apply { setImageResource(R.drawable.icon) }, dp(30), dp(30))
             panel.addView(meter, dp(36), dp(26))
-            caption.maxWidth = (resources.displayMetrics.widthPixels - dp(211)).coerceAtLeast(dp(60))
+            panel.addView(TextView(this).apply {
+                setTextColor(0xffa2e4fc.toInt())
+                text = "Mute"
+                gravity = Gravity.CENTER
+                minHeight = dp(42)
+                minWidth = dp(54)
+                filterTouchesWhenObscured = true
+                setOnClickListener {
+                    muted = !muted
+                    text = if (muted) "Resume" else "Mute"
+                    release()
+                    meter.reset()
+                    context.remember(null, now())
+                    caption.text = if (muted) "Muted" else "Resuming…"
+                    if (!muted && !focusLost) schedule(0)
+                }
+            })
+            caption.maxWidth = (resources.displayMetrics.widthPixels - dp(278)).coerceAtLeast(dp(60))
             panel.addView(caption, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             panel.addView(TextView(this).apply {
                 text = "■  Stop"
@@ -122,7 +165,10 @@ class WindowVoice : Service() {
                 setPadding(dp(12), 0, 0, 0)
             })
             panel.minimumHeight = dp(52)
-            awaitWindow(now() + 2000)
+            if (!requestSpeechFocus()) {
+                android.widget.Toast.makeText(this, "Audio busy. End the other call and retry.", android.widget.Toast.LENGTH_LONG).show()
+                end()
+            } else awaitWindow(now() + 2000)
         } catch (_: RuntimeException) { end() }
         return START_NOT_STICKY
     }
@@ -153,6 +199,7 @@ class WindowVoice : Service() {
     }
 
     private fun listen() {
+        if (muted || focusLost) return
         if (!valid()) return end()
         try {
             if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED)
@@ -229,6 +276,10 @@ class WindowVoice : Service() {
         val finalAt = now()
         release()
         if (!valid() || options.any(::endConversation)) return end()
+        options.firstNotNullOfOrNull(::voiceStopReason)?.let {
+            android.widget.Toast.makeText(this, it, android.widget.Toast.LENGTH_LONG).show()
+            return end()
+        }
         val command = context.safeFinal(options, confidence, now())
             ?: if (getSharedPreferences("appearance", MODE_PRIVATE).getBoolean("direct", true))
                 quickVoiceTap(options, confidence) else null
@@ -260,6 +311,8 @@ class WindowVoice : Service() {
     private fun end() {
         if (stopped) return
         stopped = true
+        focusRequest?.let { getSystemService(AudioManager::class.java)?.abandonAudioFocusRequest(it) }
+        focusRequest = null
         inputs?.close()
         inputs = null
         handler.removeCallbacksAndMessages(null)

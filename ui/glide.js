@@ -243,8 +243,28 @@ $('practice').onclick=async()=>{
  $('score').textContent='1 / 10 · Say “'+phrases[0]+'”'
  await listen(true)
 }
+function muted(active){
+ $('bar').classList.toggle('paused',active)
+ $('mute').setAttribute('aria-pressed',String(active))
+ $('mute').setAttribute('aria-label',active?'Resume listening':'Mute microphone')
+ $('mute').title=active?'Resume listening':'Mute microphone'
+}
+$('mute').onclick=async()=>{
+ if($('bar').classList.contains('paused')){
+  muted(false);$('bar').classList.remove('listening')
+  return listen()
+ }
+ if(stream||pushToTalk||running||review||waitingVoice)return cancel()
+ handsFree=false
+ await stopMic()
+ if(page!=='bar'||mic)return
+ muted(true);$('bar').classList.add('listening')
+ $('mic').innerHTML=stopIcon;$('mic').setAttribute('aria-label','End voice session')
+ $('heard').textContent='Muted';layout()
+}
 let pushToTalk=false,overlap=false
 function stopMic(){
+ muted(false)
  pushToTalk=overlap=false
  $('setupAutoSpeech').hidden=$('autoSpeech').hidden=true
  if(practice){practice=null;$('practice').textContent='Check 10 phrases';$('score').textContent='Check stopped'}
@@ -280,6 +300,7 @@ function resume(delay=200){
  resumeTimer=setTimeout(()=>{if(handsFree&&!mic&&!waitingVoice&&page==='bar')listen(false,true)},delay)
 }
 async function listen(test=false,again=false,probe='',hold=false){
+ muted(false)
  if(probe!=='sample')endReplay()
  if(mic){if(!test)return cancel();await stopMic();feedback(page==='bar'?'Control computer':'Microphone stopped');return}
  if(!again&&(running||review))return
@@ -316,7 +337,7 @@ async function listen(test=false,again=false,probe='',hold=false){
  }
  try{await call('mic',mic,hold?'hold':probe||'windows',probe==='playback'?output:device,!test&&handsFree?'continuous':'once',hold?'local:en':profile,$('commandsOnly').checked?'commands':'mixed')}catch(e){handsFree=false;stopMic();if(test)feedback(error(e));else report(error(e),'Microphone')}
 }
-$('mic').onclick=()=>handsFree?cancel():listen()
+$('mic').onclick=()=>handsFree||$('bar').classList.contains('paused')?cancel():listen()
 $('test').onclick=$('check').onclick=()=>listen(true)
 let continuation=null,flight=null,guideReference=null,guideTimer
 function setGuide(reference=null){
@@ -954,7 +975,7 @@ const workstation=/^lock (?:my |the |this )?(?:computer|pc|workstation|windows)[
 const screenshot=/^(?:take |show )?(?:a )?(?:screen ?shot|window preview)[.!]?$/i
 function safetyStop(text){
  if(Routing.challenge.test(text))return 'Robot check detected. Complete it yourself.'
- if(Routing.veto.test(text))return 'Nothing submitted or sent. Ask for a draft separately.'
+ if(Routing.veto.test(text)&&!(/^fill form /i.test(text)&&Requests.fields(text)))return 'Nothing submitted or sent. Ask for a draft separately.'
  return ''
 }
 function safetyReview(item){
@@ -1459,7 +1480,7 @@ $('command').oninput=()=>{
 $('composer').onsubmit=e=>{e.preventDefault();run($('command').value)}
 window.signal=(name,data)=>{
  VoiceMetrics.signal(name)
- if((name==='heard'||name==='partial')&&mic==='on'&&safetyStop(data)){
+ if((name==='heard'||name==='partial')&&mic==='on'&&safetyStop(data)&&!(name==='partial'&&!running&&!review&&/^fill form /i.test(data))){
   cancel();report(safetyStop(data),'Stopped');return
  }
  if(name==='configured'){cancel();providerConfig(data);return}

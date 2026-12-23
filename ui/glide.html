@@ -186,6 +186,20 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 @keyframes glideOrbit{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#bar #handle:before,#bar #handle img{animation:none!important;transform:none!important;transition:none!important}}
 @media(forced-colors:active){#bar #handle,#bar button{border:1px solid ButtonText}}
+@media(prefers-color-scheme:dark){
+ #bar,#bar.listening,#bar.talking,#bar.busy{background:linear-gradient(110deg,#0b1929,#182a43);color:#f5f9ff;border-color:#56759d}
+ #bar #command,#bar #message,#bar .icon,#bar #label,#bar #cancel,#bar #listeningState,#bar #heard{color:#dff5ff;background:transparent}
+ #bar #command::placeholder{color:#b6cbde}
+ #bar #details,#bar.listening #details{color:#f4f9ff;background:#112136;border-color:#355379}
+ #bar .icon:hover,#bar #cancel:hover{background:#254565}
+}
+#bar #mute{display:none}
+#bar.listening #mute{display:inline-grid;place-items:center}
+#bar #mute svg{width:18px}#bar.paused .wave{visibility:hidden}#bar.paused #heard{display:inline}
+#bar #mute[aria-pressed=true]{color:#c0462e;background:#ffe5dd}
+#bar #mute[aria-pressed=true] svg{opacity:.65}
+#settings .pad>.advanced{padding:12px 16px;margin:6px 0}
+#policies label{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center}
 </style>
 <section id="setup" class="sheet">
 <header id="setupDrag"><span class="row"><img src="LOGO" alt="">SkyGlide</span><span class="row"><button id="minimize" aria-label="Hide setup to tray">—</button><button class="icon" id="exit" aria-label="Quit SkyGlide">✕</button></span></header>
@@ -215,7 +229,7 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <footer><button id="prev">Back</button><span class="dots" id="progress">1 of 6</span><button class="primary" id="next">Get started</button><button class="grip" aria-label="Drag to resize">◢</button></footer>
 </section>
 <section id="bar" class="pill" hidden>
-<form id="composer"><div id="handle" title="Drag SkyGlide"><img draggable="false" src="LOGO" alt="SkyGlide"></div><div id="listeningState"><span class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span><span id="heard" role="status"></span></div><input id="command" autocomplete="off" maxlength="500" placeholder="Control computer" aria-label="Control computer"><button id="send" class="icon" type="submit" aria-label="Send request"><svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button><button type="button" id="mic" class="icon" aria-label="Microphone"></button><button class="icon" type="button" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.7 2.7 2 .9 2.5-1.2 2.2 3.8-2 1.9v3.8l2 1.9-2.2 3.8-2.5-1.2-2 .9L14 22h-4l-.7-2.7-2-.9-2.5 1.2-2.2-3.8 2-1.9V10L2.6 8.2l2.2-3.8 2.5 1.2 2-.9z"/><circle cx="12" cy="12" r="3.4"/></svg></button></form>
+<form id="composer"><div id="handle" title="Drag SkyGlide"><img draggable="false" src="LOGO" alt="SkyGlide"></div><div id="listeningState"><span class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span><span id="heard" role="status"></span></div><input id="command" autocomplete="off" maxlength="500" placeholder="Control computer" aria-label="Control computer"><button id="send" class="icon" type="submit" aria-label="Send request"><svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button><button type="button" id="mute" class="icon" aria-label="Mute microphone" aria-pressed="false" title="Mute microphone"><svg viewBox="0 0 24 24"><path d="M4 4l16 16M9 5a3 3 0 0 1 6 0v6M9 9v3a3 3 0 0 0 4 3M5 11a7 7 0 0 0 11 6M12 18v3"/></svg></button><button type="button" id="mic" class="icon" aria-label="Microphone"></button><button class="icon" type="button" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.7 2.7 2 .9 2.5-1.2 2.2 3.8-2 1.9v3.8l2 1.9-2.2 3.8-2.5-1.2-2 .9L14 22h-4l-.7-2.7-2-.9-2.5 1.2-2.2-3.8 2-1.9V10L2.6 8.2l2.2-3.8 2.5 1.2 2-.9z"/><circle cx="12" cy="12" r="3.4"/></svg></button></form>
 <div id="details" hidden><img id="preview" hidden alt="Window image to send to ChatGPT"><p id="message" role="status"></p><div id="choices"></div><div class="row"><span id="label"></span><button id="cancel">Dismiss</button><button class="primary" id="approve" hidden>Approve</button></div></div></section>
 <section id="settings" hidden class="sheet"><header id="settingsDrag"><div class="row" id="drag"><img src="LOGO" alt="">SkyGlide</div><button class="icon" id="back" aria-label="Close settings">✕</button></header>
 <div class="pad"><div class="row"><h1>Settings</h1><button id="replay">Replay setup</button></div><output id="performance"></output><div id="accountSlot"></div>
@@ -231,7 +245,7 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <div class="row"><button id="sample">Record &amp; replay 3s</button><small>Private · plays aloud</small></div>
 <div class="row"><button id="practice">Check 10 phrases</button><small id="score" role="status">English · no actions</small></div>
 <small>Level tests last six seconds. System audio only measures playback and never sends commands.</small></div>
-<small>For longer requests you can also turn the mic off, focus the command field and press Win + H. Windows voice typing may use online speech. Check the text and press Enter.</small>
+
 <details class="tile advanced"><summary>Action approvals</summary>
 <small>Ask requires a click. Go ahead starts a three-second countdown for direct, named controls. Private fields and other safety checks stay protected.</small>
 <div id="policies"></div></details>
@@ -243,7 +257,7 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <small>Separate API charges apply. Enter a temporary OpenAI client secret to send live microphone audio to OpenAI for the next session. Tap the mic to start. Stop ends the connection. Never enter an API key.</small>
 <label>One-session client secret<input id="temporary" type="password" maxlength="2048" autocomplete="off" placeholder="ek_…"></label></details>
 <label class="tile"><div><strong>Commands only</strong><small>Only accept English shortcuts like “Open Calculator” and “Snap left”. Turn this off for questions and dictation.</small></div><input type="checkbox" id="commandsOnly"></label>
-<div class="tile"><div><strong>Automatic navigation</strong><small>Try “When I say study mode, open Notepad then snap left” and “Preview study mode”. Say “Watch for Downloads” to circle a label without clicking. Chain up to eight steps with “then”. Sensitive actions pause for review. Press Esc twice to stop.</small></div></div>
+<details class="tile advanced"><summary>Navigation examples</summary><div><small>Try “When I say study mode, open Notepad then snap left” and “Preview study mode”. Say “Watch for Downloads” to circle a label without clicking. Chain up to eight steps with “then”. Sensitive actions pause for review. Press Esc twice to stop.</small></div></details>
 <label class="tile"><div><strong>Continuous listening</strong><small>Say a command or question. Start other requests with “Hey SkyGlide”. Say “Stop” to finish.</small></div><input type="checkbox" id="continuous"></label>
 <label class="tile"><div><strong>Control names</strong><small>Share up to 60 control names with ChatGPT. “Assist me” checks again after each approved step. “Guide me” only points or explains.</small></div><input type="checkbox" id="share"></label>
 <label class="tile"><div><strong>Window previews</strong><small>“Read this window” uses local Windows OCR. “Share window” sends one approved image. “Explain changes in this window” asks before sharing up to six.</small></div><input type="checkbox" id="images"></label>

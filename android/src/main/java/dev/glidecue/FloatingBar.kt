@@ -240,6 +240,7 @@ class Request : ComponentActivity() {
     }
 
     private fun submit(raw: String, source: GuideSpeech? = null) {
+        voiceStopReason(raw)?.let { reset(); hint = it; return }
         if (source == null) reset() else {
             generation++
             hint = ""

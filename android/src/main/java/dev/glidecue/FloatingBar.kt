@@ -207,7 +207,30 @@ class Request : ComponentActivity() {
         }
     }
 
-    private fun propose(title: String, direct: Boolean, execute: () -> Unit) {
+    private fun propose(title: String, direct: Boolean, risks: List<Risk> = emptyList(), explicit: Boolean = false, execute: () -> Unit) {
+        if (risks.isNotEmpty()) {
+            voice.stop()
+            val mode = approvalMode(prefs, risks)
+            if (mode == "Never") { hint = "Blocked by Action approvals."; return }
+            val id = generation
+            val until = SystemClock.elapsedRealtime() + 30000
+            review = title
+            speaker.speak("Review " + risks.joinToString { it.label } + ". Cancel to stop.") {}
+            val proceed: () -> Unit = {
+                job = lifecycleScope.launch {
+                    for (remaining in 3 downTo 1) {
+                        review = "$title · $remaining seconds to cancel"
+                        delay(1000)
+                    }
+                    review = ""
+                    if (generation == id && resumed && hasWindowFocus() &&
+                        SystemClock.elapsedRealtime() < until && approvalMode(prefs, risks) != "Never") execute()
+                    else hint = "Preview expired. Ask again."
+                }
+            }
+            if (mode == "Go ahead" && explicit) proceed() else accept = proceed
+            return
+        }
         if (quick && direct) { execute(); return }
         val expires = SystemClock.elapsedRealtime() + 30_000L
         review = title
@@ -229,7 +252,7 @@ class Request : ComponentActivity() {
                 }
                 val pkg = app?.component?.packageName.orEmpty()
                 propose(result.description + if (pkg.isEmpty()) "" else " · $pkg",
-                    result.immediate(pkg, explicit)) {
+                    result.immediate(pkg, explicit), result.risks(), explicit) {
                     val message = executePhoneAction(result, app)
                     Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
                     finish()
@@ -306,7 +329,8 @@ class Request : ComponentActivity() {
                 hint = "Complete this sensitive step yourself in the app."
                 return
             }
-            propose(screen.previewLabel(), screen.canNavigate()) {
+            val risks = if (screen.verb == "tap") Risk.entries.filter { it.matches(screen.label) } else emptyList()
+            propose(screen.previewLabel(), screen.canNavigate(), risks, true) {
                 val service = Cue.active
                 if (service?.currentPanel(ticket) == true) {
                     if (source != null && quick && voice.running && screen.windowRoutine()) {
@@ -381,7 +405,7 @@ class Request : ComponentActivity() {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (planLimited(info)) PlanNotice() else if (info.isNotBlank()) Text(info, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                             if (review.isNotBlank()) Row {
-                                Button({
+                                if (accept != null) Button({
                                     val action = accept
                                     accept = null
                                     review = ""

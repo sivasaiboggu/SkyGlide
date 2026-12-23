@@ -123,7 +123,19 @@ internal fun Home(host: Main) {
     val scroll = rememberScrollState()
     val resultView = remember { BringIntoViewRequester() }
     var reviewDeadline by remember { mutableLongStateOf(0L) }
+    var countdown by remember { mutableStateOf(0) }
+    var policyOpen by remember { mutableStateOf(false) }
     fun review(task: PhoneResult.Preview) {
+        countdown = 0
+        if (task.risks().isNotEmpty()) {
+            if (approvalMode(prefs, task.risks()) == "Never") {
+                pending = null
+                feedback = "Blocked by Action approvals."
+                return
+            }
+            voice.stop()
+            speaker.speak("Review this draft. Cancel to stop.") {}
+        }
         pending = task
         reviewDeadline = SystemClock.elapsedRealtime() + 60_000L
     }
@@ -167,6 +179,26 @@ internal fun Home(host: Main) {
         if (SystemClock.elapsedRealtime() >= reviewDeadline) {
             clear()
             feedback = "Preview expired. Ask again to review."
+            return
+        }
+        if (one.risks().isNotEmpty()) {
+            if (countdown != 0 || approvalMode(prefs, one.risks()) == "Never") return
+            voice.stop()
+            val turn = generation
+            countdown = 3
+            scope.launch {
+                for (seconds in 3 downTo 1) {
+                    if (turn != generation || pending !== one) return@launch
+                    countdown = seconds
+                    delay(1000)
+                }
+                if (turn != generation || pending !== one) return@launch
+                countdown = 0
+                if (!host.hasWindowFocus() || SystemClock.elapsedRealtime() >= reviewDeadline ||
+                    approvalMode(prefs, one.risks()) == "Never") { clear(); return@launch }
+                clear()
+                feedback = host.executePhoneAction(one, null)
+            }
             return
         }
         val app = selected
@@ -215,7 +247,8 @@ internal fun Home(host: Main) {
                     show(Sheet.APPS)
                 } else {
                     review(result)
-                    if (quick && result.immediate(explicit = explicit))
+                    if (pending != null && explicit && approvalMode(prefs, result.risks()) == "Go ahead") confirm()
+                    else if (quick && result.immediate(explicit = explicit))
                         confirm()
                 }
             }
@@ -534,7 +567,7 @@ internal fun Home(host: Main) {
                                                         style = MaterialTheme.typography.titleMedium)
                                                     selected?.let { Text(it.component.packageName) }
                                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                        Button(::confirm) { Text("Confirm") }
+                                                        Button(::confirm, enabled = countdown == 0) { Text(if (countdown > 0) "Opening in $countdown" else "Confirm") }
                                                         TextButton({ pending = null; selected = null; command = ""; feedback = "" }) { Text("Cancel") }
                                                     }
                                                 }
@@ -609,6 +642,21 @@ internal fun Home(host: Main) {
                                         Setting(R.drawable.sg_tune, "Scan PC code", "Open an app from your PC on the same Wi-Fi") {
                                             clear()
                                             host.startActivity(Intent(host, PhoneLink::class.java))
+                                        }
+                                        TextButton({ policyOpen = !policyOpen }) { Text("Action approvals") }
+                                        if (policyOpen) {
+                                            Text("Go ahead keeps a three-second cancel window. Passwords, payments and blocked controls still require manual completion.")
+                                            for (risk in Risk.entries) {
+                                                val key = "risk_" + risk.name
+                                                var mode by remember(key) { mutableStateOf(prefs.getString(key, "Ask") ?: "Ask") }
+                                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(risk.label, Modifier.weight(1f))
+                                                    TextButton({
+                                                        mode = when (mode) { "Ask" -> "Never"; "Never" -> "Go ahead"; else -> "Ask" }
+                                                        prefs.edit { putString(key, mode) }
+                                                    }) { Text(mode) }
+                                                }
+                                            }
                                         }
                                         Heading("Voice")
                                         Setting(R.drawable.sg_mic, "Microphone test", "Live level and private 3-second replay") {

@@ -14,7 +14,7 @@ internal sealed interface PhoneResult {
     data class Practice(val name: String, val open: Boolean) : PhoneResult
     data object Unknown : PhoneResult
 }
-internal enum class Destination { CAMERA, WIFI, SETTINGS, TIMER, PLACE, SEARCH, SITE, PLAY, CALENDAR, APP, EMAIL, CONTACT, MUSIC, WEB, LIQUID }
+internal enum class Destination { CAMERA, WIFI, SETTINGS, TIMER, PLACE, SEARCH, SITE, PLAY, CALENDAR, APP, EMAIL, SMS, CONTACT, MUSIC, WEB, LIQUID }
 
 // Match package identity after a unique launcher label match. A lookalike
 // label, an unknown app or a private destination always goes through review.
@@ -47,6 +47,14 @@ internal val browserTargets = mapOf(
 internal fun reviewedHandoff(raw: String): PhoneResult? {
     val phrase = raw.trim().replaceFirst(Regex("""(?i)^(?:(?:can|could|would) you )?(?:please )?"""), "")
     val invalid = PhoneResult.Answer("Check the address or name and ask for one action at a time.")
+    val message = Regex("""(?i)^draft (?:a )?(?:text|message|sms) (.+)$""").matchEntire(phrase)
+    if (message != null) {
+        val body = message.groupValues[1].trim()
+        if (body.length !in 1..120 || privateText(body) || body.any { it.isISOControl() } ||
+            Regex("""(?i)\b(send|submit|delete|pay|then)\b|://|[\u202a-\u202e\u2066-\u2069]""").containsMatchIn(body))
+            return invalid
+        return PhoneResult.Preview(Destination.SMS, body, "Open a message draft with no recipient · $body")
+    }
     val mail = Regex("""(?i)^(?:email|compose an email to|draft an email to)\b""")
     val contact = Regex("""(?i)^(?:add|new|create) (?:a )?contact\b(?: for\b)?""")
     val music = Regex("""(?i)^play (?:some )?music\b""")

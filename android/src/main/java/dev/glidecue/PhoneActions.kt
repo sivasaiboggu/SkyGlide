@@ -50,6 +50,8 @@ internal fun Activity.executePhoneAction(task: PhoneResult.Preview, selected: La
                 .addCategory(Intent.CATEGORY_BROWSABLE)
             Destination.LIQUID -> Intent(Intent.ACTION_VIEW, Uri.parse("http://127.0.0.1:8765/"))
                 .addCategory(Intent.CATEGORY_BROWSABLE)
+            Destination.SMS -> Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:"))
+                .putExtra("sms_body", task.value)
             Destination.EMAIL -> Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", task.value, null))
             Destination.CONTACT -> Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI)
                 .putExtra(ContactsContract.Intents.Insert.NAME, task.value)

@@ -6,6 +6,7 @@ internal fun reviewedActionFeedback(verb: String, accepted: Boolean): String? {
     return when (verb) {
         "type" -> "Text inserted. Check the field before sending."
         "tap" -> "Tap sent. The result isn’t verified."
+        "swipe" -> "Swipe requested. Check the app."
         "down", "up" -> "Scroll sent. The result isn’t verified."
         "find", "circle", "underline" -> "Marker shown. Nothing tapped."
         else -> null

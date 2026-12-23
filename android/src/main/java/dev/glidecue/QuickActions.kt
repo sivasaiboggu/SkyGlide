@@ -36,6 +36,9 @@ internal fun speechRoute(phone: Boolean, local: Boolean, system: Boolean): Guide
 // Insertion is available only from the foreground bar, never the hands-free parser.
 internal fun panelCommand(words: String, now: Long): Command? {
     if (words.length > 120 || draftFrame(words) == null) return null
+    Regex("""(?i)swipe (left|right|up|down)""").matchEntire(words.trim())?.let {
+        return Command("swipe", it.groupValues[1].lowercase())
+    }
     val watch = watchLabel(words)
     if (watch != null) return watch
     val insert = Regex("""^type +(.+)$""", RegexOption.IGNORE_CASE).matchEntire(words)

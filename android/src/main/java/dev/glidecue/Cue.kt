@@ -575,6 +575,24 @@ class Cue : AccessibilityService() {
                 putCharSequence(Node.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, command.label)
             })
         }
+        if (command.verb == "swipe") {
+            // Only the foreground review panel may issue one directional swipe.
+            val bounds = Rect().also(root::getBoundsInScreen)
+            val target = rootInActiveWindow ?: return false
+            if (target.packageName?.toString() != app || target.windowId != windowId ||
+                target.findFocus(Node.FOCUS_INPUT)?.isPassword == true || locked() ||
+                bounds.width() < 160 || bounds.height() < 200 ||
+                command.label !in setOf("left", "right", "up", "down")) return false
+            val dx = when (command.label) { "left" -> -1; "right" -> 1; else -> 0 } * bounds.width() * .21f
+            val dy = when (command.label) { "up" -> -1; "down" -> 1; else -> 0 } * bounds.height() * .18f
+            val stroke = android.graphics.Path().apply {
+                moveTo(bounds.centerX() - dx, bounds.centerY() - dy)
+                lineTo(bounds.centerX() + dx, bounds.centerY() + dy)
+            }
+            val gesture = android.accessibilityservice.GestureDescription.Builder().addStroke(
+                android.accessibilityservice.GestureDescription.StrokeDescription(stroke, 0, 250)).build()
+            return dispatchGesture(gesture, null, handler)
+        }
         if (command.verb == "watchLabel") return watchControl(root, command.label)
         if (command.verb == "follow") return follow(root)
         when (command.verb) {

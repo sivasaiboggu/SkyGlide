@@ -1,7 +1,7 @@
 // Use the named accessible control at the reviewed point. Labels inside a
 // button often hit its Text child. Never guess coordinates or retry an input.
 IUIAutomationElement* invokeTarget=nullptr;
-bool invokeEdit=false,invokeSelection=false,invokePointer=false;
+bool invokeExpand=false,invokeEdit=false,invokeSelection=false,invokePointer=false;
 void forgetInvoke(){
  if(invokeTarget)invokeTarget->Release();
  invokeTarget=nullptr;invokeEdit=false;invokeSelection=false;
@@ -10,8 +10,9 @@ struct AccessibleAction {
  bool pointer=false;
  Com<IUIAutomationInvokePattern> invoke;
  Com<IUIAutomationSelectionItemPattern> select;
+ Com<IUIAutomationExpandCollapsePattern> expand;
  Com<IUIAutomationElement> field;
- HRESULT run(){return field.p?field->SetFocus():invoke.p?invoke->Invoke():select.p?select->Select():E_FAIL;}
+ HRESULT run(){return field.p?field->SetFocus():expand.p?expand->Expand():invoke.p?invoke->Invoke():select.p?select->Select():E_FAIL;}
 };
 bool draftLabel(wstring label){
  CharLowerBuffW(label.data(),DWORD(label.size()));
@@ -42,6 +43,9 @@ bool buttonPattern(POINT p,const string& label,bool review,AccessibleAction& pat
     if(!draftLabel(wide(label))||
         FAILED(el->get_CurrentIsKeyboardFocusable(&focusable))||!focusable)return false;
     el->AddRef();pattern.field.p=el.p;
+   }else if(type==UIA_ComboBoxControlTypeId){
+    if(FAILED(el->GetCurrentPatternAs(UIA_ExpandCollapsePatternId,IID_IUIAutomationExpandCollapsePattern,
+       (void**)&pattern.expand.p))||!pattern.expand.p)return false;
    }else if(selection){
     if(FAILED(el->GetCurrentPatternAs(UIA_SelectionItemPatternId,IID_IUIAutomationSelectionItemPattern,
        (void**)&pattern.select.p))||!pattern.select.p)return false;
@@ -57,9 +61,9 @@ bool buttonPattern(POINT p,const string& label,bool review,AccessibleAction& pat
      pattern.pointer=true;
     }
    }
-   if(review){invokeEdit=edit;invokePointer=pattern.pointer;invokeTarget=el.p;el.p=nullptr;invokeSelection=selection;return true;}
+   if(review){invokeExpand=pattern.expand.p!=nullptr;invokeEdit=edit;invokePointer=pattern.pointer;invokeTarget=el.p;el.p=nullptr;invokeSelection=selection;return true;}
    BOOL equal=FALSE;
-   return invokeTarget&&invokeEdit==edit&&invokePointer==pattern.pointer&&selection==invokeSelection&&SUCCEEDED(ua->CompareElements(el.p,invokeTarget,&equal))&&equal;
+   return invokeTarget&&invokeExpand==(pattern.expand.p!=nullptr)&&invokeEdit==edit&&invokePointer==pattern.pointer&&selection==invokeSelection&&SUCCEEDED(ua->CompareElements(el.p,invokeTarget,&equal))&&equal;
   }
   if(!parents.p&&(FAILED(ua->get_ControlViewWalker(&parents.p))||!parents.p))return false;
   IUIAutomationElement* parent=nullptr;

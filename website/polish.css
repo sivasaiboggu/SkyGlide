@@ -327,7 +327,7 @@ html[data-motion=on] .task-field img{animation:task-arrive .45s ease-out}
 #bar-demo:focus-visible{outline:2px solid white;outline-offset:3px}
 #bar-demo svg{fill:currentColor;display:block;width:100%}
 #bar-demo rect,.voice-stage[data-phase=playing] path{display:none}
-.voice-stage[data-phase=playing] rect{display:block}
+.voice-stage[data-phase=playing] #bar-demo rect{display:block}
 .voice-stage[data-phase=playing] #bar-demo{background:#c12a4c;color:white}
 .voice-meter{display:flex;align-items:center;gap:3px}
 .voice-meter i{height:9px;width:3px;background:#7df1da;border-radius:4px}

@@ -71,7 +71,7 @@ function save(){
 function wizard(n){
  step=n;if(page!=='setup'||n===0)view('setup')
  $('title').textContent=['Welcome to SkyGlide','Connect your ChatGPT plan','Check your microphone','Screen sharing','Bring up SkyGlide anywhere','Stopping SkyGlide','SkyGlide is ready'][n]
- $('copy').textContent=['Speak or type a request. Everyday shortcuts run immediately. You review sensitive actions.','Sign in through your browser and select an eligible model. Your ChatGPT plan limits apply.','Allow SkyGlide to use your microphone? Test it here or continue with typing. The test stays on this PC.','Share your screen with ChatGPT? Choose control names or approve individual window previews. Both are optional.','Press Ctrl + Shift + Space to bring up the bar. Press it again during a task to stop.','Click Stop or press Esc twice to end listening, clear labels and cancel a pending request.','Try “Write Thank you on my screen” or “Open Calculator”. Tap the mic to start.'][n]
+ $('copy').textContent=['Speak or type a request. Everyday shortcuts run immediately. You review sensitive actions.','Sign in through your browser and select an eligible model. Your ChatGPT plan limits apply.','Allow SkyGlide to use your microphone? Test it here or continue with typing. The test stays on this PC.','Share your screen with ChatGPT? Choose control names or approve individual window previews. Both are optional.','Press Ctrl + Shift + Space to bring up the bar. Press it again during a task to stop.','Click Stop, press F12 or press Esc twice to end listening, clear labels and cancel a pending request.','Try “Write Thank you on my screen” or “Open Calculator”. Tap the mic to start.'][n]
  $('setup').dataset.step=n
  if(n===2){$('setupCommands').checked=$('commandsOnly').checked;$('setupRestricted').hidden=!$('setupCommands').checked;inputs();$('result').textContent='Select Allow & test mic to start a private 30-second check. Use Access if Windows blocks it.'}
  $('scene').hidden=n===1||n===2||n===3
@@ -945,9 +945,10 @@ async function answerAloud(text,id,label='ChatGPT',once=false){
 }
 
 const readScreen=/^(?:read (?:the |this )?(?:screen|window|visible text)(?: aloud)?|scan (?:the |this )?(?:screen|window)|ocr)[.!?]*$/i
+const settingsRequest=/^(?:\/settings|open skyglide settings|manage models|check nyx|check (?:the )?(?:liquid ?lilly|local call) server)[.!?]?$/i
 function routedVoice(text){
  const q=commandText(text)
- return /^(?:open|start) (?:a )?liquid ?lilly(?: call)?[.!?]?$/i.test(q)||LiveGuide.accepts(q)||Routines.shortcut(q,prefs.localRoutines)||Requests.notebook(q)||/^(repeat (?:that|answer)|say that again)[.!?]*$/i.test(q)||readScreen.test(q)||Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
+ return settingsRequest.test(q)||/^(?:open|start) (?:a )?liquid ?lilly(?: call)?[.!?]?$/i.test(q)||LiveGuide.accepts(q)||Routines.shortcut(q,prefs.localRoutines)||Requests.notebook(q)||/^(repeat (?:that|answer)|say that again)[.!?]*$/i.test(q)||readScreen.test(q)||Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
 }
 
 async function watchLabel(label,id){
@@ -984,6 +985,18 @@ async function run(text,spoken=false){
  if(Routing.secrets.test(text)||/ek_\w+/.test(text)){running=false;report('Complete this sensitive step yourself in the app.','Stopped');return}
  report(text,'Thinking')
  try{
+  if(settingsRequest.test(commandText(text))){
+   const query=commandText(text)
+   $('gear').click()
+   const button=/^check nyx/i.test(query)?$('checkRuntime'):/^check /i.test(query)?$('checkCall'):/^manage/i.test(query)?$('providers'):null
+   if(button){
+    const group=button.closest('details')
+    if(group)group.open=true
+    button.focus()
+    if(/^check /i.test(query))button.click()
+   }
+   return
+  }
   if(/^(?:open|start) (?:a )?liquid ?lilly(?: call)?[.!?]?$/i.test(text)){
    cancel();view('settings')
    $('liquidCall').closest('details').open=true

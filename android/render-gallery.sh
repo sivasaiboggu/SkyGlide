@@ -10,7 +10,7 @@ adb shell am instrument -w -e gallery yes -e class dev.glidecue.GalleryDeviceTes
   dev.glidecue.test/androidx.test.runner.AndroidJUnitRunner | tee gallery-result.txt
 grep -q 'OK (1 test)' gallery-result.txt
 mkdir -p gallery
-for view in home review tools settings bar options; do
+for view in home review tools settings bar options models; do
   adb exec-out run-as dev.glidecue cat "files/$view.png" > "gallery/$view.png"
   file "gallery/$view.png" | grep -q 'PNG image data'
 done

@@ -176,6 +176,7 @@ with sync_playwright() as pw:
         page.wait_for_function('document.documentElement.dataset.motion==="on"')
         page.locator("#bar-demo").click()
         assert page.locator(".voice-stage").get_attribute("data-phase") == "playing"
+        assert page.locator("#bar-demo rect").is_visible() and page.locator("#bar-demo path").is_hidden()
         page.locator("#bar-demo").click()
         assert page.locator("#bar-words").inner_text() == "Listening stopped"
         page.evaluate("document.querySelector('[data-mode=find]').click()")

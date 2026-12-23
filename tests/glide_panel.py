@@ -840,6 +840,17 @@ with sync_playwright() as pw:
     expect(el("useProvider")).not_to_be_checked()
     expect(el("providerStatus")).to_contain_text("LM Studio")
     print("PASS provider selection, text-only request and session reset")
+    el("done").click()
+    before=act_count()
+    submit("Check Nyx")
+    expect(el("nyxStatus")).to_contain_text("files detected")
+    el("done").click()
+    submit("Check LiquidLilly server")
+    expect(el("liquidStatus")).to_contain_text("Call page detected")
+    assert act_count()==before and not page.evaluate("calls.some(c=>c[0]==='liquidCall')")
+    el("done").click()
+    submit("/settings")
+    expect(el("settings")).to_be_visible()
     # Exercise the same loopback page without giving it a real key or network access.
     from urllib.parse import unquote
     settings = browser.new_page(viewport=dict(width=376,height=720))

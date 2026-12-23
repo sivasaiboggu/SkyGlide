@@ -53,6 +53,14 @@ class GalleryDeviceTest {
             ui.onNodeWithText("Microphone").assertExists()
             picture("settings")
         }
+        ActivityScenario.launch(AccountActivity::class.java).use {
+            ui.onNodeWithText("Use built-in commands only").assertExists()
+            ui.onNodeWithText("Check and use Gemini Nano").assertExists()
+            ui.waitUntil(10000) {
+                ui.onAllNodesWithText("Continue with ChatGPT").fetchSemanticsNodes().isNotEmpty()
+            }
+            picture("models")
+        }
         val request = Intent(app, Request::class.java).putExtra("package","test.reader")
             .putExtra("session", 5L).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         ActivityScenario.launch<Request>(request).use {

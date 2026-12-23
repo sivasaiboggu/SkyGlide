@@ -13,7 +13,7 @@ inline constexpr const wchar_t* shortcuts[]={L"stop",L"cancel",L"stop listening"
      L"open Google Chrome",L"center",L"restore",L"maximize it",L"snap it left",L"snap it right",
      L"close this tab",L"close the active tab",L"close the current tab",L"close tab",L"new tab",L"open a new tab",L"next tab",
      L"previous tab",L"reopen closed tab",L"refresh this page",L"go back",L"go forward",
-     L"zoom in",L"zoom out",L"scroll to the top",L"scroll to the bottom",L"show desktop"};
+     L"zoom in",L"zoom out",L"back",L"reload",L"copy",L"paste",L"undo",L"volume up",L"volume down",L"screenshot",L"lock computer",L"scroll to the top",L"scroll to the bottom",L"show desktop"};
 
 inline std::wstring shortcutText(const std::wstring& raw){
  if(raw.empty()||raw.size()>800)return {};

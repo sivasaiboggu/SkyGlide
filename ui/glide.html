@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src wss://api.openai.com; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src wss://api.openai.com wss://generativelanguage.googleapis.com; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <title>SkyGlide</title>
 <style>
 :root{font:15px/1.48 "Segoe UI Variable","Segoe UI",sans-serif;color:#142b43;background:#f9fcff;--blue:#085f85;--stroke:#dce6ed}
@@ -255,8 +255,8 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <label>Custom instructions<textarea rows="3" id="guidance" maxlength="420" placeholder="For example, keep answers short."></textarea></label>
 <small>Saved on this PC and shared with ChatGPT for planning. Leave out personal information and secrets.</small></details>
 <details class="tile advanced"><summary>Realtime voice · optional API preview</summary>
-<small>Separate API charges apply. Enter a temporary OpenAI client secret to send live microphone audio to OpenAI for the next session. Tap the mic to start. Stop ends the connection. Never enter an API key.</small>
-<label>One-session client secret<input id="temporary" type="password" maxlength="2048" autocomplete="off" placeholder="ek_…"></label></details>
+<small>Separate API charges apply. Use an OpenAI Realtime secret (ek_…) or Gemini Live token (auth_tokens/…) to stream the next mic session to that provider. Tap the mic to start. Stop ends the connection. Never enter an API key.</small>
+<label>One-session client secret<input id="temporary" type="password" maxlength="2048" autocomplete="off" placeholder="ek_… or auth_tokens/…"></label></details>
 <label class="tile"><div><strong>Commands only</strong><small>Only accept English shortcuts like “Open Calculator” and “Snap left”. Turn this off for questions and dictation.</small></div><input type="checkbox" id="commandsOnly"></label>
 <details class="tile advanced"><summary>Navigation examples</summary><div><small>Try “When I say study mode, open Notepad then snap left” and “Preview study mode”. Say “Watch for Downloads” to circle a label without clicking. Chain up to eight steps with “then”. Sensitive actions pause for review. Press Esc twice to stop.</small></div></details>
 <label class="tile"><div><strong>Continuous listening</strong><small>Say a command or question. Start other requests with “Hey SkyGlide”. Say “Stop” to finish.</small></div><input type="checkbox" id="continuous"></label>
@@ -274,9 +274,11 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <label><input type="checkbox" id="nyxRecord"> Save Nyx run recordings locally this session</label>
 <small>Recordings can include private content. Even with recording off, Nyx can keep task history. No key is needed in SkyGlide.</small></details>
 <details class="tile advanced"><summary>Recent actions</summary>
-<small>Last 50 inputs this session. No transcripts, window names or typed text.</small>
+<small>Up to 50 actions in memory. History expires after 15 minutes or on lock.</small>
+<label><input type="checkbox" id="logActions" checked> Record action names and outcomes</label>
+<label><input type="checkbox" id="logVoice"> Include voice commands for this session. These can contain private information.</label>
 <output id="journal" style="display:block;white-space:pre-line;max-height:160px;overflow:auto;font-size:14px">No recent actions.</output>
-<label><input type="checkbox" id="keepFrames"> Keep the last 12 local “Watch this window” frames in memory until cleared or locked</label>
+<label><input type="checkbox" id="keepFrames"> Keep the last 12 local “Watch this window” frames for up to 15 minutes</label>
 <img style="width:100%;border-radius:12px" id="replayFrame" hidden alt="Saved local preview">
 <output id="frameTime"></output><input id="frameIndex" aria-label="Preview frame" type="range" min="0" max="0" value="0" hidden>
 <button id="forgetLog">Clear history</button></details>

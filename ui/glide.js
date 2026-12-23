@@ -5,7 +5,7 @@ const call=(...args)=>window.hostBridge(['@@TOKEN@@',...args].map(v=>encodeURICo
 const micIcon='<svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>'
 const stopIcon='<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>'
 const timings=[]
-let startedAt=0,stream=null,guarded=false
+let liveName='OpenAI',startedAt=0,stream=null,guarded=false
 function measure(){
  if(!startedAt)return
  timings.push(Math.round(performance.now()-startedAt));startedAt=0
@@ -329,17 +329,18 @@ async function listen(test=false,again=false,probe='',hold=false){
  if(!hold&&!test&&!again&&$('temporary').value){
   const key=$('temporary').value.trim()
   $('temporary').value=''
-  feedback('Connecting to OpenAI…')
+  liveName=key.startsWith('auth_tokens/')?'Gemini':'OpenAI'
+  feedback('Connecting to '+liveName+'…')
   const fail=message=>{cancel();report(message,'Realtime voice')}
   try{
    const live=openVoice(key,{
-    ready:()=>call('mic','on','realtime',device,'continuous','','mixed').catch(()=>{if(stream===live)fail('Microphone unavailable.')}),
-    interrupt:()=>{if(running||review)cancel(false);feedback('Hearing you · OpenAI')},
+    ready:()=>call('mic','on','realtime',device,'continuous',liveName==='Gemini'?'gemini':'','mixed').catch(()=>{if(stream===live)fail('Microphone unavailable.')}),
+    interrupt:()=>{if(running||review)cancel(false);feedback('Hearing you · '+liveName)},
     heard:words=>window.signal(words?'heard':'unclear',words),
     error:fail
    })
    stream=live
-  }catch{fail('Use a fresh temporary Realtime client secret (ek_…) in Settings.')}
+  }catch{fail('Use a fresh one-session token (ek_… or auth_tokens/…) in Settings.')}
   return
  }
  try{await call('mic',mic,hold?'hold':probe||'windows',probe==='playback'?output:device,!test&&handsFree?'continuous':'once',hold?'local:en':profile,$('commandsOnly').checked?'commands':'mixed')}catch(e){handsFree=false;stopMic();if(test)feedback(error(e));else report(error(e),'Microphone')}
@@ -519,6 +520,7 @@ async function watchWindow(id){
   }
   $('preview').src='data:image/jpeg;base64,'+frame.image
   if($('keepFrames').checked){
+   startLog()
    recentFrames.push({time:new Date().toLocaleTimeString(),src:$('preview').src})
    if(recentFrames.length>12)recentFrames.shift()
    $('frameIndex').hidden=false
@@ -714,7 +716,7 @@ function listeningHint(text){
  clearTimeout(clearHint)
  feedback(text)
  clearHint=setTimeout(()=>{
-  if(mic==='on'&&$('heard').textContent===text)feedback(stream?'Listening · OpenAI':'Listening…')
+  if(mic==='on'&&$('heard').textContent===text)feedback(stream?'Listening · '+liveName:'Listening…')
  },2400)
 }
 function controls(items){
@@ -826,15 +828,37 @@ async function calculate(expression,id){
   if(active()){running=false;report(answer+' · Calculated here. I couldn’t verify the Windows display. Check Calculator’s Standard mode.','SkyGlide')}
  }
 }
-// Keep only categories and timestamps for the current process.
+// Session-only data, bounded by count and time even if the viewer is never opened.
+let logExpires=0
+function expireLog(){
+ if(logExpires&&Date.now()>=logExpires)clearLog()
+}
+function startLog(){
+ expireLog()
+ if(!logExpires)logExpires=Date.now()+15*60*1000
+}
+setInterval(expireLog,1000)
+function clearLog(){
+ logExpires=0;clearFrames();journal.length=0;$('journal').textContent='No recent actions.'
+}
+function logUtterance(text){
+ if(!$('logVoice').checked||Routing.secrets.test(text)||Routing.sensitive.test(text)||/\d{5,}|@|ek_|auth_tokens\/|\b(type|fill|write|note|remember|paste|draft)\b/i.test(text))return
+ startLog()
+ journal.unshift(new Date().toLocaleTimeString()+' · voice · '+text.slice(0,120))
+ journal.length=Math.min(journal.length,50)
+ $('journal').textContent=journal.join('\n')
+}
+$('logActions').onchange=$('logVoice').onchange=clearLog
 const journal=[]
 function recordAction(kind,status){
+ if(!$('logActions').checked)return
+ startLog()
  if(!/^[a-zA-Z]{1,20}$/.test(kind))return
  journal.unshift(new Date().toLocaleTimeString()+' · '+kind+' · '+status)
  journal.length=Math.min(journal.length,50)
  $('journal').textContent=journal.join('\n')
 }
-$('forgetLog').onclick=()=>{clearFrames();journal.length=0;$('journal').textContent='No recent actions.'}
+$('forgetLog').onclick=clearLog
 
 // Local visual search. Never click the match. Wait for changed evidence before
 // another scroll, and pin the original process and window throughout.
@@ -1044,12 +1068,13 @@ async function run(text,spoken=false){
  if(!spoken&&text&&mic&&!running)cancel()
  if(page!=='bar'||!text||authBusy||(!spoken&&(running||mic)))return
  if(spoken&&(review||$('label').textContent==='Working'))return
+ if(spoken)logUtterance(text)
  if(!spoken)handsFree=false
  const priorGuide=guideReference
  setGuide()
  cancel(false);const id=epoch;running=true;startedAt=performance.now()
  $('command').value=''
- if(Routing.secrets.test(text)||/ek_\w+/.test(text)){running=false;report('Complete this sensitive step yourself in the app.','Stopped');return}
+ if(Routing.secrets.test(text)||/(?:ek_|auth_tokens\/)\w+/.test(text)){running=false;report('Complete this sensitive step yourself in the app.','Stopped');return}
  report(text,'Thinking')
  try{
   if(settingsRequest.test(commandText(text))){
@@ -1515,7 +1540,7 @@ window.signal=(name,data)=>{
   return
  }
  if(name==='configured'){cancel();providerConfig(data);return}
- if(name==='locked'){$('useProvider').checked=false;clearFrames();$('keepFrames').checked=false}
+ if(name==='locked'){$('useProvider').checked=false;clearLog();$('logVoice').checked=false;$('keepFrames').checked=false}
  if(name==='realtimePCM'){
   // Keep the live socket, but never send our own spoken answer back as a command.
   if(!waitingVoice && performance.now()>=echoUntil)stream?.append(data)
@@ -1616,7 +1641,7 @@ window.signal=(name,data)=>{
    clearTimeout(timeout)
    timeout=setTimeout(()=>{if(mic)window.signal(mic==='test'?'check:timeout':'timeout','')},30000)
   }
-  feedback(stream?'Listening · OpenAI':levelTest?'Measuring audio…':['communications','shared','compatibility'].includes(data)?'Listening…':data||'Listening…')
+  feedback(stream?'Listening · '+liveName:levelTest?'Measuring audio…':['communications','shared','compatibility'].includes(data)?'Listening…':data||'Listening…')
  }
  if(name==='soundEnd'&&mic==='on'&&!review&&!running){listeningHint('Recognizing…');return}
  if(name==='soundStart'){
@@ -1659,7 +1684,7 @@ window.signal=(name,data)=>{
  if(['heard','uncertain','target','stop','voiceAnchorLost','routeChanged','micRetry'].includes(name))partialDraft=null
  if(['heard','uncertain'].includes(name)&&Routing.noise(data)){name='unclear';data=''}
  if(name==='transient'){
-  if(!review&&!running)feedback(stream?'Listening · OpenAI':'Listening…')
+  if(!review&&!running)feedback(stream?'Listening · '+liveName:'Listening…')
   return
  }
  if(name==='rejected'){
@@ -1723,7 +1748,7 @@ window.signal=(name,data)=>{
    lastDraft=null
    const request=Routing.timer(data)?data:routedVoice(data)
    if(!request)return listeningHint('Try “Hey SkyGlide” and your request')
-   feedback(stream?'Listening · OpenAI':'Listening…')
+   feedback(stream?'Listening · '+liveName:'Listening…')
    return run(request,true)
   }
   stopMic()

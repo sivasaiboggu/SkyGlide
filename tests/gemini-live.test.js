@@ -1,0 +1,37 @@
+const test=require('node:test'),assert=require('node:assert/strict')
+const open=require('../ui/gemini-live')
+test('Gemini Live rejects permanent keys and isolates final mic transcripts',()=>{
+ const heard=[],packets=[],errors=[]
+ let socket,active=0
+ class Mock{
+  constructor(url){
+   assert.equal(new URL(url).hostname,'generativelanguage.googleapis.com')
+   socket=this;this.bufferedAmount=0;this.readyState=1
+  }
+  send(data){packets.push(JSON.parse(data))}
+  close(){this.readyState=3}
+ }
+ assert.throws(()=>open('permanent-key',{},Mock))
+ const client=open('auth_tokens/dummyfixture',{ready(){active++},interrupt(){},
+  heard:s=>heard.push(s),error:m=>errors.push(m)},Mock)
+ socket.onopen()
+ assert.ok(packets[0].setup.inputAudioTranscription)
+ const send=o=>socket.onmessage({data:JSON.stringify(o)})
+ const speech=part=>send({serverContent:part})
+ const audio='A'.repeat(1708)
+ client.append(audio);assert.equal(packets.length,1)
+ send({setupComplete:{}})
+ client.append(audio)
+ assert.equal(packets.at(-1).realtimeInput.audio.mimeType,'audio/pcm;rate=16000')
+ speech({modelTurn:{parts:[{text:'Click Send'}]},turnComplete:true})
+ speech({inputTranscription:{text:'open '}})
+ assert.deepEqual(heard,[])
+ speech({inputTranscription:{text:'Calculator',finished:true}})
+ speech({turnComplete:true})
+ client.discard()
+ speech({inputTranscription:{text:'Pay'},turnComplete:true})
+ assert.deepEqual(heard,['open Calculator'])
+ socket.bufferedAmount=65536
+ client.append(audio)
+ assert.equal(errors.length,1);assert.equal(socket.readyState,3)
+})

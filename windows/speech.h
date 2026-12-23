@@ -247,7 +247,7 @@ VoiceCapture::Start communications(int id,WAVEFORMATEX fmt,HANDLE signal,Consume
 }
 // Thirty-two 10 ms buffers leave room for scheduling jitter. Allow one
 // transcription at a time. Drop overlapping audio instead of queuing commands.
-void listen(int id,string language,bool embedded,bool diagnostic,string choice,bool small,UINT pinned=WAVE_MAPPER,bool meterOnly=false,bool playback=false,bool streaming=false,bool sampleTest=false,const string& pinnedName=""){
+void listen(int id,string language,bool embedded,bool diagnostic,string choice,bool small,UINT pinned=WAVE_MAPPER,bool meterOnly=false,bool playback=false,bool streaming=false,bool sampleTest=false,const string& pinnedName="",bool gemini=false){
  shared_ptr<LocalVoice::Decoder> engine;
  if(embedded){
   engine=make_shared<LocalVoice::Decoder>(id,small);
@@ -261,7 +261,7 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
  }
  if(language!="te"&&language!="hi"&&language!="en")language="en";
  WAVEFORMATEX fmt{WAVE_FORMAT_PCM,1,16000,32000,2,16,0};
- if(streaming){fmt.nSamplesPerSec=24000;fmt.nAvgBytesPerSec=48000;}
+ if(streaming&&!gemini){fmt.nSamplesPerSec=24000;fmt.nAvgBytesPerSec=48000;}
  HWAVEIN input=nullptr;
  HANDLE signal=CreateEventW(nullptr,FALSE,FALSE,nullptr);
  auto decoding=make_shared<atomic<bool>>(false);
@@ -315,10 +315,10 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
    if(signalState==VoiceCapture::StartupSignal::restored)post("inputRestored","",id);
   }
   if(streaming){
-   if(length!=480||id!=micEpoch)return;
+   if(length!=(gemini?320u:480u)||id!=micEpoch)return;
    memcpy(packet+filled,samples,length);filled+=length;
-   if(filled==sizeof packet){
-    post("realtimePCM",b64(packet,sizeof packet),id);filled=0;
+   if(filled==4*length){
+    post("realtimePCM",b64(packet,filled),id);filled=0;
     SecureZeroMemory(packet,sizeof packet);
    }
    if(++index%3==0)post("level",to_string(min(100,peak/60)),id);

@@ -293,7 +293,7 @@ HRESULT bindRecordingInput(ISpRecognizer* rec, UINT device){
  }
  return rec->SetInput(audio.p,TRUE);
 }
-void streamCapture(int id,const string& endpoint);
+void streamCapture(int id,const string& endpoint,bool gemini);
 void localCapture(int id,bool diagnostic,const string& endpoint,const string& profile,UINT pinned,const string& name);
 bool useLocalCapture();
 void mic(int id,bool diagnostic,string selection,bool continuous,string engine,string profile,bool shortcutsOnly){
@@ -315,7 +315,7 @@ void mic(int id,bool diagnostic,string selection,bool continuous,string engine,s
   if(diagnostic&&(engine=="meter"||engine=="sample")){
    testLevel(id,WAVE_MAPPER,false,engine=="sample",selectedId);return;
   }
-  if(engine=="realtime"&&!diagnostic){streamCapture(id,selectedId);return;}
+  if(engine=="realtime"&&!diagnostic){streamCapture(id,selectedId,profile=="gemini");return;}
   if((profile.empty()||profile=="local:en"||profile=="local:hi"||profile=="local:te")&&useLocalCapture()){
    if(shortcutsOnly)localShortcutsEpoch=id;
    localCapture(id,diagnostic,selectedId,profile,WAVE_MAPPER,"");return;
@@ -345,7 +345,7 @@ void mic(int id,bool diagnostic,string selection,bool continuous,string engine,s
  const auto endpoint=endpointID(device);
  if(engine=="realtime"&&!diagnostic){
   if(!selection.empty()&&endpoint.empty()){post("micError","Select an available microphone.",id);return;}
-  streamCapture(id,selection.empty()?"":utf(endpoint));return;
+  streamCapture(id,selection.empty()?"":utf(endpoint),profile=="gemini");return;
  }
  const bool localProfile=profile=="local:en"||profile=="local:te"||profile=="local:hi";
  if(localProfile&&!useLocalCapture()){
@@ -842,8 +842,8 @@ void halt();
 #include "local_voice.h"
 #include "speech.h"
 #include "playback.h"
-void streamCapture(int id,const string& endpoint){
- Speech::listen(id,"",false,false,endpoint,false,WAVE_MAPPER,false,false,true);
+void streamCapture(int id,const string& endpoint,bool gemini){
+ Speech::listen(id,"",false,false,endpoint,false,WAVE_MAPPER,false,false,true,false,"",gemini);
 }
 bool useLocalCapture(){
  return LocalVoice::installed();

@@ -46,7 +46,7 @@ class ProjectionConsent : ComponentActivity() {
             text = "Allow floating controls"
             setOnClickListener {
                 try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) }
-                catch (_: RuntimeException) { hint.text = "Open Settings → Apps → Special access → Display over other apps." }
+                catch (_: RuntimeException) { this@ProjectionConsent.hint.text = "Open Settings → Apps → Special access → Display over other apps." }
             }
         }
         val start = Button(this).apply {

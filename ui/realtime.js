@@ -1,5 +1,6 @@
 // One connection per explicit microphone session. Never reconnect with a spent secret.
 function openVoice(secret, hooks, Socket=WebSocket){
+ if(secret.startsWith('auth_tokens/'))return geminiVoice(secret,hooks,Socket)
  if(!/^ek_[A-Za-z0-9._~-]{8,2048}$/.test(secret))throw Error('Enter a temporary Realtime client secret (ek_…) in Settings.')
  const socket=new Socket('wss://api.openai.com/v1/realtime?model=gpt-realtime-2.1',['realtime','openai-insecure-api-key.'+secret])
  let phase='connecting',turn=null,watch=setTimeout(()=>fail('Realtime did not start. Check your connection and use a fresh client secret.'),12000)

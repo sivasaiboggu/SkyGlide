@@ -110,19 +110,54 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     p,req,errs=setup();p.click('#choose');p.wait_for_selector('#share:visible');p.evaluate("dispatchEvent(new Event('pagehide'))")
     assert p.evaluate("calls.tracks.every(t=>t.readyState==='ended')") and p.is_hidden('#share');p.close()
     subprocess.run([os.sys.executable,'windows/build.py','--ui'],check=True,cwd=ROOT)
-    panel=ctx.new_page();panel.add_init_script("""window.ops=[];window.allow=false;window.hostBridge=async m=>{
+    # Exercise the shipped panel, including both temporary-token providers.
+    # The native bridge logs requests in memory. No device or account is used.
+    panel=ctx.new_page()
+    panel.add_init_script('''window.ops=[];window.peers=[];
+    window.hostBridge=async m=>{
       const [,op,...args]=m.split('|').map(decodeURIComponent);ops.push([op,...args]);
-      if(op==='config')return {provider:'basic',flags:'000000',model:''};
-      if(op==='openLiveVoice'&&!window.allow)throw Error('Select OpenAI and save a project API key first.');
-      if(op==='personal')return '{}';if(op==='microphones')return [];if(op==='candidate')return null;
-      if(op==='init')return 'Example';return true;};""")
-    panel.goto((ROOT/'dist/Windows/panel.html').as_uri());panel.evaluate("signal('focus');")
-    panel.click('#sessionBtn');panel.locator('summary').filter(has_text='Optional cloud voice').click()
-    assert panel.evaluate("!ops.some(x=>x[0]==='openLiveVoice')")
-    panel.click('#openLiveVoice');panel.locator('#liveVoiceNote').get_by_text('Select OpenAI',exact=False).wait_for()
-    panel.evaluate('window.allow=true');panel.click('#openLiveVoice')
-    panel.wait_for_selector('#endCloudVoice:visible');panel.click('#endCloudVoice');assert panel.is_hidden('#endCloudVoice')
-    assert panel.evaluate("!ops.some(([op,a])=>op==='act'||op==='mic'&&a==='on')")
+      if(op==='config')return {provider:'local',model:''};
+      if(op==='personal')return JSON.stringify({glide:{ready:true,localMode:true,autoUpdate:false}});
+      if(op==='onboarding')return false;
+      if(['speechProfiles','recordingInputs','recordingOutputs'].includes(op))return [];
+      return true;
+    };
+    window.WebSocket=class {
+      constructor(url){this.host=new URL(url).hostname;this.readyState=1;this.bufferedAmount=0;peers.push(this)}
+      send(){} close(){this.readyState=3}
+      emit(data){this.onmessage({data:JSON.stringify(data)})}
+    };''')
+    panel.goto((ROOT/'dist/Windows/panel.html').as_uri())
+    for token,provider,host in [('ek_example_session','OpenAI','api.openai.com'),
+                                ('auth_tokens/example_session','Gemini','generativelanguage.googleapis.com'),
+                                ('sk-invalid-test-key','Check voice token',None)]:
+        panel.click('#gear')
+        if not panel.is_visible('#temporary'):
+            panel.locator('summary').filter(has_text='Realtime voice').click()
+        panel.fill('#temporary', token)
+        panel.click('#done')
+        panel.wait_for_selector('#command:visible')
+        assert provider in panel.get_attribute('#command','placeholder')
+        assert panel.evaluate('peers.every(p=>p.readyState===3)')
+        starts=panel.evaluate("ops.filter(([op,a])=>op==='mic'&&a==='on').length")
+        assert starts == panel.evaluate('peers.length')
+        panel.click('#mic')
+        assert not panel.input_value('#temporary')
+        assert not panel.evaluate('t=>JSON.stringify(ops).includes(t)', token)
+        assert panel.evaluate("ops.filter(([op,a])=>op==='mic'&&a==='on').length") == starts
+        if not host:
+            assert panel.evaluate('peers.length')==starts
+            continue
+        assert panel.evaluate('peers.at(-1).host')==host
+        if provider=='OpenAI':
+            panel.evaluate("peers.at(-1).emit({type:'session.created'});peers.at(-1).emit({type:'session.updated'})")
+        else:
+            panel.evaluate("peers.at(-1).onopen();peers.at(-1).emit({setupComplete:{}})")
+        assert panel.evaluate("ops.filter(([op,a,b])=>op==='mic'&&a==='on'&&b==='realtime').length")==starts+1
+        panel.evaluate("signal('micReady','shared')")
+        panel.click('#mic')
+        assert panel.evaluate("peers.at(-1).readyState===3 && ops.filter(x=>x[0]==='mic').at(-1)[1]==='off'")
+    assert panel.evaluate("!ops.some(([op])=>op==='act'||op==='openLiveVoice')")
     browser.close()
 server.shutdown()
 print('PASS: two local real WebRTC negotiations, no boot capture, separate window consent, voice-only discard, H.264 window detach, microphone denial, late grant cancellation, window-only validation, close acknowledgement, native SDP/key boundary; no OpenAI or physical devices used.')

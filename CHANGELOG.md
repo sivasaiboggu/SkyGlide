@@ -1,5 +1,11 @@
 # Changes
 
+## 0.12.0-rc.38
+
+- Show the selected voice provider on the Windows bar before the user starts streaming. RC37 incorrectly displayed OpenAI before a Gemini Live connection.
+- Replace a test that targeted the retired cloud dialog. Exercise both providers in the packaged panel, reject persistent keys, and check that closing a session releases capture. Run the WebRTC consent test in the release workflow.
+- Test microphone permission callbacks and the screen sharing cancel path in Android activities. Add independent Outlook and Feeder checks to the benchmark driver.
+
 ## 0.12.0-rc.37
 
 - Use the same WASAPI endpoint identity in the Windows picker, level check and local capture. Distinguish missing, silent, busy and privacy-blocked input. Route replies and sample playback to a chosen output.

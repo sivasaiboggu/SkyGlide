@@ -206,6 +206,8 @@ Install [Nyx](https://github.com/Kryzern/Nyx) separately in its default Windows 
 
 ### Optional Realtime voice for Windows
 
+The one-session field accepts an OpenAI Realtime client secret or a [Gemini Live ephemeral token](https://ai.google.dev/gemini-api/docs/ephemeral-tokens) starting with `auth_tokens/`. In RC38 the bar identifies the destination before capture. In RC37 the initial prompt always names OpenAI even when a Gemini token selects Google. Check the provider before tapping the microphone. For either service, Stop closes the stream. Reconnect with a new token. Never paste a permanent API key. A chat subscription does not supply these tokens.
+
 **Gemini Live preview.** Use a short-lived [Gemini Live session token](https://ai.google.dev/gemini-api/docs/live-api/ephemeral-tokens) beginning with **auth_tokens/** for the next mic session. This sends 40 ms, 16 kHz mono microphone packets to Google. Only input transcripts enter the command router. Model-generated output is ignored. Provider billing, model availability and network restrictions apply. Never paste a permanent API key into this field. Live accounts and audio still need device validation.
 
 The regular microphone works without an API key. **Realtime is a separate, billable OpenAI API preview**. It streams live audio, including pauses and background sounds, to OpenAI until stopped. It requires a temporary client secret. A ChatGPT subscription alone does not pay for this mode. The current tests simulate the connection.

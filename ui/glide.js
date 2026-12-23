@@ -153,7 +153,10 @@ async function enter(){
  if(!model||!connected){localMode=true;model=''}
  step=7
  try{await save();await call('onboarding','done')}catch(e){$('notice').textContent=$('alert').textContent=error(e);return}
- view('bar');report();if($('temporary').value)$('command').placeholder='Start Realtime · sends audio to OpenAI';$('command').focus()
+ view('bar');report()
+ const pending=$('temporary').value.trim()
+ if(pending)$('command').placeholder=pending.startsWith('auth_tokens/')?'Mic → Gemini Live':pending.startsWith('ek_')?'Mic → OpenAI Realtime':'Check voice token'
+ $('command').focus()
 }
 $('local').onclick=()=>{if(!authBusy){localMode=true;connected=false;model='';wizard(2)}}
 $('next').onclick=()=>{stopMic();if(step===6)return enter();wizard(step+1);if(step===1)session()}

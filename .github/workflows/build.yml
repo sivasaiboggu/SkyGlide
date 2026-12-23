@@ -35,6 +35,12 @@ jobs:
       - name: Check microphone packet readiness and stall timeouts
         run: g++ -std=c++17 -Wall -Wextra -pedantic tests/capture_watch.cpp -o /tmp/capture-watch && /tmp/capture-watch
       - run: python -m unittest discover -s tests -p test_change.py
+      - run: python -m unittest discover -s tests -p test_device_bench.py
+      - name: Test capture consent and temporary provider tokens
+        run: |
+          g++ -std=c++17 tests/live_loopback.cpp -o /tmp/live-loopback
+          /tmp/live-loopback
+          python tests/live_voice.py
       - run: python tests/glide_panel.py
       - run: python tests/voice_dispatch.py
       - run: python tests/player_browser.py
@@ -273,7 +279,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: v0.12.0-rc.37
+      TAG: v0.12.0-rc.38
     steps:
       - name: Check whether this preview is already published
         id: version
@@ -329,8 +335,8 @@ jobs:
           done
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-            --title "SkyGlide 0.12.0 release candidate 37" \
-            --notes "RC37 adds Windows WASAPI device selection, local hold-to-talk and headset interruption, action review timers, and an Android microphone level and replay test. Android screen reading requires explicit consent and Android 11 or later. Third-party websites may require interaction. Live hardware testing remains open. Optional Windows Nyx sessions use a separate installation and provider, share screen and optional audio after consent, and may incur fees. Sensitive or uncertain steps stay gated. Unsigned Windows preview and temporary Android signing key. Test on a spare device." \
+            --title "SkyGlide 0.12.0 release candidate 38" \
+            --notes "RC38 corrects the pre-capture Gemini and OpenAI labels and adds provider and permission checks. Includes Windows WASAPI device selection, local hold-to-talk and headset interruption, action review timers, and an Android microphone level and replay test. Android screen reading requires explicit consent and Android 11 or later. Third-party websites may require interaction. Live hardware testing remains open. Optional Windows Nyx sessions use a separate installation and provider, share screen and optional audio after consent, and may incur fees. Sensitive or uncertain steps stay gated. Unsigned Windows preview and temporary Android signing key. Test on a spare device." \
             SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk SHA256SUMS.txt gallery/{home,review,tools,settings}.png
           echo "new_tag=$TAG" >> "$GITHUB_OUTPUT"
 

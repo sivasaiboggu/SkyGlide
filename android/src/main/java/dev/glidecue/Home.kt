@@ -602,6 +602,10 @@ internal fun Home(host: Main) {
                                             Switch(quick, { quick = it; prefs.edit { putBoolean("direct", it) } },
                                                 Modifier.semantics { contentDescription = "Quick navigation" })
                                         }
+                                        Setting(R.drawable.sg_tune, "Scan PC code", "Open an app from your PC on the same Wi-Fi") {
+                                            clear()
+                                            host.startActivity(Intent(host, PhoneLink::class.java))
+                                        }
                                         Heading("Voice")
                                         Setting(R.drawable.sg_mic, "Microphone test", "Live level and private 3-second replay") {
                                             voice.stop()

@@ -19,7 +19,7 @@ let retries=0,readTimer,collapseTimer,localMode=false
 let handsFree=false,resumeTimer,waitingVoice=false,device='',output='',heardSound=false
 let page='setup',step=0,prefs={},model='',connected=false,authBusy=false,epoch=0,review=null,deadline,mic='',timeout,running=false
 const error=e=>String(e?.message||e||'Please try again.')
-const layout=()=>call('size',page==='bar'?76+($('details').hidden?66:Math.min(440,($('preview').hidden?92:266)+$('message').scrollHeight+$('choices').scrollHeight+56)):page==='setup'?578:695,page==='bar'?(mic==='on'&&$('details').hidden?326:406):page==='setup'?668:552,page==='bar'?'bar':'sheet',page)
+const layout=()=>call('size',page==='bar'?76+($('details').hidden?66:Math.min(440,($('preview').hidden?92:$('preview').alt==='One-time phone code'?318:266)+$('message').scrollHeight+$('choices').scrollHeight+56)):page==='setup'?578:695,page==='bar'?(mic==='on'&&$('details').hidden?326:406):page==='setup'?668:552,page==='bar'?'bar':'sheet',page)
 function view(id){
  page=id
  for(const name of ['setup','bar','settings'])$(name).hidden=name!==id
@@ -346,6 +346,7 @@ function setGuide(reference=null){
  if(reference)guideTimer=setTimeout(()=>setGuide(),Math.max(0,reference.until-performance.now()))
 }
 function cancel(clear=true){
+ pairingId=null
  if(flight){const f=flight;flight=null;clearTimeout(f.timer);f.release?.()}
  clearTimeout(readTimer);clearTimeout(resumeTimer);waitingVoice=false
  partialDraft=lastDraft=null
@@ -971,6 +972,8 @@ function policyFor(risks){
  const values=risks.map(key=>policyInputs.get(key).value)
  return values.includes('Never')?'Never':values.every(value=>value==='Go ahead')?'Go ahead':'Ask'
 }
+const phoneLaunch=/^on (?:my |the )?(?:phone|android)[, ]+(?:open|start|launch) ([a-z0-9][a-z0-9 .&+-]{0,47}?)[.!]?$/i
+let pairingId=null
 const workstation=/^lock (?:my |the |this )?(?:computer|pc|workstation|windows)[.!]?$/i
 const screenshot=/^(?:take |show )?(?:a )?(?:screen ?shot|window preview)[.!]?$/i
 function safetyStop(text){
@@ -1003,7 +1006,7 @@ const readScreen=/^(?:read (?:the |this )?(?:screen|window|visible text)(?: alou
 const settingsRequest=/^(?:\/settings|open skyglide settings|manage models|check nyx|check (?:the )?(?:liquid ?lilly|local call) server)[.!?]?$/i
 function routedVoice(text){
  const q=commandText(text)
- return workstation.test(q)||screenshot.test(q)||settingsRequest.test(q)||/^(?:open|start) (?:a )?liquid ?lilly(?: call)?[.!?]?$/i.test(q)||LiveGuide.accepts(q)||Routines.shortcut(q,prefs.localRoutines)||Requests.notebook(q)||/^(repeat (?:that|answer)|say that again)[.!?]*$/i.test(q)||readScreen.test(q)||Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
+ return phoneLaunch.test(q)||workstation.test(q)||screenshot.test(q)||settingsRequest.test(q)||/^(?:open|start) (?:a )?liquid ?lilly(?: call)?[.!?]?$/i.test(q)||LiveGuide.accepts(q)||Routines.shortcut(q,prefs.localRoutines)||Requests.notebook(q)||/^(repeat (?:that|answer)|say that again)[.!?]*$/i.test(q)||readScreen.test(q)||Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
 }
 
 async function watchLabel(label,id){
@@ -1089,6 +1092,18 @@ async function run(text,spoken=false){
    if(id!==epoch)return
    running=false
    return await answerAloud(entry.message,id,'Notebook')
+  }
+  if(/^on (?:my |the )?(?:phone|android)\b/i.test(normalized)){
+   const request=normalized.match(phoneLaunch)
+   if(!request||Routing.sensitive.test(request[1]))throw Error('Try “On my phone, open Spotify”. Only app launches are supported.')
+   pairingId=id
+   report('Creating a one-time code for '+request[1]+'…','Phone')
+   const result=await call('phone',request[1])
+   if(id!==epoch)return
+   pairingId=null;running=false
+   if(result?.status==='verified')return answerAloud('Verified '+request[1]+' on your phone.',id,'Phone')
+   report(({cancel:'Declined on phone.',expired:'Pairing expired. Ask again to get a new code.',unknown:'Could not verify the foreground app on your phone.'})[result?.status]||'Connect both devices to the same private network and check the PC firewall.','Phone')
+   return
   }
   if(workstation.test(normalized)){
    const risks=['settings']
@@ -1482,6 +1497,15 @@ window.signal=(name,data)=>{
  VoiceMetrics.signal(name)
  if((name==='heard'||name==='partial')&&mic==='on'&&safetyStop(data)&&!(name==='partial'&&!running&&!review&&/^fill form /i.test(data))){
   cancel();report(safetyStop(data),'Stopped');return
+ }
+ if(name==='phoneQr'){
+  if(!running||pairingId!==epoch||!/^SG1\|[0-9.:]+\|[\w-]{43}\|[\w-]{32}$/.test(data))return
+  const code=qrcode(0,'M')
+  code.addData(data);code.make()
+  report('Phone → Settings → Scan PC code. Keep this code private. Expires in 90 seconds.','Local network')
+  $('preview').src=code.createDataURL(5,20)
+  $('preview').alt='One-time phone code';$('preview').hidden=false;layout()
+  return
  }
  if(name==='configured'){cancel();providerConfig(data);return}
  if(name==='locked'){$('useProvider').checked=false;clearFrames();$('keepFrames').checked=false}

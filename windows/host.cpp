@@ -965,7 +965,7 @@ void bridge(const char* id,const char* raw,void*){
  auto done=[&](string result){reply(web,id,0,result.c_str());};
  auto bad=[&](string reason){reply(web,id,1,quote(reason).c_str());};
  string op=a[1];string arg=a[2];
- if(op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
+ if(op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
   bad("Unavailable in this edition.");return;
  }
  if(locked&&op!="stop"&&op!="dock"&&op!="size"&&op!="quit"&&op!="config"&&op!="init"&&!(op=="mic"&&arg=="off")){
@@ -991,6 +991,15 @@ void bridge(const char* id,const char* raw,void*){
   if((INT_PTR)ShellExecuteW(bar,L"open",dest.c_str(),nullptr,nullptr,SW_SHOWNORMAL)>32)done("true");
   else bad("Could not open the requested page.");
   return;
+ }
+ if(op=="phone"){
+  if(arg.empty()||arg.size()>48||watch.hwnd||dockTalk||armed){bad("Finish sharing or the current request first.");return;}
+  thread([seq=string(id),arg,gen=int(epoch)](){
+   auto exe=LocalVoice::path(L"SkyAccount.exe");
+   auto output=BundledPlan::exchangeWithWorker(exe,L"\""+exe+L"\"","{\"Action\":\"phone\",\"Text\":"+quote(arg)+"}",gen,1024,95000,nullptr,true);
+   if(output.empty())reply(web,seq.c_str(),1,quote("Phone handoff interrupted.").c_str());
+   else reply(web,seq.c_str(),0,output.c_str());
+  }).detach();return;
  }
  if(op=="maintenance"){
   if(arg!="updates"&&arg!="stageUpdate"){bad("Unknown request.");return;}

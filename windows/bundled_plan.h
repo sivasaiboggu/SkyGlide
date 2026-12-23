@@ -44,7 +44,7 @@ struct WindowWorker {
  }
 };
 string exchangeWithWorker(const wstring& exe,wstring args,const string& request,int gen,
-                          size_t cap,ULONGLONG timeout,WindowWorker* external=nullptr){
+                          size_t cap,ULONGLONG timeout,WindowWorker* external=nullptr,bool phone=false){
  SECURITY_ATTRIBUTES security{sizeof(security),nullptr,TRUE};
  Handle childIn,parentIn,parentOut,childOut,job,process,primary;
  if(!CreatePipe(&childIn.h,&parentIn.h,&security,0)||
@@ -90,6 +90,16 @@ string exchangeWithWorker(const wstring& exe,wstring args,const string& request,
    char chunk[4096];
    if(!ReadFile(parentOut.h,chunk,min<DWORD>(available,4096),&count,nullptr))return {};
    output.append(chunk,count);
+   if(phone&&output.rfind("SG1|",0)==0&&output.find('\n')!=string::npos){
+    size_t end=output.find('\n');
+    if(end>180)return {};
+    auto qr=new pair<int,string>(gen,output.substr(0,end));
+    dispatch(web,[](View,void* data){
+     unique_ptr<pair<int,string>> code((pair<int,string>*)data);
+     if(code->first==epoch&&!locked)event("phoneQr",code->second);
+    },qr);
+    output.erase(0,end+1);phone=false;
+   }
    continue;
   }
   const DWORD wait=WaitForSingleObject(process.h,25);

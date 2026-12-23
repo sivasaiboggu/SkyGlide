@@ -151,7 +151,7 @@ class WindowVoice : Service() {
                     text = if (muted) "Resume" else "Mute"
                     release()
                     meter.reset()
-                    context.remember(null, now())
+                    this@WindowVoice.context.remember(null, now())
                     caption.text = if (muted) "Muted" else "Resuming…"
                     if (!muted && !focusLost) schedule(0)
                 }

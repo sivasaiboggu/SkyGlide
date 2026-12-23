@@ -3,7 +3,7 @@ root=pathlib.Path(__file__).resolve().parents[1]
 os.chdir(root)
 def read(name): return (root/'ui'/name).read_text(encoding='utf-8')
 logo='data:image/svg+xml;base64,'+base64.b64encode((root/'windows/skyglide.svg').read_bytes()).decode()
-doc=read('glide.html').replace('LOGO',logo).replace('/*ENGINE*/',read('engine.js')).replace('/*GLIDE*/',(root/'core/metrics.js').read_text(encoding='utf-8')+';\n'+(root/'core/routing.js').read_text(encoding='utf-8')+';\n'+read('routines.js')+';\n'+read('requests.js')+';\n'+read('assisted.js')+';\n'+read('live-guide.js')+';\n'+read('tasks.js')+';\n'+read('realtime.js')+';\n'+read('glide.js'))
+doc=read('glide.html').replace('LOGO',logo).replace('/*ENGINE*/',read('engine.js')).replace('/*GLIDE*/',(root/'core/metrics.js').read_text(encoding='utf-8')+';\n'+(root/'core/routing.js').read_text(encoding='utf-8')+';\n'+read('routines.js')+';\n'+read('requests.js')+';\n'+read('assisted.js')+';\n'+read('live-guide.js')+';\n'+read('tasks.js')+';\n'+read('realtime.js')+';\n'+read('vendor/qrcode.js')+';\n'+read('glide.js'))
 controller=(root/'android/src/main/assets/play.js').read_text(encoding="utf-8")
 studio=(root/'android/src/main/assets/studio.html').read_text(encoding='utf-8')
 assert doc.count('@@TOKEN@@')==1

@@ -433,6 +433,13 @@ func main() {
 	}()
 	var q request
 	must(json.NewDecoder(io.LimitReader(os.Stdin, 2<<20)).Decode(&q))
+	if q.Action == "phone" {
+		status, err := phoneExchange(privateAddress(),q.Text,os.Stdout,90*time.Second)
+		if err!=nil { status="unavailable" }
+		data,_:=json.Marshal(map[string]string{"status":status})
+		os.Stdout.Write(data)
+		return
+	}
 	if q.Action == "updates" || q.Action == "stageUpdate" {
 		data, err := json.Marshal(maintain(q.Action))
 		must(err)

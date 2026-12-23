@@ -602,6 +602,10 @@ internal fun Home(host: Main) {
                                                 Modifier.semantics { contentDescription = "Quick navigation" })
                                         }
                                         Heading("Voice")
+                                        Setting(R.drawable.sg_mic, "Microphone test", "Live level and private 3-second replay") {
+                                            voice.stop()
+                                            host.startActivity(Intent(host, MicTest::class.java))
+                                        }
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                             Column(Modifier.weight(1f)) {
                                                 Text("Continuous listening")

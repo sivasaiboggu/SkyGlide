@@ -44,6 +44,7 @@ with sync_playwright() as pw:
         if(op==='act'&&['city','first name','country'].includes(rest.at(-1)))return 'verifiedField'
         if(op==='look'&&arg==='fields'&&window.slowFields-->0)return {id:4,windowId:'9',pid:42,labels:[],title:'Draft'}
         if(op==='emptyNote')return window.blank?81:0
+        if(op==='recordingOutputs')return [['speaker','USB headphones']]
         if(op==='recordingInputs')return [[0,'Headset'],[1,'USB mic']]
         if(op==='savePersonal')prefs=arg
         if(op==='look'&&arg==='ocr')return 'Open Calculator'
@@ -326,7 +327,9 @@ with sync_playwright() as pw:
     page.evaluate("signal('check:level','80')")
     assert el("level").evaluate("e=>e.value") == 80
     el("meterOnly").click()
+    el("outputs").select_option("speaker")
     el("playback").click()
+    assert page.evaluate("calls.filter(c=>c[0]==='mic').at(-1)[3]==='speaker'")
     assert page.evaluate("calls.some(c=>c[0]==='mic' && c[1]==='test' && c[2]==='playback')")
     el("playback").click()
     el("test").click()

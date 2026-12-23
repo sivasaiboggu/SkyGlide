@@ -16,7 +16,7 @@ function measure(){
 }
 const limited=t=>/usage limit|rate limit|quota exceeded|limit reached/i.test(t)
 let retries=0,readTimer,collapseTimer,localMode=false
-let handsFree=false,resumeTimer,waitingVoice=false,device='',heardSound=false
+let handsFree=false,resumeTimer,waitingVoice=false,device='',output='',heardSound=false
 let page='setup',step=0,prefs={},model='',connected=false,authBusy=false,epoch=0,review=null,deadline,mic='',timeout,running=false
 const error=e=>String(e?.message||e||'Please try again.')
 const layout=()=>call('size',page==='bar'?76+($('details').hidden?66:Math.min(440,($('preview').hidden?92:266)+$('message').scrollHeight+$('choices').scrollHeight+56)):page==='setup'?578:695,page==='bar'?(mic==='on'&&$('details').hidden?326:406):page==='setup'?668:552,page==='bar'?'bar':'sheet',page)
@@ -65,7 +65,7 @@ function report(text='',label=''){
 function save(){
  const guidance=$('guidance').value.trim().slice(0,420)
  if(Routing.secrets.test(guidance)||/ek_\w+/.test(guidance))return Promise.reject(Error('Remove sensitive information from custom instructions.'))
- prefs.glide={model,device,profile,pace:$('pace').value,guidance,commandsOnly:$('commandsOnly').checked,localMode,autoUpdate:$('autoUpdate').checked,stage:$('stage').checked,share:$('share').checked,images:$('images').checked,speak:$('speak').checked,continuous:$('continuous').checked,ready:step===7}
+ prefs.glide={model,device,output,profile,pace:$('pace').value,guidance,commandsOnly:$('commandsOnly').checked,localMode,autoUpdate:$('autoUpdate').checked,stage:$('stage').checked,share:$('share').checked,images:$('images').checked,speak:$('speak').checked,continuous:$('continuous').checked,ready:step===7}
  return call('savePersonal',JSON.stringify(prefs)).then(ok=>{if(!ok)throw Error('Could not save settings.')})
 }
 function wizard(n){
@@ -312,7 +312,7 @@ async function listen(test=false,again=false,probe=''){
   }catch{fail('Use a fresh temporary Realtime client secret (ek_…) in Settings.')}
   return
  }
- try{await call('mic',mic,probe||'windows',device,!test&&handsFree?'continuous':'once',profile,$('commandsOnly').checked?'commands':'mixed')}catch(e){handsFree=false;stopMic();if(test)feedback(error(e));else report(error(e),'Microphone')}
+ try{await call('mic',mic,probe||'windows',probe==='playback'?output:device,!test&&handsFree?'continuous':'once',profile,$('commandsOnly').checked?'commands':'mixed')}catch(e){handsFree=false;stopMic();if(test)feedback(error(e));else report(error(e),'Microphone')}
 }
 $('mic').onclick=()=>handsFree?cancel():listen()
 $('test').onclick=$('check').onclick=()=>listen(true)
@@ -339,7 +339,7 @@ $('cancel').onclick=()=>{
 }
 async function inputs(){
  try{
-  const [list,profiles,local]=await Promise.all([call('recordingInputs'),call('speechProfiles').catch(()=>[]),call('embeddedSpeech').catch(()=>false)])
+  const [list,profiles,local,outputs]=await Promise.all([call('recordingInputs'),call('speechProfiles').catch(()=>[]),call('embeddedSpeech').catch(()=>false),call('recordingOutputs').catch(()=>[])])
   const choices=Array.isArray(profiles)?profiles:[]
   if(local===true)choices.unshift(['local:en','On device · English'],['local:hi','On device · Hindi'],['local:te','On device · Telugu'])
   for(const select of [$('setupRecognizer'),$('recognizer')]){
@@ -348,6 +348,14 @@ async function inputs(){
    select.value=profile
   }
   if(!Array.isArray(list))return
+  const sinks=Array.isArray(outputs)?outputs:[]
+  $('outputs').replaceChildren(new Option('Automatic · Windows output',''),...sinks.map(([id,name])=>new Option(name,id)))
+  if(output&&!sinks.some(([id])=>id===output))$('outputs').add(new Option('Disconnected · choose an output',output))
+  $('outputs').value=output
+  // Older WinMM names can be truncated. Compare endpoint identity first.
+  const pinned=list.find(([id])=>String(id).startsWith('{')&&device.startsWith(id+':'))
+  if(pinned)device=pinned[0]+':'+pinned[1]
+  if(!list.length)$('result').textContent=$('meter').textContent='No input device. Connect a microphone or check Windows Sound.'
   const options=list.map(([id,name])=>new Option(name,id+':'+name))
   if(device&&!options.some(o=>o.value===device)){
    options.unshift(new Option('Unavailable · choose an input',device))
@@ -359,6 +367,7 @@ async function inputs(){
   $('setupDevices').value=device
  }catch{$('meter').textContent='Could not list inputs. Check Windows sound settings.'}
 }
+$('outputs').onchange=e=>{stopMic();output=e.target.value;feedback('Play sound through this output and select Test system audio.')}
 $('commandsOnly').onchange=$('setupCommands').onchange=e=>{
  stopMic()
  $('commandsOnly').checked=$('setupCommands').checked=e.target.checked
@@ -1431,7 +1440,7 @@ window.signal=(name,data)=>{
   if(stream){cancel();report(data||'Input changed. Reconnect Realtime voice.','Microphone');return}
   const test=mic==='test',probe=levelTest
   stopMic()
-  if(name==='routeChanged'&&!device){inputs();if(probe==='sample')return feedback('Input changed. Start a new sample.');return listen(test,true,probe)}
+  if(name==='routeChanged'&&!device&&probe!=='playback'){inputs();if(probe==='sample')return feedback('Input changed. Start a new sample.');return listen(test,true,probe)}
   const message=data||'Your input changed. Check Settings.'
   if(test)return feedback(message)
   if(device&&/unavailable|disconnected/i.test(message)&&!handsFree)return report(message+' Pick Automatic in Settings.','Microphone')
@@ -1582,7 +1591,7 @@ document.onkeydown=e=>{if(e.key==='Escape'&&page==='bar')cancel()}
 async function boot(){
  stopMic()
  try{prefs=JSON.parse(await call('personal')||'{}')||{}}catch{}
- model=prefs.glide?.model||'';device=prefs.glide?.device||'';profile=prefs.glide?.profile||''
+ model=prefs.glide?.model||'';device=prefs.glide?.device||'';output=prefs.glide?.output||'';profile=prefs.glide?.profile||''
  $('commandsOnly').checked=!!prefs.glide?.commandsOnly
  localMode=!!prefs.glide?.localMode
  $('autoUpdate').checked=prefs.glide?.autoUpdate!==false

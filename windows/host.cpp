@@ -255,7 +255,7 @@ UINT defaultInput(){
  }
  return preferredInput();
 }
-void testLevel(int id,UINT device,bool playback,bool sampleTest);
+void testLevel(int id,UINT device,bool playback,bool sampleTest,string route="");
 // SAPI audio input tokens already bind a device. Setting their ID a second
 // time can return SPERR_ALREADY_INITIALIZED (0x80045002). Select by identity
 // before calling SetInput. A pinned device may never fall back to another mic.
@@ -302,7 +302,22 @@ void mic(int id,bool diagnostic,string selection,bool continuous,string engine,s
   post("micError","Could not initialize Windows speech. Restart SkyGlide.",id);return;
  }
  struct Apartment{~Apartment(){CoUninitialize();}} apartment;
- if(diagnostic&&engine=="playback"){testLevel(id,WAVE_MAPPER,true,false);return;}
+ if(diagnostic&&engine=="playback"){testLevel(id,WAVE_MAPPER,true,false,selection);return;}
+ // A WASAPI endpoint is an opaque ID. WinMM indices and shortened names
+ // are only needed for SAPI and genuinely legacy devices.
+ string selectedId;
+ if(!selection.empty()&&selection.front()=='{'&&selection.find("}:")!=string::npos)
+  selectedId=selection.substr(0,selection.find("}:")+1);
+ if(!selectedId.empty()){
+  if(diagnostic&&(engine=="meter"||engine=="sample")){
+   testLevel(id,WAVE_MAPPER,false,engine=="sample",selectedId);return;
+  }
+  if(engine=="realtime"&&!diagnostic){streamCapture(id,selectedId);return;}
+  if((profile.empty()||profile=="local:en"||profile=="local:hi"||profile=="local:te")&&useLocalCapture()){
+   if(shortcutsOnly)localShortcutsEpoch=id;
+   localCapture(id,diagnostic,selectedId,profile,WAVE_MAPPER,"");return;
+  }
+ }
  UINT device=defaultInput();
  // A modern WASAPI endpoint can exist even when the legacy mapper is empty.
  if(!waveInGetNumDevs()&&(!selection.empty()||(engine!="realtime"&&engine!="meter"&&engine!="sample"&&!useLocalCapture()))){post("micRetry","No input. Connect a microphone or check Windows Sound.",id);return;}
@@ -315,7 +330,7 @@ void mic(int id,bool diagnostic,string selection,bool continuous,string engine,s
    auto name=inputName(i);
    if(name.empty())continue;
    auto endpoint=endpointID(i);
-   if(!endpoint.empty()&&selection==utf(endpoint)+":"+name){device=i;names=1;break;}
+   if(!endpoint.empty()&&(selectedId==utf(endpoint)||selection==utf(endpoint)+":"+name)){device=i;names=1;break;}
    if(selection==to_string(i)+":"+name)device=i;
    if(selection.substr(selection.find(':')+1)==name)names++;
   }
@@ -832,8 +847,8 @@ void localCapture(int id,bool diagnostic,const string& endpoint,const string& pr
  if(!profile.empty())language=profile.substr(6);
  Speech::listen(id,language,true,diagnostic,endpoint,false,pinned,false,false,false,false,name);
 }
-void testLevel(int id,UINT device,bool playback,bool sampleTest){
- auto source=(playback||device==WAVE_MAPPER)?wstring{}:endpointID(device);
+void testLevel(int id,UINT device,bool playback,bool sampleTest,string route){
+ auto source=!route.empty()?wide(route):(playback||device==WAVE_MAPPER)?wstring{}:endpointID(device);
  Speech::listen(id,"",false,true,utf(source),false,source.empty()?device:WAVE_MAPPER,true,playback,false,sampleTest,source.empty()&&device!=WAVE_MAPPER?inputName(device):"");
 }
 #include "dock.h"
@@ -949,7 +964,7 @@ void bridge(const char* id,const char* raw,void*){
  auto done=[&](string result){reply(web,id,0,result.c_str());};
  auto bad=[&](string reason){reply(web,id,1,quote(reason).c_str());};
  string op=a[1];string arg=a[2];
- if(op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
+ if(op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
   bad("Unavailable in this edition.");return;
  }
  if(locked&&op!="stop"&&op!="dock"&&op!="size"&&op!="quit"&&op!="config"&&op!="init"&&!(op=="mic"&&arg=="off")){
@@ -1256,7 +1271,11 @@ void bridge(const char* id,const char* raw,void*){
  if(op=="micSettings"){done((INT_PTR)ShellExecuteW(bar,L"open",L"ms-settings:privacy-microphone",nullptr,nullptr,SW_SHOW)>32?"true":"false");return;}
  if(op=="timer"){MessageBeep(MB_ICONINFORMATION);done("true");return;}
  if(op=="speechProfiles"){done(speechProfiles());return;}
- if(op=="recordingInputs"){done(recordingInputs());return;}
+ if(op=="recordingInputs"){
+  auto list=Speech::inputs();
+  done(list=="[]"?recordingInputs():list);return;
+ }
+ if(op=="recordingOutputs"){done(Speech::inputs(eRender));return;}
  if(op=="inputs"){done((INT_PTR)ShellExecuteW(bar,L"open",L"ms-settings:sound",nullptr,nullptr,SW_SHOW)>32?"true":"false");return;}
  if(op=="hide"){Captions::clear();++micEpoch;listening=false;halt();ShowWindow(bar,SW_HIDE);done("true");return;}
  if(op=="drag"||(op=="resize"&&sheet)){

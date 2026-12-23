@@ -58,13 +58,13 @@ int endpointMs(){
  return n==3?clamp(_wtoi(value),600,800):650;
 }
 // Enumerate active capture endpoints only. IDs stay inside the local panel.
-string inputs(){
+string inputs(EDataFlow flow=eCapture){
  Com<IMMDeviceEnumerator> api;
  Com<IMMDeviceCollection> list;
  UINT count=0;
  if(FAILED(CoCreateInstance(CLSID_MMDeviceEnumerator,nullptr,CLSCTX_INPROC_SERVER,
      IID_IMMDeviceEnumerator,(void**)&api.p))||
-    FAILED(api->EnumAudioEndpoints(eCapture,DEVICE_STATE_ACTIVE,&list.p))||
+    FAILED(api->EnumAudioEndpoints(flow,DEVICE_STATE_ACTIVE,&list.p))||
     FAILED(list->GetCount(&count)))return "[]";
  string out="[";
  for(UINT i=0;i<min(count,64u);i++){
@@ -104,7 +104,12 @@ VoiceCapture::Start communications(int id,WAVEFORMATEX fmt,HANDLE signal,Consume
  const DWORD flags=(playback?AUDCLNT_STREAMFLAGS_LOOPBACK:0)|AUDCLNT_STREAMFLAGS_EVENTCALLBACK|AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM|
                    AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
  HRESULT hr;
- auto failed=[&](){return hr==E_ACCESSDENIED?Start::denied:Start::unavailable;};
+ auto failed=[&](){
+  if(hr==E_ACCESSDENIED)return Start::denied;
+  if(hr==AUDCLNT_E_DEVICE_IN_USE||hr==HRESULT_FROM_WIN32(ERROR_SHARING_VIOLATION))return Start::busy;
+  if(hr==AUDCLNT_E_DEVICE_INVALIDATED||hr==HRESULT_FROM_WIN32(ERROR_NOT_FOUND))return Start::missing;
+  return Start::unavailable;
+ };
  if(FAILED(hr=CoCreateInstance(CLSID_MMDeviceEnumerator,nullptr,CLSCTX_INPROC_SERVER,
          IID_IMMDeviceEnumerator,(void**)&devices.p))||
     FAILED(hr=choice.empty()?devices->GetDefaultAudioEndpoint(playback?eRender:eCapture,eConsole,&device.p):
@@ -234,7 +239,7 @@ VoiceCapture::Start communications(int id,WAVEFORMATEX fmt,HANDLE signal,Consume
  if(id==micEpoch&&changed)post("routeChanged","",id);
  else if(id==micEpoch&&ok&&health.timeUp(GetTickCount64()))post("timeout","",id);
  else if(id==micEpoch){
-  const char* error=playback?"Play sound on the default output and retry the system audio test.":hr==E_ACCESSDENIED?micAccess:
+  const char* error=playback?"Play sound on the selected output and retry the system audio test.":hr==E_ACCESSDENIED?micAccess:
     !ok&&running?"The microphone disconnected. Check the same input and start again.":captureFailure(health);
   post(!diagnostic&&!playback&&hr!=E_ACCESSDENIED?"micRetry":"micError",error,id);
  }
@@ -369,7 +374,11 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
   CoUninitialize();
   if(result!=VoiceCapture::Start::unavailable){
    CloseHandle(signal);
-   if(result==VoiceCapture::Start::denied)post("micError",micAccess,id);
+   if(result==VoiceCapture::Start::denied)post("micError",playback?"Windows denied playback capture. Check the output device.":micAccess,id);
+   if(result==VoiceCapture::Start::busy)post(diagnostic?"micError":"micRetry",
+    "Device busy. Another app may hold exclusive access. Close it or turn off exclusive mode in Sound settings.",id);
+   if(result==VoiceCapture::Start::missing)post(diagnostic?"micError":"micRetry",playback?
+    "No output available. Check the selected speaker.":choice.empty()?"No input device. Connect a microphone and check Windows Sound.":"Selected microphone disconnected. Reconnect it or choose Automatic.",id);
    return;
   }
  }
@@ -378,7 +387,7 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
  // An explicitly chosen mic is a privacy boundary. Do not try another one.
  if(!choice.empty()){
   if(signal)CloseHandle(signal);
-  post("micError","The chosen input could not start. Check Windows Sound and microphone access for desktop apps.",id);
+  post(diagnostic?"micError":"micRetry","The chosen input could not start. Check Windows Sound and microphone access for desktop apps.",id);
   return;
  }
  // A headset can move to another index while the decoder loads. A named

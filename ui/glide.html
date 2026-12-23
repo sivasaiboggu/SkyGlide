@@ -226,6 +226,7 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <small>Optional for this session. Send unmatched requests as text to this model instead of ChatGPT. No screenshots or labels. Hosted providers may charge. Local commands stay on this PC.</small></div>
 <div class="tile inputCard"><div><strong>Microphone</strong><small id="meter" role="status">Select an input and say a few words.</small></div><progress id="level" max="100" value="0" aria-label="Input level"></progress><select id="devices" aria-label="Recording device"><option value="">Automatic · Windows input</option></select><select id="recognizer" aria-label="Windows speech language"></select><div class="row"><button id="test">Test</button><button id="inputs">Input</button><button id="privacy">Access</button><button id="speechSettings">Speech</button></div>
 <button id="autoSpeech" hidden>Retry with automatic speech</button>
+<label>System audio source<select id="outputs" aria-label="Playback capture device"><option value="">Automatic · Windows output</option></select></label>
 <div class="row"><button id="meterOnly">Test input level</button><button id="playback">Test system audio</button></div>
 <div class="row"><button id="sample">Record &amp; replay 3s</button><small>Private · plays aloud</small></div>
 <div class="row"><button id="practice">Check 10 phrases</button><small id="score" role="status">English · no actions</small></div>

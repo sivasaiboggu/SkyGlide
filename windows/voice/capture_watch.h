@@ -28,5 +28,5 @@ public:
   return seen=true;
  }
 };
-enum class Start{handled,unavailable,denied};
+enum class Start{handled,unavailable,denied,busy,missing};
 }

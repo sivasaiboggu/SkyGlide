@@ -14,6 +14,8 @@
 #include <cctype>
 #include <initguid.h>
 #include <mmdeviceapi.h>
+#include <d3d11.h>
+#include <dxgi1_2.h>
 #include <functiondiscoverykeys_devpkey.h>
 #include <audioclient.h>
 #include <uiautomation.h>
@@ -507,15 +509,19 @@ bool protectedFocus(){
  if(FAILED(ua->GetFocusedElement(&el.p))||!el.p)return true;
  return FAILED(el->get_CurrentIsPassword(&pw))||pw;
 }
+#include "frame.h"
 string capture(RECT r,const vector<RECT>& masks){
  using namespace Gdiplus;
  int w=r.right-r.left,h=r.bottom-r.top;
  double scale=min(1.,1440./max(w,h));int x=max(1,int(w*scale)),y=max(1,int(h*scale));
  Bitmap bmp(x,y,PixelFormat24bppRGB);
- {Graphics g(&bmp);HDC dest=g.GetHDC(),src=GetDC(0);
+ {Graphics g(&bmp);
+ if(!DesktopFrame::draw(g,r,x,y)){
+ HDC dest=g.GetHDC(),src=GetDC(0);
  SetStretchBltMode(dest,HALFTONE);SetBrushOrgEx(dest,0,0,nullptr);
  bool ok=StretchBlt(dest,0,0,x,y,src,r.left,r.top,w,h,SRCCOPY);
  ReleaseDC(0,src);g.ReleaseHDC(dest);if(!ok)return "";
+ }
  SolidBrush privacy(Color(21,29,41));
  for(auto m:masks){
  RECT clipped{};
@@ -835,6 +841,7 @@ string http(bool local,string key,string body,int gen,bool speech=false,string s
 void halt();
 #include "local_voice.h"
 #include "speech.h"
+#include "playback.h"
 void streamCapture(int id,const string& endpoint){
  Speech::listen(id,"",false,false,endpoint,false,WAVE_MAPPER,false,false,true);
 }
@@ -958,14 +965,14 @@ void halt(){
  revokeLiveVoice();
  speakingTurn.clear();Background::pending={};Notepad::clear();
  armed=false;visionTicket=-1;liveTicket=0;releaseField();
- ++epoch;PlaySoundW(nullptr,nullptr,0);bound=nullptr;ticket++;unmark();if(voice)voice->Speak(nullptr,SPF_PURGEBEFORESPEAK|SPF_ASYNC,nullptr);
+ ++Playback::generation;++epoch;PlaySoundW(nullptr,nullptr,0);bound=nullptr;ticket++;unmark();if(voice)voice->Speak(nullptr,SPF_PURGEBEFORESPEAK|SPF_ASYNC,nullptr);
 }
 void bridge(const char* id,const char* raw,void*){
  auto a=unpack(raw);if(a.empty()||token!=a[0]){reply(web,id,1,"\"Denied\"");return;}
  auto done=[&](string result){reply(web,id,0,result.c_str());};
  auto bad=[&](string reason){reply(web,id,1,quote(reason).c_str());};
  string op=a[1];string arg=a[2];
- if(op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
+ if(op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
   bad("Unavailable in this edition.");return;
  }
  if(locked&&op!="stop"&&op!="dock"&&op!="size"&&op!="quit"&&op!="config"&&op!="init"&&!(op=="mic"&&arg=="off")){
@@ -1308,6 +1315,15 @@ void bridge(const char* id,const char* raw,void*){
   }
   done("true");return;
  }
+ if(op=="replaySample"){
+  const int generation=++Playback::generation;
+  if(arg.empty()){done("true");return;}
+  thread([seq=string(id),arg,pcm=a[3],generation](){
+   bool ok=Playback::replay(arg,pcm,generation);
+   reply(web,seq.c_str(),0,ok?"true":"false");
+  }).detach();return;
+ }
+ if(op=="say"&&!arg.empty()&&!Playback::route(a[3])){bad("Speech output unavailable. Select a connected output in Settings.");return;}
  if(op=="say"&&arg.empty())PlaySoundW(nullptr,nullptr,0);
  if(op=="say"&&voice)voice->Speak(wide(arg).c_str(),SPF_ASYNC|SPF_PURGEBEFORESPEAK|SPF_IS_NOT_XML,nullptr);
  if(op=="appNames"){done(appNames());return;}

@@ -602,6 +602,10 @@ internal fun Home(host: Main) {
                                             Switch(quick, { quick = it; prefs.edit { putBoolean("direct", it) } },
                                                 Modifier.semantics { contentDescription = "Quick navigation" })
                                         }
+                                        Setting(R.drawable.sg_tune, "Read one screen", "Optional Android screen sharing · local text only") {
+                                            clear()
+                                            host.startActivity(Intent(host, ProjectionConsent::class.java))
+                                        }
                                         Setting(R.drawable.sg_tune, "Scan PC code", "Open an app from your PC on the same Wi-Fi") {
                                             clear()
                                             host.startActivity(Intent(host, PhoneLink::class.java))

@@ -198,7 +198,7 @@ $('playback').onclick=()=>listen(true,false,'playback')
 let replay=null,inputFormat=''
 function endReplay(){
  const context=replay;replay=null
- if(context)context.close().catch(()=>{})
+ if(context){context.close().catch(()=>{});if(output)call('replaySample','').catch(()=>{})}
  $('sample').textContent=$('setupSample').textContent='Record & replay 3s'
 }
 $('sample').onclick=$('setupSample').onclick=async()=>{
@@ -221,6 +221,13 @@ async function replaySample(encoded){
   await stopped
   if(context!==replay)return
   if(!highest){endReplay();feedback('Silence recorded. Check mute and choose an input above.');return}
+  if(output){
+   feedback('Playing through the selected output · microphone off')
+   const ok=await call('replaySample',output,encoded)
+   if(context!==replay)return
+   endReplay();feedback(ok?'Replay finished · peak '+highest+'%':'Playback unavailable. Reconnect the selected output or choose Automatic.')
+   return
+  }
   const data=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
   const buffer=await context.decodeAudioData(data.buffer)
   if(replay!==context)return
@@ -983,7 +990,7 @@ function safetyStop(text){
 }
 function safetyReview(item){
  const action=item.risks.join(' and ')
- call('say','Review '+action+'. Cancel to stop.').catch(()=>feedback('Voice unavailable · check the bar'))
+ call('say','Review '+action+'. Cancel to stop.',output).catch(()=>feedback('Voice unavailable · check the bar'))
  report('Approve '+action+'? '+(item.summary||'')+' You can cancel for three seconds after approval.','Review')
 }
 let echoUntil=0,lastSpokenAnswer=''
@@ -998,7 +1005,7 @@ async function answerAloud(text,id,label='ChatGPT',once=false){
   if(!stream&&!(mic==='on'&&handsFree&&$('interrupt').checked))await stopMic()
   if(id!==epoch||!waitingVoice)return
   readTimer=setTimeout(()=>{if(id===epoch&&waitingVoice){call('say','');$('bar').classList.remove('talking');$('cancel').textContent='Dismiss';waitingVoice=false;resume()}},90000)
-  await call('say',text)
+  await call('say',text,output)
  }
 }
 
@@ -1438,7 +1445,7 @@ async function propose(a,frame,id,safe,after=null,progress='',assisted=false,lit
  if(risks.length){
   item.summary=Engine.describe(a)
   if(policy==='Go ahead'&&!assisted&&!after&&a.kind==='click'&&a.explicit&&args[5]==='invoke'){
-   call('say','Pending '+risks.join(' and ')+'. Cancel to stop.')
+   await call('say','Pending '+risks.join(' and ')+'. Cancel to stop.',output)
    return apply(item)
   }
   review=item

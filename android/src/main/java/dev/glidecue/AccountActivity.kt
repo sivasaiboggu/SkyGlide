@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
+import com.google.mlkit.genai.common.FeatureStatus
 
 class AccountActivity : ComponentActivity() {
     private val account by lazy { ChatAccount(applicationContext) }
@@ -63,6 +64,26 @@ class AccountActivity : ComponentActivity() {
                 } finally { busy = false }
             }
         }
+        var downloadable by remember { mutableStateOf(false) }
+        fun checkNano(download: Boolean) {
+            runTask(if (download) "Downloading Gemini Nano…" else "Checking this device…") {
+                try {
+                    val available = withContext(Dispatchers.IO) { nanoStatus(download) }
+                    downloadable = available == FeatureStatus.DOWNLOADABLE
+                    when (available) {
+                        FeatureStatus.AVAILABLE -> {
+                            chooseNano()
+                            finish()
+                            "Gemini Nano selected."
+                        }
+                        FeatureStatus.DOWNLOADABLE -> "Download the model to use it. Wi-Fi is recommended."
+                        FeatureStatus.DOWNLOADING -> "Download in progress. Check again when it finishes."
+                        else -> "Gemini Nano is unavailable here. Built-in commands still work."
+                    }
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { "Couldn’t start Gemini Nano. Check device support and free storage." }
+            }
+        }
         fun signIn(renew: Boolean) {
             runTask("Finish in your browser, then return here.") {
                 authorizing = true
@@ -109,10 +130,20 @@ class AccountActivity : ComponentActivity() {
             verticalArrangement = Arrangement.spacedBy(15.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton({ finish() }) { Icon(painterResource(R.drawable.sg_back), "Back to SkyGlide") }
-                Text("ChatGPT", style = MaterialTheme.typography.headlineMedium)
+                Text("Choose a model", style = MaterialTheme.typography.headlineMedium)
             }
-            Text("Connect your plan", style = MaterialTheme.typography.titleLarge)
-            Text("Choosing a model sends Home requests and speech transcripts to ChatGPT. Phone tools stay on this device.")
+            Text("On this phone", style = MaterialTheme.typography.titleLarge)
+            Text("Use phone commands for free. Gemini Nano can also answer questions on supported devices. Only the words of your request go to Nano.")
+            OutlinedButton({ choosePlanModel(null); finish() }, Modifier.fillMaxWidth(), enabled = !busy) {
+                Text("Use built-in commands only")
+            }
+            Button({ checkNano(downloadable) }, Modifier.fillMaxWidth(), enabled = !busy) {
+                Text(if (downloadable) "Download and use Gemini Nano" else "Check and use Gemini Nano")
+            }
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (planLimited(status)) PlanNotice() else if (status.isNotEmpty()) Text(status)
+            Text("ChatGPT", style = MaterialTheme.typography.titleLarge)
+            Text("Choosing a ChatGPT model sends unmatched Home requests and speech transcripts to ChatGPT. Phone tools stay on this device.")
             Text("Your plan limits apply. Sensitive actions require review.", style = MaterialTheme.typography.bodyMedium)
             if (checking) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -174,8 +205,6 @@ class AccountActivity : ComponentActivity() {
                 },enabled=!busy) { Text("Sign out") }
             }
             if (authorizing) TextButton({ account.cancel() }) { Text("Cancel sign-in") }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (planLimited(status)) PlanNotice() else if (status.isNotEmpty()) Text(status)
             TextButton({ runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://chatgpt.com/settings/usage"))) } }) {
                 Text("Manage usage in ChatGPT ↗")
             }

@@ -12,6 +12,8 @@
 
 **External MCP clients.** SkyAccount can run as a Windows standard-input/output server. Each supported tool request shows a local decision. Permitting the controls tool can disclose visible labels and positions to the connected client, which can have its own storage and provider settings.
 
+**Android model choice.** Built-in commands are the default. If you select Gemini Nano on a supported device, SkyGlide checks availability and asks before initiating a model download. Unmatched requests are processed on the device. There is no automatic fallback to a hosted model. Choosing a ChatGPT model instead enables the separate plan connection. Approve model-suggested actions individually.
+
 **Optional Windows models.** Manage models opens a temporary loopback page for Ollama, LM Studio, OpenAI, Gemini or Claude. Testing contacts the selected server. Saving a model and opting in for this session allows unmatched prompts to go there as text, including speech transcripts. Keep private text out of prompts. Screen labels and images are excluded from this route. The provider may retain requests and charge for use. A remembered key is protected for the current Windows account. Disconnect to clear it. Separate ChatGPT and Nyx features have their own sharing controls.
 
 **Android app handoffs.** Review the destination and content before opening an email or contact draft, a music request or an external web page. The receiving app gets the reviewed information. Complete or discard drafts in that app.

@@ -259,16 +259,17 @@ internal fun Context.planModel() = getSharedPreferences("account", Context.MODE_
     .getString("selectedModel", null).orEmpty()
 
 internal fun Context.choosePlanModel(model: String?) {
-    getSharedPreferences("account", Context.MODE_PRIVATE).edit().putString("selectedModel", model).apply()
+    getSharedPreferences("account", Context.MODE_PRIVATE).edit().remove("nano").putString("selectedModel", model).apply()
 }
 
-internal fun ChatAccount.propose(model: String, goal: String): PhoneResult {
-    val policy = """Return one JSON object. Answer questions with {"answer":"brief answer"}.
+internal const val phonePolicy = """Return one JSON object. Answer questions with {"answer":"brief answer"}.
         For one device action reply with {"command":"..."} using only these commands:
         Open camera, Open settings, Open Wi-Fi, Open APP, Timer for N minutes,
         Find a place PLACE, Search for QUERY. Use exact user names. No URLs, credentials,
         sending, payment or destructive steps. Never claim to have acted. Ask if unclear."""
-    val raw = ask(model, goal, policy).trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+
+internal fun ChatAccount.propose(model: String, goal: String): PhoneResult {
+    val raw = ask(model, goal, phonePolicy).trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
     return parseProposal(raw)
 }
 
@@ -301,7 +302,9 @@ internal fun parseProposal(raw: String): PhoneResult {
         if (command.length > 300 || command.any { it.isISOControl() } || "://" in command)
             return PhoneResult.Answer("Try one short command without links.")
         val action = PhoneCommands.parse(command, emptyList(), null)
-        if (action is PhoneResult.Preview) return action
+        if (action is PhoneResult.Preview && action.target in setOf(Destination.APP, Destination.CAMERA,
+                Destination.WIFI, Destination.SETTINGS, Destination.TIMER, Destination.SEARCH, Destination.PLACE))
+            return action
     }
     return PhoneResult.Answer("No supported action found. Try a single task.")
 }

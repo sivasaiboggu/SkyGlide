@@ -10,6 +10,11 @@
 <label for="provider">Provider</label><select id="provider">
 <option value="basic">Local commands only</option><option value="local">Ollama · this PC</option><option value="studio">LM Studio · this PC</option><option value="cloud">OpenAI</option><option value="gemini">Gemini</option><option value="claude">Claude</option></select>
 <div id="modelBox" hidden><label for="model">Model ID</label><input id="model" maxlength="100" autocomplete="off" spellcheck="false"><small id="help"></small></div>
+<div id="ollama" hidden>
+<button id="suggest">Suggest a local model</button>
+<button id="pull" hidden>Download with Ollama</button>
+<small>Requires Ollama on this PC. Downloading uses several GB of data and disk space. Choose Save after the download finishes.</small>
+</div>
 <div id="credentials" hidden><label for="key">Provider API key</label><input id="key" maxlength="512" type="password" autocomplete="off"><label><input type="checkbox" id="remember"> Remember key for this Windows account</label>
 <small>Hosted requests can cost money. Leave this off to forget the key when SkyGlide exits. Selecting another provider replaces the previous connection.</small></div>
 <button id="save">Save</button><button id="test">Test connection</button><button id="clear">Disconnect</button></fieldset>
@@ -18,9 +23,32 @@
 <script>
 const $=s=>document.getElementById(s),token=location.hash.slice(1)
 history.replaceState(null,'',location.pathname)
-let saved={}
+let saved={},poll,suggestion=''
+async function hardware(install=false){
+ const field=$('fields')
+ field.disabled=true
+ try{
+  if(!token)throw Error()
+  const res=await fetch('/settings',{method:'POST',headers:{'X-Glide':token},body:install?'install|'+suggestion:'hardware',credentials:'omit',cache:'no-store',redirect:'error'})
+  if(!res.ok)throw Error()
+  const data=await res.json()
+  if(!['qwen2.5vl:3b','qwen2.5vl:7b'].includes(data.model))throw Error()
+  suggestion=data.model
+  $('model').value=suggestion
+  $('pull').hidden=data.state===1||data.state===2
+  $('status').textContent=data.state===1?'Downloading with Ollama…':data.state===2?'Installed. Test the connection and choose Save.':data.state===-1?'Download failed. Check Ollama, free space and your connection.':data.ram+' GB RAM · Suggested '+suggestion+'. Download or enter an installed model ID.'
+  if(data.state===1)poll=setTimeout(()=>hardware(),3000)
+ }catch{$('status').textContent='Reopen Manage models to check download status.'}
+ finally{field.disabled=false}
+}
+$('suggest').onclick=()=>{clearTimeout(poll);hardware()}
+$('pull').onclick=()=>hardware(true)
+$('model').oninput=()=>{clearTimeout(poll);$('pull').hidden=true}
 function options(){
  const p=$('provider').value,same=p===saved.provider
+ clearTimeout(poll)
+ $('ollama').hidden=p!=='local'
+ $('pull').hidden=true
  $('credentials').hidden=['local','studio','basic'].includes(p)
  $('modelBox').hidden=p==='basic'
  $('model').value=same?saved.model:''
@@ -30,6 +58,7 @@ function options(){
  $('help').textContent=({local:'Start Ollama on port 11434. Use the exact installed model name.',studio:'Start the local server on port 1234 and use its loaded model ID.'})[p]||'Use a chat model available to your account.'
 }
 async function action(op){
+ clearTimeout(poll)
  $('fields').disabled=true
  $('status').textContent='Connecting…'
  try{

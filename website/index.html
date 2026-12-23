@@ -34,7 +34,7 @@
   <div class="sky" aria-hidden="true"></div>
   <div class="pitch">
    <h1 id="headline"><span>Your devices,</span> <em>by voice.</em></h1>
-   <p class="intro">Open apps, fill in forms and save everyday routines. Speak or type on Windows and Android.</p>
+   <p class="intro">Open apps, fill in forms and save routines on Windows and Android. Start with your voice or keyboard, no API key needed.</p>
    <div class="hero-ctas">
     <a class="btn primary" href="https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.35/SkyGlide-Setup-x64-unsigned.exe" aria-label="Download for Windows, unsigned RC35 EXE" aria-describedby="build-info"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24"><path fill="currentColor" d="M2 3.5 11 2v9H2zm10-1.7L22 .4V11H12zM2 12h9v9l-9-1.4zm10 0h10v10.6L12 21z"></path></svg><span><span class="long-label">Download for </span>Windows<span class="short-label"> .exe</span></span></a>
     <a class="btn ghost" href="https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.35/SkyGlide-rc.apk" aria-label="Download for Android, RC35 APK signed with a development key" aria-describedby="build-info"><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="currentColor"><path d="M1 18a11 11 0 0 1 5.1-9L4 5.4a.8.8 0 0 1 1.4-.8l2.2 3.7a12 12 0 0 1 8.8 0l2.2-3.7a.8.8 0 0 1 1.4.8L17.9 9a11 11 0 0 1 5.1 9ZM7 12a1.2 1.2 0 1 0 .01 2.4A1.2 1.2 0 0 0 7 12m10 0a1.2 1.2 0 1 0 .01 2.4A1.2 1.2 0 0 0 17 12" fill-rule="evenodd"/></svg><span><span class="long-label">Download for </span>Android<span class="short-label"> .apk</span></span></a>
@@ -235,7 +235,7 @@
  </section>
  <section class="screens wrap" id="windows" aria-labelledby="pc-heading">
   <div class="screen-copy">
-   <p class="edition">Windows · RC35 preview</p>
+   <p class="edition">Windows · Interface tour</p>
    <h2 id="pc-heading">At your <em>desk.</em></h2>
    <p id="pc-summary" aria-live="polite">The animated welcome shows how listening works. Your microphone stays off until you turn it on.</p>
    <button type="button" hidden class="play-steps" id="panel-play" aria-pressed="false">Play Windows tour</button>
@@ -256,6 +256,25 @@
   <a class="panel-shot" href="windows/welcome.png" target="_blank" rel="noopener" aria-label="Open the Windows panel in a new tab">
    <img width="668" height="578" loading="lazy" src="windows/welcome.png" alt="SkyGlide welcome with a listening example">
   </a>
+ </section>
+ <section id="voice-bar" class="voice-strip wrap" aria-labelledby="bar-heading">
+  <div class="voice-intro">
+   <p class="edition">Windows · RC36 demo</p>
+   <h2 id="bar-heading">One tap. <em>Two commands.</em></h2>
+   <p>Keep the mic on as you move between tasks. Drag the logo to move the bar. Say “Stop” or press F12 to end listening.</p>
+   <a href="https://github.com/sivasaiboggu/SkyGlide/blob/main/docs/RC36.md">Explore the new commands ↗</a>
+  </div>
+  <div class="voice-stage" data-phase="ready">
+   <div class="voice-orb"><img src="glide.svg" width="51" height="51" alt=""></div>
+   <div class="voice-pill">
+    <span class="voice-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+    <span role="status" id="bar-words">Open Notepad</span>
+    <button type="button" id="bar-demo" aria-label="Play voice bar demo" hidden>
+     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4q0-2 2-1l13 8q2 1 0 2L8 21q-2 1-2-1Z"/><rect x="5" y="5" width="14" height="14" rx="3"/></svg>
+    </button>
+   </div>
+   <small>Simulated voice · Your microphone stays off</small>
+  </div>
  </section>
  <section class="features wrap" id="features" aria-labelledby="features-heading">
   <div class="section-lead reveal"><p class="edition">How it works</p><h2 id="features-heading">Speak naturally.<br><em>Stay in control.</em></h2><p>Combine Windows tasks in one request. SkyGlide checks the target as it goes and pauses for sensitive actions.</p></div>

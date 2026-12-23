@@ -102,7 +102,7 @@ internal fun launcherKey(label: String): String = when (val key = label.trim().l
 }
 
 internal fun PhoneResult.Preview.immediate(pkg: String = "", explicit: Boolean): Boolean {
-    if (!explicit) return quickDestination(target, pkg)
+    if (!explicit) return false // A model may suggest a step, never approve it.
     return when (target) {
         Destination.APP -> pkg.isNotBlank() && !Regex("""(?i)\b(install|uninstall|reset|wipe|root)\w*""").containsMatchIn(value)
         Destination.CAMERA -> true

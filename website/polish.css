@@ -306,3 +306,42 @@ html[data-motion="on"] .console[data-phase="paused"] .example-apps>div{animation
 html[data-motion=on] .task-field img{animation:task-arrive .45s ease-out}
 @keyframes task-arrive{from{transform:translate(-30px,26px);opacity:0}}
 @media(max-width:760px){.try-task{grid-template-columns:1fr}.task-reply{min-height:190px}.task-window{width:96%}.task-scene{padding:18px}.task-reply{padding:14px;gap:8px}.task-review button{padding:10px 14px}}
+
+/* Interactive Windows listening preview, separate from the release screenshots. */
+.voice-strip{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.03fr);gap:clamp(30px,6vw,90px);align-items:center;margin-block:clamp(70px,9vw,132px)}
+.voice-intro{width:100%;max-width:490px;margin-inline:auto}
+.voice-intro h2{font-size:clamp(2.3rem,4.5vw,4.2rem);letter-spacing:-.06em;line-height:1.04;margin:12px 0 18px;text-wrap:balance}
+.voice-intro em{font-family:Air,Georgia,serif;font-weight:400;color:#113f88}
+.voice-intro p:not(.edition){color:#43536b;max-width:41ch;line-height:1.55;margin-bottom:1.1em}
+.voice-intro a{font-weight:700;color:#144b9c;text-underline-offset:4px}
+.voice-stage{display:grid;justify-items:center;align-content:center;position:relative;isolation:isolate;min-width:0;padding:55px 14px 44px;background:radial-gradient(ellipse at 80% 110%,#ffe7dc,transparent 65%),linear-gradient(150deg,#bde4ff,#e1f5ff 57%,#e3dbff);border-radius:34px;overflow:hidden}
+.voice-stage:before,.voice-stage:after{content:"";position:absolute;z-index:-1;width:105%;height:75%;border-radius:50%;background:linear-gradient(135deg,#ffffffbd,transparent 68%);box-shadow:inset 2px 6px 30px #fff6;bottom:-40%;left:-30%;rotate:9deg}
+.voice-stage:after{left:42%;bottom:-30%;rotate:-15deg}
+.voice-stage small{font-size:.82rem;margin-top:25px;text-align:center;color:#294567}
+.voice-orb{display:grid;place-items:center;position:relative;width:68px;height:68px;border-radius:50%;background:radial-gradient(circle at 40% 20%,#80eaff,#325dea 53%,#0e1945 85%);box-shadow:0 8px 24px #1950b440,inset 0 0 1px 1px #fff8;margin:0 0 9px}
+.voice-orb img{border-radius:50%}
+.voice-orb:before{content:"";position:absolute;inset:3px;border-radius:50%;background:conic-gradient(transparent,#8bfff0,transparent 35%,#ffcaff,transparent 80%);mask:radial-gradient(transparent 58%,#000 61%)}
+.voice-pill{width:min(100%,345px);min-width:0;background:linear-gradient(110deg,#101b39,#1a315c);color:white;border-radius:40px;padding:10px 10px 10px 21px;box-shadow:0 14px 32px -8px #12274f55,inset 0 0 0 1px #80c9ed;display:flex;gap:13px;align-items:center;min-height:66px}
+#bar-words{flex:1;min-width:0;font-weight:600;line-height:1.23;font-size:clamp(.9rem,2.1vw,1.08rem)}
+#bar-demo{width:46px;height:46px;background:#b2f7ec;color:#0b2349;border-radius:50%;padding:12px;cursor:pointer;border:0;flex:none}
+#bar-demo:focus-visible{outline:2px solid white;outline-offset:3px}
+#bar-demo svg{fill:currentColor;display:block;width:100%}
+#bar-demo rect,.voice-stage[data-phase=playing] path{display:none}
+.voice-stage[data-phase=playing] rect{display:block}
+.voice-stage[data-phase=playing] #bar-demo{background:#c12a4c;color:white}
+.voice-meter{display:flex;align-items:center;gap:3px}
+.voice-meter i{height:9px;width:3px;background:#7df1da;border-radius:4px}
+.voice-meter i:nth-child(2n){height:18px;animation-delay:-.35s!important}
+.voice-meter i:nth-child(3n){height:14px;animation-delay:-.12s!important}
+.voice-meter i:nth-child(4){height:25px;animation-delay:-.23s!important}
+@media(max-width:800px){.voice-strip{grid-template-columns:minmax(0,1fr)}.voice-stage{width:100%;max-width:540px;margin:auto}}
+@media(prefers-reduced-motion:no-preference){
+ html[data-motion=on] .voice-stage[data-phase=playing] .voice-meter i{animation:bar-level .43s ease-in-out infinite alternate}
+ html[data-motion=on] .voice-stage[data-phase=playing] .voice-orb:before{animation:bar-glint 1.8s linear infinite}
+ html[data-motion=on] .voice-stage[data-phase=playing] .voice-orb{animation:bar-bob 1.35s ease-in-out infinite alternate}
+ html[data-motion=on] .voice-stage[data-phase=playing]:after{animation:bar-wind 3.2s ease-in-out infinite alternate}
+}
+@keyframes bar-level{from{transform:scaleY(.35)}to{transform:scaleY(1.28)}}
+@keyframes bar-glint{to{transform:rotate(1turn)}}
+@keyframes bar-bob{to{transform:translateY(-6px)}}
+@keyframes bar-wind{to{transform:translate(-9%, -8%)}}

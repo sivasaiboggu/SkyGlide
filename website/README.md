@@ -31,3 +31,7 @@ From the repository root, install Playwright for Python and Google Chrome with H
 See [the film guide](../tools/FILM.md) to edit the narration or render the two video layouts. Keep the vertical export outside the site output so regular visitors only load the widescreen player.
 
 The website workflow captures the Windows gallery from the current packaged panel with simulated inputs. Run `python tests/practice_page.py` to check the packaged Windows panel against the local practice page with a simulated native bridge. The interactive Guide me and Assist me example uses a sample Notes window. It requires no device permissions or account. The setup test simulates a clean launch, an interactive reinstall and a returning user independently. The Android tour includes the bar and its options from the API 35 gallery. Keep direct downloads on the last published preview until the next release has both packages and checksums. The release job accepts a manual **Build and check** run on main. Ordinary pushes do not publish installers.
+
+## Listening bar preview
+
+The sample in `#voice-bar` is an opt-in animation. With page motion off, Play shows the sequence in one line. The demo uses fixed text, requests no microphone permission and stops when hidden. The Windows gallery is captured from the current panel during website verification.

@@ -127,8 +127,8 @@ class Request : ComponentActivity() {
         resumed = true
         Cue.active?.panelVisible(ticket, true)
         quick = prefs.getBoolean("direct", true)
-        model = planModel()
-        useModel = model.isNotBlank() && prefs.getBoolean("floatingModel", false)
+        model = activeModel()
+        useModel = model.isNotBlank() && prefs.getString("floatingChoice", "") == model
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) denied = false
         beginWhenReady()
     }
@@ -336,12 +336,12 @@ class Request : ComponentActivity() {
         waiting = true
         job = lifecycleScope.launch {
             try {
-                val result = withContext(Dispatchers.IO) { ChatAccount(applicationContext).propose(chosen, words) }
-                if (generation == id && resumed && hasWindowFocus() && planModel() == chosen && useModel)
+                val result = withContext(Dispatchers.IO) { applicationContext.askSelected(chosen, words) }
+                if (generation == id && resumed && hasWindowFocus() && activeModel() == chosen && useModel)
                     phone(result)
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                if (generation == id) hint = (e as? AccountFailure)?.notice ?: "Couldn’t connect. Check ChatGPT in Settings."
+                if (generation == id) hint = (e as? AccountFailure)?.notice ?: if (chosen == nanoName) "Check Gemini Nano in Models." else "Check ChatGPT in Settings."
             } finally { if (generation == id) waiting = false }
         }
     }
@@ -368,7 +368,7 @@ class Request : ComponentActivity() {
                 .verticalScroll(rememberScrollState(), reverseScrolling = true),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val info = when {
-                    waiting -> "Asking ChatGPT…"
+                    waiting -> "Asking ${if (model == nanoName) nanoName else "ChatGPT"}…"
                     review.isNotBlank() -> review
                     hint.isNotBlank() -> hint
                     !voice.running -> voice.caption
@@ -410,9 +410,9 @@ class Request : ComponentActivity() {
                                 if (model.isNotBlank()) {
                                     Option("Use $model", useModel) {
                                         useModel = it
-                                        prefs.edit { putBoolean("floatingModel", it) }
+                                        prefs.edit { putString("floatingChoice", if (it) model else "") }
                                     }
-                                    Text("Unmatched requests go to ChatGPT when enabled. Screen contents stay here.", fontSize = 13.sp)
+                                    Text(if (model == nanoName) "Unmatched requests stay on this phone." else "Unmatched requests go to ChatGPT when enabled. Screen contents stay here.", fontSize = 13.sp)
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                                     TextButton({ startActivity(Intent(this@Request, AccountActivity::class.java)) }) {

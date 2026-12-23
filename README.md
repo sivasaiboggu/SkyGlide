@@ -1,20 +1,14 @@
-<img src="windows/skyglide.svg" width="68" alt="SkyGlide">
+<div align="center">
+  <img src="windows/skyglide.svg" width="80" alt="">
+  <h1>SkyGlide</h1>
+  <p><strong>Voice and keyboard control for Windows and Android</strong></p>
+  <p>Open apps, guide the pointer, fill drafts and save routines. Start without an account or API key.</p>
+  <p><a href="https://skyglide.pages.dev/">Website</a> · <a href="https://skyglide.pages.dev/#demo">Interactive tour</a> · <a href="https://skyglide.pages.dev/practice">Practice page</a> · <a href="PRIVACY.md">Privacy</a> · <a href="https://github.com/sivasaiboggu/SkyGlide/issues">Report a problem</a></p>
+  <a href="https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml"><img src="https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml/badge.svg?branch=main" alt="Build and check"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-15488f" alt="MIT license"></a>
+</div>
 
-# SkyGlide
-
-Speak or type to open apps, move through a page, fill a draft or play a video on Windows and Android. Start with a local command. Connect an eligible ChatGPT plan for questions and help with more complex requests.
-
-[Product tour](https://skyglide.pages.dev/#demo) · [Try a task](https://skyglide.pages.dev/practice) · [Windows setup](#windows) · [Android setup](#android) · [Voice and troubleshooting](#voice-and-troubleshooting)
-
-[Website](https://skyglide.pages.dev/) · [Build checks](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml) · [Privacy](PRIVACY.md) · [Report a problem](https://github.com/sivasaiboggu/SkyGlide/issues)
-
-## New in RC35
-
-- **Watch for Downloads** circles a stable label in one window on Windows or Android. Try it on the [practice page](https://skyglide.pages.dev/practice) with **Try a delayed button**.
-- **When I say study mode, open Notepad then snap left** saves a Windows shortcut. On Android, try **When I say study mode, open Settings then scroll down**. Check it with **Preview study mode** before saying **Study mode**.
-- Windows understands **Highlight that** and **The other way** for 20 seconds after a guide or scroll. Voice capture adapts to repeated pauses within a phrase.
-
-[Device walkthrough, test coverage and nine reference projects](docs/RC35.md) · These commands require RC35 or later.
+[Downloads](#download-skyglide) · [Windows](#windows) · [Android](#android) · [Examples](#try-a-task) · [Troubleshooting](#voice-and-troubleshooting) · [Build](#build-and-verify)
 
 ## Download SkyGlide
 
@@ -28,6 +22,25 @@ Speak or type to open apps, move through a page, fill a draft or play a video on
 [SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.35/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.35)
 
 These are test builds. Check the file hash before installing. A temporary Android signing key can prevent an in-place upgrade. Use a separate test device or profile to avoid losing existing app data.
+
+## What’s on main
+
+The buttons above link to the published preview. For **RC36** changes, see the [setup guide](docs/RC36.md) and [candidate builds](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml?query=branch%3Amain).
+
+| Platform | Try this | What to expect |
+| --- | --- | --- |
+| Windows | Open Notepad → Snap left → Stop | A floating logo reacts to the microphone. Stop with the square, F12 or two taps of Esc. |
+| Android | Add contact Maya | Review a contact draft and decide whether to save it in Contacts. |
+| Both | Search Stack Overflow for Kotlin | Open a targeted search with the browser. |
+| Both | Watch for Downloads | Highlight a stable label without clicking it. [Practice watching a label](docs/RC35.md). |
+
+### Pick a model
+
+**Built-in commands** run locally and work without a subscription. Web results, third-party apps and downloads may require connectivity.
+
+- **Windows** — Choose **Settings → Manage models** to connect Ollama or LM Studio on this PC. For Ollama, request a RAM-based suggestion and choose whether to download it. Hosted API providers are optional. Enable the saved model for the session.
+- **Android** — Open **Choose a model** to use built-in commands, check Gemini Nano availability or connect a ChatGPT plan. Model suggestions require review.
+- **Optional services** — ChatGPT plan access depends on account eligibility. API usage, Realtime and external Nyx sessions may cost money. [Local calls and integration setup](docs/RC36.md#optional-windows-integrations).
 
 ## Start here
 
@@ -88,7 +101,7 @@ Use ordinary speech mode or type these examples. **Commands only** has a smaller
 
 ## Windows
 
-![SkyGlide command bar](website/windows/bar.png)
+[![SkyGlide command bar](website/windows/bar.png)](docs/RC36.md)
 
 1. Run the installer and open SkyGlide. The seven setup screens also appear after an interactive reinstall. Use **Settings → Replay setup** to start again.
 2. Sign in through your browser and choose an available ChatGPT model, or choose **Continue with local commands**. Your plan and workspace determine which models are available.
@@ -139,7 +152,7 @@ Direct searches support YouTube, GitHub, Google, Google Maps, Wikipedia, Reddit,
 | Write Hello on my screen | Displays click-through text for 30 seconds. Try “Change the background color to blue”, “Text color yellow” or “Clear labels”. |
 | Open Chrome then new tab then zoom in | Checks that the browser is active before using shortcuts. |
 
-**Take over at any time.** Click Stop, press Esc twice, or press Ctrl + Shift + Space during the task. Manual mouse and keyboard activity cancels queued Windows actions. Completed actions cannot be undone by Stop. The gear beside the microphone opens **Action speed & instructions**. Deliberate pauses before actions, Balanced spaces out successive steps and Fast skips the added delay. Custom instructions accompany ChatGPT planning requests. Keep personal information and secrets out of them.
+**Take over at any time.** Click Stop, press F12, press Esc twice, or press Ctrl + Shift + Space during the task. Manual mouse and keyboard activity cancels queued Windows actions. Completed actions cannot be undone by Stop. The gear beside the microphone opens **Action speed & instructions**. Deliberate pauses before actions, Balanced spaces out successive steps and Fast skips the added delay. Custom instructions accompany ChatGPT planning requests. Keep personal information and secrets out of them.
 
 **Review matters.** Routine navigation runs immediately. Sending messages, payments, deletion, permissions, ambiguous controls and some typing require review or are blocked. A changed target cancels the step. Never enter passwords, card details or verification codes in the bar. Always check the destination before approving.
 
@@ -188,7 +201,7 @@ Paste only the temporary `ek_` value in **Settings → Realtime voice**, then cl
 <img src="website/android/home.png" width="236" alt="Glide on Home"> <img src="website/android/bar.png" width="236" alt="Floating command bar"> <img src="website/android/options.png" width="236" alt="Glide bar options">
 
 1. Tap the microphone on Home and allow recording when Android asks. You can grant access in **Settings → Microphone** or type instead. Choose **Settings → Voice setup and speech test** to check recognition.
-2. Tap **Choose a model** or **Settings → ChatGPT** to connect an eligible plan. If ChatGPT reports a usage limit, try again later. Built-in shortcuts keep working.
+2. Tap **Choose a model** or **Settings → Choose a model** to connect an eligible plan. If ChatGPT reports a usage limit, try again later. Built-in shortcuts keep working.
 3. With **Quick navigation** on, try “Timer for five minutes”, “Open Chrome” or “Open Wi-Fi settings”. Try “In Calculator add seven and six” for a local answer in SkyGlide. A single close app match can open directly. Ambiguous matches open the picker. Private searches require review.
 4. To work over other apps, choose **Set up Glide** and review the Accessibility permission. Home works without it. Tap the floating logo over another app to type or speak. Open the sliders to change models, enable ChatGPT for unmatched requests, hide the logo or choose **Draw**.
 5. Try “In Chrome tap Search”, “Open Settings then scroll down”, “Tap Search” or “Write on screen Buy milk”. An ordinary draft can go into a verified empty field. Private text may require review. A note appears over the screen without editing the app.
@@ -201,7 +214,7 @@ Paste only the temporary `ek_` value in **Settings → Realtime voice**, then cl
 
 ## Updates
 
-Both apps can check GitHub on launch and every six hours. Use the Windows gear or Android **Settings → App updates** to change that preference. Windows can stage a verified installer in `%LOCALAPPDATA%\SkyGlide\Updates` for manual installation. Choose **Show download** to locate it. A matching checksum does not establish publisher identity.
+Both apps can check GitHub on launch and every six hours. Use the Windows gear or Android **Settings → App updates** to change that preference. Android offers a browser download for a newer APK after finding its exact asset on the project’s GitHub release. Windows can stage a verified installer in `%LOCALAPPDATA%\SkyGlide\Updates` for manual installation. Choose **Show download** to locate it. A matching checksum does not establish publisher identity.
 
 ## Build and verify
 

@@ -44,6 +44,9 @@ with sync_playwright() as pw:
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), width
         links = page.locator('a[href*="/releases/"]').evaluate_all("a=>a.map(l=>l.href)")
         assert set(links) == downloads | {release + "tag/" + tag}, links
+        page.locator("#bar-demo").click()
+        assert "Snap left" in page.locator("#bar-words").inner_text()
+        assert page.locator(".voice-stage").get_attribute("data-phase") == "ready"
         assert page.locator('.hero h1').inner_text().startswith("Your devices,")
         assert page.locator('.hero a[href="practice.html"]').count() == 1
         for key, expected in (("form","Hyderabad"), ("clip","Clouds at sunrise"), ("math","13"), ("memory","Maple")):
@@ -171,6 +174,10 @@ with sync_playwright() as pw:
                 page.locator("video").evaluate("(v)=>v.pause()")
         page.emulate_media(reduced_motion="no-preference")
         page.wait_for_function('document.documentElement.dataset.motion==="on"')
+        page.locator("#bar-demo").click()
+        assert page.locator(".voice-stage").get_attribute("data-phase") == "playing"
+        page.locator("#bar-demo").click()
+        assert page.locator("#bar-words").inner_text() == "Listening stopped"
         page.evaluate("document.querySelector('[data-mode=find]').click()")
         page.evaluate("document.getElementById('play').click()")
         page.evaluate("document.getElementById('reset').click()")

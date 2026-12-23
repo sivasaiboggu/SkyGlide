@@ -293,3 +293,43 @@
     if (e.key === 'Escape' && !actions.hidden) area.querySelector('#task-cancel').click()
   })
 })()
+
+// User-started, scripted preview. The page never requests an input device.
+;(() => {
+  const button = document.getElementById('bar-demo')
+  if (!button) return
+  const stage = button.closest('.voice-stage')
+  const words = document.getElementById('bar-words')
+  const lines = ['Listening…', 'Open Notepad', 'Listening…', 'Snap left', 'Listening…', 'Stop']
+  let timer
+  function stop(message) {
+    clearTimeout(timer)
+    stage.dataset.phase = 'ready'
+    words.textContent = message
+    button.setAttribute('aria-label', 'Replay voice bar demo')
+  }
+  function cancel() {
+    if (stage.dataset.phase === 'playing') stop('Listening stopped')
+  }
+  button.hidden = false
+  button.addEventListener('click', () => {
+    if (stage.dataset.phase === 'playing') return cancel()
+    if (document.documentElement.dataset.motion !== 'on') return stop('Open Notepad → Snap left → Stop')
+    stage.dataset.phase = 'playing'
+    button.setAttribute('aria-label', 'Stop voice bar demo')
+    let index = 0
+    function show() {
+      if (index === lines.length) return cancel()
+      words.textContent = lines[index++]
+      timer = setTimeout(show, 1300)
+    }
+    show()
+  })
+  document.addEventListener('skyglide:motionchange',cancel)
+  document.addEventListener('visibilitychange',() => { if (document.hidden) cancel() })
+  window.addEventListener('pagehide',cancel)
+  if ('IntersectionObserver' in window)
+    new IntersectionObserver(entries => {
+      if (!entries[entries.length - 1].isIntersecting) cancel()
+    }).observe(stage)
+})()

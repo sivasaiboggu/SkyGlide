@@ -840,6 +840,38 @@ with sync_playwright() as pw:
     expect(el("useProvider")).not_to_be_checked()
     expect(el("providerStatus")).to_contain_text("LM Studio")
     print("PASS provider selection, text-only request and session reset")
+    # Exercise the same loopback page without giving it a real key or network access.
+    from urllib.parse import unquote
+    settings = browser.new_page(viewport=dict(width=376,height=720))
+    settings.on("pageerror",lambda e: errors.append(str(e)))
+    requests=[]
+    def control(route):
+        req=route.request
+        if req.url=="http://127.0.0.1:8675/":
+            return route.fulfill(path=root/"ui/providers.html",content_type="text/html; charset=utf-8")
+        if not req.url.endswith("/settings"): return route.abort()
+        assert req.headers["x-glide"]=="test"
+        fields=[unquote(x) for x in req.post_data.split("|")]
+        requests.append(fields)
+        if fields[0] in ("hardware","install"):
+            return route.fulfill(json={"ram":8,"model":"qwen2.5vl:3b","state":2 if fields[0]=="install" else 0})
+        return route.fulfill(json={"provider":"basic","flags":"000000","model":"","hasKey":False})
+    settings.route("**/*",control)
+    settings.goto("http://127.0.0.1:8675/#test")
+    settings.locator("#provider").select_option("cloud")
+    settings.locator("#key").fill("fixture")
+    settings.locator("#provider").select_option("local")
+    expect(settings.locator("#key")).to_have_value("")
+    settings.locator("#suggest").click()
+    expect(settings.locator("#pull")).to_be_visible()
+    assert [r[0] for r in requests]==["read","hardware"]
+    settings.locator("#pull").click()
+    expect(settings.locator("#status")).to_contain_text("Installed")
+    settings.locator("#save").click()
+    expect(settings.locator("#status")).to_contain_text("Saved")
+    assert requests[-2:]==[["install","qwen2.5vl:3b"],["save","local","qwen2.5vl:3b","000000","","keep"]]
+    assert not settings.evaluate("location.hash")
+    print("PASS local model recommendation, explicit download and credential clearing")
     assert not errors, errors
     browser.close()
     print("PASS onboarding, speech profiles, multi-step plans, target checks, approval, cancellation, stale replies, labels, logout")

@@ -113,7 +113,7 @@ internal fun Home(host: Main) {
     }
     var inFlight by remember { mutableStateOf<Job?>(null) }
     var generation by remember { mutableIntStateOf(0) }
-    var model by remember { mutableStateOf(host.planModel()) }
+    var model by remember { mutableStateOf(host.activeModel()) }
     fun cancelPlan() {
         generation++
         inFlight?.cancel()
@@ -219,7 +219,7 @@ internal fun Home(host: Main) {
                         confirm()
                 }
             }
-            PhoneResult.Unknown -> feedback = "Connect ChatGPT to handle more requests."
+            PhoneResult.Unknown -> feedback = "Try a phone tool or choose a model for more requests."
         }
     }
     fun submit(text: String, spoken: Boolean = false) {
@@ -285,7 +285,7 @@ internal fun Home(host: Main) {
                 else "Tap Glide over the app you want to control, or say “Open Settings then scroll down”."
             return
         }
-        val chosen = host.planModel()
+        val chosen = host.activeModel()
         // Apply the same local destination checks to both routes.
         val local = PhoneCommands.parse(command, choices, last)
         if (page == Page.TOOLS || chosen.isBlank() || local != PhoneResult.Unknown) {
@@ -294,13 +294,13 @@ internal fun Home(host: Main) {
         }
         val ticket = generation
         val goal = command
-        feedback = "Asking ChatGPT…"
+        feedback = "Asking ${if (model == nanoName) nanoName else "ChatGPT"}…"
         inFlight = scope.launch {
             try {
                 val proposal = withContext(Dispatchers.IO) {
-                    ChatAccount(host.applicationContext).propose(chosen, goal)
+                    host.askSelected(chosen, goal)
                 }
-                if (generation == ticket && host.planModel() == chosen &&
+                if (generation == ticket && host.activeModel() == chosen &&
                     host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && host.hasWindowFocus()) {
                     feedback = ""
                     present(proposal)
@@ -309,7 +309,7 @@ internal fun Home(host: Main) {
                 throw e
             } catch (e: Exception) {
                 if (ticket == generation) feedback = (e as? AccountFailure)?.notice
-                    ?: "Couldn’t complete this request. Check your connection or reconnect ChatGPT."
+                    ?: if (chosen == nanoName) "Check Gemini Nano in Models." else "Check your connection or reconnect ChatGPT."
             } finally { if (ticket == generation) inFlight = null }
         }
     }
@@ -375,7 +375,7 @@ internal fun Home(host: Main) {
                 sheet = null
             } else if (event == Lifecycle.Event.ON_RESUME) {
                 micAllowed = host.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                model = host.planModel()
+                model = host.activeModel()
                 bubble = prefs.getBoolean("bubble", true)
                 quick = prefs.getBoolean("direct", true)
                 language = prefs.getString("language", "").orEmpty()
@@ -584,7 +584,7 @@ internal fun Home(host: Main) {
                                     }
                                     Page.SETTINGS -> {
                                         Heading("Models")
-                                        Setting(R.drawable.sg_send, "ChatGPT", model.ifBlank { "Connect and choose a model" }) {
+                                        Setting(R.drawable.sg_send, "Choose a model", model.ifBlank { "Phone commands · No account required" }) {
                                             host.startActivity(Intent(host, AccountActivity::class.java))
                                         }
                                         Heading("Assistant")

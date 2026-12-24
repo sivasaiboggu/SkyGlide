@@ -339,12 +339,12 @@ async function listen(test=false,again=false,probe='',hold=false){
    const live=openVoice(key,{
     ready:()=>call('mic','on','realtime',device,'continuous',liveName==='Gemini'?'gemini':'','mixed').catch(()=>{if(stream===live)fail('Microphone unavailable.')}),
     interrupt:()=>{
-     if(waitingVoice&&$('duplex').checked)window.signal('soundStart','')
+     if((waitingVoice||performance.now()<echoUntil)&&$('duplex').checked)window.signal('soundStart','')
      if(running||review)cancel(false)
      feedback('Hearing you · '+liveName)
     },
     heard:words=>{
-     if(waitingVoice&&$('duplex').checked)window.signal('soundStart','')
+     if((waitingVoice||performance.now()<echoUntil)&&$('duplex').checked)window.signal('soundStart','')
      window.signal(words?'heard':'unclear',words)
     },
     error:fail
@@ -1768,6 +1768,7 @@ window.signal=(name,data)=>{
  }
  if(name==='soundEnd'&&mic==='on'&&!review&&!running){listeningHint('Recognizing…');return}
  if(name==='soundStart'){
+  if(handsFree&&$('duplex').checked&&performance.now()<echoUntil)overlap=true
   if(waitingVoice&&handsFree&&(!stream||$('duplex').checked)){
    overlap=true
    call('say','')

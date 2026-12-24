@@ -29,7 +29,7 @@ These are test builds. Check the file hash before installing. A temporary Androi
 2. **Check sound first.** Choose **Settings → Microphone → Record & replay 3s** on Windows or **Settings → Microphone test** on Android. Listen for a clear recording. If the meter is flat, see [microphone troubleshooting](docs/RC37.md#test-sound-before-testing-recognition).
 3. Tap the mic and say **Open Calculator**. Windows also offers **Ctrl + F8** for a single local English request. Try **In Calculator add 7 plus 6** and check the display. Android can calculate locally on Home.
 4. Try **Write Thank you on my screen**. Drag the logo out of the way. Say **Stop** to finish. On Windows, F12 or Esc twice also stops. For the Android floating control, enable Accessibility from Set up Glide.
-5. On the same private Wi-Fi, say **On my phone, open Spotify** to the PC. On Android open **Settings → Scan PC code**. Scan the one-time QR and check the app name and package before approving. Each request needs a fresh code.
+5. On the same private Wi-Fi, choose **Pair phone** in Windows Settings. On Android choose **Settings → Scan PC code**. Compare the six digits before approving. Keep Phone link open to receive requests. Try **On my phone, open Spotify** on Windows or **On my PC, open Calculator** on Android Home. See [two-way pairing](docs/RC37.md#two-way-pairing) for limits and verification.
 
 [Safety and microphone guide](docs/RC37.md) · [Changelog](CHANGELOG.md) · [Device benchmarks](docs/RC37.md#benchmarks) · [Research](RESEARCH.md) · [Acceptance status](PLAN.md)
 
@@ -44,7 +44,7 @@ flowchart TD
   D --> E
   E --> F[Bound Windows window]
   E --> G[Android accessibility]
-  E --> H[One-time LAN handoff]
+  E --> H[Reviewed LAN app launches]
   H --> I[Phone review]
   I --> J[Foreground app check]
   F --> K[Observe result]
@@ -184,7 +184,7 @@ Direct searches support YouTube, GitHub, Google, Google Maps, Wikipedia, Reddit,
 
 ### Voice and troubleshooting
 
-**Headset users** can turn on **Continuous listening**, **Read replies aloud** and **Interrupt replies**. Check overlapping words before using them. On speakers, keep interruption off to reduce echo. Choose an explicit output for replies and replay if Windows has routed audio elsewhere.
+**Talk over replies.** On Windows enable **Continuous listening**, **Read replies aloud** and **Duplex voice · Windows**. Choose the same output you actually hear. During replies SkyGlide uses local speaker audio to reduce echo. For a headset without output capture, use **Interrupt replies** instead. On Android Home use local continuous speech, **Read answers aloud** and **Duplex with headphones**. Overlapping commands need review. See [mic setup and troubleshooting](docs/RC37.md#talk-over-replies).
 
 **Screen access** stays separate from listening. Use **Watch this window** for a bounded local preview. Check sensitive content before granting model access. Read [the safety boundaries](docs/RC37.md#control-and-consent) before using a new app.
 
@@ -226,7 +226,7 @@ $session = Invoke-RestMethod -Method Post `
 $session.value
 ~~~
 
-Paste only the temporary `ek_` value in **Settings → Realtime voice**, then close Settings and tap the mic. Clear the clipboard. The app sends 40 ms mono PCM chunks at 24 kHz. New speech interrupts pending work. A complete model command must match the transcript before it reaches local checks. No action runs on partial speech. Read-aloud is disabled in this mode. Stop closes the session. Use a fresh secret to reconnect.
+Paste only the temporary `ek_` value in **Settings → Realtime voice**, then close Settings and tap the mic. Clear the clipboard. The app sends 40 ms mono PCM chunks at 24 kHz. New speech interrupts pending work. A complete model command must match the transcript before it reaches local checks. No action runs on partial speech. With duplex enabled, the live provider continues receiving microphone audio during spoken replies. Stop closes the session. Use a fresh secret to reconnect.
 
 </details>
 
@@ -276,7 +276,7 @@ The portable Windows archive is in dist. For the installer, follow the installer
 
 [Hardware test checklist](DEVICE-CHECKS.md) · [How to contribute](CONTRIBUTING.md)
 
-See [RC37 and RC38 device checks](docs/RC37.md#device-checklist), [RC35 verification and device checks](docs/RC35.md#verification) and [earlier RC34 checks](docs/RC34.md). The [earlier RC29 speech replay](docs/RC29.md) used synthetic clips. It cannot establish microphone quality on your device.
+See [RC37–RC39 device checks](docs/RC37.md#device-checklist), [RC35 verification and device checks](docs/RC35.md#verification) and [earlier RC34 checks](docs/RC34.md). The [earlier RC29 speech replay](docs/RC29.md) used synthetic clips. It cannot establish microphone quality on your device.
 
 ## Credits
 

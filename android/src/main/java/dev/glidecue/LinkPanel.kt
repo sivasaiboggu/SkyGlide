@@ -44,7 +44,7 @@ internal object LinkedPC {
 internal class LinkPanel(private val host: PhoneLink, private val session: PhoneSession) {
     private val status = TextView(host).apply { textSize = 18f }
     private val actions = LinearLayout(host).apply { orientation = LinearLayout.VERTICAL }
-    private var delivered = false
+    private var reviewId: String? = null
     private var linked = false
     private var active = false
     private var sending = false
@@ -52,7 +52,7 @@ internal class LinkPanel(private val host: PhoneLink, private val session: Phone
 
     private fun visible() = !host.isFinishing && host.hasWindowFocus() &&
         host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
-        !host.getSystemService(KeyguardManager::class.java).isDeviceLocked
+        host.getSystemService(KeyguardManager::class.java)?.isDeviceLocked == false
 
     private fun button(label: String, click: () -> Unit) = Button(host).apply {
         text = label
@@ -88,7 +88,7 @@ internal class LinkPanel(private val host: PhoneLink, private val session: Phone
                 try {
                     val response = session.post("poll")
                     if (LinkedPC.current() !== session) break
-                    if (!active && !sending) receive(response)
+                    if (!active && (!sending || response.startsWith("phone|"))) receive(response)
                     misses = 0
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) {
@@ -141,7 +141,7 @@ internal class LinkPanel(private val host: PhoneLink, private val session: Phone
                 val id = session.post("pc/$name")
                 require(id.matches(Regex("[0-9]{1,8}")))
                 if (LinkedPC.current() === session) LinkedPC.pending = id
-            } catch (_: Exception) { controls("Could not submit. Check the PC and any pending request before trying again.") }
+            } catch (_: Exception) { if (!active) controls("Could not submit. Check the PC and any pending request before trying again.") }
             finally { sending = false }
         }
     }
@@ -149,15 +149,15 @@ internal class LinkPanel(private val host: PhoneLink, private val session: Phone
     private fun review(id: String, name: String) {
         requested = null
         active = true
-        delivered = false
+        reviewId = id
         actions.removeAllViews()
         val app = if (name.matches(Regex("[A-Za-z0-9][A-Za-z0-9 .&+-]{0,47}"))) host.resolveLauncher(name) else null
         val valid = app != null && name.equals(app.title, true) && app.component.packageName != host.packageName &&
             PhoneResult.Preview(Destination.APP, name, "Open $name").immediate(app.component.packageName, true)
         val expiry = SystemClock.elapsedRealtime() + 30000
         fun respond(open: Boolean) {
-            if (delivered || !active || LinkedPC.current() !== session) return
-            delivered = true
+            if (reviewId != id || !active || LinkedPC.current() !== session) return
+            reviewId = null
             actions.removeAllViews()
             host.lifecycleScope.launch {
                 try {
@@ -182,6 +182,10 @@ internal class LinkPanel(private val host: PhoneLink, private val session: Phone
             }
         }
         if (!valid || app == null) return respond(false)
+        host.lifecycleScope.launch {
+            delay(30000)
+            if (reviewId == id) respond(false)
+        }
         status.text = "PC request · Open " + app.title + "?\n" + app.component.packageName
         actions.addView(button("Open " + app.title) { respond(true) })
         actions.addView(button("Decline") { respond(false) })

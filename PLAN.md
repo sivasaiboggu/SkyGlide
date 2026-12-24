@@ -2,7 +2,7 @@
 
 - [x] Synthetic delayed playback, concurrent speech and quiet input checks with tests/duplex.cpp at 16 and 24 kHz. Real room acoustics and latency need separate measurement.
 - [ ] Verify opt-in speaker reference capture, provider streaming during replies, Stop and safe overlap handling.
-- [ ] Compare normalized transcripts with the expected phrases separately from automatic actions.
+- [x] Compare transcripts separately from automatic actions. [Installer test](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51421958070/job/158894590903) matched 32/32 normalized synthetic phrases, 28 confidently. Six low-gain clips matched, five confidently. The controller produced 25 exact actions.
 - [ ] Verify QR sessions, Android-to-PC requests, PC-to-Android requests, expiration and revocation.
 - [ ] Verify release downloads, production links and CI.
 
@@ -70,4 +70,4 @@ For RC37, the [post-release build](https://github.com/sivasaiboggu/SkyGlide/acti
 
 The [40-scenario driver](tools/device_bench.py) lists 32 Windows and eight Android tasks. Browser reply and Settings scroll are fixtures. Separate Outlook and Feeder checks inspect the draft body and article positions. Device runs are outstanding. A populated task list and routing microbenchmarks do not establish a pass.
 
-For unverified items use the [manual device checklist](docs/RC37.md#device-checklist). Local headset interruption sends overlapping words to review. Screen watching is explicit and bounded. The QR channel supports a single PC-to-phone app launch per grant. Unrestricted cross-device sessions, acoustic playback-reference cancellation, automatic cloud token renewal and complete result verification across apps remain open.
+For unverified items use the [manual device checklist](docs/RC37.md#device-checklist). Local headset interruption sends overlapping words to review. Screen watching is explicit and bounded. The QR channel offers single-use handoff or a temporary, reviewed app-launch session. Real-room echo performance, physical pairing, automatic cloud token renewal and complete result verification across apps remain open.

@@ -1,5 +1,12 @@
 # Changes
 
+## 0.12.0-rc.39
+
+- Limit the effect of isolated spikes when scaling quiet speech for Whisper. Score normalized transcript accuracy separately from confidence and command execution.
+- Add optional Windows playback-reference echo reduction during replies and let live microphone packets continue. Interrupt speech on voice onset and review overlapping words, including the short echo tail. Add headphone interruption to Android Home with local recognition.
+- Add temporary two-way app requests over a pinned private-network connection. Compare six digits, approve each launch and check the foreground result. Retain the existing one-use handoff.
+- Add delayed-echo, simultaneous voice, low-gain, replay, cancellation and receipt checks. Fix ambiguous native launch dispatch and a test wait incompatible with the panel security policy.
+
 ## 0.12.0-rc.38
 
 - Show the selected voice provider on the Windows bar before the user starts streaming. RC37 incorrectly displayed OpenAI before a Gemini Live connection.

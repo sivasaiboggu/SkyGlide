@@ -1021,7 +1021,7 @@ void bridge(const char* id,const char* raw,void*){
    if(armed||watch.hwnd||dockTalk||(a[3]!="notepad"&&a[3]!="paint"&&a[3]!="calculator")){
     bad("Cannot open this request.");return;
    }
-   done(launch(a[3])?"true":"false");return;
+   done(::launch(a[3])?"true":"false");return;
   }
   if(!peer->send(arg)){bad("Pairing busy. Try again.");return;}
   done("true");return;

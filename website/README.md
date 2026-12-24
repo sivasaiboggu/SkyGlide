@@ -18,7 +18,7 @@ The Android demo includes eight examples. The optional voice button appears only
 
 When a manual **Build and check** release creates a new preview, the deployment job calls this same website workflow. The job renders the new tag and build link in its temporary workspace, runs the browser tests and verifies the public bytes. It also rejects a stale preview version. The deployment job checks main again before calling Cloudflare. Without the two secrets, download the tested Pages bundle and upload it in the dashboard.
 
-To keep source links synchronized, run `python tools/refresh_downloads.py v0.12.0-rc.39 51526539804` with the actual tag and build run number. Review the resulting changes, refresh the release notes and commit both files. An automatic deployment never writes to the main branch. The matching tag check is scoped to the current 0.12.0 preview series.
+To keep source links synchronized, run `python tools/refresh_downloads.py v0.12.0-rc.40 51534128322` with the actual tag and build run number. Review the resulting changes, refresh the release notes and commit both files. An automatic deployment never writes to the main branch. The matching tag check is scoped to the current 0.12.0 preview series.
 
 ## Updating downloads
 

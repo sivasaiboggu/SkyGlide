@@ -12,14 +12,14 @@
 
 ## Download SkyGlide
 
-**[RC39 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.39)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51526539804)
+**[RC40 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.40)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51534128322)
 
 | Platform | Preview | Requirements |
 | --- | --- | --- |
-| Windows | [Download the unsigned installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.39/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
-| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.39/SkyGlide-rc.apk) | Android 8 or newer |
+| Windows | [Download the unsigned installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.40/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
+| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.40/SkyGlide-rc.apk) | Android 8 or newer |
 
-[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.39/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.39)
+[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.40/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.40)
 
 These are test builds. Check the file hash before installing. A temporary Android signing key can prevent an in-place upgrade. Use a separate test device or profile to avoid losing existing app data.
 
@@ -277,7 +277,7 @@ The portable Windows archive is in dist. For the installer, follow the installer
 
 [Hardware test checklist](DEVICE-CHECKS.md) · [How to contribute](CONTRIBUTING.md)
 
-See [RC37–RC39 device checks](docs/RC37.md#device-checklist), [RC35 verification and device checks](docs/RC35.md#verification) and [earlier RC34 checks](docs/RC34.md). The [earlier RC29 speech replay](docs/RC29.md) used synthetic clips. It cannot establish microphone quality on your device.
+See [RC37–RC40 device checks](docs/RC37.md#device-checklist), [RC35 verification and device checks](docs/RC35.md#verification) and [earlier RC34 checks](docs/RC34.md). The [earlier RC29 speech replay](docs/RC29.md) used synthetic clips. It cannot establish microphone quality on your device.
 
 ## Credits
 

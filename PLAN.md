@@ -1,8 +1,9 @@
 # RC40 acceptance plan
 
 - [x] Local test of repeated absolute coordinates, jitter, slow movement and multiple monitors in tests/task_motion.cpp. The test uses simulated coordinates.
-- [ ] Packaged Windows voice, stale task, interruption, app verification and installer checks.
-- [ ] Verify public downloads and deployment.
+- [x] [Windows CI](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51534128322/job/159267370562) passed the packaged bar checks with a simulated host. They exercised stale takeover rejection, direct voice shortcuts, rejected speech, switching to typing, playback interruption and a verified app response. The job covered 24 single voice routes and 20 delayed launches interrupted by Stop. The [native desktop job](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51534128322/job/159267370075) launched the Windows UI.
+- [x] [Installer speech replay](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51534128322/job/159269495597) matched 32 of 32 normalized synthetic transcripts, 28 confidently. Six low-gain clips matched, five confidently. The simulated controller recorded 25 exact actions, two pointer or grid responses, one review, two uncertain results and two other outcomes. Recognition scores did not improve over RC39.
+- [x] All nine [RC40 release jobs](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51534128322) passed, including 21 runtime tests on each Android emulator. [Website verification](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51534128322/job/159272663298) verified SHA-256 on the public installer and APK. The deployment job lacked Cloudflare credentials. Deployed the checked bundle manually through Pages, verified 40/40 uploads and checked the ten release URLs, build link and duplex instructions on [production](https://skyglide.pages.dev/).
 - [ ] Physical mouse, pen, headset and speaker tests on Windows 10 and 11.
 
 ## RC39 acceptance plan

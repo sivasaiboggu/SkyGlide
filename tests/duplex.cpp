@@ -5,11 +5,39 @@
 #include <random>
 #include <vector>
 using namespace VoiceCapture;
+// A weaker second, later path should not defeat the main delay match.
+// Measure residual power instead of requiring total acoustic cancellation.
+static void reflectedPlayback(int n) {
+ std::mt19937 rng(420);
+ RenderFilter filter;
+ std::vector<short> reference;
+ double before=0,after=0;
+ auto push=[&](){
+  reference.push_back(short(int(rng()%14001)-7000));
+  filter.push(reference.back());
+ };
+ for(int i=0;i<60*n;i++)push();
+ for(int t=0;t<500;t++){
+  short block[240];
+  for(int i=0;i<n;i++){
+   push();
+   auto x=reference.size()-1;
+   block[i]=short(reference[x-6*n]/2+reference[x-8*n]/7);
+   before+=double(block[i])*block[i];
+  }
+  assert(filter.reduce(block,n));
+  for(int i=0;i<n;i++)after+=double(block[i])*block[i];
+ }
+ assert(after<before*.10);
+ std::cout<<n*100<<" Hz two-path echo residual power "<<100*after/before<<"%\n";
+}
+
 int main(){
  std::vector<short> quiet(16000,2100);quiet[321]=32767;
  assert(inputScale(quiet.data(),int(quiet.size()))*2100>.35f);
  std::mt19937 rng(107);
  for(int n:{160,240}){
+  reflectedPlayback(n);
   RenderFilter f;
   std::vector<short> reference,voice(n),mic(n);
   for(int i=0;i<44*n;i++){

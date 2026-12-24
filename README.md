@@ -12,14 +12,14 @@
 
 ## Download SkyGlide
 
-**[RC38 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.38)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51416188731)
+**[RC39 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.39)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51526539804)
 
 | Platform | Preview | Requirements |
 | --- | --- | --- |
-| Windows | [Download the unsigned installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.38/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
-| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.38/SkyGlide-rc.apk) | Android 8 or newer |
+| Windows | [Download the unsigned installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.39/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
+| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.39/SkyGlide-rc.apk) | Android 8 or newer |
 
-[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.38/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.38)
+[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.39/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.39)
 
 These are test builds. Check the file hash before installing. A temporary Android signing key can prevent an in-place upgrade. Use a separate test device or profile to avoid losing existing app data.
 
@@ -206,7 +206,7 @@ Install [Nyx](https://github.com/Kryzern/Nyx) separately in its default Windows 
 
 ### Optional Realtime voice for Windows
 
-The one-session field accepts an OpenAI Realtime client secret or a [Gemini Live ephemeral token](https://ai.google.dev/gemini-api/docs/ephemeral-tokens) starting with `auth_tokens/`. In RC38 the bar identifies the destination before capture. In RC37 the initial prompt always names OpenAI even when a Gemini token selects Google. Check the provider before tapping the microphone. For either service, Stop closes the stream. Reconnect with a new token. Never paste a permanent API key. A chat subscription does not supply these tokens.
+The one-session field accepts an OpenAI Realtime client secret or a [Gemini Live ephemeral token](https://ai.google.dev/gemini-api/docs/ephemeral-tokens) starting with `auth_tokens/`. Since RC38 the bar identifies the destination before capture. In RC37 the initial prompt always names OpenAI even when a Gemini token selects Google. Check the provider before tapping the microphone. For either service, Stop closes the stream. Reconnect with a new token. Never paste a permanent API key. A chat subscription does not supply these tokens.
 
 **Gemini Live preview.** Use a short-lived [Gemini Live session token](https://ai.google.dev/gemini-api/docs/live-api/ephemeral-tokens) beginning with **auth_tokens/** for the next mic session. This sends 40 ms, 16 kHz mono microphone packets to Google. Only input transcripts enter the command router. Model-generated output is ignored. Provider billing, model availability and network restrictions apply. Never paste a permanent API key into this field. Live accounts and audio still need device validation.
 
@@ -246,7 +246,7 @@ Use **Microphone test** to check capture without a speech service. **Read one sc
 
 **Across apps.** Enable Accessibility and Quick navigation. Use “then” between steps. Name up to three different supported apps and use no more than eight steps, including launches. Supported destinations include Settings, Clock, Calculator, Chrome, YouTube, Maps, Firefox and Spotify. Android package names vary by manufacturer. If a destination does not match, try a single command. The phone stops listening before starting a sequence.
 
-**Continuous listening** waits for your next command until you say “Stop” or tap Stop. Wait for a pending reply before speaking again. Home capture ends when you leave. A spoken navigation command from the bar can continue in the original window with a visible Stop control. Changing windows, locking the phone or focusing a password ends that session. Your phone manages the audio input. If on-device recognition is unavailable, you can opt in to a phone speech service that may send audio to its provider.
+**Continuous listening** waits for your next command until you say “Stop” or tap Stop. By default, wait for a pending reply. To interrupt spoken replies on Home, select **Home voice → On device**, enable **Read answers aloud** and **Duplex with headphones**, and keep continuous listening on. Review words heard during playback. Home capture ends when you leave. A spoken navigation command from the bar can continue in the original window with a visible Stop control. Changing windows, locking the phone or focusing a password ends that session. Your phone manages the audio input. If on-device recognition is unavailable, you can opt in to a phone speech service that may send audio to its provider.
 
 ## Updates
 

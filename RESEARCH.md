@@ -1,4 +1,4 @@
-# Engineering review for RC37
+# Engineering review for RC37–RC39
 
 Reviewed the [comparison index](https://github.com/95percentile/awesome-skydive), pinned source inventories, project READMEs and available issue reports. The three primary repositories were reviewed at source level including documentation. For the comparison projects, issue sampling covers up to 100 recent reports each. These observations are design inputs, not speed measurements or reproduced bugs.
 
@@ -24,6 +24,12 @@ Reviewed the [comparison index](https://github.com/95percentile/awesome-skydive)
 ## Additional OpenDive comparison
 
 [Alezander9/OpenDive](https://github.com/Alezander9/OpenDive/tree/e1df44043f2f48eb2af555d347c53d505b8398de) keeps a click-through HUD separate from the model’s drawings. Its Windows speech input queues mic buffers and allows an 800 ms trailing pause. The tick loop overlaps input processing and model work. For SkyGlide, separate guidance from clickable controls and measure the delay from the end of speech. Keep final transcript checks and independent app-state assertions. A first mouse event by itself cannot prove task success.
+
+## RC39 voice and pairing decisions
+
+- [WASAPI loopback](https://learn.microsoft.com/en-us/windows/win32/coreaudio/loopback-recording) can include other applications on the selected shared output. Listen only during opted-in replies. Keep the reference local and short. A short filter for correlated playback can leave room reflections, so interruptions go to review. Only microphone packets enter the selected live session.
+- The Android [speech recognizer](https://developer.android.com/reference/android/speech/SpeechRecognizer) operates in turns. Android [acoustic echo cancellation](https://developer.android.com/reference/android/media/audiofx/AcousticEchoCanceler) attaches to an audio session. A system recognizer does not give this app its recording session. Require local recognition and recommend headphones for the Home interruption option.
+- Separate transport identity from user intent. A scanned certificate pin identifies the temporary listener. Comparing digits and approving on Windows checks which phone joined. Each launch still needs recipient review. A response from the transport alone does not verify the foreground application.
 
 ## Platform decisions
 

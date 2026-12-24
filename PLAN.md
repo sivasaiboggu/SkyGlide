@@ -1,10 +1,12 @@
 # RC39 acceptance plan
 
 - [x] Synthetic delayed playback, concurrent speech and quiet input checks with tests/duplex.cpp at 16 and 24 kHz. Real room acoustics and latency need separate measurement.
-- [ ] Verify opt-in speaker reference capture, provider streaming during replies, Stop and safe overlap handling.
-- [x] Compare transcripts separately from automatic actions. [Installer test](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51421958070/job/158894590903) matched 32/32 normalized synthetic phrases, 28 confidently. Six low-gain clips matched, five confidently. The controller produced 25 exact actions.
-- [ ] Verify QR sessions, Android-to-PC requests, PC-to-Android requests, expiration and revocation.
-- [ ] Verify release downloads, production links and CI.
+- [x] [Panel and transport tests](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51526539804/job/159242663365) checked duplex opt-in, interruption review, simulated live connections, Stop and cancellation.
+- [ ] Verify speaker reference capture, provider streaming during replies and interruption timing on real hardware.
+- [x] Compare transcripts separately from automatic actions. [RC39 installer test](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51526539804/job/159244691722) matched 32/32 normalized synthetic phrases, 28 confidently. Six low-gain clips matched, five confidently. The controller produced 25 exact actions.
+- [x] The same Windows job ran the Go TLS test in both directions, including single-use claim, wrong credentials, unsupported apps, stale approval, receipts and disconnect. The panel simulation also rejected a stale launch.
+- [ ] Scan a QR with a physical phone, check both foreground apps, verify interruption, timed expiry and revocation on a private network.
+- [x] All nine [RC39 release jobs](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51526539804) passed. [Download verification](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51526539804/job/159247585395) checked both published files against SHA-256. Cloudflare credentials were absent in CI. Uploaded all 40 files from the verified bundle through the dashboard and checked all ten [production](https://skyglide.pages.dev/) release links, the build URL and the pairing guide.
 
 Checked items require passing evidence. An existing route or a source inspection alone does not establish device performance.
 
@@ -63,6 +65,10 @@ Checked items require passing evidence. An existing route or a source inspection
 - [x] Forty distinct device prompts and benchmark guard tests, including a negative feed change check. Four tests passed with `python -m unittest discover -s tests -p test_device_bench.py`.
 
 ## Evidence and outstanding acceptance
+
+The [RC39 build](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51526539804) passed Android lint, debug and release unit tests and 21 runtime tests on each emulator (API 26 and 35). The Windows desktop job launched the app and captured the first setup page at 1024 × 768. The native installer replay recorded 25 exact actions, one review, one pointer response, three uncertain cases and two other outcomes. [Preview downloads and checksums](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.39) are tied to commit c85d102.
+
+On the RC39 source, 98 Node tests and 14 Python unit tests passed locally. The detector bounded all 153 generated input cases. In a separate numeric simulation at 16 and 24 kHz, 500 ten-millisecond blocks per rate contained a 60 ms delayed reference at half amplitude. Adding a second 80 ms path at one seventh amplitude left about 7.5% of input echo power after filtering. The test used independent uniform samples. It does not measure acoustic echo in a room, recognition accuracy on a real microphone or end-to-end latency.
 
 The [RC38 installer replay](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51416188731/job/158875729192) recorded 25 exact actions, one review, one pointer response, three uncertain cases and two other outcomes across 32 synthetic Windows speech trials. Both emulator jobs completed 21 tests each. Windows CI also ran the local WebRTC, provider and benchmark guard tests. No cloud-provider audio or physical headset was used.
 

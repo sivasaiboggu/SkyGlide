@@ -122,6 +122,33 @@ func TestTwoWayPair(t *testing.T){
  if read()!=""{t.Fatal("stale launch")}
 }
 
+// Expire both directions using past deadlines, without real-time sleeps.
+func TestPairedDeadlineRejectsLateApprovals(t *testing.T) {
+	var events strings.Builder
+	s := &linkState{output: &events, active: true, claimed: true}
+	s.start("pc", "calculator")
+	s.deadline = time.Now().Add(-time.Second)
+	s.console("allow|1")
+	if events.Len() != 0 || s.receipt != "1|expired" || s.request != "" || s.ready {
+		t.Fatal("late PC approval must only produce an expired receipt")
+	}
+	s.console("phone|Spotify")
+	s.delivered, s.ready = true, true
+	s.deadline = time.Now().Add(-time.Second)
+	s.expire()
+	if events.String() != "result|expired\n" || s.delivered || s.ready || s.request != "" {
+		t.Fatal("phone request survived expiry")
+	}
+	events.Reset()
+	s.start("pc", "paint")
+	s.console("allow|1")
+	s.console("allow|3")
+	s.console("allow|3")
+	if events.String() != "launch|3|paint\n" {
+		t.Fatal("stale or repeated approval was accepted")
+	}
+}
+
 func TestPhoneRejectNonNames(t *testing.T){
  for _,bad:=range []string{"","../settings","https://x","A\nB","cmd;calc"}{
  if appTitle.MatchString(bad){t.Error("not an app name")}

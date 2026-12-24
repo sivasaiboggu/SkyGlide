@@ -43,8 +43,44 @@ struct WindowWorker {
   return window&&GetForegroundWindow()==window&&GetWindowThreadProcessId(window,&observed)&&observed==pid;
  }
 };
+// The pair worker is scoped to a visible, revocable session. Its pipes
+// transport bounded control records only. Nothing is persisted.
+struct Link {
+ atomic<bool> closed{false};
+ mutex lock;
+ vector<string> pending;
+ bool send(string line){
+  if(closed||line.empty()||line.size()>64||line.find_first_of("\r\n")!=string::npos)return false;
+  lock_guard<mutex> guard(lock);
+  if(pending.size()>=8)return false;
+  pending.push_back(line+"\n");return true;
+ }
+ bool flush(HANDLE pipe){
+  vector<string> batch;
+  {lock_guard<mutex> guard(lock);batch.swap(pending);}
+  for(auto& line:batch){
+   DWORD n=0;
+   if(closed||!WriteFile(pipe,line.data(),DWORD(line.size()),&n,nullptr)||n!=line.size())return false;
+  }
+  return true;
+ }
+};
+shared_ptr<Link> link;
+void disconnect(){
+ if(link)link->closed=true;
+ link.reset();
+}
+void notifyLink(shared_ptr<Link> source,string text){
+ struct Notice{shared_ptr<Link> owner;string data;};
+ dispatch(web,[](View,void* raw){
+  unique_ptr<Notice> n((Notice*)raw);
+  if(link!=n->owner||locked)return;
+  if(n->data=="closed")disconnect();
+  event("link",n->data);
+ },new Notice{source,text});
+}
 string exchangeWithWorker(const wstring& exe,wstring args,const string& request,int gen,
-                          size_t cap,ULONGLONG timeout,WindowWorker* external=nullptr,bool phone=false){
+                          size_t cap,ULONGLONG timeout,WindowWorker* external=nullptr,bool phone=false,shared_ptr<Link> peer=nullptr){
  SECURITY_ATTRIBUTES security{sizeof(security),nullptr,TRUE};
  Handle childIn,parentIn,parentOut,childOut,job,process,primary;
  if(!CreatePipe(&childIn.h,&parentIn.h,&security,0)||
@@ -77,19 +113,31 @@ string exchangeWithWorker(const wstring& exe,wstring args,const string& request,
  childIn.reset();childOut.reset();
  DWORD count=0;
  auto line=request+"\n";
- if(!WriteFile(parentIn.h,line.data(),DWORD(line.size()),&count,nullptr)||count!=line.size())return {};
- parentIn.reset();
+ if(!peer){
+  if(!WriteFile(parentIn.h,line.data(),DWORD(line.size()),&count,nullptr)||count!=line.size())return {};
+  parentIn.reset();
+ }
  string output;
  const auto until=GetTickCount64()+timeout;
  // Only fixed public maintenance requests outlive a command cancellation.
  while((gen==-1||gen==epoch)&&GetTickCount64()<until){
   if(external&&!external->current())return {};
+  if(peer&&(peer->closed||!peer->flush(parentIn.h)))return {};
   DWORD available=0;
   if(PeekNamedPipe(parentOut.h,nullptr,0,nullptr,&available,nullptr)&&available){
    if(output.size()+available>cap)return {};
    char chunk[4096];
    if(!ReadFile(parentOut.h,chunk,min<DWORD>(available,4096),&count,nullptr))return {};
    output.append(chunk,count);
+   if(peer){
+    size_t end;
+    while((end=output.find('\n'))!=string::npos){
+     if(end>185)return {};
+     notifyLink(peer,output.substr(0,end));
+     output.erase(0,end+1);
+    }
+    continue;
+   }
    if(phone&&output.rfind("SG1|",0)==0&&output.find('\n')!=string::npos){
     size_t end=output.find('\n');
     if(end>180)return {};

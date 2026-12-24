@@ -68,6 +68,8 @@ internal fun Home(host: Main) {
     val voice = host.voice
     val speaker = remember(host) { SpokenReply(host) }
     var readAnswers by remember { mutableStateOf(prefs.getBoolean("readAnswers", false)) }
+    var duplex by remember { mutableStateOf(prefs.getBoolean("duplex", false)) }
+    val overlap = remember { PlaybackOverlap() }
     var answering by remember { mutableStateOf(false) }
     fun silence() { speaker.stop(); answering = false }
     var phoneSpeech by remember { mutableStateOf(prefs.getBoolean("phoneSpeech", false)) }
@@ -141,6 +143,7 @@ internal fun Home(host: Main) {
     }
     var needsVoiceSetup by remember { mutableStateOf(false) }
     fun clear() {
+        overlap.clear()
         silence()
         cancelPlan()
         needsVoiceSetup = false
@@ -219,11 +222,13 @@ internal fun Home(host: Main) {
                 if (!localNote) recentAnswer = if (privateText(result.text)) "" else result.text.take(420)
                 if ((readAnswers || repeat) && !privateText(result.text)) {
                     val resume = voice.running && continuous
-                    voice.stop()
+                    val simultaneous = resume && duplex && pendingSource == GuideSpeech.LOCAL
+                    if (!simultaneous) voice.stop() else overlap.begin()
                     answering = true
                     speaker.speak(result.text) {
                         answering = false
-                        if (resume && host.hasWindowFocus() &&
+                        if (simultaneous) overlap.end(SystemClock.elapsedRealtime())
+                        if (resume && !simultaneous && host.hasWindowFocus() &&
                             host.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) resumeVoice()
                     }
                 }
@@ -257,11 +262,22 @@ internal fun Home(host: Main) {
     }
     fun submit(text: String, spoken: Boolean = false) {
         focus.clearFocus()
+        val reviewOverlap = spoken && overlap.consume(SystemClock.elapsedRealtime())
+        if (!spoken) overlap.clear()
         silence()
         if (!spoken || !continuous) voice.stop()
         voiceStopReason(text)?.let { clear(); feedback = it; return }
         if (text.isBlank()) { feedback = "What can I do on your phone?"; return }
         if (endConversation(text)) { clear(); return }
+        if (reviewOverlap) {
+            voice.stop()
+            cancelPlan()
+            pending = null
+            selected = null
+            command = if (privateText(text)) "" else text.take(200)
+            feedback = "Speech overlapped playback. Review the text before pressing Run."
+            return
+        }
         if (spoken && pending != null) return
         if (inFlight != null) return
         cancelPlan()
@@ -269,6 +285,14 @@ internal fun Home(host: Main) {
         selected = null
         feedback = ""
         if (text.length > 200) { feedback = "Try a shorter request."; return }
+        if (Regex("""(?i)^on (?:my |the )?(?:pc|computer|windows)\b""").containsMatchIn(text.trim())) {
+            voice.stop()
+            command = ""
+            val app = desktopRequest(text)
+            if (app == null) feedback = "Try “On my PC, open Calculator”. Only Calculator, Notepad and Paint are supported."
+            else host.startActivity(Intent(host, PhoneLink::class.java).putExtra("desktop", app))
+            return
+        }
         if (repeatAnswer(text)) {
             command = ""
             if (recentAnswer.isEmpty()) feedback = "No recent answer to repeat."
@@ -398,8 +422,15 @@ internal fun Home(host: Main) {
         if (inFlight != null || voice.running || pending != null) clear() else go(Page.HOME)
     }
     DisposableEffect(host) {
+        voice.onSpeechStart = {
+            if (overlap.onset(SystemClock.elapsedRealtime())) {
+                silence()
+                feedback = "Interrupted · checking the words…"
+            }
+        }
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                overlap.clear()
                 silence()
                 voice.stop()
                 if (inFlight != null) feedback = "Request stopped."
@@ -416,7 +447,7 @@ internal fun Home(host: Main) {
             }
         }
         host.lifecycle.addObserver(observer)
-        onDispose { speaker.close(); host.lifecycle.removeObserver(observer) }
+        onDispose { voice.onSpeechStart = null; speaker.close(); host.lifecycle.removeObserver(observer) }
     }
     LaunchedEffect(reviewDeadline, pending) {
         if (pending != null) {
@@ -639,7 +670,7 @@ internal fun Home(host: Main) {
                                             clear()
                                             host.startActivity(Intent(host, ProjectionConsent::class.java))
                                         }
-                                        Setting(R.drawable.sg_tune, "Scan PC code", "Open an app from your PC on the same Wi-Fi") {
+                                        Setting(R.drawable.sg_tune, "Scan PC code", "Pair or reopen a session. Try “On my PC, open Calculator”.") {
                                             clear()
                                             host.startActivity(Intent(host, PhoneLink::class.java))
                                         }
@@ -682,6 +713,13 @@ internal fun Home(host: Main) {
                                             readAnswers = !readAnswers
                                             prefs.edit { putBoolean("readAnswers", readAnswers) }
                                             if (!readAnswers) silence()
+                                        }
+                                        Setting(R.drawable.sg_mic, "Duplex with headphones",
+                                            if (duplex) "On · local continuous speech can interrupt a reply. Check overlapping words." else "Off · requires local continuous speech and spoken replies") {
+                                            clear()
+                                            overlap.clear()
+                                            duplex = !duplex
+                                            prefs.edit { putBoolean("duplex", duplex) }
                                         }
                                         Setting(R.drawable.sg_mic, "Home voice", if (phoneSpeech) "Phone service · may use network" else
                                             if (GuideSpeech.LOCAL.available(host)) "On device · private" else "On-device speech unavailable") {

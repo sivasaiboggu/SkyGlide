@@ -33,3 +33,36 @@ internal fun PhoneResult.Preview.risks(): List<Risk> = when (target) {
     Destination.EMAIL, Destination.SMS -> listOf(Risk.SEND)
     else -> emptyList()
 }
+
+// Recognition can complete after TTS has stopped. Remember when speech
+// began, and require review even if the final result arrives much later.
+internal class PlaybackOverlap {
+    private var playing = false
+    private var interrupted = false
+    private var tail = 0L
+    fun begin() {
+        playing = true
+        interrupted = false
+        tail = 0L
+    }
+    fun end(now: Long) {
+        playing = false
+        tail = now + 400
+    }
+    fun onset(now: Long): Boolean {
+        if (!playing && now >= tail) return false
+        interrupted = true
+        end(now)
+        return true
+    }
+    fun consume(now: Long): Boolean {
+        val review = playing || interrupted || now < tail
+        clear()
+        return review
+    }
+    fun clear() {
+        playing = false
+        interrupted = false
+        tail = 0L
+    }
+}

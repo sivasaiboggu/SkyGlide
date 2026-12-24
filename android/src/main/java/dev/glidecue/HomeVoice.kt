@@ -60,6 +60,9 @@ internal class HomeVoice(private val context: Context) {
     }
     private fun unlocked() = context.getSystemService(KeyguardManager::class.java)?.isDeviceLocked == false
 
+    // Called only by the active recognizer, never by a delayed or revoked session.
+    var onSpeechStart: (() -> Unit)? = null
+
     fun start(source: GuideSpeech, repeat: Boolean, onCommand: (String) -> Unit) {
         if (running) return
         if (!unlocked()) return stop("Unlock your phone to speak.")
@@ -144,6 +147,7 @@ internal class HomeVoice(private val context: Context) {
                 }
                 override fun onBeginningOfSpeech() {
                     if (!current() || stage == TalkMicStage.TRANSCRIBING) return
+                    onSpeechStart?.invoke()
                     stage = stage.ready()
                     phase = Phase.READY
                     caption = "Listening · ${route.description}"

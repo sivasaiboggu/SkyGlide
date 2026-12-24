@@ -364,6 +364,7 @@ function setGuide(reference=null){
  if(reference)guideTimer=setTimeout(()=>setGuide(),Math.max(0,reference.until-performance.now()))
 }
 function cancel(clear=true){
+ abortLinkRequest()
  pairingId=null
  if(flight){const f=flight;flight=null;clearTimeout(f.timer);f.release?.()}
  clearTimeout(readTimer);clearTimeout(resumeTimer);waitingVoice=false
@@ -1015,6 +1016,85 @@ function policyFor(risks){
 }
 const phoneLaunch=/^on (?:my |the )?(?:phone|android)[, ]+(?:open|start|launch) ([a-z0-9][a-z0-9 .&+-]{0,47}?)[.!]?$/i
 let pairingId=null
+let linkState='off',linkWork=null
+function setLink(state){
+ linkState=state
+ $('linkButton').textContent=state==='off'?'Pair phone':'Disconnect phone'
+ $('handle').classList.toggle('linked',state==='linked')
+ $('handle').title=state==='linked'?'Phone linked · F12 disconnects':'Drag SkyGlide'
+ $('linkState').textContent=state==='off'?'Use private Wi-Fi. Compare both codes. Each app launch needs approval.':'Session lasts up to 15 minutes. Keep Phone link open on Android. F12 disconnects.'
+}
+function disconnectLink(){
+ if(linkState!=='off')call('link','disconnect').catch(()=>{})
+ setLink('off');linkWork=null
+}
+function abortLinkRequest(){
+ if(linkState==='joining'||review?.link==='join')disconnectLink()
+ else if(linkWork||review?.link==='pc'){
+  call('link','cancel').catch(()=>{})
+  linkWork=null
+ }
+}
+const linkCommand=/^(?:pair (?:my )?phone|disconnect (?:my )?phone)[.!]?$/i
+$('linkButton').onclick=async()=>{
+ if(linkState!=='off'){disconnectLink();return}
+ await enter()
+ if(page==='bar')run('Pair phone')
+}
+async function linkedEvent(data){
+ if(linkState==='off')return
+ if(data==='closed'){
+  const involved=linkState==='joining'||linkWork||review?.link
+  setLink('off');linkWork=null
+  if(involved){cancel();report('Phone session ended. Pair again on private Wi-Fi.','Phone')}
+  return
+ }
+ if(/^SG2\|[0-9.:]+\|[\w-]{43}\|[\w-]{32}$/.test(data)&&linkState==='joining'){
+  const qr=qrcode(0,'M');qr.addData(data);qr.make()
+  report('Phone → Settings → Scan PC code. Compare both numbers before approving. Expires in 90 s.','Pair phone')
+  $('preview').src=qr.createDataURL(5,20);$('preview').alt='One-time phone code';$('preview').hidden=false;layout()
+  return
+ }
+ if(data==='linked'&&linkState==='joining'){
+  running=false;setLink('linked')
+  report('Paired for up to 15 min. Try “On my phone, open Spotify”. F12 disconnects.','Phone')
+  return
+ }
+ const confirm=data.match(/^confirm\|(\d{6})$/)
+ const pc=data.match(/^pc\|(\d{1,8})\|(calculator|notepad|paint)$/)
+ if(confirm&&linkState==='joining'||pc&&linkState==='linked'){
+  if(pc&&(page!=='bar'||review||running||waitingVoice||linkWork)){
+   await call('link','cancel|'+pc[1]);return
+  }
+  running=false
+  const item=review={id:epoch,link:pc?'pc':'join',seq:pc?.[1],app:pc?.[2],expires:performance.now()+30000}
+  deadline=setTimeout(()=>{if(review===item){cancel();report('Request expired.','Phone')}},30000)
+  report(pc?'Phone wants to open '+pc[2]+' on this PC.':'Does your phone show '+confirm[1]+'? Approve only if both numbers match.','Phone review')
+  return
+ }
+ if(data.startsWith('result|')&&linkWork?.phone){
+  const name=linkWork.phone
+  linkWork=null;running=false
+  if(data==='result|verified')return answerAloud('Verified '+name+' on your phone.',epoch,'Phone')
+  report('Launch unconfirmed. Keep Phone link open on Android and approve the request.','Phone')
+  return
+ }
+ const grant=data.match(/^launch\|(\d{1,8})\|(calculator|notepad|paint)$/)
+ if(!grant||linkWork?.seq!==grant[1]||linkWork.app!==grant[2]||linkWork.id!==epoch||performance.now()>=linkWork.expires)return
+ const item=linkWork
+ let verified=false
+ if(await call('link','open',item.app)){
+  const until=performance.now()+4800
+  while(item===linkWork&&performance.now()<until){
+   if(await call('launched',item.app,'open')){verified=true;break}
+   await new Promise(resolve=>setTimeout(resolve,80))
+  }
+ }
+ if(item!==linkWork)return
+ await call('link',(verified?'verified|':'unknown|')+item.seq)
+ if(item!==linkWork)return
+ linkWork=null;running=false;report(verified?'Verified '+item.app+' in the foreground.':'Could not verify the foreground app.','Phone')
+}
 const workstation=/^lock (?:my |the |this )?(?:computer|pc|workstation|windows)[.!]?$/i
 const screenshot=/^(?:take |show )?(?:a )?(?:screen ?shot|window preview)[.!]?$/i
 function safetyStop(text){
@@ -1050,7 +1130,7 @@ const readScreen=/^(?:read (?:the |this )?(?:screen|window|visible text)(?: alou
 const settingsRequest=/^(?:\/settings|open skyglide settings|manage models|check nyx|check (?:the )?(?:liquid ?lilly|local call) server)[.!?]?$/i
 function routedVoice(text){
  const q=commandText(text)
- return phoneLaunch.test(q)||workstation.test(q)||screenshot.test(q)||settingsRequest.test(q)||/^(?:open|start) (?:a )?liquid ?lilly(?: call)?[.!?]?$/i.test(q)||LiveGuide.accepts(q)||Routines.shortcut(q,prefs.localRoutines)||Requests.notebook(q)||/^(repeat (?:that|answer)|say that again)[.!?]*$/i.test(q)||readScreen.test(q)||Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
+ return linkCommand.test(q)||phoneLaunch.test(q)||workstation.test(q)||screenshot.test(q)||settingsRequest.test(q)||/^(?:open|start) (?:a )?liquid ?lilly(?: call)?[.!?]?$/i.test(q)||LiveGuide.accepts(q)||Routines.shortcut(q,prefs.localRoutines)||Requests.notebook(q)||/^(repeat (?:that|answer)|say that again)[.!?]*$/i.test(q)||readScreen.test(q)||Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
 }
 
 async function watchLabel(label,id){
@@ -1138,9 +1218,24 @@ async function run(text,spoken=false){
    running=false
    return await answerAloud(entry.message,id,'Notebook')
   }
+  if(linkCommand.test(normalized)){
+   if(/^disconnect/i.test(normalized)){
+    disconnectLink();running=false;return report('Phone disconnected.','Phone')
+   }
+   if(linkState!=='off'){running=false;return report('Phone already connected. F12 disconnects.','Phone')}
+   handsFree=false;stopMic();setLink('joining')
+   try{await call('link','pair')}catch(e){disconnectLink();throw e}
+   return
+  }
   if(/^on (?:my |the )?(?:phone|android)\b/i.test(normalized)){
    const request=normalized.match(phoneLaunch)
    if(!request||Routing.sensitive.test(request[1]))throw Error('Try “On my phone, open Spotify”. Only app launches are supported.')
+   if(linkState==='linked'){
+    linkWork={phone:request[1],id}
+    report('Approve '+request[1]+' in Phone link on Android.','Phone')
+    try{await call('link','phone|'+request[1])}catch(e){disconnectLink();throw e}
+    return
+   }
    pairingId=id
    report('Creating a one-time code for '+request[1]+'…','Phone')
    const result=await call('phone',request[1])
@@ -1500,6 +1595,19 @@ async function apply(item){
  if(!startedAt)startedAt=performance.now()
  review=null;clearTimeout(deadline);running=true;report(item.progress||'Applying…','Working')
  try{
+  if(item.link){
+   if(item.link==='join'){await call('link','accept');return}
+   linkWork=item
+   for(let n=3;n;n--){
+    report('Opening '+item.app+' · '+n+' s to cancel','Phone')
+    await new Promise(resolve=>setTimeout(resolve,1000))
+    if(item!==linkWork||item.id!==epoch)return
+   }
+   if(performance.now()>=item.expires)return cancel()
+   await call('link','allow|'+item.seq)
+   deadline=setTimeout(()=>{if(item===linkWork){cancel();report('No verification received.','Phone')}},6500)
+   return
+  }
   if(item.risks?.length){
    for(let seconds=3;seconds;seconds--){
     report(item.summary+' · '+seconds+' s to cancel','Working')
@@ -1539,6 +1647,8 @@ $('command').oninput=()=>{
 }
 $('composer').onsubmit=e=>{e.preventDefault();run($('command').value)}
 window.signal=(name,data)=>{
+ if(name==='link'){linkedEvent(data).catch(()=>{disconnectLink();cancel();report('Phone link interrupted.','Phone')});return}
+ if(name==='stop'||name==='locked')disconnectLink()
  VoiceMetrics.signal(name)
  if((name==='heard'||name==='partial')&&mic==='on'&&safetyStop(data)&&!(name==='partial'&&!running&&!review&&/^fill form /i.test(data))){
   cancel();report(safetyStop(data),'Stopped');return

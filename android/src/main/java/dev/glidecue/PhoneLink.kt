@@ -23,13 +23,24 @@ internal fun localAddress(raw: String): Boolean {
         p[0] == "172" && p[1].toInt() in 16..31
 }
 
-private class PhoneSession(code: String) {
+internal class PhoneSession(code: String) {
     private val fields = code.split('|')
     init {
-        require(fields.size == 4 && fields[0] == "SG1")
+        require(fields.size == 4 && fields[0] in setOf("SG1","SG2"))
         require(fields[1].matches(Regex("""[0-9.]{7,15}:[0-9]{4,5}""")))
         require(localAddress(fields[1].substringBefore(':')) && fields[1].substringAfter(':').toInt() in 1024..65535)
         require(fields[2].matches(Regex("[A-Za-z0-9_-]{43}")) && fields[3].matches(Regex("[A-Za-z0-9_-]{32}")))
+    }
+    private var bearer = fields[3]
+    val paired = fields[0] == "SG2"
+    val deadline = SystemClock.elapsedRealtime() + 900_000L
+    suspend fun join(): String {
+        require(paired)
+        val reply = post("join").split('|')
+        require(reply.size == 2 && reply[0].matches(Regex("[A-Za-z0-9_-]{32}")) &&
+            reply[1].matches(Regex("[0-9]{6}")))
+        bearer = reply[0]
+        return reply[1]
     }
     private val pin = java.util.Base64.getUrlDecoder().decode(fields[2])
     // The ephemeral leaf from the physical code is the only trust anchor.
@@ -58,9 +69,9 @@ private class PhoneSession(code: String) {
             connection.useCaches = false
             connection.connectTimeout = 4000
             connection.readTimeout = 4500
-            connection.setRequestProperty("Authorization", "Bearer " + fields[3])
-            if (path == "request") {
-                require(connection.responseCode == 200 && connection.contentLength in 1..48)
+            connection.setRequestProperty("Authorization", "Bearer " + bearer)
+            if (path == "request" || path == "join" || path == "poll" || path.startsWith("pc/")) {
+                require(connection.responseCode == 200 && connection.contentLength in 1..96)
                 val bytes = ByteArray(connection.contentLength)
                 java.io.DataInputStream(connection.inputStream).use { it.readFully(bytes) }
                 String(bytes, Charsets.US_ASCII)
@@ -90,6 +101,14 @@ class PhoneLink : ComponentActivity() {
             addView(allow)
             addView(cancelButton)
         })
+        LinkedPC.current()?.let {
+            LinkPanel(this, it).show()
+            return
+        }
+        if (intent.hasExtra("desktop")) {
+            status.text = "Pair first. On the PC choose Settings → Pair phone. Then use Scan PC code here."
+            return
+        }
         GmsBarcodeScanning.getClient(this).startScan()
             .addOnSuccessListener(this) { scan(it.rawValue.orEmpty()) }
             .addOnCanceledListener(this) { finish() }
@@ -101,6 +120,13 @@ class PhoneLink : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 val session = PhoneSession(code)
+                if (session.paired) {
+                    val digits = session.join()
+                    if (isFinishing || isDestroyed) return@launch
+                    LinkedPC.connect(session, digits)
+                    LinkPanel(this@PhoneLink, session).show()
+                    return@launch
+                }
                 val name = session.post("request")
                 require(name.matches(Regex("[A-Za-z0-9][A-Za-z0-9 .&+-]{0,47}")))
                 val app = resolveLauncher(name)

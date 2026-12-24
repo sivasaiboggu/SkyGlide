@@ -973,7 +973,7 @@ void bridge(const char* id,const char* raw,void*){
  auto done=[&](string result){reply(web,id,0,result.c_str());};
  auto bad=[&](string reason){reply(web,id,1,quote(reason).c_str());};
  string op=a[1];string arg=a[2];
- if(op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
+ if(op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
   bad("Unavailable in this edition.");return;
  }
  if(locked&&op!="stop"&&op!="dock"&&op!="size"&&op!="quit"&&op!="config"&&op!="init"&&!(op=="mic"&&arg=="off")){
@@ -999,6 +999,32 @@ void bridge(const char* id,const char* raw,void*){
   if((INT_PTR)ShellExecuteW(bar,L"open",dest.c_str(),nullptr,nullptr,SW_SHOWNORMAL)>32)done("true");
   else bad("Could not open the requested page.");
   return;
+ }
+ if(op=="link"){
+  using namespace BundledPlan;
+  if(arg=="disconnect"){disconnect();done("true");return;}
+  if(arg=="pair"){
+   if(armed||watch.hwnd||dockTalk||!IsWindowVisible(bar)){bad("Show the bar and finish the current task first.");return;}
+   disconnect();
+   auto peer=make_shared<Link>();
+   BundledPlan::link=peer;
+   thread([peer](){
+    auto exe=LocalVoice::path(L"SkyAccount.exe");
+    exchangeWithWorker(exe,L"\""+exe+L"\" --pair","",-1,2048,905000,nullptr,false,peer);
+    notifyLink(peer,"closed");
+   }).detach();
+   done("true");return;
+  }
+  auto peer=BundledPlan::link;
+  if(!peer||peer->closed||!IsWindowVisible(bar)){bad("Open a new paired session.");return;}
+  if(arg=="open"){
+   if(armed||watch.hwnd||dockTalk||(a[3]!="notepad"&&a[3]!="paint"&&a[3]!="calculator")){
+    bad("Cannot open this request.");return;
+   }
+   done(launch(a[3])?"true":"false");return;
+  }
+  if(!peer->send(arg)){bad("Pairing busy. Try again.");return;}
+  done("true");return;
  }
  if(op=="phone"){
   if(arg.empty()||arg.size()>48||watch.hwnd||dockTalk||armed){bad("Finish sharing or the current request first.");return;}
@@ -1299,7 +1325,7 @@ void bridge(const char* id,const char* raw,void*){
  }
  if(op=="recordingOutputs"){done(Speech::inputs(eRender));return;}
  if(op=="inputs"){done((INT_PTR)ShellExecuteW(bar,L"open",L"ms-settings:sound",nullptr,nullptr,SW_SHOW)>32?"true":"false");return;}
- if(op=="hide"){Captions::clear();++micEpoch;listening=false;halt();ShowWindow(bar,SW_HIDE);done("true");return;}
+ if(op=="hide"){BundledPlan::disconnect();event("link","closed");Captions::clear();++micEpoch;listening=false;halt();ShowWindow(bar,SW_HIDE);done("true");return;}
  if(op=="drag"||(op=="resize"&&sheet)){
   sizing=op=="resize";GetCursorPos(&dragStart);GetWindowRect(bar,&dragRect);
   SetTimer(bar,11,15,nullptr);
@@ -1826,7 +1852,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
  }
  static UINT taskbar=RegisterWindowMessage(L"TaskbarCreated");
  if(msg==WM_WTSSESSION_CHANGE&&(w==WTS_SESSION_LOCK||w==WTS_REMOTE_DISCONNECT||w==WTS_CONSOLE_DISCONNECT)){
- Captions::clear();KillTimer(bar,11);locked=true;Background::history.clear();endWatch();layouts.clear();minimized.clear();badges.clear();pixels.clear();boundTitle.clear();target=nullptr;
+ Captions::clear();KillTimer(bar,11);locked=true;BundledPlan::disconnect();Background::history.clear();endWatch();layouts.clear();minimized.clear();badges.clear();pixels.clear();boundTitle.clear();target=nullptr;
  ++pageEpoch;++micEpoch;listening=false;halt();event("locked");return 0;
  }
  if(msg==WM_WTSSESSION_CHANGE&&(w==WTS_SESSION_UNLOCK||w==WTS_REMOTE_CONNECT||w==WTS_CONSOLE_CONNECT)){
@@ -1899,12 +1925,12 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
  if(next!=interval){SetTimer(bar,1,next,nullptr);interval=next;}
  static bool esc=false,spoken=false,f12=false;
  bool interrupt=GetAsyncKeyState(VK_F12)<0;
- if(interrupt&&!f12&&(guarding||listening||armed||watch.hwnd||IsWindowVisible(bar))){
-  ++micEpoch;listening=false;Captions::clear();halt();event("stop");
+ if(interrupt&&!f12&&(BundledPlan::link||guarding||listening||armed||watch.hwnd||IsWindowVisible(bar))){
+  BundledPlan::disconnect();++micEpoch;listening=false;Captions::clear();halt();event("stop");
  }
  f12=interrupt;
  bool down=GetAsyncKeyState(VK_ESCAPE)<0;
- if(down&&!esc){DWORD now=GetTickCount();if(lastEsc&&now-lastEsc<800){++micEpoch;listening=false;Captions::clear();halt();event("stop");}lastEsc=now;}esc=down;
+ if(down&&!esc){DWORD now=GetTickCount();if(lastEsc&&now-lastEsc<800){BundledPlan::disconnect();++micEpoch;listening=false;Captions::clear();halt();event("stop");}lastEsc=now;}esc=down;
  HWND current=GetForegroundWindow();
  static HWND lastVoiceFocus=nullptr;
  if(lastVoiceFocus!=current){

@@ -421,6 +421,10 @@ func (p *profile) save() {
 	must(os.Rename(tmp.Name(), dest))
 }
 func main() {
+ if len(os.Args)==2 && os.Args[1]=="--pair" {
+  phoneServer(privateAddress(),"",os.Stdout,15*time.Minute,os.Stdin)
+  return
+ }
 	if len(os.Args) == 2 && os.Args[1] == "--mcp" {
 		serveMCP(os.Stdin, os.Stdout, mcpDevice)
 		return

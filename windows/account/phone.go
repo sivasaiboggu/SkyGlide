@@ -36,7 +36,12 @@ func privateAddress() net.IP {
 }
 
 func phoneExchange(ip net.IP,app string,output io.Writer,limit time.Duration)(string,error) {
- if ip==nil || !appTitle.MatchString(app){return "",errors.New("invalid destination")}
+ if !appTitle.MatchString(app){return "",errors.New("invalid destination")}
+ return phoneServer(ip,app,output,limit,nil)
+}
+
+func phoneServer(ip net.IP,app string,output io.Writer,limit time.Duration,input io.Reader)(string,error){
+ if ip==nil{return "",errors.New("invalid destination")}
  key,err:=ecdsa.GenerateKey(elliptic.P256(),rand.Reader)
  if err!=nil{return "",err}
  now:=time.Now()
@@ -57,6 +62,7 @@ func phoneExchange(ip net.IP,app string,output io.Writer,limit time.Duration)(st
  var taken,ready atomic.Bool
  result:=make(chan string,1)
  server:=&http.Server{ReadTimeout:4*time.Second,WriteTimeout:4*time.Second,IdleTimeout:5*time.Second,MaxHeaderBytes:2048,ErrorLog:log.New(io.Discard,"",0)}
+ if input!=nil{return pairedServer(listener,server,input,output,limit,codec.EncodeToString(pin[:]),code)}
  server.Handler=http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
   w.Header().Set("Cache-Control","no-store")
   if r.Method!="POST"||subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")),[]byte("Bearer "+code))!=1{w.WriteHeader(403);return}

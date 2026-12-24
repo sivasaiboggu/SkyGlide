@@ -34,7 +34,7 @@ function report(text='',label=''){
  if(guard!==guarded){
   guarded=guard
   const id=epoch
-  call('taskGuard',guard?'begin':'end').catch(()=>{if(guard&&id===epoch&&running){cancel();report('Unable to monitor manual input. Try again.','Stopped')}})
+  call('taskGuard',guard?'begin':'end',String(id)).catch(()=>{if(guard&&id===epoch&&running){cancel();report('Unable to monitor manual input. Try again.','Stopped')}})
  }
  const sharing=!!review?.picture
  $('preview').hidden=!sharing
@@ -281,8 +281,7 @@ function stopMic(){
  endReplay()
  inputFormat=''
 
- partialDraft=null
- clearTimeout(clearHint);lastDraft=null
+ clearTimeout(clearHint)
  if(stream){stream.close();stream=null}
  prepared=null
  levelTest=''
@@ -368,7 +367,7 @@ function cancel(clear=true){
  pairingId=null
  if(flight){const f=flight;flight=null;clearTimeout(f.timer);f.release?.()}
  clearTimeout(readTimer);clearTimeout(resumeTimer);waitingVoice=false
- partialDraft=lastDraft=null
+ prepared=null
  if(clear){setGuide();$('temporary').value='';handsFree=false;call('caption','clear')}
  ++epoch;clearTimeout(deadline);review=null;running=false;if(clear||!handsFree)stopMic()
  call('stop','all').catch(()=>{})
@@ -410,6 +409,14 @@ async function inputs(){
   $('setupDevices').value=device
  }catch{$('meter').textContent='Could not list inputs. Check Windows sound settings.'}
 }
+$('duplex').onchange=()=>{
+ if($('duplex').checked){
+  $('continuous').checked=$('speak').checked=true
+  $('interrupt').checked=false
+ }
+}
+$('interrupt').onchange=()=>{if($('interrupt').checked)$('duplex').checked=false}
+$('speak').onchange=$('continuous').onchange=e=>{if(!e.target.checked)$('duplex').checked=false}
 $('outputs').onchange=e=>{stopMic();output=e.target.value;feedback('Play sound through this output and select Test system audio.')}
 $('commandsOnly').onchange=$('setupCommands').onchange=e=>{
  stopMic()
@@ -695,7 +702,7 @@ async function sequence(actions,request,id,initial=''){
  }
  return next(0)
 }
-let partialDraft=null,prepared=null
+let prepared=null
 function prepare(raw){
  prepared=null
  if(!handsFree||review||running||raw.length>500||Routing.noise(raw))return
@@ -722,7 +729,7 @@ function startTimer(seconds){
  let handle=setTimeout(ring,Math.min(seconds*1000,60000))
  timers.add(handle)
 }
-let clearHint,choiceTimer,appOptions=[],lastDraft=null
+let clearHint,choiceTimer,appOptions=[]
 function listeningHint(text){
  clearTimeout(clearHint)
  feedback(text)
@@ -746,11 +753,22 @@ function editDraft(text){
  $('command').focus()
  $('command').select()
 }
-function draft(text){
- $('command').value=text
- report(text,'Heard')
- controls([['Edit',()=>editDraft(text)],['Use this',()=>run(text,true)]])
- listeningHint('Edit or use the transcript')
+// Only final, unambiguous local shortcuts can tolerate low confidence.
+// Never expand partial speech, arbitrary app names or model instructions here.
+function voiceShortcut(text){
+ if(safetyStop(text)||Routing.secrets.test(text)||Routing.noise(text))return ''
+ const words=Engine.norm(text).replace(/^(?:hey[, ]+)?sky *glide[ ,:.!]+/,'').replace(/^(?:please |can you |could you )/,'')
+ if(!/^(?:(?:open|launch|start) (?:calculator|notepad|paint|file explorer|explorer|pictures|documents|downloads)|scroll (?:up|down)|snap (?:left|right)|show grid|maximize|minimize|restore|next tab|previous tab|zoom (?:in|out)|reset zoom)$/.test(words))return ''
+ const request=commandText(words),a=Engine.direct(request)
+ return a&&Engine.quick(a)&&!a.project&&!Routing.risks(a,'').length?request:''
+}
+function repeatSpeech(hint='Please repeat'){
+ prepared=null
+ if(!running&&!review&&!appOptions.length&&mic==='on'){
+  if(!handsFree){stopMic();return report(hint+'. Tap the mic to retry.','Microphone')}
+  report()
+  listeningHint(hint+' · listening…')
+ }
 }
 function chooseApp(index){
  const name=appOptions[index],follow=continuation
@@ -775,7 +793,7 @@ async function openInstalled(query,id,builtin=null,follow=null){
  running=false
  if(!matches.length){
   report('I heard “'+query+'”. I couldn’t find this app on this PC.','Apps')
-  const actions=[['Edit request',()=>editDraft('Open '+query)]]
+  const actions=mic==='on'?[]:[['Edit request',()=>editDraft('Open '+query)]]
   if(builtin?.value==='whatsapp')actions.unshift(['Open WhatsApp Web',()=>run('open whatsapp web',true)])
   controls(actions)
   return
@@ -1107,7 +1125,23 @@ function safetyReview(item){
  call('say','Review '+action+'. Cancel to stop.',output).catch(()=>feedback('Voice unavailable · check the bar'))
  report('Approve '+action+'? '+(item.summary||'')+' You can cancel for three seconds after approval.','Review')
 }
-let echoUntil=0,lastSpokenAnswer=''
+let echoUntil=0,lastSpokenAnswer='',utterance=0
+async function verifySpokenLaunch(item){
+ const [,kind,name]=item.args
+ if(!handsFree||!$('duplex').checked||!$('speak').checked||mic!=='on'||!['open','installed'].includes(kind))return
+ if(!/^[a-z0-9 .&+-]{1,48}$/i.test(name)||Routing.sensitive.test(name)||Routing.secrets.test(name))return
+ // Explorer in front does not prove which folder is open.
+ if(['pictures','downloads','documents','videos','music'].includes(name))return
+ const onset=utterance,until=performance.now()+3000
+ const valid=()=>item.id===epoch&&utterance===onset&&handsFree&&mic==='on'&&!waitingVoice&&!review&&!running&&page==='bar'
+ while(valid()&&performance.now()<until){
+  const active=await call('launched',name,kind)
+  if(!valid())return
+  if(typeof active==='string'&&/^\d+:\d+$/.test(active))return answerAloud(name+' is in front.',item.id,'SkyGlide')
+  await new Promise(resolve=>setTimeout(resolve,90))
+ }
+ if(valid())listeningHint('Could not verify the active app')
+}
 async function answerAloud(text,id,label='ChatGPT',once=false){
  if(id!==epoch)return
  if(label!=='Local OCR'&&label!=='Notebook')lastSpokenAnswer=Routing.secrets.test(text)?'':text.slice(0,420)
@@ -1636,7 +1670,9 @@ async function apply(item){
   recordAction(item.args[1],result==='verifiedField'?'verified':'sent')
   if(item.id===epoch&&item.after)return await item.after(result)
   if(item.id===epoch&&result==='verifiedField'){measure();running=false;report('Verified the draft in the field. Nothing submitted.','SkyGlide');return}
-  if(item.id===epoch){measure();running=false;report(item.args[1]==='site'?'Opening search results on '+item.args[3]+'…':item.args[1]==='folder'?'Created '+item.args[2]+' in '+item.args[3]+'.':['installed','open'].includes(item.args[1])?'Opening '+item.args[2]+'…':'Input sent.','SkyGlide')}
+  if(item.id===epoch){measure();running=false;report(item.args[1]==='site'?'Opening search results on '+item.args[3]+'…':item.args[1]==='folder'?'Created '+item.args[2]+' in '+item.args[3]+'.':['installed','open'].includes(item.args[1])?'Opening '+item.args[2]+'…':'Input sent.','SkyGlide')
+   verifySpokenLaunch(item).catch(()=>{if(item.id===epoch)listeningHint('Could not verify the active app')})
+  }
  }catch(e){if(item.id===epoch){flight=null;running=false;report(error(e),'Stopped')}}
  finally{if(item.id===epoch)resume()}
 }
@@ -1669,16 +1705,20 @@ window.signal=(name,data)=>{
   if($('duplex').checked||(!waitingVoice&&performance.now()>=echoUntil))stream?.append(data)
   return
  }
- if(name==='takeover'&&(running||review||flight)){cancel();report('You took over. Remaining steps cancelled.','Stopped');return}
+ if(name==='takeover'||name==='guardError'){
+  if((data&&data!==String(epoch))||!(running||review||flight))return
+  cancel()
+  report(name==='guardError'?'Input monitoring unavailable. Check your mouse or keyboard.':'Manual input detected. Remaining steps cancelled.','Stopped')
+  return
+ }
  if(name==='focus'&&page==='bar'&&(running||review||mic||handsFree))return cancel()
  if(name==='target'||name==='voiceAnchorLost'){
   setGuide()
-  partialDraft=lastDraft=null;stream?.discard()
-  if(appOptions.length||$('label').textContent==='Heard')report()
+  prepared=null;stream?.discard()
+  if(appOptions.length)report()
  }
  if(name==='quiet'&&waitingVoice){$('bar').classList.remove('talking');$('cancel').textContent='Dismiss';echoUntil=performance.now()+350;clearTimeout(readTimer);waitingVoice=false;resume(350);return}
  if(name==='stop'||name==='locked'){if(name==='locked'){for(const timer of timers)clearTimeout(timer);timers.clear()}cancel();$('command').value='';return}
- if(name==='move'&&flight&&running&&!review){cancel();report('Pointer moved. Remaining steps cancelled.','Stopped');return}
  if(name==='target'&&mic==='on'&&!handsFree){cancel();report('Active window changed. Tap the mic to try again.','Stopped');return}
  if(name==='target'&&(review||running)&&$('label').textContent!=='Working'){cancel(false);report('Active window changed. Ask again.','Stopped');resume();return}
  if(name==='preferences'&&page==='bar')return $('gear').click()
@@ -1768,13 +1808,13 @@ window.signal=(name,data)=>{
  }
  if(name==='soundEnd'&&mic==='on'&&!review&&!running){listeningHint('Recognizing…');return}
  if(name==='soundStart'){
+  ++utterance
   if(handsFree&&$('duplex').checked&&performance.now()<echoUntil)overlap=true
   if(waitingVoice&&handsFree&&(!stream||$('duplex').checked)){
    overlap=true
    call('say','')
    window.signal('quiet','')
   }
-  partialDraft=null
   clearTimeout(clearHint)
   heardSound=true
   if(handsFree&&running&&flight&&!review){pausePlan();feedback('Paused · say Continue, Stop or a correction')}
@@ -1788,51 +1828,32 @@ window.signal=(name,data)=>{
  }
  if(name==='timeout')data=heardSound?'Audio detected but no words recognized. Check your speech language.':'No speech detected. Choose a microphone in Settings and check Access.'
  if(overlap&&['partial','heard','uncertain','rejected','draftChanged','unclear','transient'].includes(name)){
-  // A speaker can feed its own words to the recognizer. Never act on an
-  // overlapping utterance. Stop is always available, including partials.
   if(/^(stop|cancel|stop listening)[.!]?$/i.test(data.trim()))return cancel()
   if(name==='partial')return
-  overlap=false;partialDraft=lastDraft=null;prepared=null
-  if(name==='heard'&&data&&!Routing.secrets.test(data)&&!Routing.noise(data))return draft(data.trim())
-  return feedback('Interrupted · repeat your request')
+  overlap=false;prepared=null
+  // During playback require the wake phrase, an exact reversible shortcut
+  // and a final transcript distinct from the assistant's own words.
+  const clean=Engine.norm(data)
+  const shortcut=name==='heard'&&$('duplex').checked&&/^(?:hey[, ]+)?sky *glide[ ,:.!]+/.test(clean)&&voiceShortcut(data)
+  if(shortcut&&!running&&!review&&!Engine.norm(lastSpokenAnswer).includes(Engine.norm(shortcut)))return run(shortcut,true)
+  return repeatSpeech('Interrupted · repeat the command')
  }
  if(name==='partial'&&data){
   if(Routing.secrets.test(data))return
-  if(!Routing.noise(data)&&!running&&!review&&mic==='on')partialDraft={text:data,at:performance.now()}
   if(flight&&/^wait\b/i.test(data.trim()))pausePlan()
   prepare(data)
   heardSound=true
   if(handsFree&&/^(?:stop|cancel|stop listening)[.!]?$/i.test(data.trim()))return cancel()
   feedback(data)
  }
- if(['heard','uncertain','target','stop','voiceAnchorLost','routeChanged','micRetry'].includes(name))partialDraft=null
  if(['heard','uncertain'].includes(name)&&Routing.noise(data)){name='unclear';data=''}
  if(name==='transient'){
   if(!review&&!running)feedback(stream?'Listening · '+liveName:'Listening…')
   return
  }
- if(name==='rejected'){
-  if(!Routing.noise(data)&&!running&&!review&&!appOptions.length){
-   if(mic==='test')return feedback('Check the words · “'+data.slice(0,72)+'”')
-   partialDraft=null;return draft(data.trim())
-  }
-  name='unclear'
- }
- if(name==='unclear'){
-  prepared=null;heardSound=true
-  if(mic==='on'&&!review&&!running&&!appOptions.length&&partialDraft&&performance.now()-partialDraft.at<4000){
-   const text=partialDraft.text;partialDraft=null
-   // A partial can be displayed for manual correction but never dispatched.
-   if(!Routing.noise(text))return draft(text)
-  }
-  if(mic==='test')feedback(practice?'Please repeat the phrase shown above.':'Audio detected. Pause and repeat “Open Calculator”.')
-  else if(!review&&!running)listeningHint('No clear words · listening…')
-  return
- }
- if(name==='draftChanged'){
-  lastDraft=null
-  if(!running&&!review&&!Routing.noise(data))draft(data.trim())
-  return
+ if(name==='rejected'||name==='unclear'||name==='draftChanged'){
+  if(mic==='test')return feedback(practice?'Please repeat the phrase shown above.':'Audio detected. Pause and repeat “Open Calculator”.')
+  return repeatSpeech(name==='draftChanged'?'Window changed · repeat the command':'No clear words · please repeat')
  }
  if(name==='inputClipped')return feedback('Audio clipped. Lower microphone volume in Windows Sound.')
  if(name==='heard'&&appOptions.length){
@@ -1842,6 +1863,15 @@ window.signal=(name,data)=>{
  if(mic==='test'&&name==='uncertain'&&++attempts<3){
   heardSound=true
   return feedback('Uncertain · “'+data.slice(0,72)+'”. Pause, then repeat “Open Calculator”.')
+ }
+ if((name==='heard'||name==='uncertain')&&mic==='on'&&handsFree&&!running&&!review&&/^(?:hey[, ]+)?sky *glide[.!?]*$/i.test(data.trim())){
+  report();return listeningHint('Listening · what do you need?')
+ }
+ if(name==='uncertain'&&mic==='on'&&!running&&!review){
+  if(/^(?:stop|cancel|stop listening)[.!?]?$/i.test(data.trim()))return cancel()
+  const shortcut=!waitingVoice&&!appOptions.length&&performance.now()>=echoUntil&&voiceShortcut(data)
+  if(!shortcut)return repeatSpeech()
+  data=shortcut;name='heard'
  }
  if(name==='micError'&&mic==='on'){cancel();report(data,'Microphone');return}
  if(name==='micError'||name==='timeout'||name==='uncertain'||name==='heard'){
@@ -1859,17 +1889,6 @@ window.signal=(name,data)=>{
     return feedback('Paused · say Continue or Stop')
    }
    if(review||running)return feedback('Say Stop to cancel')
-   if(name==='uncertain'){
-    // Two distinct matching final utterances can confirm a reversible shortcut.
-    // Never promote a partial, click, draft, web search or changed target.
-    const text=data.trim(),a=Engine.direct(commandText(text))
-    const repeat=lastDraft&&lastDraft.until>performance.now()&&Engine.norm(text)===lastDraft.text
-    lastDraft={text:Engine.norm(text),until:performance.now()+10000}
-    if(!(repeat&&a&&['open','scroll','window'].includes(a.kind)&&
-       !a.project&&Engine.quick(a)&&!Engine.webApps.includes(a.value)&&
-       !Routing.sensitive.test(text)&&!Tasks.blocked.test(text)))return draft(text)
-   }
-   lastDraft=null
    const request=Routing.timer(data)?data:routedVoice(data)
    if(!request)return listeningHint('Try “Hey SkyGlide” and your request')
    feedback(stream?'Listening · '+liveName:'Listening…')
@@ -1886,8 +1905,7 @@ window.signal=(name,data)=>{
    name='uncertain'
   }
   handsFree=false
-  if(name==='uncertain')$('command').value=data
-  report(name==='uncertain'?'Check the transcript and press Enter.':data||'Check your Windows microphone and language pack.','Microphone')
+  report(name==='uncertain'?'Please repeat the command.':data||'Check your Windows microphone and language pack.','Microphone')
  }
 }
 document.onkeydown=e=>{if(e.key==='Escape'&&page==='bar')cancel()}

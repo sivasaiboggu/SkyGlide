@@ -1,4 +1,11 @@
-# RC39 acceptance plan
+# RC40 acceptance plan
+
+- [x] Local test of repeated absolute coordinates, jitter, slow movement and multiple monitors in tests/task_motion.cpp. The test uses simulated coordinates.
+- [ ] Packaged Windows voice, stale task, interruption, app verification and installer checks.
+- [ ] Verify public downloads and deployment.
+- [ ] Physical mouse, pen, headset and speaker tests on Windows 10 and 11.
+
+## RC39 acceptance plan
 
 - [x] Synthetic delayed playback, concurrent speech and quiet input checks with tests/duplex.cpp at 16 and 24 kHz. Real room acoustics and latency need separate measurement.
 - [x] [Panel and transport tests](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51526539804/job/159242663365) checked duplex opt-in, interruption review, simulated live connections, Stop and cancellation.

@@ -64,7 +64,9 @@ IUIAutomation* ua;
 IUIAutomationElement* proposedField;
 DWORD lastEsc,armedAt;
 bool armed=false;
-POINT lastPoint;
+#include "task_motion.h"
+TaskMotion taskMotion;
+string guardId;
 RECT area;
 HWND bound;
 int ticket=0,visionTicket=-1,completedTicket=-1;
@@ -931,10 +933,13 @@ void releaseField(){forgetInvoke();if(proposedField){proposedField->Release();pr
 bool guarding=false,takenOver=false;
 bool guardTask(bool start){
  if(start==guarding)return true;
+ POINT pos{};
+ if(start&&!GetCursorPos(&pos))return false;
  DWORD flags=start?RIDEV_INPUTSINK:RIDEV_REMOVE;
  HWND window=start?bar:nullptr;
  RAWINPUTDEVICE devices[]={{1,2,flags,window},{1,6,flags,window}};
  if(!RegisterRawInputDevices(devices,2,sizeof(RAWINPUTDEVICE)))return false;
+ if(start)taskMotion.start(pos.x,pos.y);
  guarding=start;
  return true;
 }
@@ -1366,7 +1371,7 @@ void bridge(const char* id,const char* raw,void*){
  if(op=="appNames"){done(appNames());return;}
  if(op=="taskGuard"){
   if(!guardTask(arg=="begin")){bad("Manual input monitoring unavailable.");return;}
-  if(arg=="begin")takenOver=false;
+  if(arg=="begin"){takenOver=false;guardId=a[3];}
   done("true");return;
  }
  if(op=="arm"&&takenOver){bad("You took over. Task cancelled.");return;}
@@ -1723,7 +1728,7 @@ void bridge(const char* id,const char* raw,void*){
      protectedFocus()||!guarding||takenOver||!sendStroke(start,end)){
    bad("Drag stopped. Check the canvas before trying again.");return;
   }
-  ++ticket;lastPoint=end;
+  ++ticket;taskMotion.start(end.x,end.y);
   if(!reduced)mark(end,"","",0,true);
   done("true");return;
  }
@@ -1826,7 +1831,7 @@ void bridge(const char* id,const char* raw,void*){
  int count=kind=="double"?4:2;
  if(kind=="scroll"){in[0].mi.dwFlags=MOUSEEVENTF_WHEEL;in[0].mi.mouseData=value=="up"?360:-360;count=1;}
  else for(int i=0;i<count;i++)in[i].mi.dwFlags=i%2?MOUSEEVENTF_LEFTUP:MOUSEEVENTF_LEFTDOWN;
- ok=SendInput(count,in,sizeof(INPUT))==count;lastPoint=p;
+ ok=SendInput(count,in,sizeof(INPUT))==count;taskMotion.start(p.x,p.y);
  if(ok&&!reduced)mark(p,"","",0,true);
  }
  if(ok&&!at&&!reduced&&bound==GetForegroundWindow()){
@@ -1843,10 +1848,25 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
  if(msg==WM_INPUT&&guarding){
   RAWINPUT input{};UINT size=sizeof(input);
   auto read=GetRawInputData((HRAWINPUT)l,RID_INPUT,&input,&size,sizeof(RAWINPUTHEADER));
-  if(read==UINT(-1)||(input.header.dwType==RIM_TYPEKEYBOARD&&!(input.data.keyboard.Flags&RI_KEY_BREAK))||
-     (input.header.dwType==RIM_TYPEMOUSE&&(input.data.mouse.lLastX||input.data.mouse.lLastY||
-        (input.data.mouse.usButtonFlags&~(RI_MOUSE_LEFT_BUTTON_UP|RI_MOUSE_RIGHT_BUTTON_UP|RI_MOUSE_MIDDLE_BUTTON_UP))))){
-   takenOver=true;halt();event("takeover");
+  // A real key press, button press or wheel always wins. A mouse
+  // packet alone is not a gesture. Check displacement in screen space.
+  bool failed=read==UINT(-1)||read<sizeof(RAWINPUTHEADER);
+  bool manual=false;
+  if(!failed&&input.header.dwType==RIM_TYPEKEYBOARD)
+   manual=!(input.data.keyboard.Flags&RI_KEY_BREAK)&&input.data.keyboard.VKey!=255;
+  if(!failed&&input.header.dwType==RIM_TYPEMOUSE){
+   const auto& mouse=input.data.mouse;
+   manual=(mouse.usButtonFlags&(RI_MOUSE_LEFT_BUTTON_DOWN|RI_MOUSE_RIGHT_BUTTON_DOWN|
+     RI_MOUSE_MIDDLE_BUTTON_DOWN|RI_MOUSE_BUTTON_4_DOWN|RI_MOUSE_BUTTON_5_DOWN|
+     RI_MOUSE_WHEEL|RI_MOUSE_HWHEEL))!=0;
+   if(!manual){
+    POINT cursor{};
+    failed=!GetCursorPos(&cursor);
+    manual=!failed&&taskMotion.moved(cursor.x,cursor.y);
+   }
+  }
+  if(failed||manual){
+   takenOver=true;halt();event(failed?"guardError":"takeover",guardId);
   }
   return DefWindowProcW(h,msg,w,l);
  }
@@ -1940,7 +1960,12 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
  if(speechPreview&&(current!=target||!compactNative||!listening||(namedPreview&&!hints.fresh())))unmark();
  if(watch.hwnd&&current!=bar&&current!=watch.hwnd){endWatch();event("watchEnd");}
  if(valid(current)&&current!=target){Notepad::clear();badges.clear();unmark();target=current;event("target",sensitiveApp(target)?"Protected window":title(target));}
- POINT p{};GetCursorPos(&p);Ink::hover(p,current);if(abs(lastPoint.x-p.x)>6||abs(lastPoint.y-p.y)>6){event("move");lastPoint=p;}
+ POINT p{};
+ if(GetCursorPos(&p)){
+  Ink::hover(p,current);
+  // Raw input can arrive before the OS updates the visible cursor.
+  if(guarding&&taskMotion.moved(p.x,p.y)){takenOver=true;halt();event("takeover",guardId);}
+ }
  if(voice){SPVOICESTATUS st{};if(SUCCEEDED(voice->GetStatus(&st,nullptr))){
  bool speaking=st.dwRunningState==SPRS_IS_SPEAKING;if(spoken&&!speaking){Speech::renderSession=-1;event("quiet");}spoken=speaking;}}
  return 0;}
@@ -2002,7 +2027,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR args,int){
  WTSRegisterSessionNotification(bar,NOTIFY_FOR_THIS_SESSION);
  RegisterHotKey(bar,5,MOD_CONTROL|MOD_NOREPEAT,VK_F8);
  hotkeys[3]=RegisterHotKey(bar,4,MOD_CONTROL|MOD_SHIFT|MOD_NOREPEAT,VK_OEM_COMMA);
- GetCursorPos(&lastPoint);resizeBar(0);SetTimer(bar,1,30,nullptr);
+ resizeBar(0);SetTimer(bar,1,30,nullptr);
  hotkeys[0]=RegisterHotKey(bar,1,MOD_CONTROL|MOD_SHIFT|MOD_NOREPEAT,VK_SPACE);
  hotkeys[2]=RegisterHotKey(bar,3,MOD_CONTROL|MOD_SHIFT|MOD_NOREPEAT,'D');
  hotkeys[1]=RegisterHotKey(bar,2,MOD_CONTROL|MOD_SHIFT|MOD_NOREPEAT,VK_OEM_PERIOD);

@@ -283,11 +283,10 @@ with sync_playwright() as pw:
     page.evaluate("signal('micError','No recording device')")
     expect(el("message")).to_have_text("No recording device")
     el("mic").click()
-    page.evaluate("signal('uncertain','Open Calculator')")
-    expect(el("command")).to_have_value("Open Calculator")
-    expect(el("heard")).to_contain_text("Edit or use")
-    expect(el("message")).to_have_text("Open Calculator")
-    expect(el("choices").get_by_text("Use this")).to_be_visible()
+    page.evaluate("signal('uncertain','Click Pay')")
+    expect(el("command")).to_have_value("")
+    expect(el("heard")).to_contain_text("repeat")
+    expect(el("choices").locator("button")).to_have_count(0)
     page.evaluate("signal('micRetry','Reconnecting')")
     expect(el("mic")).to_have_accessible_name("Stop listening")
     page.wait_for_timeout(800)
@@ -546,8 +545,10 @@ with sync_playwright() as pw:
     page.evaluate("window.finish=null;window.hold=true;window.answer={command:'open calculator'}")
     submit("Help me calculate")
     page.wait_for_function("()=>!!window.finish")
-    page.evaluate("signal('takeover','');window.hold=false;finish()")
-    expect(el("message")).to_contain_text("took over")
+    page.evaluate("signal('takeover','-5')")
+    expect(el("label")).to_have_text("Thinking")
+    page.evaluate("signal('takeover',calls.filter(c=>c[0]==='taskGuard'&&c[1]==='begin').at(-1)[2]);window.hold=false;finish()")
+    expect(el("message")).to_contain_text("Manual input")
     assert act_count()==before
     el("gear").click()
     page.evaluate("document.querySelector('#pace').value='Deliberate'")
@@ -596,15 +597,16 @@ with sync_playwright() as pw:
     assert sent()=="calculator"
     before=act_count()
     page.evaluate("signal('unclear','');signal('transient','');signal('uncertain','Open Calculator')")
-    assert act_count()==before
-    page.evaluate("signal('uncertain','Open Calculator')")
     expect(el("message")).to_contain_text("Opening calculator")
     assert act_count()==before+1
-    page.evaluate("signal('uncertain','Click Pay');signal('uncertain','Click Pay')")
-    assert act_count()==before+1
-    el("choices").get_by_text("Edit",exact=True).click()
-    expect(el("command")).to_be_visible()
-    expect(el("command")).to_have_value("Click Pay")
+    for event,words in [('uncertain','Click Pay'),('uncertain','Click Pay'),('uncertain','open terminal'),
+                        ('uncertain','Open Calculator then send'),('draftChanged','Open Calculator'),
+                        ('rejected','Open Calculator'),('partial','Open Calculator'),('unclear','')]:
+        page.evaluate("([k,w])=>signal(k,w)",[event,words])
+        assert act_count()==before+1
+        expect(el("choices").locator("button")).to_have_count(0)
+        expect(el("command")).to_have_value("")
+    print("PASS exact voice shortcut, stale focus, rejected speech and no transcript actions")
     page.evaluate("window.targets=[['Search',240,270],['Pay',200,260]]")
     submit("Click Serach")
     expect(el("message")).to_have_text("Input sent.")
@@ -815,7 +817,8 @@ with sync_playwright() as pw:
     }""")
     expect(el("cancel")).to_have_text("Stop reading")
     page.evaluate("signal('soundStart','');signal('heard','Open Calculator')")
-    expect(el("label")).to_have_text("Heard")
+    expect(el("heard")).to_contain_text("Interrupted")
+    expect(el("choices").locator("button")).to_have_count(0)
     assert page.evaluate("calls.filter(c=>c[0]==='say').at(-1)[1]===''")
     assert act_count()==before
     page.evaluate("signal('stop','')")
@@ -828,10 +831,24 @@ with sync_playwright() as pw:
     expect(el("cancel")).to_have_text("Stop reading")
     assert page.evaluate("calls.filter(c=>c[0]==='say').at(-1)[3]==='duplex'")
     page.evaluate("signal('soundStart','');signal('heard','Open Calculator')")
-    expect(el("label")).to_have_text("Heard")
+    expect(el("heard")).to_contain_text("Interrupted")
+    expect(el("choices").locator("button")).to_have_count(0)
     assert act_count()==before
     page.evaluate("signal('stop','')")
-    print("PASS duplex playback opts in explicitly, interruption stays in review")
+    page.evaluate("""() => {
+      const duplex=document.getElementById('duplex')
+      duplex.checked=true
+      duplex.dispatchEvent(new Event('change'))
+      document.getElementById('mic').click()
+      signal('micReady','shared')
+      signal('heard','Repeat answer')
+    }""")
+    expect(el("cancel")).to_have_text("Stop reading")
+    page.evaluate("signal('soundStart','');signal('heard','Hey SkyGlide, open Paint')")
+    expect(el("message")).to_contain_text("paint is in front")
+    assert act_count()==before+1
+    page.evaluate("signal('stop','')")
+    print("PASS duplex interruption, echo rejection and verified launch reply")
     print("PASS hold / release and no automatic execution of playback overlap")
     print("PASS one-shot repeat, stop, finish and no repeat dispatch")
     page.goto(panel + "?returning")

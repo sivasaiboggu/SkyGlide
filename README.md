@@ -184,7 +184,7 @@ Direct searches support YouTube, GitHub, Google, Google Maps, Wikipedia, Reddit,
 
 ### Voice and troubleshooting
 
-**Talk over replies.** On Windows enable **Continuous listening**, **Read replies aloud** and **Duplex voice · Windows**. Choose the same output you actually hear. During replies SkyGlide uses local speaker audio to reduce echo. For a headset without output capture, use **Interrupt replies** instead. On Android Home use local continuous speech, **Read answers aloud** and **Duplex with headphones**. Overlapping commands need review. See [mic setup and troubleshooting](docs/RC37.md#talk-over-replies).
+**Talk over replies.** On Windows enable **Continuous listening**, **Read replies aloud** and **Duplex voice · Windows**. Choose the same output you actually hear. During replies SkyGlide uses local speaker audio to reduce echo. For a headset without output capture, use **Interrupt replies** instead. On Android Home use local continuous speech, **Read answers aloud** and **Duplex with headphones**. In Windows duplex mode, interrupt with **Hey SkyGlide, open Paint**. A verified app launch gets a short spoken reply. On Android, review overlapping speech. See [mic setup and troubleshooting](docs/RC37.md#talk-over-replies).
 
 **Screen access** stays separate from listening. Use **Watch this window** for a bounded local preview. Check sensitive content before granting model access. Read [the safety boundaries](docs/RC37.md#control-and-consent) before using a new app.
 
@@ -195,7 +195,8 @@ For a headset check, choose **Settings → Microphone → Record & replay 3s**. 
 - **Windows speech pack error** — Select **Test** in Microphone settings. If a saved profile fails, choose **Retry with automatic speech**. This keeps the selected input and resets the speech language to Automatic. Select **On device · English** for English shortcuts if your Windows language is different. During setup you can also turn off a previously saved **Commands only** preference.
 - **No signal** — Check hardware mute and Windows input volume. In Settings choose **Test input level** and speak. **Test system audio** only measures speaker playback.
 - **Signal but wrong words** — Try **On device · English**, Hindi or Telugu if available. Check the language and reconnect a missing headset. Switch off **Commands only** for dictation.
-- **Recognition works but no task runs** — Check the transcript. If it is right, select **Use this**. An early partial transcript never starts an action. For a click, name a visible control or try “Show grid”. For a question, check ChatGPT sign-in, model and usage. A new foreground window can invalidate a pending action.
+- **Recognition works but no task runs** — Say “Open Calculator” as a single command. A matching low-risk final shortcut can run immediately. Repeat unclear speech or a request interrupted by a focus change. Partial results never start actions. For a click, name a visible control or try “Show grid”. For a question, check ChatGPT sign-in, model and usage. A new foreground window can invalidate a pending action.
+- **Unexpected stops** — RC40 filters stationary mouse reports and tiny pointer jitter. A real key press, wheel input, button press or pointer movement during a task still stops it. Say the command again after returning to the intended window.
 - **Shortcuts** — Ctrl + Shift + D toggles the mic, Ctrl + Shift + comma opens Settings, and Ctrl + Shift + period stops a task.
 
 **Workspace sign-in denied.** If you see `3p_delegated_access_policy_denied`, your workspace has denied delegated access. Ask your workspace administrator to review the external access policy. Local commands still work. No microphone setting changes that decision.

@@ -56,6 +56,9 @@ with sync_playwright() as pw:
     chain='Open Calculator then snap left then open Notepad then snap right'
     reset()
     p.evaluate("signal('uncertain','Open Calculator')")
+    assert steps()==['calculator'] and not reviewing()
+    reset()
+    p.evaluate("signal('uncertain','Click Send')")
     say('[music]')
     say('snap right, snap right, snap right, snap right')
     say('open calculator, open calculator, open calculator')
@@ -137,7 +140,11 @@ with sync_playwright() as pw:
                 p.evaluate("signal('micReady','')")
             if confidence!=2:
                 p.evaluate("w=>signal('uncertain',w)",actual)
-                assert not steps() and not reviewing()
+                if expected=='show grid' and actual.lower().strip().rstrip('!?.')==expected:
+                    assert p.evaluate("trace.some(x=>x[0]==='mark'&&x[1]==='grid')")
+                    totals['point']+=1
+                    continue
+                assert not steps() and not reviewing(),expected
                 totals['uncertain']+=1
                 continue
             say(actual)

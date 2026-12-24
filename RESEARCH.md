@@ -1,4 +1,4 @@
-# Engineering review for RC37–RC39
+# Engineering review for RC37–RC40
 
 Reviewed the [comparison index](https://github.com/95percentile/awesome-skydive), pinned source inventories, project READMEs and available issue reports. The three primary repositories were reviewed at source level including documentation. For the comparison projects, issue sampling covers up to 100 recent reports each. These observations are design inputs, not speed measurements or reproduced bugs.
 
@@ -24,6 +24,10 @@ Reviewed the [comparison index](https://github.com/95percentile/awesome-skydive)
 ## Additional OpenDive comparison
 
 [Alezander9/OpenDive](https://github.com/Alezander9/OpenDive/tree/e1df44043f2f48eb2af555d347c53d505b8398de) keeps a click-through HUD separate from the model’s drawings. Its Windows speech input queues mic buffers and allows an 800 ms trailing pause. The tick loop overlaps input processing and model work. For SkyGlide, separate guidance from clickable controls and measure the delay from the end of speech. Keep final transcript checks and independent app-state assertions. A first mouse event by itself cannot prove task success.
+
+## RC40 Windows control
+
+Rechecked the comparison index and the Nyx and LiquidLilly project descriptions. Borrow the interaction principles of immediate human takeover, local interruption and quick commands. Compare actual pointer displacement, since an absolute device can repeat nonzero coordinates while stationary. Bind stop notifications to the running command. Keep the wake phrase and echo checks for commands spoken during output. The reference catalog includes different platforms, models and licensing. These changes cover a subset of Windows voice behavior.
 
 ## RC39 voice and pairing decisions
 

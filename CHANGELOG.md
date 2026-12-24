@@ -1,5 +1,12 @@
 # Changes
 
+## 0.12.0-rc.40
+
+- Use actual cursor displacement to filter repeated absolute device reports and small jitter. Keep keyboard, button, wheel and foreground checks. Discard delayed takeover messages from prior commands.
+- Remove Edit and Use this from the Windows speech flow. Handle exact low-risk final shortcuts directly. Ask for a repeat when recognition fails or the target changes. Preserve sensitive action approval.
+- Enabling Windows duplex also enables continuous speech and spoken replies. Allow an addressed, low-risk interruption during a reply and speak a short app confirmation after checking the foreground.
+- Add motion and voice regression tests. Update the microphone and device guide.
+
 ## 0.12.0-rc.39
 
 - Limit the effect of isolated spikes when scaling quiet speech for Whisper. Score normalized transcript accuracy separately from confidence and command execution.

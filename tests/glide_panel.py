@@ -606,7 +606,11 @@ with sync_playwright() as pw:
         assert act_count()==before+1
         expect(el("choices").locator("button")).to_have_count(0)
         expect(el("command")).to_have_value("")
-    print("PASS exact voice shortcut, stale focus, rejected speech and no transcript actions")
+    # A retry keeps listening. Exercise the visible Stop control to type.
+    expect(el("mic")).to_have_accessible_name("Stop listening")
+    el("mic").click()
+    expect(el("command")).to_be_visible()
+    print("PASS exact voice shortcut, stale focus, rejected speech and manual fallback")
     page.evaluate("window.targets=[['Search',240,270],['Pay',200,260]]")
     submit("Click Serach")
     expect(el("message")).to_have_text("Input sent.")

@@ -266,6 +266,15 @@ jobs:
           if-no-files-found: error
           path: dist/SkyGlide-Setup-x64-unsigned.exe*
 
+      - name: Sign an isolated development build with a temporary test certificate
+        run: ./windows/sign-development.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: SkyGlide-Windows-development-signed
+          if-no-files-found: error
+          path: dist/development/
+
   preview:
     name: Publish direct preview downloads
     if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
@@ -281,7 +290,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: v0.12.0-rc.40
+      TAG: v0.12.0-rc.41
     steps:
       - name: Check whether this preview is already published
         id: version
@@ -289,6 +298,11 @@ jobs:
           if gh release view "$TAG" --json tagName >/dev/null 2>&1; then
             echo "published=true" >> "$GITHUB_OUTPUT"
           fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: steps.version.outputs.published != 'true'
+        with:
+          name: SkyGlide-Windows-development-signed
+          path: downloads
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: steps.version.outputs.published != 'true'
         with:
@@ -312,9 +326,14 @@ jobs:
           test -s SkyGlide-Setup-x64-unsigned.exe
           test -s SkyGlide-rc.apk
           sha256sum --check SkyGlide-rc.apk.sha256 SkyGlide-Setup-x64-unsigned.exe.sha256
-          sha256sum SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk > SHA256SUMS.txt
+          sha256sum --check SkyGlide-Setup-x64-development-signed.exe.sha256
+          sudo apt-get update -qq
+          sudo apt-get install -y osslsigncode
+          openssl x509 -inform der -in SkyGlide-Test.cer -out test.pem
+          osslsigncode verify -CAfile test.pem -in SkyGlide-Setup-x64-development-signed.exe
+          sha256sum SkyGlide-Setup-x64-development-signed.exe SkyGlide-Test.cer SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk > SHA256SUMS.txt
           stat -c '%n %s' SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk
-      - name: Attest both installer digests from the main workflow
+      - name: Attest preview digests from the main workflow
         if: steps.version.outputs.published != 'true'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
@@ -326,7 +345,7 @@ jobs:
         working-directory: downloads
         run: |
           set -euo pipefail
-          for file in SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk; do
+          for file in SkyGlide-Setup-x64-development-signed.exe SkyGlide-Test.cer SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk; do
             for i in 1 2 3 4 5; do
               if gh attestation verify "$file" --repo "$GH_REPO" --signer-workflow "$GH_REPO/.github/workflows/build.yml" --source-digest "$GITHUB_SHA" --source-ref refs/heads/main; then
                 break
@@ -337,9 +356,9 @@ jobs:
           done
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-            --title "SkyGlide 0.12.0 release candidate 40" \
-            --notes "RC40 fixes false takeover from stationary mouse packets, removes the Windows voice transcript buttons, and adds direct local shortcuts and verified spoken app feedback. Enable Duplex voice to interrupt with Hey SkyGlide, open Paint. Sensitive actions still need review. Includes Windows WASAPI device selection, local hold-to-talk and headset interruption, action review timers, and an Android microphone level and replay test. Android screen reading requires explicit consent and Android 11 or later. Third-party websites may require interaction. Live hardware testing remains open. Optional Windows Nyx sessions use a separate installation and provider, share screen and optional audio after consent, and may incur fees. Sensitive or uncertain steps stay gated. Unsigned Windows preview and temporary Android signing key. Test on a spare device." \
-            SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk SHA256SUMS.txt gallery/{home,review,tools,settings}.png
+            --title "SkyGlide 0.12.0 release candidate 41" \
+            --notes "RC41 adds Windows approval safeguards, localized commands, session search, appearance settings and a development-signed test installer. The development build uses a temporary self-signed certificate. Expect a Windows trust warning. Do not install the certificate as a trusted root. The unsigned compatibility build and Android APK with a temporary key are also for testing only. Check SHA256SUMS and GitHub attestations before testing. Physical device acceptance remains open." \
+            SkyGlide-Setup-x64-development-signed.exe SkyGlide-Test.cer SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk SHA256SUMS.txt gallery/{home,review,tools,settings}.png
           echo "new_tag=$TAG" >> "$GITHUB_OUTPUT"
 
   promote:

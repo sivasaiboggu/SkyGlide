@@ -124,9 +124,16 @@ const Requests=(()=>{
  // agent input or dispatch them as commands.
  function notebook(raw,stored){
   const q=raw.trim().replace(/[.!?]+$/,'').replace(/ +/g,' ')
-  if(!/^(?:remember (?!routine\b)|recall\b|forget (?!routine\b)|(?:list|show) (?:my )?(?:memories|tasks)\b|(?:add|finish|reopen) task\b|next task\b|what(?:'s| is) my )/i.test(q))return null
+  if(!/^(?:(?:search|reset) notebook\b|remember (?!routine\b)|recall\b|forget (?!routine\b)|(?:list|show) (?:my )?(?:memories|tasks)\b|(?:add|finish|reopen) task\b|next task\b|what(?:'s| is) my )/i.test(q))return null
   const safe=s=>typeof s==='string'&&s.length>0&&s.length<=100&&!/[\x00-\x1f\u202a-\u202e\u2066-\u2069@:/\\]|\d{5,}|\b(?:password|passcode|secret|pin|card|token|api key|bank|otp|cvv|private key|credentials?|phone|address|account number|ssn|recovery phrase)\b/i.test(s)
   const rows=(Array.isArray(stored)?stored:[]).filter(r=>Array.isArray(r)&&r.length===3&&['fact','todo','done'].includes(r[0])&&safe(r[1])&&safe(r[2])).slice(0,20)
+  if(/^reset notebook$/i.test(q))return {message:'Notebook cleared.',updated:[],review:true}
+  const search=q.match(/^search notebook (.+)$/i)
+  if(search){
+   const key=search[1].toLowerCase()
+   const matches=rows.filter(([,k,v])=>[k,v].some(t=>t.toLowerCase().includes(key)))
+   return {message:matches.map(([kind,k,v])=>kind==='fact'?k+' · '+v:(kind==='done'?'✓ ':'○ ')+k).join('\n')||'No matching entries.'}
+  }
   const task=/^(?:add|finish|reopen|next) task\b|^(?:list|show) (?:my )?tasks\b|^forget task\b/i.test(q)
   const group=rows.filter(r=>(r[0]!=='fact')===task)
   if(/^(list|show) (my )?(memories|tasks)$/i.test(q))return {message:group.map(([s,k])=>(s==='done'?'✓ ':s==='todo'?'○ ':'')+k).join('\n')||'Nothing saved yet.'}

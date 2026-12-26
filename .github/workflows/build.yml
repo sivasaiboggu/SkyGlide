@@ -194,6 +194,14 @@ jobs:
           ref: 4979e04f5dcaccb36057e059bbaed8a2f5288315
           path: upstream-whisper
           persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Test Windows file actions and prepare Python packaging
+        run: |
+          python -m unittest discover -s tests -p test_workspace.py -v
+          if ($LASTEXITCODE) { throw 'Workspace tests failed' }
+          python -m pip install pyinstaller==6.16.0
       - name: Check package and compile per-user installer
         shell: pwsh
         run: |
@@ -201,6 +209,7 @@ jobs:
           $expected = (Get-Content "$zip.sha256" -Raw).Split(' ')[0]
           if ((Get-FileHash $zip).Hash -ne $expected) { throw 'Package digest mismatch' }
           Expand-Archive $zip dist
+          ./desktop_agent/build.ps1
           ./windows/voice/build.ps1 -WhisperSource upstream-whisper
           if (Test-Path dist/voice-build/speech-fixtures.json) {
             python -m pip install playwright
@@ -255,7 +264,7 @@ jobs:
               if ($link.TargetPath -ne (Join-Path $dest 'SkyGlide.exe')) { throw 'Incorrect sign-in target' }
             } elseif (Test-Path $shortcut) { throw 'Sign-in launch remained active' }
           }
-          foreach ($name in 'SkyGlide.exe','SkyAccount.exe','Go-LICENSE.txt','webview.dll','SkyVoice.dll','ggml-base-q5_1.bin','Whisper-LICENSE.txt','whisper.cpp-LICENSE.txt') {
+          foreach ($name in 'SkyGlide.exe','SkyAccount.exe','SkyNotes.exe','Python-LICENSE.txt','ZeroDive-LICENSE.txt','Go-LICENSE.txt','webview.dll','SkyVoice.dll','ggml-base-q5_1.bin','Whisper-LICENSE.txt','whisper.cpp-LICENSE.txt') {
             if ((Get-FileHash "$dest/$name").Hash -ne (Get-FileHash "dist/Windows/$name").Hash) { throw "Installed file mismatch for $name" }
           }
           if (Get-ChildItem $dest -Include *.gguf,SkyPlan.exe -Recurse) { throw "Unexpected local model component" }

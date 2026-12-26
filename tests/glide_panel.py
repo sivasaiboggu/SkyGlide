@@ -25,6 +25,10 @@ with sync_playwright() as pw:
       window.hostBridge=async msg=>{
         const [,op,arg,...rest]=msg.split('|').map(decodeURIComponent)
         calls.push([op,arg,...rest])
+        if(op==='workspace'){
+          const a=JSON.parse(arg)
+          return a.stamp?{verified:true,file:a.name}:{file:a.name,stamp:'a'.repeat(64)}
+        }
         if(op==='maintenance'){
           return {Tag:window.updateTag||'',Ready:!!window.updateTag&&arg==='stageUpdate'}
         }
@@ -120,6 +124,17 @@ with sync_playwright() as pw:
     page.set_viewport_size(dict(width=406, height=142))
     expect(el("command")).to_be_visible()
     shot("bar")
+    submit("Save note Trip.txt: Pack a bag")
+    expect(el("approve")).to_be_visible()
+    page.evaluate("signal('heard','approve')")
+    assert page.evaluate("calls.filter(x=>x[0]==='workspace').length")==1
+    el("cancel").click()
+    submit("Save note Trip.txt: Pack a bag")
+    el("approve").click()
+    expect(el("message")).to_contain_text("Verified · SkyGlide Notes")
+    assert page.evaluate("calls.filter(x=>x[0]==='workspace'&&JSON.parse(x[1]).stamp).length")==1
+    el("cancel").click()
+    print("PASS one-use file review and spoken self-approval rejection")
     el("mic").click()
     page.evaluate("signal('micReady','')")
     expect(el("command")).to_have_attribute("placeholder","Listening…")

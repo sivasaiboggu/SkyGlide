@@ -21,7 +21,7 @@ function Add-TestSignature([string]$File) {
 $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=SkyGlide Development Test Only' -KeyExportPolicy NonExportable -KeyAlgorithm RSA -KeyLength 3072 -HashAlgorithm SHA256 -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(30)
 try {
     Export-Certificate -Cert $cert -FilePath "$out\SkyGlide-Test.cer" | Out-Null
-    foreach ($file in 'SkyGlide.exe','SkyAccount.exe','SkyVoice.dll') {
+    foreach ($file in 'SkyGlide.exe','SkyAccount.exe','SkyNotes.exe','SkyVoice.dll') {
         Add-TestSignature "$dist\Windows\$file"
     }
     $name = 'SkyGlide-Setup-x64-development-signed'

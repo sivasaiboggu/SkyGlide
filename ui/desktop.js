@@ -34,6 +34,22 @@ const Desktop=(()=>{
   const needle=query.trim().toLowerCase()
   return rows.filter(row=>row.toLowerCase().includes(needle))
  }
- return {translate,percent,evidence,safeReply,matches}
+ const notePrefix=/^(?:(?:create|rename|archive|restore) (?:file|note)|save note)\b/i
+ function note(text){
+  const match=text.match(/^(create|save|rename|archive|restore) (?:note|file) ([a-z0-9][a-z0-9 _-]{0,47}\.txt)(.*)$/i)
+  if(!match)return null
+  const [,op,name,tail]=match
+  let verb=op.toLowerCase(),target='',body=''
+  if(verb==='rename'){
+   const m=tail.match(/^ to ([a-z0-9][a-z0-9 _-]{0,47}\.txt)$/i)
+   if(!m)return null
+   target=m[1]
+  }else if(verb==='create'||verb==='save'){
+   if(tail&&!/^: .{1,400}$/.test(tail))return null
+   verb='create';body=tail.slice(2)
+  }else if(tail)return null
+  return {verb,name,target,text:body,stamp:''}
+ }
+ return {translate,percent,evidence,safeReply,matches,notePrefix,note}
 })()
 if(typeof module!=='undefined')module.exports=Desktop

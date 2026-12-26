@@ -25,3 +25,17 @@ test('a settled control tree cannot verify an agent success claim',()=>{
  assert.equal(D.evidence({kind:'type'},'verifiedField',null,true),'draft verified locally')
  assert.deepEqual(D.matches(['Click · sent','scroll · sent'],'CLICK'),['Click · sent'])
 })
+test('workspace commands preserve literal content and never parse paths or trailing actions',()=>{
+ assert.deepEqual(D.note('Save note Trip.txt: जाने का समय'),{verb:'create',name:'Trip.txt',target:'',text:'जाने का समय',stamp:''})
+ assert.equal(D.note('Rename file Trip.txt to List.txt').target,'List.txt')
+ assert.equal(D.note('Archive file Trip.txt').verb,'archive')
+ for(const s of ['Archive file ../Trip.txt','Rename file Trip.txt to con.exe','Restore note Trip.txt then send','Create file secret.txt\n pay'])assert.equal(D.note(s),null)
+})
+test('notebook search covers facts and tasks and reset requires review',()=>{
+ const rows=[['fact','project','Maple'],['todo','check maple','check maple']]
+ assert.equal(R.notebook('Search notebook MAPLE',rows).message,'project · Maple\n○ check maple')
+ const clear=R.notebook('Reset notebook',rows)
+ assert.ok(clear.review)
+ assert.equal(rows.length,2)
+ assert.deepEqual(clear.updated,[])
+})

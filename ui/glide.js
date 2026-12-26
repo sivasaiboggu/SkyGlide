@@ -1180,7 +1180,7 @@ const readScreen=/^(?:read (?:the |this )?(?:screen|window|visible text)(?: alou
 const settingsRequest=/^(?:\/settings|open skyglide settings|manage models|check nyx|check (?:the )?(?:liquid ?lilly|local call) server)[.!?]?$/i
 function routedVoice(text){
  const q=commandText(text)
- return linkCommand.test(q)||phoneLaunch.test(q)||workstation.test(q)||screenshot.test(q)||settingsRequest.test(q)||/^(?:open|start) (?:a )?liquid ?lilly(?: call)?[.!?]?$/i.test(q)||LiveGuide.accepts(q)||Routines.shortcut(q,prefs.localRoutines)||Requests.notebook(q)||/^(repeat (?:that|answer)|say that again)[.!?]*$/i.test(q)||readScreen.test(q)||Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
+ return Desktop.notePrefix.test(q)||linkCommand.test(q)||phoneLaunch.test(q)||workstation.test(q)||screenshot.test(q)||settingsRequest.test(q)||/^(?:open|start) (?:a )?liquid ?lilly(?: call)?[.!?]?$/i.test(q)||LiveGuide.accepts(q)||Routines.shortcut(q,prefs.localRoutines)||Requests.notebook(q)||/^(repeat (?:that|answer)|say that again)[.!?]*$/i.test(q)||readScreen.test(q)||Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
 }
 
 async function watchLabel(label,id){
@@ -1212,7 +1212,7 @@ async function run(text,spoken=false){
  if(!spoken&&text&&mic&&!running)cancel()
  if(page!=='bar'||!text||authBusy||(!spoken&&(running||mic)))return
  if(spoken&&(review||$('label').textContent==='Working'))return
- if(spoken)logUtterance(text)
+ if(spoken&&!Desktop.notePrefix.test(text))logUtterance(text)
  if(!spoken)handsFree=false
  const priorGuide=guideReference
  setGuide()
@@ -1221,6 +1221,18 @@ async function run(text,spoken=false){
  if(Routing.secrets.test(text)||/(?:ek_|auth_tokens\/)\w+/.test(text)){running=false;report('Complete this sensitive step yourself in the app.','Stopped');return}
  report(text,'Thinking')
  try{
+  if(Desktop.notePrefix.test(text)){
+   const action=Desktop.note(text)
+   if(!action)throw Error('Try “Save note Trip.txt: Pack a bag” or “Archive file Trip.txt”.')
+   const preview=await call('workspace',JSON.stringify(action))
+   if(epoch!==id)return
+   if(!/^[a-f0-9]{64}$/.test(preview?.stamp))throw Error(preview?.error||'No file preview available.')
+   running=false
+   const item={id,file:{...action,stamp:preview.stamp},expires:performance.now()+30000}
+   review=item
+   deadline=setTimeout(()=>{if(review===item){cancel();report('File approval expired.','Stopped')}},30000)
+   return report(text+' · In SkyGlide Notes → '+preview.file,'Review')
+  }
   if(settingsRequest.test(commandText(text))){
    const query=commandText(text)
    $('gear').click()
@@ -1261,6 +1273,13 @@ async function run(text,spoken=false){
   }
   const entry=Requests.notebook(normalized,prefs.notebook)
   if(entry){
+   if(entry.review||(entry.updated&&/^forget /i.test(normalized))){
+    running=false
+    const item={id,entry,expires:performance.now()+30000}
+    review=item
+    deadline=setTimeout(()=>{if(review===item){cancel();report('Review expired.','Stopped')}},30000)
+    return report(entry.review?'Remove all local notebook entries and tasks?':'Remove this entry? '+normalized,'Review')
+   }
    if(entry.updated){
     if(!await call('savePersonal',JSON.stringify({...prefs,notebook:entry.updated})))throw Error('Could not save the local notebook.')
     prefs.notebook=entry.updated
@@ -1643,6 +1662,21 @@ async function apply(item){
  if(!startedAt)startedAt=performance.now()
  review=null;clearTimeout(deadline);running=true;report(item.progress||'Applying…','Working')
  try{
+  if(item.entry){
+   const notebook=item.entry.updated
+   if(!await call('savePersonal',JSON.stringify({...prefs,notebook})))throw Error('Could not update the notebook.')
+   prefs.notebook=notebook
+   if(item.id===epoch){running=false;report(item.entry.message,'Notebook')}
+   return
+  }
+  if(item.file){
+   const result=await call('workspace',JSON.stringify(item.file))
+   if(item.id!==epoch)return
+   if(result?.verified!==true)throw Error(result?.error||'No verified result. Check SkyGlide Notes.')
+   running=false
+   recordAction(item.file.verb,'verified')
+   return report('Verified · SkyGlide Notes → '+result.file,'Verified')
+  }
   if(item.link){
    if(item.link==='join'){await call('link','accept');return}
    linkWork=item

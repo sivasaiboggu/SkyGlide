@@ -983,7 +983,7 @@ void bridge(const char* id,const char* raw,void*){
  auto done=[&](string result){reply(web,id,0,result.c_str());};
  auto bad=[&](string reason){reply(web,id,1,quote(reason).c_str());};
  string op=a[1];string arg=a[2];
- if(op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
+ if(op!="workspace"&&op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
   bad("Unavailable in this edition.");return;
  }
  if(locked&&op!="stop"&&op!="dock"&&op!="size"&&op!="quit"&&op!="config"&&op!="init"&&!(op=="mic"&&arg=="off")){
@@ -1043,6 +1043,17 @@ void bridge(const char* id,const char* raw,void*){
    auto output=BundledPlan::exchangeWithWorker(exe,L"\""+exe+L"\"","{\"Action\":\"phone\",\"Text\":"+quote(arg)+"}",gen,1024,95000,nullptr,true);
    if(output.empty())reply(web,seq.c_str(),1,quote("Phone handoff interrupted.").c_str());
    else reply(web,seq.c_str(),0,output.c_str());
+  }).detach();return;
+ }
+ if(op=="workspace"){
+  if(arg.empty()||arg.size()>3200||arg.find_first_of("\n\r")!=string::npos||!IsWindowVisible(bar)){
+   bad("Show SkyGlide and review one short text file at a time.");return;
+  }
+  thread([seq=string(id),arg,gen=int(epoch)](){
+   auto exe=LocalVoice::path(L"SkyNotes.exe");
+   auto result=BundledPlan::exchangeWithWorker(exe,L"\""+exe+L"\"",arg,gen,1024,12000);
+   if(result.empty()||epoch!=gen)reply(web,seq.c_str(),1,quote("File action interrupted or missing. Check SkyGlide Notes and use the full installer.").c_str());
+   else reply(web,seq.c_str(),0,result.c_str());
   }).detach();return;
  }
  if(op=="maintenance"){

@@ -86,6 +86,7 @@ try {
         $env:SKY_STORE_PASS = $null
         $env:SKY_KEY_PASS = $null
     }
+    & "$root/desktop_agent/build.ps1"
     & "$root/windows/installer.ps1" -Thumbprint $Thumbprint
     Copy-Item -LiteralPath "$root/dist/SkyGlide-Setup-x64.exe" -Destination $stage
     & "$root/windows/verify.ps1" -Path "$stage/SkyGlide-Setup-x64.exe" -Thumbprint $Thumbprint

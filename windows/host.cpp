@@ -26,6 +26,8 @@
 #include <gdiplus.h>
 #include <winhttp.h>
 #include <wincrypt.h>
+#include <wincred.h>
+#include "endpoints.h"
 #include <shellapi.h>
 #include <dwmapi.h>
 #include <string>
@@ -804,14 +806,17 @@ void postChat(int gen,string payload){
  },new Chunk{gen,std::move(payload)});
 }
 string http(bool local,string key,string body,int gen,bool speech=false,string stream="",bool gemini=false,string provider=""){
- bool studio=provider=="studio",claude=provider=="claude";
- bool loopback=local||studio;
+ bool studio=provider=="studio";
+ auto target=Endpoints::chat(speech?"cloud":local?"local":provider);
+ if(!target||(!speech&&gemini!=(provider=="gemini")))return "Unknown model endpoint.";
+ bool loopback=target.local;
  if(!loopback&&(key.empty()||key.find_first_of("\r\n")!=string::npos))return "Enter an API key in Preferences.";
  Handle session{WinHttpOpen(L"SkyGlide/0.12",WINHTTP_ACCESS_TYPE_NO_PROXY,nullptr,nullptr,0)};
  if(!session.h)return "Network unavailable.";
  WinHttpSetTimeouts(session.h,6000,6000,12000,60000);
- Handle conn{WinHttpConnect(session.h,loopback?L"127.0.0.1":claude?L"api.anthropic.com":gemini?L"generativelanguage.googleapis.com":L"api.openai.com",studio?1234:local?11434:443,0)};
- Handle req{WinHttpOpenRequest(conn.h,L"POST",local?L"/api/chat":speech?L"/v1/audio/speech":gemini?L"/v1beta/openai/chat/completions":L"/v1/chat/completions",nullptr,nullptr,nullptr,loopback?0:WINHTTP_FLAG_SECURE)};
+ Handle conn{WinHttpConnect(session.h,wide(target.host).c_str(),target.port,0)};
+ auto path=wide(target.base+(local?"/chat":speech?"/audio/speech":"/chat/completions"));
+ Handle req{WinHttpOpenRequest(conn.h,L"POST",path.c_str(),nullptr,nullptr,nullptr,loopback?0:WINHTTP_FLAG_SECURE)};
  DWORD policy=WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
  if(!req.h||!WinHttpSetOption(req.h,WINHTTP_OPTION_REDIRECT_POLICY,&policy,sizeof policy))return "Provider connection unavailable.";
  wstring headers=L"Content-Type: application/json\r\n";
@@ -1184,7 +1189,7 @@ void bridge(const char* id,const char* raw,void*){
  lock_guard<mutex> lock(prefsMutex);
  if(prefs.provider!=arg||a[4].size()>(op=="chat"?32000u:8000000u)){bad("Check your conversation settings.");return;}
  }
- if(arg!="local"&&arg!="studio"&&!hosted(arg)){bad("Choose a provider.");return;}
+ if(!Endpoints::chat(arg)){bad("Choose a provider.");return;}
  if(op=="ask"&&liveTicket&&(watch.version!=liveTicket||watch.provider!=arg||
     !approved(watch)||watch.hwnd!=bound||GetForegroundWindow()!=bound||protectedFocus())){
   bad("Screen help ended. Select the window again.");return;

@@ -947,6 +947,22 @@ with sync_playwright() as pw:
     expect(settings.locator("#status")).to_contain_text("Saved")
     assert requests[-2:]==[["install","qwen2.5vl:3b"],["save","local","qwen2.5vl:3b","000000","","keep"]]
     assert not settings.evaluate("location.hash")
+    for provider in ["router","deepseek","custom"]:
+        settings.locator("#provider").select_option(provider)
+        if provider=="custom":
+            settings.locator("#server").fill("https://example.org/v1")
+        settings.locator("#key").fill("ephemeral")
+        settings.locator("#model").fill("example/vision" if provider=="router" else "example")
+        settings.locator("#save").click()
+        expect(settings.locator("#fields")).to_be_enabled()
+        assert requests[-1][1]==("https://example.org/v1" if provider=="custom" else provider)
+        assert requests[-1][4]=="ephemeral"
+    settings.locator("#provider").select_option("custom")
+    settings.locator("#key").fill("ephemeral")
+    settings.locator("#server").fill("http://127.0.0.1:8000/v1")
+    expect(settings.locator("#key")).to_have_value("")
+    expect(settings.locator("#credentials")).to_be_hidden()
+    print("PASS custom endpoint and provider key isolation")
     print("PASS local model recommendation, explicit download and credential clearing")
     page.goto(panel + "?returning")
     expect(el("command")).to_be_visible()

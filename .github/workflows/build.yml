@@ -29,6 +29,7 @@ jobs:
       - name: Use the runner's installed Chrome for panel tests
         run: echo "CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - run: node --test tests/*.test.js
+      - run: g++ -std=c++17 -Wall -Wextra -pedantic tests/endpoints.cpp -o /tmp/endpoints && /tmp/endpoints
       - run: g++ -std=c++17 -Wall -Wextra -pedantic tests/audio_frames.cpp -o /tmp/audio_frames && /tmp/audio_frames
       - run: g++ -std=c++17 -Wall -Wextra -pedantic tests/task_motion.cpp -o /tmp/task-motion && /tmp/task-motion
       - run: g++ -std=c++17 -O2 -Wall -Wextra -pedantic tests/duplex.cpp -o /tmp/duplex && /tmp/duplex

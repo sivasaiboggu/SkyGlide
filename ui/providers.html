@@ -8,14 +8,15 @@
 <p>Local commands always work. To use this model, save it and select it in the floating bar’s settings. Other requests go to the model as text only.</p>
 <fieldset id="fields" disabled style="border:0;margin:0;padding:0;min-width:0">
 <label for="provider">Provider</label><select id="provider">
-<option value="basic">Local commands only</option><option value="local">Ollama · this PC</option><option value="studio">LM Studio · this PC</option><option value="cloud">OpenAI</option><option value="gemini">Gemini</option><option value="claude">Claude</option></select>
+<option value="basic">Local commands only</option><option value="local">Ollama · this PC</option><option value="studio">LM Studio · this PC</option><option value="cloud">OpenAI</option><option value="gemini">Gemini</option><option value="claude">Claude</option><option value="deepseek">DeepSeek</option><option value="router">OpenRouter</option><option value="custom">OpenAI-compatible server</option></select>
+<div id="serverBox" hidden><label for="server">API base URL</label><input type="url" id="server" maxlength="200" autocomplete="off" spellcheck="false" placeholder="https://example.org/v1"><small>Use an HTTPS host with a base path or http://127.0.0.1:PORT/v1. Use only a server you trust. No keys are sent over HTTP.</small></div>
 <div id="modelBox" hidden><label for="model">Model ID</label><input id="model" maxlength="100" autocomplete="off" spellcheck="false"><small id="help"></small></div>
 <div id="ollama" hidden>
 <button id="suggest">Suggest a local model</button>
 <button id="pull" hidden>Download with Ollama</button>
 <small>Requires Ollama on this PC. Downloading uses several GB of data and disk space. Choose Save after the download finishes.</small>
 </div>
-<div id="credentials" hidden><label for="key">Provider API key</label><input id="key" maxlength="512" type="password" autocomplete="off"><label><input type="checkbox" id="remember"> Remember key for this Windows account</label>
+<div id="credentials" hidden><label for="key">Provider API key</label><input id="key" maxlength="512" type="password" autocomplete="off"><label><input type="checkbox" id="remember"> Save key in Windows Credential Manager</label>
 <small>Hosted requests can cost money. Leave this off to forget the key when SkyGlide exits. Selecting another provider replaces the previous connection.</small></div>
 <button id="save">Save</button><button id="test">Test connection</button><button id="clear">Disconnect</button></fieldset>
 <output id="status" role="status">Opening your connection…</output>
@@ -44,18 +45,23 @@ async function hardware(install=false){
 $('suggest').onclick=()=>{clearTimeout(poll);hardware()}
 $('pull').onclick=()=>hardware(true)
 $('model').oninput=()=>{clearTimeout(poll);$('pull').hidden=true}
+function destination(){
+ return $('provider').value==='custom'?$('server').value.trim():$('provider').value
+}
 function options(){
- const p=$('provider').value,same=p===saved.provider
+ const p=$('provider').value
+ $('serverBox').hidden=p!=='custom'
+ const same=destination()===saved.provider
  clearTimeout(poll)
  $('ollama').hidden=p!=='local'
  $('pull').hidden=true
- $('credentials').hidden=['local','studio','basic'].includes(p)
+ $('credentials').hidden=['local','studio','basic'].includes(p)||p==='custom'&&destination().startsWith('http://127.0.0.1:')
  $('modelBox').hidden=p==='basic'
  $('model').value=same?saved.model:''
  $('key').value=''
  $('key').placeholder=same&&saved.hasKey?'Leave blank to keep your key':''
  $('remember').checked=!!(same&&saved.flags?.endsWith('1'))
- $('help').textContent=({local:'Start Ollama on port 11434. Use the exact installed model name.',studio:'Start the local server on port 1234 and use its loaded model ID.'})[p]||'Use a chat model available to your account.'
+ $('help').textContent=({router:'Use the model ID including its publisher. OpenRouter may route text to third parties.',deepseek:'Use an ID from your DeepSeek model list.',local:'Start Ollama on port 11434. Use the exact installed model name.',studio:'Start the local server on port 1234 and use its loaded model ID.'})[p]||'Use a chat model available to your account.'
 }
 async function action(op){
  clearTimeout(poll)
@@ -63,7 +69,12 @@ async function action(op){
  $('status').textContent='Connecting…'
  try{
   if(!token)throw Error()
-  const p=$('provider').value
+  const p=destination()
+  if(op!=='read'&&$('provider').value==='custom'&&!/^https?:\/\//.test(p)){
+   $('fields').disabled=false
+   $('status').textContent='Enter a base URL including the protocol and path.'
+   return
+  }
   const body=op==='read'?op:[op,p,$('model').value.trim(),'00000'+Number(!$('credentials').hidden&&$('remember').checked),$('key').value.trim(),'keep'].map(encodeURIComponent).join('|')
   const res=await fetch('/settings',{method:'POST',headers:{'X-Glide':token},body,cache:'no-store',credentials:'omit',redirect:'error'})
   if(!res.ok)throw Error()
@@ -71,7 +82,9 @@ async function action(op){
   if(typeof data==='string')$('status').textContent=data
   else{
    saved=data
-   $('provider').value=data.provider
+   const custom=/^https?:/.test(data.provider)
+   $('server').value=custom?data.provider:''
+   $('provider').value=custom?'custom':data.provider
    options()
    $('status').textContent=op==='save'?'Saved. Return to the SkyGlide bar to choose how to use it.':'Connected to SkyGlide.'
   }
@@ -79,6 +92,7 @@ async function action(op){
  }catch{$('key').value='';$('status').textContent='Open a new connection page in SkyGlide Settings.'}
 }
 $('provider').onchange=options
+$('server').oninput=options
 $('save').onclick=()=>action('save')
 $('test').onclick=()=>action('test')
 $('clear').onclick=()=>{$('provider').value='basic';options();action('save')}

@@ -4,7 +4,7 @@ struct Prefs{string provider="basic",model="",flags="000000",key="";};
 Prefs prefs;
 mutex prefsMutex;
 const wchar_t* reg=L"Software\\GlideCue";
-bool hosted(const string& provider){return provider=="cloud"||provider=="gemini"||provider=="claude";}
+bool hosted(const string& provider){auto t=Endpoints::chat(provider);return t&&!t.local;}
 // Read a key only for its selected host, under the same lock as the check.
 // In particular the OpenAI speech route must never receive a Gemini key.
 string providerKey(const string& provider){
@@ -17,10 +17,10 @@ string configJSON(){
 }
 bool validPrefs(const Prefs& p){
  if(p.flags.size()!=6||p.flags.find_first_not_of("01")!=string::npos)return false;
- if(p.provider!="basic"&&p.provider!="local"&&p.provider!="studio"&&!hosted(p.provider))return false;
+ if(p.provider!="basic"&&!Endpoints::chat(p.provider))return false;
  if(p.provider!="basic"&&(p.model.empty()||p.model.size()>100))return false;
  for(unsigned char c:p.model)if(!isalnum(c)&&string("_.:-/").find(c)==string::npos)return false;
- if(hosted(p.provider)&&(p.model.find('/')!=string::npos||p.model=="."||p.model==".."))return false;
+ if(hosted(p.provider)&&((p.provider!="router"&&!Endpoints::custom(p.provider)&&p.model.find('/')!=string::npos)||p.model=="."||p.model.find("..")!=string::npos))return false;
  if(p.provider=="gemini"&&p.model.rfind("gemini-",0)!=0)return false;
  if(p.provider=="claude"&&p.model.rfind("claude-",0)!=0)return false;
  if(p.provider=="cloud"&&(p.model.rfind("gemini",0)==0||p.model.rfind("claude-",0)==0))return false;
@@ -29,6 +29,35 @@ bool validPrefs(const Prefs& p){
  for(unsigned char c:p.key)if(c<33||c>126)return false;
  return true;
 }
+wchar_t credentialName[]=L"SkyGlide/Model";
+bool syncKey(const Prefs& p){
+ if(!hosted(p.provider)||p.flags[5]!='1'||p.key.empty()){
+  return CredDeleteW(credentialName,CRED_TYPE_GENERIC,0)||GetLastError()==ERROR_NOT_FOUND;
+ }
+ auto owner=wide(p.provider);
+ CREDENTIALW record{};
+ record.Type=CRED_TYPE_GENERIC;
+ record.TargetName=credentialName;
+ record.Persist=CRED_PERSIST_LOCAL_MACHINE;
+ record.UserName=owner.data();
+ record.CredentialBlobSize=DWORD(p.key.size());
+ record.CredentialBlob=(LPBYTE)p.key.data();
+ return CredWriteW(&record,0)!=0;
+}
+bool writeConfig(Prefs p){
+ lock_guard<mutex> lock(prefsMutex);
+ string raw=p.provider+"\n"+p.model+"\n"+p.flags+"\n";
+ DATA_BLOB in{DWORD(raw.size()),(BYTE*)raw.data()},out{};
+ if(!CryptProtectData(&in,L"SkyGlide",nullptr,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&out))return false;
+ bool ok=syncKey(p);
+ if(ok&&RegSetKeyValueW(HKEY_CURRENT_USER,reg,L"Settings",REG_BINARY,out.pbData,out.cbData)!=ERROR_SUCCESS){
+  syncKey(prefs);
+  ok=false;
+ }
+ LocalFree(out.pbData);
+ if(ok)prefs=p;
+ return ok;
+}
 void readConfig(){
  BYTE data[4096];DWORD n=sizeof data;
  if(RegGetValueW(HKEY_CURRENT_USER,reg,L"Settings",RRF_RT_REG_BINARY,nullptr,data,&n))return;
@@ -36,18 +65,23 @@ void readConfig(){
  if(!CryptUnprotectData(&in,nullptr,nullptr,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&out))return;
  string raw((char*)out.pbData,out.cbData);SecureZeroMemory(out.pbData,out.cbData);LocalFree(out.pbData);
  istringstream s(raw);Prefs p;
- if(!getline(s,p.provider)||!getline(s,p.model)||!getline(s,p.flags))return;
- getline(s,p.key);
- if(validPrefs(p)){if(hosted(p.provider)&&p.key.empty())p=Prefs{};prefs=p;}
-}
-bool writeConfig(Prefs p){
- string raw=p.provider+"\n"+p.model+"\n"+p.flags+"\n"+(p.flags[5]=='1'?p.key:"");
- DATA_BLOB in{DWORD(raw.size()),(BYTE*)raw.data()},out{};
- if(!CryptProtectData(&in,L"SkyGlide",nullptr,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&out))return false;
- auto ok=RegSetKeyValueW(HKEY_CURRENT_USER,reg,L"Settings",REG_BINARY,out.pbData,out.cbData)==ERROR_SUCCESS;
- LocalFree(out.pbData);
- if(ok){lock_guard<mutex> lock(prefsMutex);prefs=p;}
- return ok;
+ if(!getline(s,p.provider)||!getline(s,p.model)||!getline(s,p.flags)||!validPrefs(p))return;
+ if(hosted(p.provider)){
+  if(p.flags[5]!='1')return;
+  if(getline(s,p.key)&&!p.key.empty()){
+   // One-time migration of the encrypted RC40 settings, only after a valid read.
+   if(validPrefs(p))writeConfig(p);
+   return;
+  }
+  PCREDENTIALW record=nullptr;
+  if(!CredReadW(credentialName,CRED_TYPE_GENERIC,0,&record))return;
+  if(record->UserName&&wide(p.provider)==record->UserName&&record->CredentialBlobSize&&record->CredentialBlobSize<=512)
+   p.key.assign((char*)record->CredentialBlob,record->CredentialBlobSize);
+  if(record->CredentialBlobSize)SecureZeroMemory(record->CredentialBlob,record->CredentialBlobSize);
+  CredFree(record);
+  if(p.key.empty()||!validPrefs(p))return;
+ }
+ prefs=p;
 }
 string probe(Prefs p){
  if(p.provider=="basic")return "Offline controls are available. No service is required.";
@@ -55,11 +89,14 @@ string probe(Prefs p){
  Handle s{WinHttpOpen(L"SkyGlide/0.12",WINHTTP_ACCESS_TYPE_NO_PROXY,nullptr,nullptr,0)};
  if(!s.h)return "Network unavailable.";
  WinHttpSetTimeouts(s.h,3000,3000,5000,7000);
- Handle c{WinHttpConnect(s.h,(local||studio)?L"127.0.0.1":claude?L"api.anthropic.com":gemini?L"generativelanguage.googleapis.com":L"api.openai.com",studio?1234:local?11434:443,0)};
- wstring path=studio?L"/v1/models":local?L"/api/show":(gemini?L"/v1beta/models/":L"/v1/models/")+wide(p.model);
- Handle r{WinHttpOpenRequest(c.h,local?L"POST":L"GET",path.c_str(),nullptr,nullptr,nullptr,local||studio?0:WINHTTP_FLAG_SECURE)};
+ auto target=Endpoints::chat(p.provider);
+ if(!target)return "Invalid endpoint.";
+ Handle c{WinHttpConnect(s.h,wide(target.host).c_str(),target.port,0)};
+ bool catalog=studio||p.provider=="deepseek"||p.provider=="router"||bool(Endpoints::custom(p.provider));
+ wstring path=catalog?wide(target.base+"/models"):local?L"/api/show":(gemini?L"/v1beta/models/":L"/v1/models/")+wide(p.model);
+ Handle r{WinHttpOpenRequest(c.h,local?L"POST":L"GET",path.c_str(),nullptr,nullptr,nullptr,target.local?0:WINHTTP_FLAG_SECURE)};
  DWORD policy=WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
- wstring header=local||studio?L"Content-Type: application/json\r\n":(claude?L"anthropic-version: 2023-06-01\r\nx-api-key: ":gemini?L"x-goog-api-key: ":L"Authorization: Bearer ")+wide(p.key)+L"\r\n";
+ wstring header=target.local?L"Content-Type: application/json\r\n":(claude?L"anthropic-version: 2023-06-01\r\nx-api-key: ":gemini?L"x-goog-api-key: ":L"Authorization: Bearer ")+wide(p.key)+L"\r\n";
  string data=local?"{\"model\":"+quote(p.model)+"}":"";
  if(!r.h||!WinHttpSetOption(r.h,WINHTTP_OPTION_REDIRECT_POLICY,&policy,sizeof policy)||
  !WinHttpSendRequest(r.h,header.c_str(),-1,data.empty()?nullptr:data.data(),data.size(),data.size(),0)||!WinHttpReceiveResponse(r.h,0))
@@ -67,6 +104,7 @@ string probe(Prefs p){
  DWORD status=0,len=sizeof status;
  WinHttpQueryHeaders(r.h,WINHTTP_QUERY_STATUS_CODE|WINHTTP_QUERY_FLAG_NUMBER,nullptr,&status,&len,nullptr);
  if(status==200&&studio)return "LM Studio reachable. Check your loaded model ID.";
+ if(status==200&&catalog)return "Model list reachable. Confirm the model ID and access with the provider.";
  if(status==200)return "Model found. Vision support was not tested.";
  if(status==401||status==403)return "Access denied. Check the key and permissions.";
  if(status==404)return "Model not found. Check its name or install it locally.";
@@ -124,7 +162,7 @@ string settingRequest(string body){
  else if(p.key.empty()&&f[5]=="keep")p.key=providerKey(p.provider);
  if(p.provider!="cloud"&&p.flags.size()==6)p.flags[3]='0';
  if(!validPrefs(p))return quote("Check the model name and API key.");
- if(hosted(p.provider)&&p.key.empty())return quote(p.provider=="cloud"?"Enter an OpenAI API key.":p.provider=="claude"?"Enter a Claude API key.":"Enter a Gemini API key.");
+ if(hosted(p.provider)&&p.key.empty())return quote(p.provider=="cloud"?"Enter an OpenAI API key.":p.provider=="claude"?"Enter a Claude API key.":p.provider=="gemini"?"Enter a Gemini API key.":"Enter the key for this provider.");
  if(f[0]=="test")return quote(probe(p));
  if(!writeConfig(p))return quote("Windows could not save these settings.");
  PostMessage(bar,WM_APP+45,0,0);

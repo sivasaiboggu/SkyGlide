@@ -448,13 +448,14 @@ $('setupDevices').onchange=$('devices').onchange=e=>{
  $('meter').textContent='Press Test and say a few words.'
 }
 $('gear').onclick=()=>{$('temporary').value='';cancel();view('settings');inputs();if(!localMode)session();else $('notice').textContent='Local shortcuts only. Connect for more requests.'}
-const providerNames=new Map([['local','Ollama'],['studio','LM Studio'],['cloud','OpenAI'],['gemini','Gemini'],['claude','Claude']])
+const providerNames=new Map([['local','Ollama'],['studio','LM Studio'],['cloud','OpenAI'],['gemini','Gemini'],['claude','Claude'],['deepseek','DeepSeek'],['router','OpenRouter']])
 let provider=null
 function providerConfig(c){
  if(typeof c==='string'){try{c=JSON.parse(c)}catch{c=null}}
- const available=c&&providerNames.has(c.provider)&&typeof c.model==='string'&&c.model&&
-  (['local','studio'].includes(c.provider)||c.hasKey===true)
- provider=available?{name:providerNames.get(c.provider),id:c.provider,model:c.model}:null
+ const custom=!!c&&/^https?:\/\//.test(c.provider)
+ const available=c&&(custom||providerNames.has(c.provider))&&typeof c.model==='string'&&c.model&&
+  (['local','studio'].includes(c.provider)||c.provider.startsWith('http://127.0.0.1:')||c.hasKey===true)
+ provider=available?{name:custom?c.provider:providerNames.get(c.provider),id:c.provider,model:c.model}:null
  $('useProvider').checked=false
  $('providerRow').hidden=!provider
  $('providerName').textContent=provider?'Use '+provider.name+' for this session':''
@@ -476,7 +477,7 @@ async function providerReply(q,text,id){
   {role:'system',content:rules+' Suggest one command for review. For multi-step requests, explain the steps as an answer. You have no screen access.'},
   {role:'user',content:JSON.stringify({request:text,labels:[]})}]}
  if(local)body.format='json'
- if(q.id==='claude')body.max_tokens=800
+ if(['claude','router','deepseek'].includes(q.id)||q.id.startsWith('http'))body.max_tokens=800
  if(q.id==='cloud')body.response_format={type:'json_object'}
  const raw=await call('chat',q.id,['studio','local'].includes(q.id)?'':'@windows',JSON.stringify(body),String(id))
  return {Answer:Engine.replyStream(local)(raw,true)}
@@ -1698,7 +1699,9 @@ $('composer').onsubmit=e=>{e.preventDefault();run($('command').value)}
 window.signal=(name,data)=>{
  if(['heard','partial','uncertain'].includes(name)&&typeof data==='string'){
   if(Routing.secrets.test(data)||/(?:ek_|auth_tokens\/)\w+/.test(data)){
-   if(mic==='on'){cancel();report('Private speech discarded.','Stopped')}
+   prepared=null
+   if(mic==='on'&&handsFree)feedback('Private speech discarded. Listening…')
+   else if(mic&&name!=='partial'){stopMic();feedback('Private speech discarded.')}
    return
   }
   if(name==='heard'||Desktop.translate(data)==='stop')data=Desktop.translate(data)

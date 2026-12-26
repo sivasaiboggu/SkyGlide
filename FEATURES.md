@@ -1,8 +1,18 @@
 # SkyGlide on Windows 11
 
-Phase 0 • 26 December 2026 • [SkyGlide baseline](https://github.com/sivasaiboggu/SkyGlide/tree/e1dd1c72bec72ceb335c7fb811115000dd69d276) • [Desktop build brief](docs/DESKTOP-AGENT.md) • [Test report](docs/DESKTOP-BASELINE.md)
+RC41 • [Release evidence and open device checks](docs/RC41.md) • 26 December 2026 • [SkyGlide baseline](https://github.com/sivasaiboggu/SkyGlide/tree/e1dd1c72bec72ceb335c7fb811115000dd69d276) • [Desktop build brief](docs/DESKTOP-AGENT.md) • [Test report](docs/DESKTOP-BASELINE.md)
 
-The published RC40 desktop uses C++ and WebView2. The planned Python agent is a migration within SkyGlide. Keep the current installer, Android app and phone pairing working throughout. Replace one responsibility at a time and ship a single owner for each input, permission and action. Never start a second assistant to handle a request.
+The Windows app keeps its native input and WebView2 interface. The installer adds a Python worker for reviewed UTF-8 text file creation, rename, archive and restore. It uses the same bar, review and Stop controls. The portable archive omits that worker and the bundled speech recognizer.
+
+| RC41 change | Implementation | Evidence |
+| --- | --- | --- |
+| One-use review, stale controls and outcome reporting | ui/glide.js, ui/desktop.js | Simulated browser and unit checks |
+| Localized commands and percentages | ui/desktop.js, ui/requests.js | Command tests. Native Calculator unavailable on the runner. |
+| Notebook search, reset and action history | ui/requests.js, ui/glide.js | Local parser and panel checks |
+| Windows model credentials and server selection | windows/settings.h, windows/endpoints.h, ui/providers.html | Endpoint and key isolation tests. Live accounts untested. |
+| File actions | desktop_agent/notes.py, windows/host.cpp | Windows worker tests and simulated bar approval |
+| Branding, motion, theme, shortcuts, capture exclusion | ui/glide.html, ui/glide.js, windows/host.cpp | Packaged interface and launch checks. Capture tools and real displays untested. |
+| Development signing | windows/sign-development.ps1 | Signed installer and GitHub build provenance verified |
 
 The [Windows reference suite](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51934379414/job/160570467116) passed **434 tests in 29.99 seconds**. It ran separately from SkyGlide. [Website checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51934318672/job/160570271817) passed the draft challenge at five screen widths.
 

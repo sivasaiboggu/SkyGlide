@@ -9,7 +9,7 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1]
 SITE = "https://skyglide.pages.dev/"
 PREFIX = "https://github.com/sivasaiboggu/SkyGlide/releases/download/"
-FILES = {"SkyGlide-Setup-x64-unsigned.exe": b"MZ", "SkyGlide-rc.apk": b"PK\x03\x04"}
+FILES = {"SkyGlide-Setup-x64-development-signed.exe": b"MZ", "SkyGlide-Setup-x64-unsigned.exe": b"MZ", "SkyGlide-rc.apk": b"PK\x03\x04"}
 CHECKSUM = "SHA256SUMS.txt"
 
 

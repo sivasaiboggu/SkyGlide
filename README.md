@@ -12,16 +12,20 @@
 
 ## Download SkyGlide
 
-**[RC40 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.40)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51534128322)
+**[RC41 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.41)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51938056286)
 
 | Platform | Preview | Requirements |
 | --- | --- | --- |
-| Windows | [Download the unsigned installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.40/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
-| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.40/SkyGlide-rc.apk) | Android 8 or newer |
+| Windows | [Development-signed installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.41/SkyGlide-Setup-x64-development-signed.exe) · [Unsigned build](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.41/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
+| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.41/SkyGlide-rc.apk) | Android 8 or newer |
 
-[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.40/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.40)
+[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.41/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.41)
 
-These are test builds. Check the file hash before installing. A temporary Android signing key can prevent an in-place upgrade. Use a separate test device or profile to avoid losing existing app data.
+**For testing only.** The Windows test certificate is self-signed, so Windows may warn about an unknown publisher. Never add it to your trusted roots. Check the SHA-256 hash and GitHub build attestation before installing. [Read the verification steps and test report](docs/RC41.md).
+
+A temporary Android signing key can prevent an in-place upgrade. Use a separate test device or profile to avoid losing existing app data.
+
+**Try it without a key** · Open the bar and enter “Calculate 18% of 2450 in Calculator”. Expect **441**. Then try “Save note Trip.txt: Pack the camera”. Inspect the preview and approve once. The full Windows installer saves the file in **SkyGlide Notes** under your home folder. “Archive file Trip.txt” moves it to Archive. “Restore file Trip.txt” brings it back.
 
 **Windows 11 development** · [Build brief and milestones](docs/DESKTOP-AGENT.md) · [Source notices](THIRD_PARTY_NOTICES.md)
 
@@ -68,7 +72,7 @@ flowchart TD
 
 **Built-in commands** run locally and work without a subscription. Web results, third-party apps and downloads may require connectivity.
 
-- **Windows** — Choose **Settings → Manage models** to connect Ollama or LM Studio on this PC. For Ollama, request a RAM-based suggestion and choose whether to download it. Hosted API providers are optional. Enable the saved model for the session.
+- **Windows** — Choose **Settings → Manage models** to connect Ollama or LM Studio on this PC. For Ollama, request a RAM-based suggestion and choose whether to download it. For optional text requests, select OpenAI, Claude, Gemini, DeepSeek, OpenRouter or a compatible server. Enter a model ID from your provider and enable it for the session. Saved provider keys use Windows Credential Manager. Cloud usage may incur fees.
 - **Android** — Open **Choose a model** to use built-in commands, check Gemini Nano availability or connect a ChatGPT plan. Model suggestions require review.
 - **Optional services** — ChatGPT plan access depends on account eligibility. API usage, Realtime and external Nyx sessions may cost money. [Local calls and integration setup](docs/RC36.md#optional-windows-integrations).
 
@@ -137,7 +141,7 @@ Use ordinary speech mode or type these examples. **Commands only** has a smaller
 2. Sign in through your browser and choose an available ChatGPT model, or choose **Continue with local commands**. Your plan and workspace determine which models are available.
 3. In **Check your microphone**, leave the input on Automatic or pick your headset. Select **Allow & test mic** and say “Open Calculator”. Setup displays what it heard without executing it. If Windows blocks recording, use **Access** to allow microphone access for desktop apps. You can skip voice and type instead.
 4. In **Screen sharing**, decide whether to share control names or allow previews. Leave both off for private windows. “Share window, explain this chart” shows you the image first. Choose **Share once** to send that image or **Cancel** to discard it.
-5. Open the bar with **Ctrl + Shift + Space**. Tap the microphone once to keep listening across commands. Say “Stop” or tap the square to end the session.
+5. Open the bar with **Ctrl + Space** or **Ctrl + Shift + Space**. Tap the microphone once to keep listening across commands. Say “Stop” or tap the square to end the session.
 
 ### Watch a changing window
 
@@ -277,7 +281,7 @@ python tests/practice_page.py
 python tests/site_tour.py
 ~~~
 
-The portable Windows archive is in dist. For the installer, follow the installer job in .github/workflows/build.yml. It builds the pinned whisper.cpp recognizer with MSVC, verifies the model and packages the app with Inno Setup 6. For a new release, bump the candidate tag in the workflow, installer, Settings and both update clients. Increment the Android version code. For Android signing and emulator tests see the [build workflow](.github/workflows/build.yml). The WebView test simulates account and microphone events. Verify a real account, microphone and final action on each device before relying on the preview.
+The portable Windows archive is in dist and omits the bundled recognizer and file worker. For the full installer, use Python 3.12 with PyInstaller 6.16.0 and follow the [installer job](.github/workflows/build.yml). Run desktop_agent/build.ps1 after extracting the Windows archive. It builds the pinned whisper.cpp recognizer with MSVC, verifies the model and packages the app with Inno Setup 6. For a new release, bump the candidate tag in the workflow, installer, Settings and both update clients. Increment the Android version code. For Android signing and emulator tests see the [build workflow](.github/workflows/build.yml). The WebView test simulates account and microphone events. Verify a real account, microphone and final action on each device before relying on the preview.
 
 [Hardware test checklist](DEVICE-CHECKS.md) · [How to contribute](CONTRIBUTING.md)
 

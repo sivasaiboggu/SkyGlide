@@ -19,7 +19,7 @@ for example in ("Explain changes in this window", "Drag from cell 32 to cell 39"
     assert example in html and example in readme, example
 tag = tags.pop()
 downloads = {release + f"download/{tag}/{name}" for name in (
-    "SkyGlide-Setup-x64-unsigned.exe", "SkyGlide-rc.apk", "SHA256SUMS.txt"
+    "SkyGlide-Setup-x64-development-signed.exe", "SkyGlide-Setup-x64-unsigned.exe", "SkyGlide-rc.apk", "SHA256SUMS.txt"
 )}
 assert all(link in readme for link in downloads)
 timeline = json.loads((site.parent / "tools/film/timeline.json").read_text(encoding="utf-8"))
@@ -66,7 +66,9 @@ with sync_playwright() as pw:
         assert page.locator("html").get_attribute("data-motion") == "off"
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), width
         assert page.locator('a[href$=".apk"]').count() >= 2
-        assert page.locator('a[href$=".exe"]').count() == 2
+        assert page.locator('a[href$="-development-signed.exe"]').count() == 2
+        assert page.locator('a[href$="-unsigned.exe"]').count() == 2
+        assert page.locator('a[href$=".exe"]').count() == 4
         assert page.evaluate(
             "Array.from(document.links).filter(l=>l.hash&&l.href.startsWith('file:')).every(l=>document.getElementById(l.hash.slice(1)))"
         )

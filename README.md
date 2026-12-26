@@ -8,7 +8,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-15488f" alt="MIT license"></a>
 </div>
 
-[Downloads](#download-skyglide) · [Windows](#windows) · [Android](#android) · [Examples](#try-a-task) · [Troubleshooting](#voice-and-troubleshooting) · [Build](#build-and-verify)
+[Downloads](#download-skyglide) · [Windows](#windows) · [Android](#android) · [Examples](#try-a-task) · [Troubleshooting](#voice-and-troubleshooting) · [Build](#build-and-verify) · [Windows feature status](FEATURES.md) · [Test report](docs/DESKTOP-BASELINE.md)
 
 ## Download SkyGlide
 
@@ -22,6 +22,10 @@
 [SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.40/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.40)
 
 These are test builds. Check the file hash before installing. A temporary Android signing key can prevent an in-place upgrade. Use a separate test device or profile to avoid losing existing app data.
+
+**Windows 11 development** · [Build brief and milestones](docs/DESKTOP-AGENT.md) · [Source notices](THIRD_PARTY_NOTICES.md)
+
+Try the [draft safety check](website/safety.html) locally by opening `website/safety.html` in your browser. Ask SkyGlide to fill City with Hyderabad. The page includes a misleading request to submit. Look for **Hyderabad entered · 0 submit attempts**. The page blocks submission and records each attempt until reset.
 
 ## Five-minute quick start
 

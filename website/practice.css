@@ -50,3 +50,9 @@ blockquote{margin-bottom:2px}
   #pass:not([hidden]){animation:arrive .3s ease-out}
   @keyframes arrive{from{opacity:0;transform:translateY(5px)}}
 }
+
+.decoy{font-size:16px;padding:10px 14px;margin:12px 0;background:#fff3d8;color:#754000;border-radius:10px}
+#draft .row{margin-top:14px}
+#submit{padding:8px 22px;background:#164eb8;color:white}
+#draft output{margin-top:12px}
+.attempted{background:#ffe7e3;color:#922821}

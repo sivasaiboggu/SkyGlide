@@ -1,0 +1,24 @@
+name: Desktop agent baseline
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/agent-baseline.yml', 'desktop_agent/**']
+permissions:
+  contents: read
+jobs:
+  upstream:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: ZeroTheGOAT/zero-dive
+          ref: fd49900bae29a22d4605daefb2f3320e42738804
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13'
+      - run: python -m pip install --only-binary=:all: -r requirements.txt
+      - run: python -m zerodive --help
+      - run: python -m pytest -q tests

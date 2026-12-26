@@ -12,6 +12,8 @@ const Requests=(()=>{
   const match=q.match(first)||q.match(last)
   if(!match)return null
   q=number(match[1].replace(/^(?:please )?(?:what is |calculate |compute |do |evaluate )/,''))
+  const percent=(typeof module==='undefined'?Desktop:require('./desktop')).percent(q)
+  if(percent)return {kind:'math',value:percent}
   const verbs={add:'+',subtract:'-',multiply:'*',divide:'/'}
   const pair=q.match(/^(add|subtract|multiply|divide) ([\d.]+) (and|to|from|by) ([\d.]+)$/)
   if(pair){

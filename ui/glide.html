@@ -203,6 +203,25 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 #bar #preview[alt="One-time phone code"]{max-height:218px;background:white;image-rendering:pixelated}
 #handle.linked{position:relative}
 #handle.linked::after{content:"";position:absolute;bottom:1px;right:0;width:9px;height:9px;border-radius:50%;background:#20be87;border:2px solid white}
+#bar[data-state=review] #details{background:#201e2d;color:#fff;border-top:2px solid #ffd074}
+#bar[data-state=review] #approve{background:#ffd074;color:#201e2d}
+#bar[data-state=review] #cancel{background:#37354a;color:white}
+#bar[data-state=review] #label{color:#ffcf75}
+#bar[data-state=review] #label:before{content:"◆  "}
+#bar[data-state=verified] #label:before{content:"✓  ";color:#16a277}
+#bar[data-state=guide] #label:before{content:"◎  ";color:#3889ef}
+#bar[data-state=acting] #label:before{content:"▶  ";color:#3486ed}
+#bar[data-state=thinking] #label:before{content:"✦  ";color:#8865ed}
+#bar[data-state=error] #label:before{content:"⚠  ";color:#e14b5a}
+#bar[data-state=review] #message{color:inherit}
+.night{color-scheme:dark;--blue:#2460cc;--stroke:#354a6b;color:#eff6ff;background:#10192d}
+.night :is(.sheet,.sheet header,#settings,#setup,#bar:not(.listening),#bar:not([data-state=review]) #details){background:#101e36;color:#f7faff;border-color:#445e86}
+.night :is(.tile,.advanced,#account,.sheet button:not(.primary),.sheet input,.sheet select,.sheet textarea,#bar:not([data-state=review]) #cancel){background:#1c304c;color:#f3f7ff;border-color:#41597e}
+.night :is(.sheet small,.sheet output,.sheet p,#bar #gear,#bar #command,#bar:not([data-state=review]) #label){color:#c2d8f8}
+.night #bar #command{background:transparent;color:white}
+.night #bar #command::placeholder{color:#bbd1ee}
+.night .sheet button:hover{background:#275798}
+.still *,.still *:before,.still *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 </style>
 <section id="setup" class="sheet">
 <header id="setupDrag"><span class="row"><img src="LOGO" alt="">SkyGlide</span><span class="row"><button id="minimize" aria-label="Hide setup to tray">—</button><button class="icon" id="exit" aria-label="Quit SkyGlide">✕</button></span></header>
@@ -249,8 +268,13 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <div class="row"><button id="practice">Check 10 phrases</button><small id="score" role="status">English · no actions</small></div>
 <small>Level tests last six seconds. System audio only measures playback and never sends commands.</small></div>
 
+<details class="tile advanced"><summary>Appearance and shortcuts</summary>
+<label>Theme <select id="theme"><option value="system">Match Windows</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+<label><input type="checkbox" id="reduce"> Reduce motion</label>
+<small>Ctrl + Space opens the bar when available. Ctrl + Shift + Space also works. Hold Ctrl + F8 to speak. Press F12 or Esc twice to stop.</small>
+</details>
 <details class="tile advanced"><summary>Action approvals</summary>
-<small>Ask requires a click. Go ahead starts a three-second countdown for direct, named controls. Private fields and other safety checks stay protected.</small>
+<small>Ask requires a fresh click for each sensitive action. Never blocks that category. Stop cancels the three-second countdown.</small>
 <div id="policies"></div></details>
 <details class="tile advanced"><summary>Action speed &amp; instructions</summary>
 <label>Action speed<select id="pace"><option>Deliberate</option><option selected>Balanced</option><option>Fast</option></select></label>
@@ -281,12 +305,12 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 <small>Up to 50 actions in memory. History expires after 15 minutes or on lock.</small>
 <label><input type="checkbox" id="logActions" checked> Record action names and outcomes</label>
 <label><input type="checkbox" id="logVoice"> Include voice commands for this session. These can contain private information.</label>
-<output id="journal" style="display:block;white-space:pre-line;max-height:160px;overflow:auto;font-size:14px">No recent actions.</output>
+<input type="search" id="historySearch" placeholder="Find an action or outcome" aria-label="Search recent actions" maxlength="80" autocomplete="off"><output id="journal" style="display:block;white-space:pre-line;max-height:160px;overflow:auto;font-size:14px">No recent actions.</output>
 <label><input type="checkbox" id="keepFrames"> Keep the last 12 local “Watch this window” frames for up to 15 minutes</label>
 <img style="width:100%;border-radius:12px" id="replayFrame" hidden alt="Saved local preview">
 <output id="frameTime"></output><input id="frameIndex" aria-label="Preview frame" type="range" min="0" max="0" value="0" hidden>
 <button id="forgetLog">Clear history</button></details>
-<div class="tile inputCard"><strong>Updates · RC37</strong>
+<div class="tile inputCard"><strong>Updates</strong>
 <div class="row"><label><input type="checkbox" id="autoUpdate"> Check GitHub automatically</label></div>
 <div class="row"><label><input type="checkbox" id="stage"> Download new installers automatically</label></div>
 <small id="updateState" role="status">Installation requires your confirmation.</small>

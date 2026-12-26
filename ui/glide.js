@@ -28,6 +28,7 @@ function view(id){
 }
 function report(text='',label=''){
  $('bar').classList.remove('talking')
+ $('bar').dataset.state=review?'review':label==='Stopped'||label==='Error'?'error':label==='Guide'?'guide':running?(label==='Thinking'?'thinking':'acting'):/^Verified |· Verified in Calculator/.test(text)?'verified':'idle'
  clearTimeout(collapseTimer)
  clearTimeout(choiceTimer);continuation=null;appOptions=[];$('choices').replaceChildren()
  const guard=running&&!review
@@ -62,10 +63,17 @@ function report(text='',label=''){
  if(text&&handsFree&&!review&&!running&&label==='SkyGlide')collapseTimer=setTimeout(()=>{if(page==='bar'&&!review&&!running)report()},2400)
  layout()
 }
+function appearance(){
+ const dark=$('theme').value==='dark'||($('theme').value==='system'&&matchMedia('(prefers-color-scheme: dark)').matches)
+ document.documentElement.classList.toggle('night',dark)
+ document.documentElement.classList.toggle('still',$('reduce').checked)
+}
+$('theme').onchange=$('reduce').onchange=appearance
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',appearance)
 function save(){
  const guidance=$('guidance').value.trim().slice(0,420)
  if(Routing.secrets.test(guidance)||/ek_\w+/.test(guidance))return Promise.reject(Error('Remove sensitive information from custom instructions.'))
- prefs.glide={policies:Object.fromEntries([...policyInputs].map(([k,input])=>[k,input.value])),model,device,output,profile,pace:$('pace').value,guidance,commandsOnly:$('commandsOnly').checked,localMode,autoUpdate:$('autoUpdate').checked,stage:$('stage').checked,share:$('share').checked,images:$('images').checked,duplex:$('duplex').checked,interrupt:$('interrupt').checked,speak:$('speak').checked,continuous:$('continuous').checked,ready:step===7}
+ prefs.glide={theme:$('theme').value,reduced:$('reduce').checked,policies:Object.fromEntries([...policyInputs].map(([k,input])=>[k,input.value])),model,device,output,profile,pace:$('pace').value,guidance,commandsOnly:$('commandsOnly').checked,localMode,autoUpdate:$('autoUpdate').checked,stage:$('stage').checked,share:$('share').checked,images:$('images').checked,duplex:$('duplex').checked,interrupt:$('interrupt').checked,speak:$('speak').checked,continuous:$('continuous').checked,ready:step===7}
  return call('savePersonal',JSON.stringify(prefs)).then(ok=>{if(!ok)throw Error('Could not save settings.')})
 }
 function wizard(n){
@@ -868,24 +876,28 @@ function startLog(){
 }
 setInterval(expireLog,1000)
 function clearLog(){
- logExpires=0;clearFrames();journal.length=0;$('journal').textContent='No recent actions.'
+ logExpires=0;clearFrames();journal.length=0;$('historySearch').value='';$('journal').textContent='No recent actions.'
 }
 function logUtterance(text){
  if(!$('logVoice').checked||Routing.secrets.test(text)||Routing.sensitive.test(text)||/\d{5,}|@|ek_|auth_tokens\/|\b(type|fill|write|note|remember|paste|draft)\b/i.test(text))return
  startLog()
  journal.unshift(new Date().toLocaleTimeString()+' · voice · '+text.slice(0,120))
  journal.length=Math.min(journal.length,50)
- $('journal').textContent=journal.join('\n')
+ renderJournal()
 }
 $('logActions').onchange=$('logVoice').onchange=clearLog
 const journal=[]
+function renderJournal(){
+ $('journal').textContent=Desktop.matches(journal,$('historySearch').value).join('\n')|| (journal.length?'No matching actions.':'No recent actions.')
+}
+$('historySearch').oninput=renderJournal
 function recordAction(kind,status){
  if(!$('logActions').checked)return
  startLog()
  if(!/^[a-zA-Z]{1,20}$/.test(kind))return
  journal.unshift(new Date().toLocaleTimeString()+' · '+kind+' · '+status)
  journal.length=Math.min(journal.length,50)
- $('journal').textContent=journal.join('\n')
+ renderJournal()
 }
 $('forgetLog').onclick=clearLog
 
@@ -937,6 +949,7 @@ async function assist(task,id,guide){
   if(!active())return
   const frame=await call('look','labels')
   if(!active())return
+  if(Routing.challenge.test(frame.title)||(frame.labels||[]).some(r=>Routing.challenge.test(r[0])))throw Error('Robot check detected. Complete it yourself.')
   const screen=Assisted.observe(frame,n)
   if(expected&&screen.key!==expected)throw Error('Window changed. Task stopped.')
   return {frame,screen}
@@ -963,7 +976,7 @@ async function assist(task,id,guide){
     throw Error('The controls did not change. Check the last step in the app before trying again.')
    if(a.reply?.trim()){
     running=false
-    return answerAloud(a.reply,id)
+    return answerAloud(Desktop.safeReply(a.reply,turns),id)
    }
    if(!c||n===39&&a.kind!=='point')throw Error('Task ended without a final answer. Check the app.')
    const current=await read(n,view.screen.key)
@@ -976,8 +989,8 @@ async function assist(task,id,guide){
    }
    if(view.frame.title!==current.frame.title)throw Error('Window changed. Task stopped.')
    if(JSON.stringify(view.screen.controls)!==JSON.stringify(current.screen.controls)){
-    // Never reuse a stale id. Tell the model no input happened and renegotiate once.
-    if(++refreshed>1)throw Error('Controls keep changing. Ask again when the page settles.')
+    // Never reuse a stale id. Tell the model no input happened and replan at most three times.
+    if(++refreshed>3)throw Error('Controls keep changing. Ask again when the page settles.')
     view={frame:current.frame,screen:Assisted.observe(current.frame,n+1)}
     turns.push({Call:c,Output:{status:'not sent, controls changed. Replan using new ids.',controls:view.screen.public}})
     continue
@@ -1007,7 +1020,9 @@ async function assist(task,id,guide){
      prior=names
     }
     const changed=JSON.stringify(next.screen.public.map(r=>r.name))!==JSON.stringify(current.screen.public.map(r=>r.name))
-    turns.push({Call:c,action:JSON.stringify([a.kind,a.value,current.screen.key,current.screen.public.map(r=>r.name)]),Output:{status:result==='verifiedField'?'draft verified locally':'input sent',controlsChanged:changed,controls:next.screen.public}})
+    const proof=Desktop.evidence(a,result,expected,changed)
+    if(proof==='verified foreground app')recordAction(a.kind,'verified')
+    turns.push({Call:c,action:JSON.stringify([a.kind,a.value,current.screen.key,current.screen.public.map(r=>r.name)]),Output:{status:proof,controlsChanged:changed,controls:next.screen.public}})
     return step(next)
    }
    const signature=JSON.stringify([current.screen.key,a.kind,a.value])
@@ -1025,12 +1040,12 @@ const policyInputs=new Map()
 for(const key of Object.keys(Routing.categories)){
  const label=document.createElement('label'),select=document.createElement('select')
  label.textContent=key==='settings'?'System settings':key[0].toUpperCase()+key.slice(1)
- for(const name of ['Ask','Never','Go ahead'])select.add(new Option(name,name))
+ for(const name of ['Ask','Never'])select.add(new Option(name,name))
  label.className='row';label.append(select);$('policies').append(label);policyInputs.set(key,select)
 }
 function policyFor(risks){
  const values=risks.map(key=>policyInputs.get(key).value)
- return values.includes('Never')?'Never':values.every(value=>value==='Go ahead')?'Go ahead':'Ask'
+ return values.includes('Never')?'Never':'Ask'
 }
 const phoneLaunch=/^on (?:my |the )?(?:phone|android)[, ]+(?:open|start|launch) ([a-z0-9][a-z0-9 .&+-]{0,47}?)[.!]?$/i
 let pairingId=null
@@ -1183,7 +1198,8 @@ async function watchLabel(label,id){
  if(id===epoch){running=false;report('No stable match within a minute.','Guide')}
 }
 async function run(text,spoken=false){
- text=text.trim()
+ text=Desktop.translate(text.trim())
+ if(/^(stop|cancel|stop listening)[.!]?$/i.test(text))return cancel()
  const blocked=safetyStop(text)
  if(blocked){cancel();report(blocked,'Stopped');return}
  if(flight&&running&&!review){
@@ -1611,10 +1627,6 @@ async function propose(a,frame,id,safe,after=null,progress='',assisted=false,lit
  const item={id,args,after,progress,reference,expires:performance.now()+30000,risks}
  if(risks.length){
   item.summary=Engine.describe(a)
-  if(policy==='Go ahead'&&!assisted&&!after&&a.kind==='click'&&a.explicit&&args[5]==='invoke'){
-   await call('say','Pending '+risks.join(' and ')+'. Cancel to stop.',output)
-   return apply(item)
-  }
   review=item
   deadline=setTimeout(()=>{if(review===item){cancel();report('Approval expired.','Stopped')}},30000)
   return safetyReview(item)
@@ -1626,6 +1638,7 @@ async function propose(a,frame,id,safe,after=null,progress='',assisted=false,lit
 }
 async function apply(item){
  if(!item||item.id!==epoch||performance.now()>=item.expires)return cancel()
+ if(item.risks?.length&&item!==review)return cancel()
  if(!startedAt)startedAt=performance.now()
  review=null;clearTimeout(deadline);running=true;report(item.progress||'Applying…','Working')
  try{
@@ -1683,6 +1696,13 @@ $('command').oninput=()=>{
 }
 $('composer').onsubmit=e=>{e.preventDefault();run($('command').value)}
 window.signal=(name,data)=>{
+ if(['heard','partial','uncertain'].includes(name)&&typeof data==='string'){
+  if(Routing.secrets.test(data)||/(?:ek_|auth_tokens\/)\w+/.test(data)){
+   if(mic==='on'){cancel();report('Private speech discarded.','Stopped')}
+   return
+  }
+  if(name==='heard'||Desktop.translate(data)==='stop')data=Desktop.translate(data)
+ }
  if(name==='link'){linkedEvent(data).catch(()=>{disconnectLink();cancel();report('Phone link interrupted.','Phone')});return}
  if(name==='stop'||name==='locked')disconnectLink()
  VoiceMetrics.signal(name)
@@ -1912,6 +1932,9 @@ document.onkeydown=e=>{if(e.key==='Escape'&&page==='bar')cancel()}
 async function boot(){
  stopMic()
  try{prefs=JSON.parse(await call('personal')||'{}')||{}}catch{}
+ $('theme').value=['light','dark','system'].includes(prefs.glide?.theme)?prefs.glide.theme:'system'
+ $('reduce').checked=!!prefs.glide?.reduced
+ appearance()
  model=prefs.glide?.model||'';device=prefs.glide?.device||'';output=prefs.glide?.output||'';profile=prefs.glide?.profile||''
  $('commandsOnly').checked=!!prefs.glide?.commandsOnly
  localMode=!!prefs.glide?.localMode
@@ -1924,7 +1947,7 @@ async function boot(){
  $('pace').value=['Fast','Deliberate'].includes(prefs.glide?.pace)?prefs.glide.pace:'Balanced'
  for(const [key,select] of policyInputs){
   const value=prefs.glide?.policies?.[key]
-  select.value=['Ask','Never','Go ahead'].includes(value)?value:'Ask'
+  select.value=['Ask','Never'].includes(value)?value:'Ask'
  }
  $('duplex').checked=prefs.glide?.duplex===true
  $('interrupt').checked=prefs.glide?.interrupt===true

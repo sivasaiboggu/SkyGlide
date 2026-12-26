@@ -1,0 +1,39 @@
+// Only the user channel may call these routines. No labels or model messages.
+const Desktop=(()=>{
+ const commands=new Map(Object.entries({
+  'रुको':'stop','रुक जाओ':'stop','बंद करो':'stop','सुनना बंद करो':'stop',
+  'कैलकुलेटर खोलो':'open calculator','कैलकुलेटर खोलें':'open calculator','कैलकुलेटर खोलिए':'open calculator',
+  'नोटपैड खोलो':'open notepad','नोटपैड खोलें':'open notepad','पेंट खोलो':'open paint',
+  'नीचे स्क्रॉल करो':'scroll down','ऊपर स्क्रॉल करो':'scroll up','नीचे जाओ':'scroll down','ऊपर जाओ':'scroll up',
+  'पिछला टैब':'previous tab','अगला टैब':'next tab','नया टैब खोलो':'new tab','वापस जाओ':'go back',
+  'ఆపు':'stop','క్యాలిక్యులేటర్ తెరువు':'open calculator','నోట్‌ప్యాడ్ తెరువు':'open notepad'
+ }))
+ function translate(text){
+  const key=text.normalize('NFC').trim().replace(/[।.!?]+$/,'').replace(/\s+/g,' ')
+  return commands.get(key)||text
+ }
+ function percent(q){
+  const m=q.match(/^(\d{1,5})(?:\.(\d{1,3}))? *(?:%|percent|per cent) of (\d{1,9}(?:\.\d{1,5})?)$/)
+  if(!m)return null
+  const digits=m[1].padStart(3,'0')
+  const factor=(digits.slice(0,-2)+'.'+digits.slice(-2)+(m[2]||'')).replace(/^0+(?=\d)/,'').replace(/0+$/,'').replace(/\.$/,'')
+  return factor+'*'+m[3]
+ }
+ function evidence(step,result,launched,changed){
+  if(result==='verifiedField')return 'draft verified locally'
+  if(step.kind==='open'&&launched)return 'verified foreground app'
+  return changed?'input sent, controls changed, goal unverified':'input sent, no change verified'
+ }
+ function safeReply(reply,turns){
+  if(!turns.some(t=>t.action&&t.Output.status.startsWith('input sent')))return reply
+  if(/\b(done|finished|completed?|success(?:ful(?:ly)?)?|saved|submitted|sent|deleted|paid|verified|installed|booked|purchased|clicked|opened|all set)\b/i.test(reply))
+   return 'Input sent. I could not verify the result. Check the app before continuing.'
+  return reply
+ }
+ function matches(rows,query){
+  const needle=query.trim().toLowerCase()
+  return rows.filter(row=>row.toLowerCase().includes(needle))
+ }
+ return {translate,percent,evidence,safeReply,matches}
+})()
+if(typeof module!=='undefined')module.exports=Desktop

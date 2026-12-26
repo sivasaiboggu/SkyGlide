@@ -1902,7 +1902,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
   }
   return 0;
  }
- if(msg==WM_HOTKEY){if(w==4||w==3){ShowWindow(h,SW_SHOW);SetForegroundWindow(h);event(w==4?"preferences":"toggleMic");return 0;}if(w==1&&!guarding&&!listening){ShowWindow(h,SW_SHOW);SetForegroundWindow(h);event("focus");}else{++micEpoch;listening=false;Captions::clear();halt();event("stop");}return 0;}
+ if(msg==WM_HOTKEY){if(w==6)w=1;if(w==4||w==3){ShowWindow(h,SW_SHOW);SetForegroundWindow(h);event(w==4?"preferences":"toggleMic");return 0;}if(w==1&&!guarding&&!listening){ShowWindow(h,SW_SHOW);SetForegroundWindow(h);event("focus");}else{++micEpoch;listening=false;Captions::clear();halt();event("stop");}return 0;}
  if(msg==WM_TIMER&&w==12){Captions::clear();return 0;}
  if(msg==WM_TIMER&&w==11){
   if(GetAsyncKeyState(VK_LBUTTON)>=0){KillTimer(bar,11);return 0;}
@@ -2025,6 +2025,8 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR args,int){
  if(SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION,0,&animations,0))reduced=!animations;
  Ink::init(inst);createDock(inst);
  WTSRegisterSessionNotification(bar,NOTIFY_FOR_THIS_SESSION);
+ SetWindowDisplayAffinity(bar,0x11); // WDA_EXCLUDEFROMCAPTURE on supported Windows builds
+ RegisterHotKey(bar,6,MOD_CONTROL|MOD_NOREPEAT,VK_SPACE);
  RegisterHotKey(bar,5,MOD_CONTROL|MOD_NOREPEAT,VK_F8);
  hotkeys[3]=RegisterHotKey(bar,4,MOD_CONTROL|MOD_SHIFT|MOD_NOREPEAT,VK_OEM_COMMA);
  resizeBar(0);SetTimer(bar,1,30,nullptr);

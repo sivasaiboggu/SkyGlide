@@ -4,6 +4,12 @@
 
 The starting point is SkyGlide `e1dd1c72be`. The current Windows installer remains the unsigned RC40 preview. The new exercise runs against its controller code. No replacement desktop runtime has shipped.
 
+## Hosted Windows and website results
+
+On a [Windows Server 2025 runner](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51934379414/job/160570467116), the pinned ZeroDive checkout started its CLI with `--help` and the unmodified upstream suite reported **434 passed in 29.99s**. This checks the reference base independently. The SkyGlide executable still uses the RC40 controller.
+
+The [website job](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51934318672/job/160570271817) passed the draft safety test at five widths and the landing page tour at seven widths from 360 to 1920 px. It checked the published installer and APK against the release checksums before packaging the site.
+
 ## Reproduced locally
 
 Linux x64, Python 3.12.16 and Node 24.24.0. GitHub source blobs were checked against the pinned tree hashes. The browser tests use headless Chromium, the packaged command panel and a simulated Windows bridge. They do not operate a real Windows desktop.

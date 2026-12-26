@@ -4,6 +4,8 @@ Phase 0 • 26 December 2026 • [SkyGlide baseline](https://github.com/sivasaib
 
 The published RC40 desktop uses C++ and WebView2. The planned Python agent is a migration within SkyGlide. Keep the current installer, Android app and phone pairing working throughout. Replace one responsibility at a time and ship a single owner for each input, permission and action. Never start a second assistant to handle a request.
 
+The [Windows reference suite](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51934379414/job/160570467116) passed **434 tests in 29.99 seconds**. It ran separately from SkyGlide. [Website checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51934318672/job/160570271817) passed the draft challenge at five screen widths.
+
 ## Source snapshots
 
 | Project | Revision | Terms and use |
@@ -24,7 +26,7 @@ Paths below are relative to each linked revision. **Z** starts in ZeroDive’s `
 
 | Capability | Source evidence | Run evidence at baseline | Decision |
 | --- | --- | --- | --- |
-| Stream complete actions, stop a failed plan | Z `agent.py`, `script.py`, `runner.py` | Full suite blocked locally by WinDLL | Keep grammar and failure boundary. Require a separate proof per step. |
+| Stream complete actions, stop a failed plan | Z `agent.py`, `script.py`, `runner.py` | Reference suite passed on hosted Windows | Keep grammar and failure boundary. Require a separate proof per step. |
 | Frame updates, cancel pending work on human input | O `tick/loop.go`, `tick/process.go` | Source only | Port latest-frame scheduling and release held inputs on cancellation. |
 | Compare outcome to requested result | M `agent/reflector.py`, N `end_check.py`, `answer_check.py`, F `control/AgentJournal.kt` | Source only | Rewrite. Separate dispatch, verified change and final goal. At most three replans. |
 | UI Automation, screenshots and redaction | Z `eyes.py`, `win32.py`, `win_reader.py`, S `windows/observation.h` | Source only | Keep UIA first. Add local OCR, then opt-in masked vision. |
@@ -46,7 +48,7 @@ Paths below are relative to each linked revision. **Z** starts in ZeroDive’s `
 | Providers and free local mode | Z `models.py`, S `ui/providers.html` | Z provider unit tests passed, live APIs untested | Keep adapter concept for OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter, Ollama, LM Studio and compatible URLs. Verify live catalogs before use. |
 | Realtime screen and audio | M `llm/realtime_bridge.py`, S `ui/gemini-live.js`, `ui/realtime.js` | SkyGlide simulated transport checks passed | Port explicit Gemini Live and OpenAI Realtime opt-ins with independent audio and image consent. |
 | Privacy, costs and key storage | S `windows/settings.h`, `windows/account/secure_windows.go`, Z `models.py` | No live billing test | Add Credential Manager, outgoing-data preview, per-request reservation and daily ceiling. No plaintext key import by default. |
-| Hostile pages, secrets, CAPTCHA and user veto | S `core/routing.js`, `ui/assisted.js`, `tests/assisted.test.js` | SkyGlide policy unit tests passed | Keep independent policy outside model. Add adversarial page checks and no-submit assertions. |
+| Hostile pages, secrets, CAPTCHA and user veto | S `core/routing.js`, `ui/assisted.js`, `tests/assisted.test.js` | SkyGlide policy unit tests passed | Keep independent policy outside model. Exercise adversarial pages with zero-submit assertions. |
 | Notes, memory, history, tasks, search and reset | M `context/memory.py`, `context/history_store.py`, O `command/command.go`, `tick/loop.go` | Source only | Port bounded local search, deletion and fresh context. No raw frame archive by default. |
 | Private run review | N `runview.py`, F `control/AgentJournal.kt` | Source only | Rewrite as opt-in redacted events with retention and purge controls. |
 | MCP and local bridge | M `api/security.py`, `mcp_server.py`, S `windows/account/mcp.go` | Source only | Port stdio tools behind the same policy. No model-accessible approval method. |

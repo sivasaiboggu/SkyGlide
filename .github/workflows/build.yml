@@ -46,6 +46,7 @@ jobs:
           python tests/live_voice.py
       - run: python tests/glide_panel.py
       - run: python tests/voice_dispatch.py
+      - run: python tests/budget_panel.py
       - run: python tests/player_browser.py
       - run: python tests/studio_browser.py
       - run: cd windows/account && go test ./...
@@ -300,7 +301,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: v0.12.0-rc.41
+      TAG: v0.12.0-rc.42
     steps:
       - name: Check whether this preview is already published
         id: version
@@ -366,8 +367,8 @@ jobs:
           done
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-            --title "SkyGlide 0.12.0 release candidate 41" \
-            --notes "RC41 adds Windows approval safeguards, localized commands, session search, appearance settings and a development-signed test installer. The development build uses a temporary self-signed certificate. Expect a Windows trust warning. Do not install the certificate as a trusted root. The unsigned compatibility build and Android APK with a temporary key are also for testing only. Check SHA256SUMS and GitHub attestations before testing. Physical device acceptance remains open." \
+            --title "SkyGlide 0.12.0 release candidate 42" \
+            --notes "RC42 adds a Windows navigation queue, verified Notepad file previews, and a daily estimate limit for hosted text. Enter model prices and a positive budget to send hosted text. Realtime voice, subscriptions and external tools are separate. Android adds offline percentage calculations. The development build uses a temporary self-signed certificate. Expect a Windows trust warning. Do not install the certificate as a trusted root. The unsigned compatibility build and Android APK with a temporary key are also for testing only. Check SHA256SUMS and GitHub attestations before testing. Physical device acceptance remains open." \
             SkyGlide-Setup-x64-development-signed.exe SkyGlide-Test.cer SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk SHA256SUMS.txt gallery/{home,review,tools,settings}.png
           echo "new_tag=$TAG" >> "$GITHUB_OUTPUT"
 

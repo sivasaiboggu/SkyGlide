@@ -127,6 +127,11 @@ internal object PhoneCommands {
             "Open " + launch.groupValues[1].replace(Regex("(?i) app$"), "") else clean
         val q = input.lowercase().removePrefix("please ")
         val numeric = mathWords(digits(clean.lowercase().removePrefix("please ")))
+        Regex("""(\d{1,5}(?:\.\d{1,3})?) *(?:%|percent|per cent) of (\d{1,9}(?:\.\d{1,5})?)""").matchEntire(numeric)?.let {
+            val (rate, base) = it.destructured
+            val value = (rate.toBigDecimal() * base.toBigDecimal()).movePointLeft(2)
+            return PhoneResult.Answer("$rate% of $base = "+value.stripTrailingZeros().toPlainString())
+        }
         arithmetic.matchEntire(numeric)?.let {
             val (a, op, b) = it.destructured
             val left = a.toBigDecimal()

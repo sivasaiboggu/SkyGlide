@@ -34,8 +34,17 @@ const Desktop=(()=>{
   const needle=query.trim().toLowerCase()
   return rows.filter(row=>row.toLowerCase().includes(needle))
  }
- const notePrefix=/^(?:(?:create|rename|archive|restore) (?:file|note)|save note)\b/i
+ const queuePrefix=/^(?:queue\b|(?:run|show|clear|undo|list) (?:the )?queue\b)/i
+ function enqueue(raw,previous){
+  if(previous.length>=12)throw Error('The queue holds up to 12 steps.')
+  const step=raw.trim().toLowerCase().replace(/[.!?]$/,'')
+  if(!/^(?:open (?:notepad|calculator|paint|explorer|settings)|snap (?:left|right)|maximize|restore|center|scroll (?:up|down)|(?:next|previous|new) tab)$/.test(step))
+   throw Error('Queue a local navigation command such as “Open Calculator” or “Snap left”.')
+  return [...previous,step]
+ }
+ const notePrefix=/^(?:(?:create|rename|archive|restore) (?:file|note)|save note|save in notepad)\b/i
  function note(text){
+  text=text.replace(/^save in notepad /i,'save note ')
   const match=text.match(/^(create|save|rename|archive|restore) (?:note|file) ([a-z0-9][a-z0-9 _-]{0,47}\.txt)(.*)$/i)
   if(!match)return null
   const [,op,name,tail]=match
@@ -50,6 +59,6 @@ const Desktop=(()=>{
   }else if(tail)return null
   return {verb,name,target,text:body,stamp:''}
  }
- return {translate,percent,evidence,safeReply,matches,notePrefix,note}
+ return {translate,percent,evidence,safeReply,matches,notePrefix,note,queuePrefix,enqueue}
 })()
 if(typeof module!=='undefined')module.exports=Desktop

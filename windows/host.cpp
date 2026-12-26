@@ -983,7 +983,7 @@ void bridge(const char* id,const char* raw,void*){
  auto done=[&](string result){reply(web,id,0,result.c_str());};
  auto bad=[&](string reason){reply(web,id,1,quote(reason).c_str());};
  string op=a[1];string arg=a[2];
- if(op!="workspace"&&op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
+ if(op!="savedNote"&&op!="workspace"&&op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
   bad("Unavailable in this edition.");return;
  }
  if(locked&&op!="stop"&&op!="dock"&&op!="size"&&op!="quit"&&op!="config"&&op!="init"&&!(op=="mic"&&arg=="off")){
@@ -1044,6 +1044,36 @@ void bridge(const char* id,const char* raw,void*){
    if(output.empty())reply(web,seq.c_str(),1,quote("Phone handoff interrupted.").c_str());
    else reply(web,seq.c_str(),0,output.c_str());
   }).detach();return;
+ }
+ if(op=="savedNote"){
+  auto name=a[3];
+  if(name.size()<5||name.size()>52||!isalnum((unsigned char)name[0])||
+     _stricmp(name.c_str()+name.size()-4,".txt")||
+     name.substr(0,name.size()-4).find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-")!=string::npos){
+   done("false");return;
+  }
+  if(arg=="open"){
+   PWSTR base=nullptr;wchar_t sys[MAX_PATH]{};
+   if(!GetSystemDirectoryW(sys,MAX_PATH)||FAILED(SHGetKnownFolderPath(FOLDERID_Profile,0,nullptr,&base))){done("false");return;}
+   auto folder=wstring(base)+L"\\SkyGlide Notes";CoTaskMemFree(base);
+   auto file=folder+L"\\"+wide(name);
+   auto flags=GetFileAttributesW(file.c_str());
+   if((GetFileAttributesW(folder.c_str())&FILE_ATTRIBUTE_REPARSE_POINT)||
+      (flags&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT))){done("false");return;}
+   auto app=wstring(sys)+L"\\notepad.exe";
+   done((INT_PTR)ShellExecuteW(bar,L"open",app.c_str(),(L"\""+file+L"\"").c_str(),nullptr,SW_SHOWNORMAL)>32?"true":"false");return;
+  }
+  HWND active=GetForegroundWindow();
+  DWORD caret=0;DWORD_PTR count=0,read=0;Com<IUIAutomationElement> field;
+  if(arg!="check"||!active||!Notepad::officialApp(active)||title(active).rfind(name+" ",0)!=0){done("false");return;}
+  HWND edit=Notepad::documentEditor(active,field,caret);
+  auto expected=wide(a[4]);
+  if(!edit||expected.size()>800||!Notepad::length(edit,count)||count!=expected.size()){done("false");return;}
+  wchar_t sample[802]{};
+  bool ok=SendMessageTimeoutW(edit,WM_GETTEXT,802,(LPARAM)sample,SMTO_ABORTIFHUNG|SMTO_BLOCK,150,&read)&&
+   read==count&&expected==sample&&active==GetForegroundWindow();
+  SecureZeroMemory(sample,sizeof sample);
+  done(ok?"true":"false");return;
  }
  if(op=="workspace"){
   if(arg.empty()||arg.size()>3200||arg.find_first_of("\n\r")!=string::npos||!IsWindowVisible(bar)){

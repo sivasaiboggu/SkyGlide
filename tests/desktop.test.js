@@ -39,3 +39,12 @@ test('notebook search covers facts and tasks and reset requires review',()=>{
  assert.equal(rows.length,2)
  assert.deepEqual(clear.updated,[])
 })
+test('queue accepts only complete local commands with a hard length bound',()=>{
+ let q=D.enqueue('Open Calculator',[])
+ q=D.enqueue('Snap left',q)
+ assert.deepEqual(q,['open calculator','snap left'])
+ for(const s of q)assert.ok(Engine.check(Engine.direct(s)))
+ for(const s of ['Open Terminal','click send','open Notepad then pay','delete file','type hello'])assert.throws(()=>D.enqueue(s,q))
+ assert.throws(()=>D.enqueue('open paint',Array(12).fill('open paint')))
+ assert.equal(D.note('Save in Notepad Trip.txt: A trip').text,'A trip')
+})

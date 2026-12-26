@@ -55,3 +55,9 @@
 **Stopping.** Stopping a request dismisses the local preview and prevents a late reply from running. It cannot recall data already sent or reverse completed actions. Never put passwords, payment details or private codes into a request.
 
 [Privacy information for the previous RC11 release](https://github.com/sivasaiboggu/SkyGlide/blob/v0.12.0-rc.11/PRIVACY.md) · [Report a concern without personal data](https://github.com/sivasaiboggu/SkyGlide/issues)
+
+## Hosted text budget
+
+Windows stores the selected model prices and UTC daily totals with protected personal settings. The meter contains no prompts, audio or API keys. Set a positive daily USD limit and input and output prices per million tokens for the chosen model. A model change requires fresh prices. SkyGlide reserves a conservative estimate before a hosted text call and uses reported token counts if available. A missing usage record or interrupted call keeps the reservation until the next UTC day.
+
+This local estimate covers the optional text provider in Manage models. Billing can differ because of provider pricing, tokenization, hidden processing or additional fees. Use the provider's own limits to control account spending. Separate voice sessions, plan sign-in and external tools are outside this meter. Local navigation, local servers and file commands do not use this budget.

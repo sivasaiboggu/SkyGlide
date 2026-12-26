@@ -1,0 +1,22 @@
+const {test}=require('node:test')
+const assert=require('node:assert/strict')
+const S=require('../ui/spending')
+const date='2026-12-26',p={id:'cloud',model:'fixture'},config=S.settings(p.id,p.model,'1','1.01','2')
+const hold=S.reserve(config,p,null,{text:'हिन्दी'},date)
+test('reserve before dispatch, settle only with complete usage and round up',()=>{
+ assert.equal(hold.row.reserved,hold.amount)
+ const data='data: {"usage":{"prompt_tokens":101,"completion_tokens":2}}\n'
+ assert.deepEqual(S.settle(hold,data),hold.row)
+ assert.deepEqual(S.settle(hold,data+'data: [DONE]\n'),{date,spent:107,reserved:0})
+ assert.deepEqual(S.settle(hold,'data: [DONE]\n'),hold.row)
+ assert.equal(S.dollars(107),'$0.000107')
+})
+test('decline absent prices, model changes, stale clock, bad usage and excess reservations',()=>{
+ for(const rate of [null,{...config,id:'router'},{...config,model:'new'},{...config,input:0},{...config,limit:hold.amount-1}])
+  assert.throws(()=>S.reserve(rate,p,null,{text:'हिन्दी'},date))
+ for(const value of ['-1','100000','0.0000007','NaN','1e6','Infinity'])assert.throws(()=>S.amount(value))
+ assert.throws(()=>S.reserve(config,p,{...hold.row,spent:1000000},{},date))
+ assert.throws(()=>S.ledger(hold.row,'2026-12-25'))
+ assert.equal(S.ledger(hold.row,'2026-12-27').reserved,0)
+ assert.equal(S.settle(hold,'data: {"usage":{"prompt_tokens":-1,"completion_tokens":10}}\ndata: [DONE]').reserved,hold.amount)
+})

@@ -15,8 +15,9 @@ import (
 )
 
 // Public downloads never receive the user's account credentials.
-const installedTag = "v0.12.0-rc.41"
+const installedTag = "v0.12.0-rc.42"
 const repo = "sivasaiboggu/SkyGlide"
+const developmentName = "SkyGlide-Setup-x64-development-signed.exe"
 const previewName = "SkyGlide-Setup-x64-unsigned.exe"
 var releasePattern = regexp.MustCompile(`^v(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})(?:-rc\.([1-9][0-9]{0,5}))?$`)
 
@@ -45,9 +46,11 @@ func latest(entries []publishedRelease)(string,releaseAsset){
  best:=""
  for _,r:=range entries{
   if r.Draft||!newer(r.Tag,installedTag)||(best!=""&&!newer(r.Tag,best)){continue}
+  priority:=0
   for _,a:=range r.Assets{
-   if a.State=="uploaded"&&(a.Name==previewName||a.Name=="SkyGlide-Setup-x64.exe"){
-    best,asset=r.Tag,a
+   rank:=map[string]int{previewName:1,developmentName:2,"SkyGlide-Setup-x64.exe":3}[a.Name]
+   if a.State=="uploaded"&&rank>priority{
+    best,asset,priority=r.Tag,a,rank
    }
   }
  }

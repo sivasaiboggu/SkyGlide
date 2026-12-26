@@ -6,6 +6,13 @@ import org.junit.Test
 class PhoneCommandsTest {
     private fun parse(s: String, last: String? = null) = PhoneCommands.parse(s, listOf("Tide", "Reef"), last)
 
+    @Test fun localPercentagesAreExactAndDoNotChain() {
+        assertEquals(PhoneResult.Answer("18% of 2450 = 441"), parse("Calculate 18% of 2450 in Calculator"))
+        assertEquals(PhoneResult.Answer("0.5% of 1.1 = 0.0055"), parse("0.5 percent of 1.1"))
+        assertEquals(PhoneResult.Answer("18% of 100 = 18"), parse("eighteen per cent of 100"))
+        assertFalse(parse("18% of 10 then pay") is PhoneResult.Preview)
+    }
+
     @Test fun playRequiresASinglePublicUserRequest() {
         val game = parse("Play twenty forty eight.") as PhoneResult.Preview
         assertEquals(Destination.PLAY, game.target)

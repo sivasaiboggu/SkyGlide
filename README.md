@@ -8,24 +8,40 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-15488f" alt="MIT license"></a>
 </div>
 
-[Downloads](#download-skyglide) · [Windows](#windows) · [Android](#android) · [Examples](#try-a-task) · [Troubleshooting](#voice-and-troubleshooting) · [Build](#build-and-verify) · [Windows feature status](FEATURES.md) · [Test report](docs/DESKTOP-BASELINE.md)
+[Downloads](#download-skyglide) · [Windows](#windows) · [Android](#android) · [Examples](#try-a-task) · [Troubleshooting](#voice-and-troubleshooting) · [Build](#build-and-verify) · [Windows feature status](FEATURES.md) · [Release tests](docs/RC42.md)
 
 ## Download SkyGlide
 
-**[RC41 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.41)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51938056286)
+**[RC42 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.42)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51976338464)
 
 | Platform | Preview | Requirements |
 | --- | --- | --- |
-| Windows | [Development-signed installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.41/SkyGlide-Setup-x64-development-signed.exe) · [Unsigned build](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.41/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
-| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.41/SkyGlide-rc.apk) | Android 8 or newer |
+| Windows | [Development-signed installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.42/SkyGlide-Setup-x64-development-signed.exe) · [Unsigned build](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.42/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
+| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.42/SkyGlide-rc.apk) | Android 8 or newer |
 
-[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.41/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.41)
+[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.42/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.42)
 
-**For testing only.** The Windows test certificate is self-signed, so Windows may warn about an unknown publisher. Never add it to your trusted roots. Check the SHA-256 hash and GitHub build attestation before installing. [Read the verification steps and test report](docs/RC41.md).
+**For testing only.** The Windows test certificate is self-signed, so Windows may warn about an unknown publisher. Never add it to your trusted roots. Check the SHA-256 hash and GitHub build attestation before installing. [Read the verification steps and test report](docs/RC42.md).
 
 A temporary Android signing key can prevent an in-place upgrade. Use a separate test device or profile to avoid losing existing app data.
 
 **Try it without a key** · Open the bar and enter “Calculate 18% of 2450 in Calculator”. Expect **441**. Then try “Save note Trip.txt: Pack the camera”. Inspect the preview and approve once. The full Windows installer saves the file in **SkyGlide Notes** under your home folder. “Archive file Trip.txt” moves it to Archive. “Restore file Trip.txt” brings it back.
+
+### Try the Windows bar
+
+Open with **Ctrl + Space**. If another app owns that shortcut, try **Ctrl + Shift + Space**. Use **F12**, **Esc twice** or the square Stop button to interrupt.
+
+| Goal | Commands to enter in order | What to check |
+| --- | --- | --- |
+| Arrange a window | `Queue open Calculator` → `Queue snap left` → `Show queue` → `Run queue` | The list stays pending until you run it. Confirm the window moved. |
+| Correct a queue | `Queue open Paint` → `Undo queue` → `Show queue` | Undo removes the last pending step. Clear queue empties the list. |
+| Save and view a note | `Save in Notepad Packing.txt: Pack the camera` | Review the new file. After approval, check its text on disk and in Notepad. |
+| Rename a file | `Rename file Packing.txt to Bags.txt` | Review the change. A conflicting filename stops the move. |
+| Calculate locally | `18% of 2450` | Expect 441. Android can calculate this on Home too. |
+
+The queue holds up to 12 navigation steps. Stop clears pending steps. A dispatch count records inputs sent. Check the destination before relying on the result. File review expires after 30 seconds. The full installer includes the file worker.
+
+[See all 12 Windows screens](https://skyglide.pages.dev/#windows) · [Android screens](https://skyglide.pages.dev/#screens) · [Test on Windows 11](docs/RC42.md#remaining-pc-acceptance-checks)
 
 **Windows 11 development** · [Build brief and milestones](docs/DESKTOP-AGENT.md) · [Source notices](THIRD_PARTY_NOTICES.md)
 
@@ -75,6 +91,12 @@ flowchart TD
 - **Windows** — Choose **Settings → Manage models** to connect Ollama or LM Studio on this PC. For Ollama, request a RAM-based suggestion and choose whether to download it. For optional text requests, select OpenAI, Claude, Gemini, DeepSeek, OpenRouter or a compatible server. Enter a model ID from your provider and enable it for the session. Saved provider keys use Windows Credential Manager. Cloud usage may incur fees.
 - **Android** — Open **Choose a model** to use built-in commands, check Gemini Nano availability or connect a ChatGPT plan. Model suggestions require review.
 - **Optional services** — ChatGPT plan access depends on account eligibility. API usage, Realtime and external Nyx sessions may cost money. [Local calls and integration setup](docs/RC36.md#optional-windows-integrations).
+
+[Model selection and provider documentation](docs/PROVIDERS.md)
+
+**Control API costs.** In Windows Settings, open **Daily text budget** after choosing a hosted text model. Enter its input and output rates per million tokens and a daily USD limit. Zero or missing values block requests. The bar reserves an estimate first and uses the provider’s reported token counts when available. The budget resets at midnight UTC. It covers hosted text in Manage models. Plan subscriptions, realtime voice, separate integrations and other apps are billed independently. [Meter details](PRIVACY.md#hosted-text-budget)
+
+**Connect a local MCP client.** Run the installed `SkyAccount.exe` with the single argument `--mcp` using stdio. The `skyglide_desktop` tool asks locally for each supported request. Sharing controls can reveal visible text to that client. [Supported actions](docs/RC33.md)
 
 ## Local commands
 

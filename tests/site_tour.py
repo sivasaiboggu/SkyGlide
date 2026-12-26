@@ -102,7 +102,7 @@ with sync_playwright() as pw:
             if mode == "review":
                 assert page.locator(".example-inbox").is_visible() == (decision == "allow")
             page.locator("#reset").click()
-        for key in ["bar", "options", "review", "tools", "settings", "home"]:
+        for key in ["bar", "options", "review", "tools", "settings", "models", "home"]:
             button = page.locator("[data-screen=" + key + "]")
             button.focus()
             button.press("Enter")
@@ -115,7 +115,7 @@ with sync_playwright() as pw:
             assert page.locator(".capture img").evaluate(
                 "(img)=>img.naturalWidth===320 && !img.getAnimations().length"
             )
-        for key in ("account", "access", "sharing", "shortcut", "stop", "ready", "bar", "listening", "settings", "welcome"):
+        for key in ("account", "access", "sharing", "shortcut", "stop", "ready", "bar", "listening", "settings", "queue", "file-review", "welcome"):
             page.locator("[data-panel=" + key + "]").press("Enter")
             assert page.locator("[data-panel][aria-pressed=true]").count() == 1
             assert page.locator(".panel-shot").get_attribute("href") == f"windows/{key}.png"

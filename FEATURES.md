@@ -1,11 +1,15 @@
 # SkyGlide on Windows 11
 
-RC41 • [Release evidence and open device checks](docs/RC41.md) • 26 December 2026 • [SkyGlide baseline](https://github.com/sivasaiboggu/SkyGlide/tree/e1dd1c72bec72ceb335c7fb811115000dd69d276) • [Desktop build brief](docs/DESKTOP-AGENT.md) • [Test report](docs/DESKTOP-BASELINE.md)
+RC42 • [Release evidence and open device checks](docs/RC42.md) • 26 December 2026 • [SkyGlide baseline](https://github.com/sivasaiboggu/SkyGlide/tree/e1dd1c72bec72ceb335c7fb811115000dd69d276) • [Desktop build brief](docs/DESKTOP-AGENT.md) • [Test report](docs/DESKTOP-BASELINE.md)
 
 The Windows app keeps its native input and WebView2 interface. The installer adds a Python worker for reviewed UTF-8 text file creation, rename, archive and restore. It uses the same bar, review and Stop controls. The portable archive omits that worker and the bundled speech recognizer.
 
-| RC41 change | Implementation | Evidence |
+| RC41 and RC42 changes | Implementation | Evidence |
 | --- | --- | --- |
+| Local navigation queue, correction and cancellation | ui/desktop.js, ui/glide.js | Simulated deferred dispatch and Stop. Restricted to 12 supported navigation steps. |
+| Save and open a new note in Notepad | desktop_agent/notes.py, windows/host.cpp | Saved bytes tested on hosted Windows. Notepad UI readback tested with a simulated host. |
+| Hosted text estimates | ui/spending.js, ui/glide.js | Price, limit, reservation and reported usage tests. External voice sessions remain separate. |
+| Android offline percentage requests | android/src/main/java/dev/glidecue/PhoneCommands.kt | Debug and release unit tests |
 | One-use review, stale controls and outcome reporting | ui/glide.js, ui/desktop.js | Simulated browser and unit checks |
 | Localized commands and percentages | ui/desktop.js, ui/requests.js | Command tests. Native Calculator unavailable on the runner. |
 | Notebook search, reset and action history | ui/requests.js, ui/glide.js | Local parser and panel checks |

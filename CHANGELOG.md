@@ -1,5 +1,19 @@
 # Changes
 
+## 0.12.0-rc.42
+
+- Queue up to 12 supported navigation steps on Windows. Review, remove or cancel steps before dispatch.
+- Save a reviewed UTF-8 note and open it in Notepad. Check the editor and title separately from the saved bytes.
+- Reserve estimated daily spending before a hosted text call and show usage when the provider returns it. Keep local commands free.
+- Calculate percentages locally on Android. Prefer a trusted Windows update when available and distinguish test signatures from publisher trust.
+- [Test report and device checks](docs/RC42.md) · [Provider guide](docs/PROVIDERS.md)
+
+## 0.12.0-rc.41
+
+- Added one-use approvals, stale-target checks, challenge handling, localized shortcuts and searchable activity.
+- Added reviewed Windows text files, archive and restore, Credential Manager storage and optional text providers.
+- Added the development-signed Windows preview alongside the unsigned compatibility build. [Verification report](docs/RC41.md)
+
 ## 0.12.0-rc.40
 
 - Use actual cursor displacement to filter repeated absolute device reports and small jitter. Keep keyboard, button, wheel and foreground checks. Discard delayed takeover messages from prior commands.

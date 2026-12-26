@@ -1,0 +1,73 @@
+name: Test published Windows preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['docs/RC*.md', '.github/workflows/published-preview.yml', 'tests/installed_preview.py', 'tools/acceptance.py', 'tests/test_acceptance.py']
+permissions:
+  contents: read
+  attestations: read
+jobs:
+  installed:
+    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s tests -p test_acceptance.py -v
+      - name: Require the documented digest and main build attestation
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $readme = Get-Content README.md -Raw
+          if ($readme -notmatch '\[RC(\d+) preview\]') { throw 'Missing release number' }
+          $number = $Matches[1]
+          $report = Get-Content "docs/RC$number.md" -Raw
+          if ($report -notmatch "--source-digest ([a-f0-9]{40})\b") { throw 'Missing source commit' }
+          $source = $Matches[1]
+          if ($report -notmatch "expected = '([a-f0-9]{64})'") { throw 'Missing SHA256' }
+          $hash = $Matches[1]
+          $file = 'SkyGlide-Setup-x64-development-signed.exe'
+          gh release download "v0.12.0-rc.$number" --repo $env:GITHUB_REPOSITORY --pattern $file
+          if ($LASTEXITCODE -or (Get-FileHash $file).Hash -ne $hash) { throw 'Installer digest mismatch' }
+          gh attestation verify $file --repo $env:GITHUB_REPOSITORY --source-digest $source --source-ref refs/heads/main --signer-workflow "$env:GITHUB_REPOSITORY/.github/workflows/build.yml"
+          if ($LASTEXITCODE) { throw 'Unverified installer' }
+      - name: Check the development installer on a disposable Windows runner
+        shell: pwsh
+        run: |
+          $file = (Resolve-Path 'SkyGlide-Setup-x64-development-signed.exe').Path
+          $signer = (Get-AuthenticodeSignature $file).SignerCertificate
+          if ($signer.Subject -ne 'CN=SkyGlide Development Test Only') { throw 'Unexpected development signer' }
+          $dest = Join-Path $env:RUNNER_TEMP 'InstalledPreview'
+          $setup = Start-Process $file -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dest`"" -Wait -PassThru
+          if ($setup.ExitCode) { throw 'Development install failed' }
+          foreach ($name in 'SkyGlide.exe','SkyAccount.exe','SkyVoice.dll','SkyNotes.exe') {
+            $sig = Get-AuthenticodeSignature (Join-Path $dest $name)
+            if ($sig.SignerCertificate.Thumbprint -ne $signer.Thumbprint -or $sig.Status -eq 'HashMismatch') {
+              throw "Unexpected installed signature on $name"
+            }
+          }
+          python tests/installed_preview.py "$dest"
+          if ($LASTEXITCODE) { throw 'Installed application check failed' }
+          $app = Start-Process "$dest/SkyGlide.exe" -PassThru
+          try {
+            for ($i=0; $i -lt 45; $i++) {
+              Start-Sleep -Seconds 1
+              $app.Refresh()
+              if ($app.HasExited) { throw 'Installed UI exited' }
+              if ($app.MainWindowTitle -eq 'SkyGlide' -and $app.Responding) { break }
+            }
+            if ($i -ge 45) { throw 'Installed UI timeout' }
+            Write-Host 'PASS installed UI responds'
+          } finally {
+            if (!$app.HasExited) { $app.Kill(); $app.WaitForExit() }
+          }
+          $uninstall = Start-Process "$dest/unins000.exe" -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if ($uninstall.ExitCode -or (Test-Path "$dest/SkyGlide.exe")) { throw 'Uninstall failed' }
+          Write-Host 'PASS development install, matching signers and uninstall'

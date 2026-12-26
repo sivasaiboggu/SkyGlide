@@ -121,6 +121,7 @@
     options: ['Glide bar settings with Quick navigation and Draw', 'Tap the sliders to change how Glide navigates. Choose Draw to sketch on the screen, or Hide to put the logo away.'],
     review: ['Search containing an email address with Confirm and Cancel', 'Check what Glide would share before searching for an email address. Cancel keeps the address on your phone.'],
     tools: ['Phone tools with a timer, maps, calendar and practice list', 'Try a timer, a place or a date. Practice on Tide and Reef before granting any screen access.'],
+    models: ['Built-in commands, on-device Gemini Nano and ChatGPT options', 'Start with free built-in commands. Check whether Gemini Nano can run on this phone or connect an eligible ChatGPT plan for unmatched requests.'],
     settings: ['Android settings with Quick navigation enabled', 'Quick navigation opens common apps directly. Turn it off to review those shortcuts first.']
   }
   const panels = {
@@ -133,6 +134,8 @@
     bar: ['Compact SkyGlide command bar with a microphone and settings gear', 'Try “In Calculator add 7+6”. Drag the SkyGlide logo to move the bar.'],
     listening: ['Compact listening bar with the SkyGlide logo, input level and Stop button', 'Watch the blue bars respond as you speak. Tap the square to stop listening. Review sensitive actions before approving.'],
     settings: ['Windows recording device picker and sample account', 'Record a three-second sample and try Check 10 phrases. You can also set your action speed. Realtime voice is optional and billed separately.'],
+    queue: ['Two pending steps to open Calculator and snap it left', 'Add “Queue open Calculator” and “Queue snap left”. Say “Run queue” to start, “Undo queue” to remove the last step or “Clear queue” to empty the list.'],
+    'file-review': ['A new text file awaiting approval in the floating bar', 'Check the filename and text before you approve. Each change needs a fresh click. SkyGlide saves the file in SkyGlide Notes inside your home folder.'],
     account: ['ChatGPT sign-in panel', 'Connect your plan for ChatGPT replies or continue with local shortcuts. You can test your microphone either way.']
   }
   let pauseTour

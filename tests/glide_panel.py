@@ -74,6 +74,13 @@ with sync_playwright() as pw:
     def shot(name):
         if "--gallery" in sys.argv:
             page.screenshot(path=root / "website/windows" / (name + ".png"), animations="disabled")
+    def capture_details(name):
+        # Match the size the packaged panel requests from WebView2.
+        h, w = page.evaluate("calls.filter(c=>c[0]==='size').at(-1).slice(1,3).map(Number)")
+        page.set_viewport_size(dict(width=w, height=h))
+        assert el("cancel").evaluate("e=>e.getBoundingClientRect().bottom<=innerHeight")
+        shot(name)
+        page.set_viewport_size(dict(width=406, height=142))
     def act_count():
         return page.evaluate("calls.filter(c=>c[0]==='act').length")
     def submit(text):
@@ -124,8 +131,19 @@ with sync_playwright() as pw:
     page.set_viewport_size(dict(width=406, height=142))
     expect(el("command")).to_be_visible()
     shot("bar")
+    if "--gallery" in sys.argv:
+        submit("Queue open Calculator")
+        submit("Queue snap left")
+        expect(el("message")).to_contain_text("2. snap left")
+        assert act_count() == 0
+        capture_details("queue")
+        submit("Clear queue")
+        expect(el("message")).to_contain_text("Queue empty")
+        el("cancel").click()
     submit("Save note Trip.txt: Pack a bag")
     expect(el("approve")).to_be_visible()
+    if "--gallery" in sys.argv:
+        capture_details("file-review")
     page.evaluate("signal('heard','approve')")
     assert page.evaluate("calls.filter(x=>x[0]==='workspace').length")==1
     el("cancel").click()

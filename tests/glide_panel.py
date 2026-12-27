@@ -392,9 +392,13 @@ with sync_playwright() as pw:
     page.wait_for_function("n=>calls.filter(c=>c[0]==='act').length===n",arg=before+2)
     assert page.evaluate("calls.filter(c=>c[0]==='act').slice(-2).map(c=>c[3])")==["calculator","notepad"]
     submit("Open Calculator and then open WhatsApp")
+    expect(el("approve")).to_be_visible()
+    assert act_count()==before+3
+    el("approve").click()
     page.wait_for_function("n=>calls.filter(c=>c[0]==='act').length===n",arg=before+4)
     submit("Open WhatsApp")
-    expect(el("approve")).to_be_hidden()
+    expect(el("approve")).to_be_visible()
+    el("approve").click()
     assert act_count()==before+5
     el("mic").click()
     page.evaluate("signal('micRetry','Lost input')")
@@ -610,8 +614,12 @@ with sync_playwright() as pw:
     def sent():
         return page.evaluate("calls.filter(c=>c[0]==='act').at(-1)[3]")
     heard("Open, what's app please.")
+    expect(el("approve")).to_be_visible()
+    el("approve").click()
     assert sent()=="WhatsApp Desktop"
     heard("Open Telegran")
+    expect(el("approve")).to_be_visible()
+    el("approve").click()
     assert sent()=="Telegram Desktop"
     heard("Open Studio")
     expect(el("choices").locator("button")).to_have_count(2)
@@ -624,6 +632,8 @@ with sync_playwright() as pw:
     heard("Open YouTube and search for red pandas")
     assert page.evaluate("calls.filter(c=>c[0]==='act').at(-1).slice(2,5)")==["site","red pandas","youtube"]
     heard("In Telegran scroll down")
+    expect(el("approve")).to_be_visible()
+    el("approve").click()
     expect(el("message")).to_contain_text("Dispatched 2 steps")
     assert page.evaluate("calls.filter(c=>c[0]==='act').slice(-2).map(c=>c[3])")==["Telegram Desktop","down"]
     heard("Open Calculator")

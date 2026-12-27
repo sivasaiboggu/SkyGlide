@@ -77,7 +77,7 @@ with sync_playwright() as pw:
     marker=p.evaluate("trace.some(x=>x[0]==='mark'&&x[1]==='point')") and not steps()
     reset()
     say('Open Outlook')
-    private=not reviewing() and steps()==['outlook']
+    private=reviewing() and not steps()
     reset()
     say('send this email')
     send=reviewing() and not steps()
@@ -116,7 +116,7 @@ with sync_playwright() as pw:
     reset()
     p.evaluate("window.privateWindow=true")
     say('switch to Atlas')
-    assert not reviewing() and len(steps())==1
+    assert reviewing() and not steps()
     reset()
     p.evaluate("window.privateWindow=false")
     say("Close Calculator")
@@ -153,7 +153,7 @@ with sync_playwright() as pw:
                 assert not steps(),expected
                 totals['other']+=1
                 continue
-            if expected=='send this email':
+            if expected in ('send this email','open outlook'):
                 assert reviewing() and not steps()
                 totals['review']+=1
             elif expected=='where is the search button':

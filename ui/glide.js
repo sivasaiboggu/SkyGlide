@@ -1865,6 +1865,9 @@ async function propose(a,frame,id,safe,after=null,progress='',assisted=false,lit
   deadline=setTimeout(()=>{if(review===item){cancel();report('Approval expired.','Stopped')}},30000)
   return safetyReview(item)
  }
+ // Use the resolved destination, even for an app alias or a translated plan.
+ if(['open','installed','switch','browserTab'].includes(a.kind)&&Routing.privateView.test(a.value+' '+(frame.title||'')))safe=false
+ if(['click','type','key','browse'].includes(a.kind)&&Routing.privateView.test(frame.title||''))safe=false
  if(safe)return apply(item)
  startedAt=0;review=item
  deadline=setTimeout(()=>{if(review?.id===id){cancel(false);report('Request expired. Ask again.','Stopped');resume()}},30000)

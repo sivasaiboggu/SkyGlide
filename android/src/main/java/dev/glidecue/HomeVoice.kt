@@ -177,12 +177,13 @@ internal class HomeVoice(private val context: Context) {
                 }
                 override fun onPartialResults(results: Bundle?) {
                     if (!current()) return
+                    val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
+                    if (endConversation(words)) { stop(); onCommand(words); return }
                     if (stage == TalkMicStage.TRANSCRIBING) return
                     stage = stage.ready()
                     phase = Phase.READY
                     awaitSpeech()
-                    val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
-                    if (endConversation(words)) { onCommand(words); stop() } else if (words.isNotBlank()) caption = words.take(70)
+                    if (words.isNotBlank()) caption = words.take(70)
                 }
                 override fun onResults(results: Bundle?) {
                     if (!current()) return

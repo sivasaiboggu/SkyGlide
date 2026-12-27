@@ -20,5 +20,5 @@ class Conversation {
 }
 
 fun endConversation(text: String) = text.lowercase().trim().trimEnd('.', '!', '?', '।') in setOf(
-    "stop", "stop listening", "end conversation", "stop talking", "please stop", "stop now", "that’s enough", "cancel", "सुनना बंद करो", "వినడం ఆపు", "रुको", "बंद करो", "ఆపు", "ఆగు"
+    "stop", "hey skyglide stop", "skyglide stop", "aapu", "aagu", "ruko", "stop listening", "end conversation", "stop talking", "please stop", "stop now", "that’s enough", "cancel", "सुनना बंद करो", "వినడం ఆపు", "रुको", "बंद करो", "ఆపు", "ఆగు"
 )

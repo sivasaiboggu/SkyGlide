@@ -16,6 +16,7 @@ fun parseCommand(raw: String): Command? {
         return Command("note", cards.joinToString(";"))
     }
     val text = raw.trim().trimEnd('.', '।')
+    browserCommand(text)?.let { return Command("tap", it) }
     // A leading command takes priority over phrases inside its label.
     if (text.substringBefore(' ').lowercase() !in setOf("tap","click","find","highlight","circle","underline","टैप","ట్యాప్","ढूंढो","చూపించు")) {
         spokenMark.matchEntire(text)?.let { match ->

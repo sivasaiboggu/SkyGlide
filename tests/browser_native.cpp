@@ -11,6 +11,36 @@ static int indexOfFixture(const string& name) {
   }
  return found;
 }
+static void inspectFixture(IUIAutomationTreeWalker* walk,IUIAutomationElement* parent,int depth,int& left){
+ Com<IUIAutomationElement> node;
+ walk->GetFirstChildElement(parent,&node.p);
+ while(node.p&&--left>0){
+  CONTROLTYPEID kind=0;BOOL off=TRUE;BSTR name=nullptr;
+  node->get_CurrentControlType(&kind);
+  node->get_CurrentIsOffscreen(&off);
+  node->get_CurrentName(&name);
+  string label=name?utf(name):"";
+  SysFreeString(name);
+  if(depth<=2||kind==UIA_DocumentControlTypeId||kind==UIA_TabItemControlTypeId||label.find("SG-Fixture-")!=string::npos)
+   fprintf(stderr,"depth=%d type=%d off=%d fixture=%d\n",depth,int(kind),int(off),int(label.find("SG-Fixture-")!=string::npos));
+  if(depth<25&&kind!=UIA_DocumentControlTypeId)inspectFixture(walk,node.p,depth+1,left);
+  IUIAutomationElement* next=nullptr;
+  walk->GetNextSiblingElement(node.p,&next);
+  node->Release();node.p=next;
+ }
+}
+static void diagnose(){
+ bool browser=browserWindow(bound),fixture=boundTitle.find("SG-Fixture-Home")!=string::npos;
+ fprintf(stderr,"browser=%d fixture=%d visible=%d protected=%d\n",browser,fixture,region(bound,area),protectedFocus());
+ if(!browser||!fixture)return;
+ Browser::View view;
+ bool ok=view.read(bound);
+ fprintf(stderr,"read=%d scanned=%d tabs=%zu doc=%d same=%d\n",ok,360-view.budget,view.tabs.size(),int(!!view.document),same());
+ Com<IUIAutomationTreeWalker> walk;Com<IUIAutomationElement> root;
+ ua->get_ControlViewWalker(&walk.p);ua->ElementFromHandle(bound,&root.p);
+ int left=420;
+ if(walk.p&&root.p)inspectFixture(walk.p,root.p,1,left);
+}
 static bool readyForTest(){
  bound=target=GetForegroundWindow();
  boundTitle=title(bound);
@@ -36,7 +66,7 @@ int main(){
     FAILED(CoCreateInstance(CLSID_CUIAutomation,nullptr,CLSCTX_INPROC_SERVER,IID_IUIAutomation,(void**)&ua)))return 1;
  int count=0;
  while(!readyForTest()){
-  if(++count>25){printf("No matching foreground strip, tabs=%zu\n",Browser::snapshot.size());return 2;}
+  if(++count>12){diagnose();printf("No matching foreground strip, tabs=%zu\n",Browser::snapshot.size());return 2;}
   Sleep(200);
  }
  int index=indexOfFixture("SG-Fixture-Outlook");

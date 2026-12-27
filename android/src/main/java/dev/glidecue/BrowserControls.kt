@@ -1,0 +1,39 @@
+package dev.glidecue
+
+// A phone browser exposes toolbar actions, not a stable desktop tab strip.
+// Use the native picker for choosing a tab. Never infer its position from page text.
+internal fun browserCommand(raw: String): String? = when (
+    raw.trim().lowercase().trimEnd('.', '!', '?', '।')
+) {
+    "new tab", "open new tab", "open a new tab", "new tab kholo", "naya tab kholo",
+    "new tab open cheyi", "नया टैब खोलो", "नया टैब", "కొత్త ట్యాబ్ తెరువు", "కొత్త ట్యాబ్" -> "New tab"
+    "show tabs", "show open tabs", "switch tabs", "open tab switcher",
+    "tabs dikhao", "tabs chupinchu", "टैब दिखाओ", "ట్యాబ్‌లు చూపించు" -> "Show tabs"
+    else -> null
+}
+
+internal fun Command.browserControl() = verb == "tap" &&
+    (label.equals("New tab", true) || label.equals("Show tabs", true))
+
+private val tabCount = Regex("""(?:show|switch) tabs(?:[.,]? +[0-9]{1,3} open tabs?)?""")
+internal fun browserLabel(wanted: String, raw: String): Boolean {
+    val name = raw.trim().lowercase().removeSuffix(" button")
+    return when (wanted.lowercase()) {
+        "new tab" -> name in setOf("new tab", "open new tab", "open a new tab", "नया टैब", "नया टैब खोलें", "కొత్త ట్యాబ్", "కొత్త ట్యాబ్ తెరవండి")
+        "show tabs" -> tabCount.matches(name) || name in setOf("tab switcher", "टैब दिखाएं", "टैब दिखाएँ", "ట్యాబ్‌లను చూపు")
+        else -> false
+    }
+}
+
+internal fun toolbarTarget(pkg: String, wanted: String, viewId: String?, labels: List<String>): Boolean {
+    if (listOf("chrome", "edge", "brave", "firefox").none { matchesHandoff(it, pkg) }) return false
+    if (labels.isEmpty() || !labels.all { browserLabel(wanted, it) }) return false
+    if (viewId.isNullOrEmpty()) return true // Some native icon buttons have no ID.
+    if (!viewId.startsWith("$pkg:id/")) return false
+    val id = viewId.substringAfter(":id/")
+    return when (wanted.lowercase()) {
+        "new tab" -> id in setOf("new_tab_button", "new_tab_view", "new_tab_menu_id", "new_tab", "menu_item_text", "menu_item", "button_new_tab")
+        "show tabs" -> id in setOf("tab_switcher_button", "tab_switcher_mode_tab_switcher_button", "tabs_button", "toolbar_tab_counter", "tab_counter")
+        else -> false
+    }
+}

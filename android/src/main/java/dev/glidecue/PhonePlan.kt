@@ -38,6 +38,7 @@ internal fun Command.planStep() = windowRoutine() ||
     (verb == "fill" && namedDraft("fill $field with $label") == this)
 
 internal fun sameControl(wanted: String, raw: String): Boolean {
+    if (browserLabel(wanted, raw)) return true
     if (wanted.equals(raw, true)) return true
     if (!Command("tap", wanted).windowRoutine()) return false
     val name = raw.trim().lowercase().removeSuffix(" button")
@@ -45,7 +46,7 @@ internal fun sameControl(wanted: String, raw: String): Boolean {
 }
 
 private fun canonicalTap(text: String): String {
-    if (Regex("""(?i)(?:open (?:a )?)?new tab[.!?]*""").matches(text)) return "tap New tab"
+    browserCommand(text)?.let { return "tap $it" }
     val label = Regex("""(?i)(?:tap|click|select) (?:on )?(?:the )?([a-z ]{2,36}?)(?: button)?[.!?]*""")
         .matchEntire(text)?.groupValues?.get(1) ?: return text
     val known = listOf("search","library","downloads","settings","photos","history","browse","filter","refresh")
@@ -129,7 +130,7 @@ internal fun phoneStages(text: String): List<PhonePlan>? {
         return phonePlan(text)?.let { listOf(it) }
     val parts = separator.split(text.trim().trimEnd('.', '!', '?'))
     val opens = Regex("""(?i)(?:open|launch) (?:the )?([a-z0-9][a-z0-9 ]{0,36}?)(?: app)?""")
-    if (parts.drop(1).none { opens.matches(it) && canonicalTap(it) != "tap New tab" }) return phonePlan(text)?.let { listOf(it) }
+    if (parts.drop(1).none { opens.matches(it) && browserCommand(it) == null }) return phonePlan(text)?.let { listOf(it) }
     if (parts.size !in 2..MAX_PHONE_STEPS || !opens.matches(parts.first())) return null
     val groups = mutableListOf<MutableList<String>>()
     for (part in parts) {

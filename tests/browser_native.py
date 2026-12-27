@@ -12,12 +12,14 @@ async def check(pw, channel):
             args=["--force-renderer-accessibility", "--no-first-run", "--no-default-browser-check"])
         proc = None
         try:
-            await ctx.route("**/*", lambda r: r.abort())
+            await ctx.route("https://**/*", lambda r: r.abort())
 
             async def populate(page, name):
-                await page.set_content(f"""<title>SG-Fixture-{name}</title>
+                file = Path(profile) / (name + ".html")
+                file.write_text(f"""<title>SG-Fixture-{name}</title>
                     <div role="tablist"><button role="tab">SG-Fixture-Outlook</button></div>
-                    <h2 style="margin-top:2500px">Fixture heading</h2>""")
+                    <h2 style="margin-top:2500px">Fixture heading</h2>""", encoding="utf-8")
+                await page.goto(file.as_uri())
                 return page
 
             home = await populate(ctx.pages[0], "Home")

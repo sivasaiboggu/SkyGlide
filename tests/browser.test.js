@@ -12,6 +12,14 @@ test('grouped navigation stays in the named browser and preserves literal query 
  assert.equal(B.parse('open chrome then new tab then search for red pandas then zoom in')[2].value,'red pandas')
  assert.deepEqual(B.parse('find Privacy on this page'),[{kind:'pageFind',value:'Privacy'}])
 })
+test('open known sites in a specific tab without handing the URL to another app',()=>{
+ const steps=B.parse('Open Chrome and go to GitHub in a new tab then click Issues')
+ assert.deepEqual(steps.map(s=>s.kind),['open','key','browse','click'])
+ assert.deepEqual(steps[2],{kind:'browse',provider:'home',value:'github'})
+ assert.equal(B.parse('Search GitHub for SkyGlide in a new tab')[1].provider,'github')
+ assert.equal(B.parse('In Chrome go to YouTube then search for jazz')[1].provider,'youtube')
+ assert.throws(()=>B.parse('switch to the first tab then visit javascript:alert(1)'))
+})
 test('bind numbered, last, spoken and named tabs to the actual title',()=>{
  const titles=['Example','GitHub – SkyGlide','Outlook Inbox']
  for(const [q,n] of [['first tab',1],['switch to the second tab',2],['go to tab 2',2],['tab number two',2],['switch to the GitHub tab',2],['switch to tab called GitHub',2],['last tab',3]]){

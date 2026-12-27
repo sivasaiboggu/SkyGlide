@@ -835,6 +835,15 @@ function previewGuide(words=''){
 function prepare(raw){
  prepared=null
  if(!handsFree||review||running||raw.length>500||Routing.noise(raw))return
+ const candidate=commandText(raw)
+ if(Routing.sensitive.test(candidate)||Routing.privateView.test(candidate))return
+ try{
+  const plan=BrowserTasks.parse(candidate)
+  if(plan&&plan.every(a=>!a.label&&routine(a,candidate))){
+   prepared={normalized:candidate,plan,until:performance.now()+1800}
+   return
+  }
+ }catch{return}
  const words=Engine.voiceRequest(raw)
  if(!words)return
  const normalized=commandText(words)
@@ -882,7 +891,7 @@ function editDraft(text){
  $('command').focus()
  $('command').select()
 }
-// Only final, unambiguous local shortcuts can tolerate low confidence.
+// Playback overlap requires a confident, final, unambiguous local shortcut.
 // Never expand partial speech, arbitrary app names or model instructions here.
 function voiceShortcut(text){
  if(safetyStop(text)||Routing.secrets.test(text)||Routing.noise(text))return ''
@@ -1328,6 +1337,7 @@ async function chatTurn(q,id){
 const moveBar=/^(?:(?:move|send) (?:the |my )?(?:skyglide )?bar to (?:the )?)?(?:next|previous) (?:monitor|display|screen)[.!?]*$/i
 function routedVoice(text){
  const q=commandText(text)
+ if(prepared?.plan&&prepared.normalized===q&&prepared.until>performance.now())return text
  try{if(BrowserTasks.parse(q))return text}catch{return text}
  return LiveGuide.noteRequest.test(q)||chatRequest.test(q)||moveBar.test(q)||/^(?:set|change|make) (?:the )?(?:note |label )?(?:background|label|text|arrow|drawing)(?: colou?r)? (?:to )?(?:blue|yellow|white|green|black)[.!?]*$/i.test(q)||LiveGuide.activate.test(q)||LiveGuide.drawing.test(q)||Desktop.queuePrefix.test(q)||Desktop.notePrefix.test(q)||linkCommand.test(q)||phoneLaunch.test(q)||workstation.test(q)||screenshot.test(q)||settingsRequest.test(q)||/^(?:open|start) (?:a )?liquid ?lilly(?: call)?[.!?]?$/i.test(q)||LiveGuide.accepts(q)||Routines.shortcut(q,prefs.localRoutines)||Requests.notebook(q)||/^(repeat (?:that|answer)|say that again)[.!?]*$/i.test(q)||readScreen.test(q)||Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
 }
@@ -1374,6 +1384,9 @@ async function run(text,spoken=false){
   }catch(e){if(id===epoch)report(error(e),'Stopped')}
   return
  }
+ // cancel() revokes every native capability. Carry over only the matching
+ // local parse, never focus, control coordinates, consent or a window ticket.
+ const cached=spoken&&prepared?.normalized===commandText(text)&&prepared.until>performance.now()?prepared:null
  const priorGuide=guideReference
  setGuide()
  cancel(false);const id=epoch;running=true;startedAt=performance.now()
@@ -1664,11 +1677,11 @@ async function run(text,spoken=false){
   if(seconds){
    startTimer(seconds);running=false;measure();report('Timer · '+seconds+' s','SkyGlide');return
   }
-  const plan=BrowserTasks.parse(normalized)
+  const plan=cached?.plan||BrowserTasks.parse(normalized)
   if(plan?.[0].kind==='listTabs'){
    const frame=await call('look','basic')
    if(id!==epoch)return
-   const {titles,current}=await call('browserTabs',frame.id)
+   const {titles,current}=await call('browserTabs',frame.id,'list')
    if(id!==epoch)return
    const rows=titles.map((title,i)=>{
     const hidden=Routing.secrets.test(title)||Routing.privateView.test(title)||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(title)
@@ -1735,7 +1748,6 @@ async function run(text,spoken=false){
     }
    }
   }
-  const cached=prepared;prepared=null
   const parts=Tasks.parts(normalized)
   if(parts&&Tasks.blocked.test(normalized))throw Error('Complete sensitive steps directly in the app.')
   if(parts&&parts.every(p=>Engine.direct(p))){
@@ -1749,7 +1761,7 @@ async function run(text,spoken=false){
    measure();running=false;report(label[0]==='clear'?'Labels cleared.':'On screen for 30 seconds. Dismiss to clear.','SkyGlide')
    return
   }
-  const direct=!parts&&(spoken&&cached?.normalized===normalized&&cached.until>performance.now()?cached.action:Engine.direct(normalized))
+  const direct=!parts&&(cached?.action||Engine.direct(normalized))
   if(direct?.kind==='answer'){running=false;return await answerAloud(direct.note,id,'SkyGlide')}
   if(direct?.kind==='open'&&['whatsapp','teams','spotify','discord','zoom','outlook','brave','firefox','postman','antigravity'].includes(direct.value)){
    return await openInstalled(direct.value,id,direct)

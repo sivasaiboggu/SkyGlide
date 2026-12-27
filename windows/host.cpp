@@ -757,7 +757,6 @@ bool sendText(wstring t){
 #include "installed_apps.h"
 #include "calculator.h"
 #include "site_target.h"
-#include "browser.h"
 // Web destinations are constant. Never interpolate a transcript into a URL.
 static const map<string,wstring> webApps={
  {"youtube",L"https://www.youtube.com/"},{"gmail",L"https://mail.google.com/"},
@@ -771,6 +770,7 @@ static const map<string,wstring> webApps={
  {"figma",L"https://www.figma.com/"},{"teams web",L"https://teams.microsoft.com/"},
  {"twitch",L"https://www.twitch.tv/"},{"x",L"https://x.com/"}
 };
+#include "browser.h"
 bool launch(string name){
  auto site=webApps.find(name);
  if(site!=webApps.end())return (INT_PTR)ShellExecuteW(bar,L"open",site->second.c_str(),nullptr,nullptr,SW_SHOWNORMAL)>32;
@@ -1334,6 +1334,7 @@ void bridge(const char* id,const char* raw,void*){
   if(!bound||!valid(bound)||arg!=to_string(ticket)||boundPid!=processId(bound)||!same()||
      sensitiveApp(bound)||protectedFocus()||!Browser::enumerate(output))bad("Could not verify the browser tab strip.");
   else done(output);
+  if(a[3]=="list")Browser::snapshot.clear();
   return;
  }
  if(op=="browserResults"){
@@ -1491,7 +1492,7 @@ void bridge(const char* id,const char* raw,void*){
  }
  if(op=="arm"&&takenOver){bad("You took over. Task cancelled.");return;}
  if(op=="arm"){LASTINPUTINFO info{sizeof info};armed=GetLastInputInfo(&info);armedAt=info.dwTime;}
- if(op=="stop"){if(arg=="all")endWatch();armed=false;halt();}
+ if(op=="stop"){Browser::snapshot.clear();if(arg=="all")endWatch();armed=false;halt();}
  if(op=="preview"){
   // A partial transcript never binds a window, captures an image or arms input.
   if(speechPreview)unmark();
@@ -1996,7 +1997,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
  }
  static UINT taskbar=RegisterWindowMessage(L"TaskbarCreated");
  if(msg==WM_WTSSESSION_CHANGE&&(w==WTS_SESSION_LOCK||w==WTS_REMOTE_DISCONNECT||w==WTS_CONSOLE_DISCONNECT)){
- Captions::clear();KillTimer(bar,11);locked=true;BundledPlan::disconnect();Background::history.clear();endWatch();layouts.clear();minimized.clear();badges.clear();pixels.clear();boundTitle.clear();target=nullptr;
+ Captions::clear();KillTimer(bar,11);locked=true;Browser::snapshot.clear();BundledPlan::disconnect();Background::history.clear();endWatch();layouts.clear();minimized.clear();badges.clear();pixels.clear();boundTitle.clear();target=nullptr;
  ++pageEpoch;++micEpoch;listening=false;halt();event("locked");return 0;
  }
  if(msg==WM_WTSSESSION_CHANGE&&(w==WTS_SESSION_UNLOCK||w==WTS_REMOTE_CONNECT||w==WTS_CONSOLE_CONNECT)){

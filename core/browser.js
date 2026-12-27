@@ -2,6 +2,11 @@
 const BrowserTasks=((engine,requests,tasks,routing)=>{
  const positions='first second third fourth fifth sixth seventh eighth ninth tenth'.split(' ')
  const numbers='one two three four five six seven eight nine ten'.split(' ')
+ function destination(step){
+  if(!/^(?:go to|visit|open) /i.test(step))return null
+  const a=engine.direct(step.replace(/^(?:go to|visit) /i,'open '))
+  return a?.kind==='open'&&engine.webApps.includes(a.value)?a.value:null
+ }
  const invalid=()=>{throw Error('Check the browser steps. Nothing dispatched.')}
  function tab(text){
   const q=text.replace(/^(?:(?:switch|go|jump|move) to |select |activate |show )?(?:the |my )?/i,'')
@@ -32,21 +37,27 @@ const BrowserTasks=((engine,requests,tasks,routing)=>{
   return {kind:'browserTab',value:title,x:index}
  }
  function parse(text){
-  if(!text||/^(?:type|write|draft|draw|label|note|tell me|explain|remember|queue) /i.test(text))return null
+  if(!text||!/\b(?:tabs?|page|search|google|visit|chrome|edge|firefox|brave|comet|go to|open|then)\b/i.test(text)||/^(?:type|write|draft|draw|label|note|tell me|explain|remember|queue) /i.test(text))return null
   let q=text.trim().replace(/[.!?]+$/,'')
   if(/^(list|show|read) (?:my |the |all )?(?:open |browser )*tabs$/i.test(q))return [{kind:'listTabs'}]
-  const browser='(?:google chrome|chrome|microsoft edge|edge|firefox|brave|opera|vivaldi)'
+  const browser='(?:google chrome|chrome|microsoft edge|edge|firefox|brave|comet)'
   const suffix=q.match(new RegExp('^((?:search |open a new tab|new tab).*) in ('+browser+')$','i'))
   if(suffix)q='in '+suffix[2]+', '+suffix[1]
   const scoped=q.match(new RegExp('^(?:in|using|on|open|launch|start) ('+browser+')(?:,? (?:and then |then |and |to )?)(.+)$','i'))
   if(scoped)q=scoped[2]
+  q=q.replace(/^(open |visit |go to |search )(.+?) in (?:a )?new tab(?= then |$)/i,'new tab then $1$2')
+  q=q.replace(/^open (?:a )?new tab (?:for|with) (.+)$/i,'new tab then open $1')
   // "Open YouTube and search for ..." already has a specific provider.
   if(!scoped&&!/\bthen\b|\band (?:click |scroll |zoom |switch to |go back|go forward)/i.test(q)&&requests.parse(q)?.kind==='site')return null
-  const parts=q.split(/[,.]?\s+(?:and then|then)\s+|\s+and\s+(?=(?:open (?:a )?new tab|search |switch to |click |scroll |zoom |go back|go forward))/i)
+  const parts=q.split(/[,.]?\s+(?:and then|then)\s+|\s+and\s+(?=(?:open (?:a )?new tab|go to |search |switch to |click |scroll |zoom |go back|go forward))/i)
   if(parts.some(s=>/^(type|write|draft|enter) /i.test(s))&&!parts.some(s=>/^search /i.test(s)))return null
-  if(parts.length>1&&/^open /i.test(parts[0])&&/^search for /i.test(parts[1])&&
-     requests.parse(parts[0]+' and '+parts[1])?.kind==='site')parts.splice(0,2,parts[0]+' and '+parts[1])
-  const special=parts.some(s=>tab(s)||/^find .+ on (?:this|the) page$/i.test(s))
+  for(let i=0;i+1<parts.length;i++){
+   const site=destination(parts[i])
+   if(!site||!/^search for /i.test(parts[i+1]))continue
+   const combined='open '+site+' and '+parts[i+1]
+   if(requests.parse(combined)?.kind==='site')parts.splice(i,2,combined)
+  }
+  const special=parts.some(s=>tab(s)||((scoped||parts.length>1)&&destination(s))||/^find .+ on (?:this|the) page$/i.test(s))
   const search=parts.some(s=>/^(?:search |google )/i.test(s)||requests.parse(s)?.kind==='site')
   if(!special&&!(search&&(scoped||parts.length>1))&&!(scoped&&/^(?:(?:open )?(?:a )?new tab|next tab|previous tab)$/i.test(parts[0])))return null
   if(parts.length+!!scoped>64||routing.veto.test(text)||routing.secrets.test(text)||routing.challenge.test(text))invalid()
@@ -58,6 +69,11 @@ const BrowserTasks=((engine,requests,tasks,routing)=>{
    const target=tab(s),find=s.match(/^find (.{1,128}) on (?:this|the) page$/i)
    if(target){plan.push(target);continue}
    if(find){plan.push({kind:'pageFind',value:find[1]});continue}
+   const home=destination(s)
+   if(home){
+    plan.push(plan.length?{kind:'browse',provider:'home',value:home}:{kind:'open',value:home})
+    continue
+   }
    const site=requests.parse(s)
    const a=site?.kind==='site'?site:engine.direct(s.replace(/^(?:tap|click on) /i,'click '))
    if(!a||a.project)invalid()

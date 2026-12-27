@@ -131,6 +131,18 @@ with sync_playwright() as pw:
         say(command)
         assert len(steps())==1 and not reviewing(),command
     p.evaluate("window.names=['Example','GitHub - SkyGlide','Outlook Inbox']")
+    reset()
+    p.evaluate("signal('partial','switch to the first tab then scroll down')")
+    assert not steps()
+    say('switch to the second tab then scroll up')
+    assert steps()==['GitHub - SkyGlide','up']
+    reset()
+    p.evaluate("signal('partial','switch to tab two then scroll down')")
+    assert not steps()
+    p.evaluate("window.names[1]='Outlook Inbox'")
+    say('switch to tab two then scroll down')
+    assert reviewing() and not steps()
+    p.evaluate("window.names[1]='GitHub - SkyGlide'")
     for words,expected in [
         ('In Chrome, open a new tab then search GitHub for SkyGlide then click Issues then scroll down',['chrome','new tab','SkyGlide','Issues','down']),
         ('Search GitHub for SkyGlide then zoom in',['SkyGlide','zoom in']),

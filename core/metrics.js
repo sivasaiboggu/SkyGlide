@@ -19,7 +19,7 @@ const VoiceMetrics=(()=>{
   if(name==='partial'&&first){add('firstPartial',speech);first=false}
   if(name==='heard'){add('speechToFinal',speech);add('endToFinal',end);final=now();speech=end=0}
   if(['locked','stop','micError','uncertain','unclear'].includes(name)){
-   speech=end=final=0
+   requested=speech=end=final=0;first=false
    if(name==='locked')samples.clear()
   }
  }

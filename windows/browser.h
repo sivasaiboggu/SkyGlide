@@ -102,8 +102,13 @@ bool findText(const string& needle){
  auto result=all->FindText(value,FALSE,TRUE,&match.p);SysFreeString(value);
  return SUCCEEDED(result)&&match.p&&unchanged()&&SUCCEEDED(match->ScrollIntoView(TRUE));
 }
+wstring destination(const string& provider,const string& query){
+ if(provider!="home")return wide(searchURL(query,provider));
+ auto app=webApps.find(query);
+ return app==webApps.end()?wstring{}:app->second;
+}
 bool search(const string& provider,const string& query){
- const auto url=wide(searchURL(query,provider));
+ const auto url=destination(provider,query);
  Com<IUIAutomationElement> edit,focused;Com<IUIAutomationValuePattern> value;
  wstring current;
  if(url.empty()||!browserAddress(bound,current,&edit.p)||!edit.p||
@@ -123,12 +128,13 @@ bool search(const string& provider,const string& query){
 }
 // Use the document URL, not an uncommitted edit in the address bar.
 bool results(HWND hwnd,const string& provider,const string& query){
- auto url=wide(searchURL(query,provider));
+ auto url=destination(provider,query);
  View view;Com<IUIAutomationValuePattern> value;BSTR raw=nullptr;
  if(url.empty()||!view.read(hwnd)||!view.document||
     FAILED(view.document->GetCurrentPatternAs(UIA_ValuePatternId,IID_IUIAutomationValuePattern,(void**)&value.p))||
     !value.p||FAILED(value->get_CurrentValue(&raw))||!raw)return false;
  wstring actual(raw,SysStringLen(raw));SysFreeString(raw);
+ if(provider=="home")return actual.rfind(url,0)==0;
  return actual==url||actual.rfind(url+L"&",0)==0||actual.rfind(url+L"#",0)==0;
 }
 }

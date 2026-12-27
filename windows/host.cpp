@@ -211,13 +211,23 @@ bool commandGrammar(ISpRecoContext* ctx,Com<ISpRecoGrammar>& grammar){
  SPSTATEHANDLE root{};
  if(FAILED(ctx->CreateGrammar(2,&grammar.p))||
     FAILED(grammar->GetRule(L"Navigation",1,SPRAF_TopLevel|SPRAF_Dynamic,TRUE,&root)))return false;
- SPSTATEHANDLE join{};
+ // Only the first clause may carry a wake prefix. A name by itself
+ // cannot authorize a later clause or lift standby.
+ SPSTATEHANDLE join{},clause{},prefixed{};
  if(FAILED(grammar->CreateNewState(root,&join))||
-    FAILED(grammar->AddWordTransition(join,root,L"then",L" ",SPWT_LEXICAL,1.f,nullptr))||
-    FAILED(grammar->AddWordTransition(join,root,L"and then",L" ",SPWT_LEXICAL,1.f,nullptr)))return false;
- for(auto phrase:VoiceCapture::shortcuts){
-  if(FAILED(grammar->AddWordTransition(root,nullptr,phrase,L" ",SPWT_LEXICAL,1.f,nullptr))||
-     FAILED(grammar->AddWordTransition(root,join,phrase,L" ",SPWT_LEXICAL,1.f,nullptr)))return false;
+    FAILED(grammar->CreateNewState(root,&clause))||
+    FAILED(grammar->CreateNewState(root,&prefixed))||
+    FAILED(grammar->AddWordTransition(join,clause,L"then",L" ",SPWT_LEXICAL,1.f,nullptr))||
+    FAILED(grammar->AddWordTransition(join,clause,L"and then",L" ",SPWT_LEXICAL,1.f,nullptr))||
+    FAILED(grammar->AddWordTransition(root,nullptr,L"go to sleep",L" ",SPWT_LEXICAL,1.f,nullptr))||
+    FAILED(grammar->AddWordTransition(prefixed,nullptr,L"wake up",L" ",SPWT_LEXICAL,1.f,nullptr)))return false;
+ for(auto name:{L"hey glide",L"hey sky glide"}){
+  if(FAILED(grammar->AddWordTransition(root,nullptr,name,L" ",SPWT_LEXICAL,1.f,nullptr))||
+     FAILED(grammar->AddWordTransition(root,prefixed,name,L" ",SPWT_LEXICAL,1.f,nullptr)))return false;
+ }
+ for(auto state:{root,clause,prefixed})for(auto phrase:VoiceCapture::shortcuts){
+  if(FAILED(grammar->AddWordTransition(state,nullptr,phrase,L" ",SPWT_LEXICAL,1.f,nullptr))||
+     FAILED(grammar->AddWordTransition(state,join,phrase,L" ",SPWT_LEXICAL,1.f,nullptr)))return false;
  }
  return SUCCEEDED(grammar->Commit(0))&&SUCCEEDED(grammar->SetRuleState(L"Navigation",nullptr,SPRS_ACTIVE));
 }

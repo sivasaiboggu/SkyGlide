@@ -33,6 +33,11 @@ int main(){
  assert(shortcutText(L"కొత్త ట్యాబ్ తెరువు")==L"new tab");
  assert(shortcutText(L"Hey SkyGlide, scroll down")==L"hey skyglide scroll down");
  assert(shortcutText(L"నోట్ రాయి ఆపు").empty()&&shortcutText(L"रुको then open paint").empty());
+ assert(shortcutText(L"Hey Glide.")==L"hey skyglide");
+ assert(shortcutText(L"Hey Sky Glide")==L"hey skyglide");
+ assert(shortcutText(L"Hey Glide, scroll down")==L"hey skyglide scroll down");
+ assert(shortcutText(L"Hey Glider, scroll down").empty());
+ assert(shortcutText(L"Hey Glide then send").empty());
  for(auto phrase:VoiceCapture::shortcuts)assert(!shortcutText(phrase).empty());
  assert(shortcutText(L"  OPEN Calculator and then Snap Left. ")==L"open calculator then snap left");
  assert(shortcutText(L"Open Calculator, then snap left, and open Notepad, then snap right.")==L"open calculator then snap left then open notepad then snap right");

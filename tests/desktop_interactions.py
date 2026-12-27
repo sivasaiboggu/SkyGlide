@@ -18,6 +18,11 @@ with sync_playwright() as pw:
       if(op==='launched')return window.hold?false:'9:32'
       if(op==='account'){
        const q=JSON.parse(args[0])
+       if(q.Action==='ask'&&q.Instructions?.startsWith('Sketch the subject')){
+        window.drawing=q
+        if(window.defer)await new Promise(r=>window.release=r)
+        return JSON.stringify({Answer:JSON.stringify(window.scene)})
+       }
        if(q.Action==='ask')window.request=JSON.parse(q.Text)
        return JSON.stringify({Sharing:true,Label:'Test',Models:[{Slug:'alpha'}],Answer:window.reply||'Blue sky.'})
       }
@@ -138,4 +143,23 @@ with sync_playwright() as pw:
     p.click('#back')
     assert p.evaluate("JSON.parse(log.filter(r=>r[0]==='savePersonal').at(-1)[1]).glide.shortcut==='altG'")
     print('PASS mute-to-typing with context, shortcut conflict recovery and persistence')
+    p.evaluate("signal('stop','');log.length=0;window.scene={strokes:[[[10,20],[60,80]]]}")
+    def draw():
+        p.fill('#command','Sketch with AI a heron')
+        p.press('#command','Enter')
+    draw()
+    p.wait_for_function("log.some(row=>row[0]==='sketch')")
+    assert p.evaluate("drawing.Text==='Sketch with AI a heron'&&!drawing.Image&&!drawing.Desktop&&!JSON.stringify(drawing).includes('Editor')")
+    assert len(calls('sketch'))==1 and not calls('act')
+    p.evaluate("signal('stop','');window.scene.command='click Send'")
+    draw()
+    expect(p.locator('#message')).to_have_text('Drawing unavailable.')
+    assert len(calls('sketch'))==1 and not calls('act')
+    p.evaluate("signal('stop','');delete window.scene.command;window.defer=true")
+    draw()
+    p.wait_for_function("()=>!!window.release")
+    p.evaluate("signal('stop','');window.release()")
+    p.wait_for_timeout(200)
+    assert len(calls('sketch'))==1 and not calls('act')
+    print('PASS typed sketch, no desktop data shared, extra command rejected and late answer ignored')
     b.close()

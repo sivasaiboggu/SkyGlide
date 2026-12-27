@@ -638,12 +638,11 @@ async function watchWindow(id,continuous=false){
    $('preview').hidden=false
    layout()
   }
-  $('preview').src='data:image/jpeg;base64,'+frame.image
   if(continuous&&frame.image!==prior){
    const view=await call('look','labels','watchLabel',expected)
    if(id!==epoch)return
    if(view.windowId+':'+view.pid!==expected||view.title!==caption||!Array.isArray(view.labels)||
-      view.labels.some(([s])=>Routing.challenge.test(s)))throw Error('View changed or protected. Preview ended.')
+      view.labels.some(([s])=>Routing.challenge.test(s)||Routing.secrets.test(s)))throw Error('View changed or protected. Preview ended.')
    const labels=new Set(view.labels.map(([s])=>s).filter(s=>s&&s.length<=44&&
     !Routing.secrets.test(s)&&!Routing.sensitive.test(s)&&!Routing.privateView.test(s)&&
     !/[\x00-\x1f@\u202a-\u202e\u2066-\u2069]|\d{4,}/.test(s)))
@@ -653,7 +652,11 @@ async function watchWindow(id,continuous=false){
    $('message').textContent=summary+(added.length?' · '+added.slice(0,3).join(' · '):removed?' · '+removed+' labels disappeared':' · Visual update')+' · Stop to end'
    prior=frame.image;previous=labels;layout()
   }
-  if($('keepFrames').checked){
+  // Check labels before displaying a changed frame. Never retain a
+  // duplicate when the window stays still for several minutes.
+  const source='data:image/jpeg;base64,'+frame.image
+  if($('preview').src!==source)$('preview').src=source
+  if($('keepFrames').checked&&recentFrames.at(-1)?.src!==source){
    startLog()
    recentFrames.push({time:new Date().toLocaleTimeString(),src:$('preview').src})
    if(recentFrames.length>12)recentFrames.shift()
@@ -1170,7 +1173,7 @@ async function assist(task,id,guide){
     throw Error('The controls did not change. Check the last step in the app before trying again.')
    if(a.reply?.trim()){
     running=false
-    return answerAloud(Desktop.safeReply(a.reply,turns),id)
+    return answerAloud(Desktop.safeReply(a.reply,turns,c?.name==='finish'),id)
    }
    if(!c||n===39&&a.kind!=='point')throw Error('Task ended without a final answer. Check the app.')
    const current=await read(n,view.screen.key)

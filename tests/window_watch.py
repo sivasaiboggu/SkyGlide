@@ -20,6 +20,7 @@ with sync_playwright() as pw:
       if(op==='onboarding')return false
       if(op==='look'){
         if(arg==='image')++index
+        if(window.protected&&arg==='labels')return {id:index,pid:123,windowId:window.windowId,title:'Train timetable',labels:[['Password',12,12]]}
         return {id:index,pid:123,windowId:window.windowId,title:'Train timetable',
                 labels:[['Departure '+(index%9),45,67]],image:arg==='image'?btoa('Frame'+index):''}
       }
@@ -53,5 +54,12 @@ with sync_playwright() as pw:
     page.wait_for_selector("#preview", state="hidden")
     assert not page.get_attribute("#preview", "src")
     assert page.evaluate("!calls.some(c=>['account','ask','chat','mark','act','arm'].includes(c[0]))")
+    page.evaluate("window.windowId='8';window.protected=false")
+    submit()
+    page.evaluate("window.protected=true")
+    page.wait_for_selector("#preview",state="hidden",timeout=4000)
+    assert not page.get_attribute("#preview","src")
+    assert page.evaluate("!calls.some(c=>['account','ask','chat','mark','act','arm'].includes(c[0]))")
+    print("PASS password control stops local watch")
     print("PASS Stop, focus change and no cloud or action calls")
     browser.close()

@@ -67,3 +67,12 @@ test('standby needs a fresh wake phrase on every final until explicit wake up',(
  assert.equal(D.translate('Hey, SkyGlide, सुनना बंद करो।'),'stop')
  assert.equal(D.wakeTurn('type go to sleep',false).text,'type go to sleep')
 })
+
+test('the model cannot attest to actions or extend a local verification',()=>{
+ const result=status=>[{action:'step',Output:{status}}]
+ assert.match(D.safeReply('All set',[]),/No further action/)
+ assert.match(D.safeReply('Everything worked',result('input sent, controls changed, goal unverified'),true),/could not verify/)
+ assert.equal(D.safeReply('Posted and saved',result('draft verified locally'),true),'draft verified locally')
+ assert.equal(D.safeReply('Payment completed',result('verified foreground app'),true),'verified foreground app')
+ assert.equal(D.safeReply('Which project?',[]),'Which project?')
+})

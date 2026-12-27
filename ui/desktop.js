@@ -46,11 +46,18 @@ const Desktop=(()=>{
   if(step.kind==='open'&&launched)return 'verified foreground app'
   return changed?'input sent, controls changed, goal unverified':'input sent, no change verified'
  }
- function safeReply(reply,turns){
-  if(!turns.some(t=>t.action&&t.Output.status.startsWith('input sent')))return reply
-  if(/\b(done|finished|completed?|success(?:ful(?:ly)?)?|saved|submitted|sent|deleted|paid|verified|installed|booked|purchased|clicked|opened|all set)\b/i.test(reply))
+ function safeReply(reply,turns,finish=false){
+  // A planner can request termination. Only the host can attest to an
+  // outcome, and its evidence is limited to the step it actually checked.
+  const actions=turns.filter(t=>t.action)
+  const claim=/\b(done|finished|completed?|success(?:ful(?:ly)?)?|saved|submitted|sent|deleted|paid|verified|installed|booked|purchased|clicked|opened|all set|accomplished|taken care of)\b/i
+  if(!finish&&!claim.test(reply))return reply
+  if(!actions.length)return 'No further action. Try a more specific task.'
+  if(actions.some(t=>t.Output.status.startsWith('input sent')))
    return 'Input sent. I could not verify the result. Check the app before continuing.'
-  return reply
+  const last=turns.at(-1)?.Output.status
+  if(last==='verified foreground app'||last==='draft verified locally')return last
+  return 'Task ended without a final answer. Check the app.'
  }
  function matches(rows,query){
   const needle=query.trim().toLowerCase()

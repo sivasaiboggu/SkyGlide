@@ -99,7 +99,10 @@ class PhonePlanTest {
         assertNull(phonePlan("Open Chrome then tap Send"))
         assertNull(phonePlan("Open Clock then tap Search then tap Search"))
         assertNull(phonePlan("Open Clock then type hello"))
-        assertNull(phonePlan(List(9) { "scroll down" }.joinToString(" then ")))
+        assertEquals(9, phonePlan(List(9) { "scroll down" }.joinToString(" then "))?.actions?.size)
+        assertNull(phonePlan(List(65) { "scroll down" }.joinToString(" then ")))
+        val browser = phoneStages("Open Chrome then open a new tab then scroll down")?.single()
+        assertEquals(listOf(Command("tap", "New tab"), Command("down")), browser?.actions)
     }
     @Test fun intentCannotBeGrantedByResponseText() {
         fun request(text: String) = PhoneCommands.parse(text, emptyList(), null) as PhoneResult.Preview
@@ -161,10 +164,12 @@ class PhonePlanTest {
             val result = PhoneCommands.parse(text, emptyList(), null) as PhoneResult.Answer
             assertTrue(result.text.endsWith("= 13"))
         }
-        val repeat = RepeatShortcut()
-        assertFalse(repeat.accepts("Open Clock", 20))
-        assertTrue(repeat.accepts("open clock.", 5000))
-        assertFalse(repeat.accepts("tap Send", 6000))
-        assertFalse(repeat.accepts("tap Send", 6500))
+    }
+
+    @Test fun repeatingUncertainSpeechDoesNotGrantInput() {
+        repeat(2) {
+            assertTrue(needsRepeat(.3f))
+            assertNull(quickVoiceTap(listOf("Tap Search"), .3f))
+        }
     }
 }

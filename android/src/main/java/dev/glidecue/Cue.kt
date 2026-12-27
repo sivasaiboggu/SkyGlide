@@ -334,7 +334,7 @@ class Cue : AccessibilityService() {
     }
 
     internal fun runSteps(destination: String?, commands: List<Command>, remaining: List<PhoneStage> = emptyList()) {
-        if (locked() || (commands.isEmpty() && destination == null) || commands.size > 8 ||
+        if (locked() || (commands.isEmpty() && destination == null) || commands.size > MAX_PHONE_STEPS ||
             commands.any { !it.planStep() } || remaining.size > 2) return
         cancel()
         val token = session
@@ -492,9 +492,10 @@ class Cue : AccessibilityService() {
             deadline = now + 2200
             awaitingTap = action.verb == "tap"
             if (scrolling || awaitingTap) sentAt = dispatched
-            handler.postDelayed({ advance() }, 350)
+            // Only advance when a matching accessibility event is observed.
+            handler.postDelayed({ advance() }, if (sentAt >= 0) 80L else 350L)
         }
-        handler.postDelayed({ advance() }, 320)
+        handler.post { advance() }
     }
 
     fun allow(id: Long, command: Command, keepSession: Boolean = false) {

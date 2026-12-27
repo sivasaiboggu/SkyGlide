@@ -9,7 +9,6 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.CalendarContract
 import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.view.WindowManager
@@ -201,14 +200,13 @@ class FocusActivity : ComponentActivity() {
                     if (listener !== rec || !foreground) return
                     val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                     stopMic()
-                    if (!text.isNullOrBlank()) preview(text)
+                    val confidence = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull()
+                    if (!text.isNullOrBlank() && !needsRepeat(confidence)) preview(text)
                     else status = "No words recognized. Try again or type."
                 }
             })
-            rec.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
-                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true))
+            val language = getSharedPreferences("appearance", MODE_PRIVATE).getString("language", "").orEmpty()
+            rec.startListening(localSpeechRequest(language, false))
             handler.postDelayed({
                 if (listener === rec) { stopMic(); status = "Listening timed out. No action taken." }
             }, 15_000L)

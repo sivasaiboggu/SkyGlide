@@ -16,7 +16,7 @@ internal fun localSpeechRequest(language: String, partial: Boolean) = Intent(Rec
     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
     if (android.os.Build.VERSION.SDK_INT >= 33) {
         putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS,
-            arrayListOf("SkyGlide", "Calculator", "Search", "scroll down", "scroll up", "set a timer"))
+            arrayListOf("SkyGlide", "Calculator", "Chrome", "Firefox", "new tab", "Search", "scroll down", "scroll up", "set a timer"))
     }
     putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, partial)
     putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)

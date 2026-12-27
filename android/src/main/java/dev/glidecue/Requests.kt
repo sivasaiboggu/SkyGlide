@@ -78,23 +78,6 @@ internal fun mathWords(text: String): String {
     return value.replace(Regex("""^add (?=[\d.]+ *(?:\+|plus))"""), "")
 }
 
-// Repeated final results can disambiguate a local shortcut. Never forward an
-// uncertain utterance to the account, another app's field or a search service.
-internal class RepeatShortcut {
-    private var previous = ""
-    private var until = 0L
-    fun clear() { previous = ""; until = 0 }
-    fun accepts(words: String, now: Long): Boolean {
-        val key = words.trim().lowercase().trimEnd('!', '.', '?')
-        val ok = key in setOf("open calculator", "open clock", "open chrome", "open settings",
-            "scroll up", "scroll down", "open youtube", "open maps")
-        val confirmed = ok && key == previous && now < until
-        previous = if (ok && !confirmed) key else ""
-        until = now + 10_000
-        return confirmed
-    }
-}
-
 private val placeDraft = Regex("""(?i)(?:put|type|enter|write) (.{1,110}?) (?:in|into) (?:the )?(city|title|first name|last name|company|country|subject|search|filter)(?: field| box)?[.!?]?""")
 internal fun scopedCommand(raw: String): String {
     // A local alias never loads an external runtime or introduces provider instructions.

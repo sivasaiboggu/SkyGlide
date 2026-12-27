@@ -15,8 +15,13 @@ internal fun localSpeechRequest(language: String, partial: Boolean) = Intent(Rec
     putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 600L)
     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
     if (android.os.Build.VERSION.SDK_INT >= 33) {
-        putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS,
-            arrayListOf("SkyGlide", "Calculator", "Chrome", "Firefox", "new tab", "Search", "scroll down", "scroll up", "set a timer"))
+        val terms = arrayListOf("SkyGlide", "Hey SkyGlide", "Stop", "Calculator", "Chrome", "Firefox",
+            "new tab", "Search", "scroll down", "scroll up", "set a timer")
+        when (getStringExtra(RecognizerIntent.EXTRA_LANGUAGE)?.take(2)?.lowercase()) {
+            "hi" -> terms.addAll(listOf("रुको", "नया टैब", "नीचे स्क्रॉल करो", "ऊपर स्क्रॉल करो"))
+            "te" -> terms.addAll(listOf("ఆపు", "కొత్త ట్యాబ్", "కిందకి స్క్రోల్ చేయి", "పైకి స్క్రోల్ చేయి"))
+        }
+        putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, terms)
     }
     putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, partial)
     putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)

@@ -115,6 +115,17 @@ async def run():
         await say("Wait for the link Next to appear then click it")
         assert await tabs[2].get_attribute("body", "data-next") == "yes", await panel.inner_text("#message")
         assert not await tabs[2].get_attribute("body", "data-wrong")
+        await tabs[2].evaluate("delete document.body.dataset.next")
+        await say("Wait for the link Continue or Next then click it")
+        assert await tabs[2].get_attribute("body", "data-next") == "yes", await panel.inner_text("#message")
+        await tabs[2].evaluate("""() => {
+            delete document.body.dataset.next
+            const link=document.createElement('a')
+            link.href='#';link.textContent='Continue';document.body.appendChild(link)
+        }""")
+        await say("Wait for the link Continue or Next then click it")
+        assert 'Several controls' in await panel.inner_text("#message")
+        assert not await tabs[2].get_attribute('body', 'data-next')
         await say("Switch to the Documentation tab")
         assert current == 0
         await say("Switch to tab three then click Send")

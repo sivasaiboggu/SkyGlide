@@ -40,7 +40,17 @@ with sync_playwright() as pw:
       const wait=ms=>new Promise(done=>setTimeout(done,ms))
       const start=performance.now()
       signal('micReady','')
-      let n=0, recovered=0
+      await signal('heard','Go to sleep')
+      await signal('heard','scroll down')
+      await signal('uncertain','Hey SkyGlide, wake up')
+      await signal('routeChanged','');signal('micReady','')
+      await signal('heard','scroll down')
+      if(stats.acts)throw Error('standby lost across recovery')
+      await signal('heard','Hey SkyGlide, scroll down')
+      await signal('heard','scroll down')
+      if(stats.acts!==1)throw Error('expected one wake-prefixed action')
+      await signal('heard','Hey SkyGlide, wake up')
+      let n=1, recovered=0
       while(performance.now()-start < seconds*1000){
         if(n%40===5){
           const old=stats.opens

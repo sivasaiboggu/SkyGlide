@@ -31,6 +31,12 @@ test('Gemini Live rejects permanent keys and isolates final mic transcripts',()=
  client.discard()
  speech({inputTranscription:{text:'Pay'},turnComplete:true})
  assert.deepEqual(heard,['open Calculator'])
+ speech({inputTranscription:{text:'Hey Sky Glide, '}})
+ speech({inputTranscription:{text:'ఆపండి!'}})
+ assert.deepEqual(heard,['open Calculator','stop'])
+ speech({inputTranscription:{text:'Open Paint',finished:true}})
+ speech({inputTranscription:{text:'type stop',finished:true}})
+ assert.deepEqual(heard,['open Calculator','stop','type stop'])
  socket.bufferedAmount=65536
  client.append(audio)
  assert.equal(errors.length,1);assert.equal(socket.readyState,3)

@@ -4,7 +4,8 @@ function openVoice(secret, hooks, Socket=WebSocket){
  if(!/^ek_[A-Za-z0-9._~-]{8,2048}$/.test(secret))throw Error('Enter a temporary Realtime client secret (ek_…) in Settings.')
  const socket=new Socket('wss://api.openai.com/v1/realtime?model=gpt-realtime-2.1',['realtime','openai-insecure-api-key.'+secret])
  let phase='connecting',turn=null,watch=setTimeout(()=>fail('Realtime did not start. Check your connection and use a fresh client secret.'),12000)
- const isStop=text=>/^(?:(?:hey )?sky *glide[, ]+)?(?:stop|please stop|cancel|stop listening|रुको|रुक जाओ|बंद करो|सुनना बंद करो|ఆపండి|ఆపు|ఆగు|వినడం ఆపు|ruko|aapu|aagu)[.!?।]*$/i.test(text.trim())
+ const desktop=typeof module==='undefined'?Desktop:require('./desktop')
+ const isStop=text=>desktop.translate(text)==='stop'
  function close(){
   phase='closed';turn=null;clearTimeout(watch)
   socket.onmessage=socket.onerror=socket.onclose=null

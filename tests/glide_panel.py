@@ -98,6 +98,11 @@ with sync_playwright() as pw:
     el("setupAccess").click()
     assert page.evaluate("calls.some(c=>c[0]==='micSettings')")
     el("setupDevices").select_option("1:USB mic")
+    el("setupRecognizer").select_option("local:hi:small")
+    el("check").click()
+    assert page.evaluate("calls.filter(c=>c[0]==='mic').at(-1)[5]==='local:hi:small'")
+    page.evaluate("signal('check:heard','नीचे स्क्रॉल करो')")
+    assert act_count()==0
     el("setupRecognizer").select_option("en-IN")
     page.set_viewport_size(dict(width=360,height=320))
     assert el("setup").evaluate("e=>e.scrollWidth<=e.clientWidth")

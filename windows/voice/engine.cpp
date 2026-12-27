@@ -76,10 +76,8 @@ API int sky_decode(whisper_context* ctx, const short* samples, int n, const char
         p.n_threads = std::clamp(std::thread::hardware_concurrency(), 1u, 4u);
         // Most commands fit in a few seconds. Skip the trailing silence in
         // Whisper's 30-second encoder window on short clips.
-        // Short English navigation can finish while the endpoint is still
-        // pending. Preserve the larger context for dictation and other locales.
-        if (n <= 40000 && language && !strcmp(language, "en")) p.audio_ctx = 384;
-        else if (n <= 96000) p.audio_ctx = 512;
+        // Smaller encoder windows lost both short wake phrases in replay.
+        if (n <= 96000) p.audio_ctx = 512;
         p.language = language;
         // Static vocabulary only. No previous request or private title enters
         // the next turn. Keep dictation open and the confidence gate intact.
@@ -117,8 +115,13 @@ API int sky_decode(whisper_context* ctx, const short* samples, int n, const char
             return noise < .25f && total / tokens >= .70 ? 2 : 1;
         };
         int state = decode();
-        if (state < 0 || state == 2 || !p.initial_prompt || n > 96000 || (cancel && cancel(turn))) return state;
-        // Recheck only short uncertain English phrases without vocabulary bias.
+        if (state < 0 || state == 2 || n > 96000 || (cancel && cancel(turn))) return state;
+        // Retry weak Indic speech with script-specific vocabulary. The first
+        // pass stays unbiased. Prompted text alone can never trigger an action.
+        const bool hindi = language && !strcmp(language, "hi");
+        const bool telugu = language && !strcmp(language, "te");
+        if (!p.initial_prompt && !hindi && !telugu) return state;
+        // Recheck English without the initial vocabulary.
         // The second pass must independently clear the confidence threshold
         // and agree with the first, ignoring case and sentence punctuation.
         const std::string draft(result);
@@ -128,7 +131,8 @@ API int sky_decode(whisper_context* ctx, const short* samples, int n, const char
             for (auto &c : s) c = char(std::tolower((unsigned char)c));
             return s;
         };
-        p.initial_prompt = nullptr;
+        p.initial_prompt = hindi ? "स्क्रीन, फ़ाइल, ऊपर, नीचे, स्क्रॉल, टैब, खोज, समय, आवाज़।" :
+            telugu ? "స్క్రీన్, ఫైల్, పైన, కిందకి, స్క్రోల్, ట్యాబ్, శోధన, సమయం, వాయిస్." : nullptr;
         // Keep the short audio context on the second pass. Supply silence
         // at the tail to help with clipped final consonants.
         pcm.resize(pcm.size()+4800,0.f);
@@ -138,6 +142,18 @@ API int sky_decode(whisper_context* ctx, const short* samples, int n, const char
         // only. Never execute a command identified by the fallback alone.
         if (!state) return retry > 0 ? 1 : 0;
         if (retry == 2 && normalized(result) == normalized(draft)) return 2;
+        // A stronger alternate in the selected script is a draft only.
+        if ((hindi || telugu) && retry > 0) {
+            auto inScript = [hindi](const char* text) {
+                wchar_t decoded[4096];
+                const int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, -1, decoded, 4096);
+                const int block = hindi ? 0x0900 : 0x0c00;
+                for (int i = 0; i < count; ++i)
+                    if (decoded[i] >= block && decoded[i] < block + 128) return true;
+                return false;
+            };
+            if (inScript(result) && (retry == 2 || !inScript(draft.c_str()))) return 1;
+        }
         memcpy(result, draft.c_str(), draft.size()+1);
         return 1;
     } catch (...) { return -1; }

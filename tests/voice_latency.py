@@ -27,7 +27,7 @@ def replay(panel, page, decoder, ctx):
     assert end > 50 and pause == 65
     clip = capture.stdout
     times = []
-    for _ in range(7):
+    for _ in range(20):
         page.evaluate("scrollTo(0,0)")
         page.wait_for_function("scrollY===0")
         result = c.create_string_buffer(4096)
@@ -44,8 +44,8 @@ def replay(panel, page, decoder, ctx):
         times.append(round(elapsed))
         print("Synthetic scroll ms decode / end to observed scroll / file speech region to scroll",
               round((decoded-before)*1000), round(elapsed), round(elapsed+(end-50)*10))
-    print("Synthetic end-to-scroll ms median / max / under 1 second",
-          statistics.median(times), max(times), sum(t < 1000 for t in times), "of", len(times))
+    print("Synthetic end-to-scroll ms median / p95 / max / under 1 second",
+          statistics.median(times), sorted(times)[18], max(times), sum(t < 1000 for t in times), "of", len(times))
 
 
 with sync_playwright() as pw:
@@ -82,7 +82,7 @@ with sync_playwright() as pw:
     assert ctx
     try:
         replay(panel, page, dll, ctx)
-        assert actions == [['scroll', 'down']] * 7
+        assert actions == [['scroll', 'down']] * 20
     finally:
         dll.sky_close(ctx)
     samples = build / "language.json"

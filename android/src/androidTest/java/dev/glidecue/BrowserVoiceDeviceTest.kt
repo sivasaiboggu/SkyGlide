@@ -12,6 +12,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BrowserVoiceDeviceTest {
+    @Test fun standbyRequiresAnExplicitPrefixOnEveryRequest() {
+        val gate = VoiceStandby()
+        assertTrue(gate.accept(listOf("Go to sleep"), .95f).isEmpty())
+        assertTrue(gate.accept(listOf("scroll down", "Hey SkyGlide scroll down"), .99f).isEmpty())
+        assertTrue(gate.accept(listOf("Hey SkyGlide wake up"), .2f).isEmpty())
+        assertTrue(gate.required)
+        for (words in listOf("Hey SkyGlide, नीचे scroll करो", "Hey Sky Glide, కిందకి scroll చేయి")) {
+            val accepted = gate.accept(listOf(words), .9f)
+            assertEquals(Command("down"), Natural().safeFinal(accepted, .9f, 0))
+            assertTrue(gate.accept(listOf("scroll down"), .9f).isEmpty())
+        }
+        assertTrue(gate.accept(listOf("Hey SkyGlide wake up"), .99f).isEmpty())
+        assertFalse(gate.required)
+        assertEquals(listOf("scroll up"), gate.accept(listOf("scroll up"), .9f))
+    }
+
     @Test fun languageAndConfidenceStayScopedToTheTurn() {
         for ((locale, request) in listOf("te-IN" to "కొత్త ట్యాబ్ తెరువు", "hi-IN" to "नया टैब खोलो",
             "en-IN" to "new tab open cheyi", "hi-IN" to "new tab kholo")) {
@@ -101,10 +117,17 @@ class BrowserVoiceDeviceTest {
             scenario.onActivity { activity ->
                 activity.setContentView(LinearLayout(activity).apply {
                     orientation = LinearLayout.VERTICAL
+                    // API 35 lays out edge-to-edge. Keep the TextView below
+                    // system chrome and leave a full visible hit target.
+                    val inset = (72 * resources.displayMetrics.density).toInt()
+                    setPadding(0, inset, 0, 0)
                     row = LinearLayout(activity).apply {
+                        minimumHeight = inset
+                        importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES
                         setOnClickListener { rowClicked.countDown() }
                         addView(android.widget.TextView(activity).apply {
                             text = "नया टैब"
+                            minimumHeight = inset
                             importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES
                         })
                     }
@@ -120,11 +143,24 @@ class BrowserVoiceDeviceTest {
             fun reread(): Node? {
                 inst.waitForIdleSync()
                 automation.waitForIdle(300, 8000)
-                return resolve(requireNotNull(automation.rootInActiveWindow))
+                val tree = requireNotNull(automation.rootInActiveWindow)
+                assertTrue(tree.refresh())
+                return resolve(tree)
             }
             assertNull(reread())
             scenario.onActivity { other.visibility = android.view.View.GONE }
-            val menu = requireNotNull(reread())
+            var selected = reread()
+            val deadline = android.os.SystemClock.elapsedRealtime() + 3000
+            while (selected == null && android.os.SystemClock.elapsedRealtime() < deadline) {
+                android.os.SystemClock.sleep(100)
+                selected = reread()
+            }
+            val menu = requireNotNull(selected) {
+                val tree = requireNotNull(automation.rootInActiveWindow)
+                tree.findAccessibilityNodeInfosByText("नया टैब").joinToString {
+                    "visible=${it.isVisibleToUser}, parentClickable=${it.parent?.isClickable}, parentVisible=${it.parent?.isVisibleToUser}"
+                }
+            }
             assertTrue(menu.performAction(Node.ACTION_CLICK))
             assertTrue(rowClicked.await(3, TimeUnit.SECONDS))
             scenario.onActivity { row.contentDescription = "Pay" }

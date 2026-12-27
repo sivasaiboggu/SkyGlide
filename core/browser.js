@@ -37,6 +37,14 @@ const BrowserTasks=((engine,requests,tasks,routing)=>{
   if(!title||routing.secrets.test(title)||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(title))throw Error('No matching accessible tab.')
   return {kind:'browserTab',value:title,x:index}
  }
+ // Match a user-specified set of alternatives against the current document.
+ // Ambiguity is not an instruction to choose the first result.
+ function waitingLabel(action,rows){
+  const choices=action.alternatives||[action.label]
+  const hits=rows.filter(row=>(!action.role||row[3]===action.role)&&choices.includes(engine.norm(row[0])))
+  if(hits.length>1)throw Error('Several controls match. Remaining steps stopped.')
+  return hits.length?engine.norm(hits[0][0]):null
+ }
  function parse(text){
   if(!text||/^(?:type|write|draft|draw|label|note|tell me|explain|remember|queue) /i.test(text))return null
   let q=text.trim().replace(/[.!?]+$/,'')
@@ -76,7 +84,11 @@ const BrowserTasks=((engine,requests,tasks,routing)=>{
    const wait=s.match(/^wait for (?:the )?(?:(button|link) )?(.{1,72}?)(?: to appear)?$/i)
    if(wait){
     if(!plan.length&&!/\b(?:page|button|link|tab)\b/i.test(s))return null
-    plan.push({kind:'waitControl',label:engine.norm(wait[2]),role:wait[1]?.toLowerCase()})
+    const role=wait[1]?.toLowerCase(),label=engine.norm(wait[2])
+    const choices=role?label.split(/ +or +/):[label]
+    if(!label||choices.length>3||new Set(choices).size!==choices.length||
+       choices.some((c,i)=>!c||i>0&&/^(?:the )?(?:link|button) |^(?:click|tap|press|choose|select|open|go to) /i.test(c)))invalid()
+    plan.push({kind:'waitControl',label,role,...(choices.length>1?{alternatives:choices}:{})})
     continue
    }
    // Bind a pronoun only to the immediately preceding explicit role.
@@ -114,6 +126,6 @@ const BrowserTasks=((engine,requests,tasks,routing)=>{
   }
   return plan
  }
- return {parse,resolve,tab}
+ return {parse,resolve,tab,waitingLabel}
 })(...(typeof module==='undefined'?[Engine,Requests,Tasks,Routing]:[require('../ui/engine'),require('../ui/requests'),require('../ui/tasks'),require('./routing')]))
 if(typeof module!=='undefined')module.exports=BrowserTasks

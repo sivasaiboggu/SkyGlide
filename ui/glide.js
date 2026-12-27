@@ -16,6 +16,8 @@ function measure(){
 }
 const limited=t=>/usage limit|rate limit|quota exceeded|limit reached/i.test(t)
 let retries=0,readTimer,collapseTimer,localMode=false
+const standbyHint='Mic on · say “Hey SkyGlide” with each request'
+let standby=false
 let handsFree=false,resumeTimer,waitingVoice=false,device='',output='',heardSound=false
 let page='setup',step=0,prefs={},model='',connected=false,authBusy=false,epoch=0,review=null,deadline,mic='',timeout,running=false
 const error=e=>String(e?.message||e||'Please try again.')
@@ -360,7 +362,7 @@ async function listen(test=false,again=false,probe='',hold=false){
  if(!test&&authBusy)return report('Wait for the account check, then tap the mic again.','Microphone')
  $('setupAutoSpeech').hidden=$('autoSpeech').hidden=true
  attempts=0
- if(!test&&!again){pushToTalk=hold;handsFree=!hold&&($('continuous').checked||!!$('temporary').value);retries=0;report();$('command').value='';call('say','')}
+ if(!test&&!again){standby=false;pushToTalk=hold;handsFree=!hold&&($('continuous').checked||!!$('temporary').value);retries=0;report();$('command').value='';call('say','')}
  mic=test?'test':'on';heardSound=false;levelTest=probe;peak=0
  if(!test){$('mic').disabled=false;$('mic').setAttribute('aria-label','Stop listening');layout()}
  $('mic').innerHTML=stopIcon;$('bar').classList.add('listening')
@@ -436,6 +438,8 @@ async function inputs(){
   const [list,profiles,local,outputs]=await Promise.all([call('recordingInputs'),call('speechProfiles').catch(()=>[]),call('embeddedSpeech').catch(()=>false),call('recordingOutputs').catch(()=>[])])
   const choices=Array.isArray(profiles)?profiles:[]
   if(local===true)choices.unshift(['local:en','On device · English'],['local:hi','On device · Hindi'],['local:te','On device · Telugu'])
+  if(local===true&&await call('speechSmallAvailable').catch(()=>false)===true)
+   choices.push(['local:en:small','On device · English · Small'],['local:hi:small','On device · Hindi · Small'],['local:te:small','On device · Telugu · Small'])
   for(const select of [$('setupRecognizer'),$('recognizer')]){
    select.replaceChildren(new Option(local===true?'Automatic · device language':'Speech · Windows default',''),...choices.map(([id,name])=>new Option(name,id)))
    if(profile&&!choices.some(([id])=>id===profile))select.add(new Option('Unavailable · choose a language',profile))
@@ -787,10 +791,12 @@ async function sequence(actions,request,id,initial='',queue=null){
      if(!frame.browser||key(frame)!==expected||Routing.privateView.test(frame.title||'')||
          Routing.challenge.test(frame.title)||frame.labels.some(r=>Routing.challenge.test(r[0])))
       throw Error('Choose the same public browser window to continue.')
-     const hits=matches().filter(r=>Engine.norm(r[0])===a.label)
-     if(hits.length>1)throw Error('Several controls match. Remaining steps stopped.')
-     if(hits.length===1){
+     const selected=BrowserTasks.waitingLabel(a,frame.labels)
+     if(selected){
       if(!await checkpoint())return
+      if(actions[i+1]?.exactTarget){
+       actions[i+1]={...actions[i+1],label:selected,waitTitle:frame.title,alternatives:a.alternatives}
+      }
       f.pending=i+1
       return next(i+1)
      }
@@ -822,7 +828,8 @@ async function sequence(actions,request,id,initial='',queue=null){
     if(i>=actions.length)return next(actions.length)
     if(a.required&&!available())throw Error('Show one visible field for each requested name. Check the form.')
     if(a.fieldTarget&&(Routing.privateView.test(frame.title||'')||Routing.sensitive.test(frame.title||'')||frame.labels.filter(exact).length!==1))throw Error('Choose one visible '+a.label+' field. Nothing entered.')
-    if(a.exactTarget&&(!frame.browser||matches().filter(exact).length!==1))
+    if(a.exactTarget&&(!frame.browser||frame.title!==a.waitTitle||
+       BrowserTasks.waitingLabel(a,frame.labels)!==a.label))
      throw Error('The requested control changed. Remaining steps stopped.')
     const role=a.role
     a=Engine.locate({...a,invoke:true},matches())
@@ -2062,7 +2069,19 @@ window.signal=(name,data)=>{
   // Stop is the sole action a draft may take, including during approval,
   // output playback or an active workflow. Never turn another draft into input.
   if(translated==='stop'&&mic!=='test'&&(mic||running||review||handsFree))return cancel()
-  if(name==='heard')data=translated
+  if(standby&&mic==='on'&&handsFree&&!overlap&&(waitingVoice||performance.now()<echoUntil))return
+  if(mic==='on'&&handsFree&&!overlap&&!waitingVoice&&performance.now()>=echoUntil){
+   if(name==='heard'){
+    const wasAsleep=standby,turn=Desktop.wakeTurn(data,standby)
+    standby=turn.standby
+    if(turn.text===undefined){
+     if(!wasAsleep&&standby&&(flight||review||running))cancel(false)
+     prepared=null;previewGuide()
+     return feedback(standby?standbyHint:'Listening…')
+    }
+    data=Desktop.translate(turn.text)
+   }else if(standby)return feedback(standbyHint)
+  }else if(name==='heard')data=translated
  }
  if(name==='link'){linkedEvent(data).catch(()=>{disconnectLink();cancel();report('Phone link interrupted.','Phone')});return}
  if(name==='stop'||name==='locked')disconnectLink()
@@ -2189,9 +2208,9 @@ window.signal=(name,data)=>{
    clearTimeout(timeout)
    timeout=setTimeout(()=>{if(mic)window.signal(mic==='test'?'check:timeout':'timeout','')},30000)
   }
-  feedback(stream?'Listening · '+liveName:levelTest?'Measuring audio…':['communications','shared','compatibility'].includes(data)?'Listening…':data||'Listening…')
+  feedback(standby&&handsFree&&mic==='on'?standbyHint:stream?'Listening · '+liveName:levelTest?'Measuring audio…':['communications','shared','compatibility'].includes(data)?'Listening…':data||'Listening…')
  }
- if(name==='soundEnd'&&mic==='on'&&!review&&!running){listeningHint('Recognizing…');return}
+ if(name==='soundEnd'&&mic==='on'&&!review&&!running){if(standby&&handsFree)return feedback(standbyHint);listeningHint('Recognizing…');return}
  if(name==='soundStart'){
   ++utterance
   if(handsFree&&$('duplex').checked&&performance.now()<echoUntil)overlap=true
@@ -2202,6 +2221,7 @@ window.signal=(name,data)=>{
   }
   clearTimeout(clearHint)
   heardSound=true
+  if(standby&&handsFree&&mic==='on'&&!overlap)return feedback(standbyHint)
   if(handsFree&&running&&flight&&!review){pausePlan();feedback('Paused · say Continue, Stop or a correction')}
   else feedback('Hearing you…')
  }

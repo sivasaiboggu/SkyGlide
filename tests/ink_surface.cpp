@@ -9,7 +9,7 @@ int main(){
  if(GdiplusStartup(&token,&input,nullptr)!=Ok)return 1;
  Ink::init(GetModuleHandle(nullptr));
  if(!Ink::dismiss)return 2;
- for(float scale:{1.f,1.25f,1.5f,2.f}){
+ for(float scale:{1.f,1.25f,1.5f,1.75f,2.f}){
   Ink::scale=scale;
   area={-1920,-200,0,880};
   for(string shape:{"circle","underline","arrow","highlight","write"}){
@@ -48,5 +48,5 @@ int main(){
  }
  Ink::layers[0].release();Ink::plane.release();
  GdiplusShutdown(token);
- puts("PASS native arrow hotspot and 20 ink surfaces and 4 side notes across 4 scales, negative origin, hover and clear");
+ puts("PASS native arrow hotspot and 25 ink surfaces and 5 side notes across 5 scales, negative origin, hover and clear");
 }

@@ -326,7 +326,7 @@ void mic(int id,bool diagnostic,string selection,bool continuous,string engine,s
    testLevel(id,WAVE_MAPPER,false,engine=="sample",selectedId);return;
   }
   if(engine=="realtime"&&!diagnostic){streamCapture(id,selectedId,profile=="gemini");return;}
-  if((profile.empty()||profile=="local:en"||profile=="local:hi"||profile=="local:te")&&useLocalCapture()){
+  if((profile.empty()||VoiceCapture::localProfile(profile))&&useLocalCapture()){
    if(shortcutsOnly)localShortcutsEpoch=id;
    localCapture(id,diagnostic,selectedId,profile,WAVE_MAPPER,"");return;
   }
@@ -357,7 +357,7 @@ void mic(int id,bool diagnostic,string selection,bool continuous,string engine,s
   if(!selection.empty()&&endpoint.empty()){post("micError","Select an available microphone.",id);return;}
   streamCapture(id,selection.empty()?"":utf(endpoint),profile=="gemini");return;
  }
- const bool localProfile=profile=="local:en"||profile=="local:te"||profile=="local:hi";
+ const bool localProfile=VoiceCapture::localProfile(profile);
  if(localProfile&&!useLocalCapture()){
   post("micError","On-device speech is unavailable. Check the installer or choose a Windows speech profile.",id);return;
  }
@@ -906,8 +906,9 @@ void localCapture(int id,bool diagnostic,const string& endpoint,const string& pr
  wchar_t locale[LOCALE_NAME_MAX_LENGTH]{};
  GetUserDefaultLocaleName(locale,LOCALE_NAME_MAX_LENGTH);
  string language=!_wcsnicmp(locale,L"te",2)?"te":!_wcsnicmp(locale,L"hi",2)?"hi":"en";
- if(!profile.empty())language=profile.substr(6);
- Speech::listen(id,language,true,diagnostic,endpoint,false,pinned,false,false,false,false,name);
+ if(!profile.empty())language=profile.substr(6,2);
+ const bool small=profile.size()>8&&profile.substr(8)==":small";
+ Speech::listen(id,language,true,diagnostic,endpoint,small,pinned,false,false,false,false,name);
 }
 void testLevel(int id,UINT device,bool playback,bool sampleTest,string route){
  auto source=!route.empty()?wide(route):(playback||device==WAVE_MAPPER)?wstring{}:endpointID(device);
@@ -1052,7 +1053,7 @@ void bridge(const char* id,const char* raw,void*){
  auto done=[&](string result){reply(web,id,0,result.c_str());};
  auto bad=[&](string reason){reply(web,id,1,quote(reason).c_str());};
  string op=a[1];string arg=a[2];
- if(op!="notes"&&op!="shortcut"&&op!="preview"&&op!="moveBar"&&op!="ink"&&op!="savedNote"&&op!="workspace"&&op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="browserTabs"&&op!="browserResults"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
+ if(op!="notes"&&op!="shortcut"&&op!="preview"&&op!="moveBar"&&op!="ink"&&op!="savedNote"&&op!="workspace"&&op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="speechSmallAvailable"&&op!="embeddedSpeech"&&op!="destination"&&op!="browserTabs"&&op!="browserResults"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
   bad("Unavailable in this edition.");return;
  }
  if(locked&&op!="stop"&&op!="dock"&&op!="size"&&op!="quit"&&op!="config"&&op!="init"&&!(op=="mic"&&arg=="off")){

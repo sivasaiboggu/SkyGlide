@@ -1,6 +1,28 @@
 # Checking voice and browser control on main
 
-These changes follow [68c7d9c](https://github.com/sivasaiboggu/SkyGlide/commit/68c7d9cb58d4251ed140787b5f4a696e941abb5b). The RC42 downloads predate this work. No claim of full Skydive compatibility or speed equivalence has been measured.
+This audit started at [59120be](https://github.com/sivasaiboggu/SkyGlide/commit/59120be0c65162ed10b4b86e11770d5b9dd4cc9e). The [RC42 release job](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51976338464) published from `065931e`, already 18 commits behind that baseline. The website and README link to RC42. A push to main runs checks. Publishing and the subsequent Pages deploy require separate release steps. The Windows development signature, unsigned compatibility installer and temporary Android signing key do not provide a production update chain.
+
+## Verification boundary
+
+| Area | Reproduced | Still open |
+| --- | --- | --- |
+| Browser | [Native Windows test](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52110875176) exercised Chrome and Edge with renderer accessibility forced on. The named button was invoked, a page tab imitation was ignored and a heading became visible after 2,048 and 2,036 pixels of scrolling respectively. The shortcut moved a live Outlook fixture tab from third to second. The old selection failed and a fresh selection succeeded. | Other browser builds, default accessibility settings, extensions, real mailbox and private profiles |
+| Multi-step actions | [Controller and desktop runs](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52110875268) used intercepted navigation, delayed controls, wrong-role targets, simulated launches, cancellation of Outlook, Allow and Pay, and a native desktop walkthrough. One simulated session completed 70 actions with two retries in 15.97 s. | Unseen sites and applications, signed-in planners, real permission dialogs and provider interruptions |
+| Drawing and vision | Freehand strokes, undo, flowcharts and both exports were exercised in the sketchpad. Windows ink uses separate overlay rendering. Local observation is bounded to one minute. Reviewed remote observation can send up to six sampled stills in that period. | Arbitrary desktop drawing, continuous video understanding, moving windows between physical displays |
+| Android | Device tests use Android accessibility nodes from an isolated application, including a WebView imitation. Package checks use separate browser fixtures. Tab commands use visible native controls. | Chrome and Edge installations on phones, OEM recognition, Bluetooth routing and real service permission behavior |
+
+## Changes after the baseline
+
+- “Wait for the link Continue or Next then click it” checks for one exact matching link. A fresh document observation must confirm the same window, title, role and label. The model-assisted path carries the observed role into native invocation. Neither a waiting step nor an unchanged screen proves the user's goal was reached.
+- “Go to sleep” in an active continuous session requires “Hey SkyGlide” with each subsequent command. “Hey SkyGlide, wake up” restores normal routing. The mic remains active. Stop takes precedence even if a draft is uncertain. Streaming provider tests use simulated sockets.
+- Android supports a clickable menu row with a non-clickable text child. The runner looks up the unique row again before acting. Missing IDs, conflicting labels, private targets and hidden or ambiguous controls can prevent navigation. Android uses its tab picker, with no dependency on a Windows-style tab strip.
+- The existing Windows speech chooser can use separately installed Small weights in English, Hindi or Telugu. The optional file is `%LOCALAPPDATA%\SkyGlide\models\ggml-small-q5_1.bin`. Discovery checks size. The engine checks the pinned SHA-256 before loading. No new weights are downloaded by the application. Choosing Small can increase decoding time.
+
+## Timing and recognition protocol
+
+The Windows job synthesizes English commands, and the Linux job generates Hindi, Telugu, mixed-language and unrelated speech with eSpeak NG. The installer test runs the packaged decoder. A draft never counts as a confident command. Inspect both the language probe output and the controller action for each clip. No action is the correct outcome for silence or unrelated speech. A missed command is a recognition failure even when the safety check passes.
+
+`tests/voice_latency.py` replays the conditioned 16 kHz “scroll down” sample with 180 ms of lookahead, waits for at least the normal 650 ms endpoint, passes the real decoder output through the packaged panel, and checks for positive scroll position in Chromium. Segmentation is precomputed. The second timer includes the file region after artificial pre-roll. This excludes device startup, mic capture, the native input bridge, competing preview decodes and display scanout. The [physical timing page](../tools/voice-scroll.html) and [device protocol](WINDOWS-VOICE-CHECK.md) cover different measurements. There is no paired Skydive benchmark.
 
 ## What changed
 

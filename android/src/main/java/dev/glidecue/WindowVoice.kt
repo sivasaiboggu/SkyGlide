@@ -52,6 +52,7 @@ class WindowVoice : Service() {
     }
     private var misses = 0
     private var continuous = false
+    private val standby = VoiceStandby()
     private var inputs: InputRoutes? = null
     private val restart = Runnable { listen() }
     private fun schedule(delay: Long) {
@@ -217,7 +218,7 @@ class WindowVoice : Service() {
                     ready = true
                     arm(30_000)
                     VoiceTimings[route].ready.add(now() - requestedAt)
-                    caption.text = "Listening · ${route.description}"
+                    caption.text = if (standby.required) standby.hint else "Listening · ${route.description}"
                 }
                 override fun onBeginningOfSpeech() { if (current()) { arm(30_000); onset = now(); caption.text = "Listening…" } }
                 override fun onRmsChanged(rmsdB: Float) { if (current()) meter.level(rmsdB) }
@@ -234,7 +235,7 @@ class WindowVoice : Service() {
                         VoiceTimings[route].firstPartial.add(now() - onset)
                         onset = -1L
                     }
-                    if (endConversation(text)) end() else caption.text = text.take(70)
+                    if (endConversation(text)) end() else caption.text = if (standby.required) standby.hint else text.take(70)
                 }
                 override fun onError(error: Int) {
                     if (!current()) return
@@ -280,9 +281,10 @@ class WindowVoice : Service() {
             android.widget.Toast.makeText(this, it, android.widget.Toast.LENGTH_LONG).show()
             return end()
         }
-        val command = context.safeFinal(options, confidence, now())
+        val accepted = if (continuous) standby.accept(options, confidence) else options
+        val command = context.safeFinal(accepted, confidence, now())
             ?: if (getSharedPreferences("appearance", MODE_PRIVATE).getBoolean("direct", true))
-                quickVoiceTap(options, confidence) else null
+                quickVoiceTap(accepted, confidence) else null
         val success = try {
             command != null && valid() && cue?.applyVoice(ticket, command) == true
         } catch (_: RuntimeException) { return end() }
@@ -292,6 +294,8 @@ class WindowVoice : Service() {
         misses = if (options.isEmpty()) misses + 1 else 0
         if (!continuous && misses >= 2) return end()
         caption.text = when {
+            standby.required -> standby.hint
+            needsRepeat(confidence) -> "Unclear speech · please repeat"
             options.isEmpty() -> "Waiting for speech…"
             success -> "Listening · say “Stop” to end"
             command == null -> "Try “Show me more”"

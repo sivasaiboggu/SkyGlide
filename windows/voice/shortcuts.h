@@ -15,6 +15,12 @@ inline constexpr const wchar_t* shortcuts[]={L"stop",L"cancel",L"stop listening"
      L"previous tab",L"first tab",L"last tab",L"second tab",L"third tab",L"fourth tab",L"fifth tab",L"list tabs",L"reopen closed tab",L"refresh this page",L"go back",L"go forward",
      L"zoom in",L"zoom out",L"back",L"reload",L"copy",L"paste",L"undo",L"volume up",L"volume down",L"screenshot",L"lock computer",L"scroll to the top",L"scroll to the bottom",L"show desktop"};
 
+inline bool localProfile(const std::string& name){
+ for(auto locale:{"local:en","local:hi","local:te"})
+  if(name==locale||name==std::string(locale)+":small")return true;
+ return false;
+}
+
 inline std::wstring shortcutText(const std::wstring& raw){
  if(raw.empty()||raw.size()>4096)return {};
  std::wstring words;
@@ -23,7 +29,25 @@ inline std::wstring shortcutText(const std::wstring& raw){
    if(!words.empty()&&words.back()!=L' ')words.push_back(L' ');
   }else words.push_back(c>=L'A'&&c<=L'Z'?c+32:c);
  }
- while(!words.empty()&&std::wstring(L" .!?").find(words.back())!=std::wstring::npos)words.pop_back();
+ while(!words.empty()&&std::wstring(L" .!?।").find(words.back())!=std::wstring::npos)words.pop_back();
+ // Preserve the wake prefix for the session gate. Translated aliases
+ // must cover the whole utterance. They never grant arbitrary dictation.
+ std::wstring prefix;
+ for(std::wstring wake:{L"hey sky glide",L"hey skyglide",L"skyglide",L"sky glide"}){
+  if(words.size()>wake.size()&&words.rfind(wake,0)==0&&std::wstring(L" ,.").find(words[wake.size()])!=std::wstring::npos){
+   words.erase(0,words.find_first_not_of(L" ,.",wake.size()));
+   prefix=L"hey skyglide ";break;
+  }
+ }
+ for(auto cancel:{L"please stop",L"रुको",L"रुक जाओ",L"बंद करो",L"सुनना बंद करो",L"ఆపు",L"ఆగు",L"ఆపండి",L"వినడం ఆపు",L"ruko",L"aapu",L"aagu"})
+  if(words==cancel)return L"stop";
+ for(auto alias:{L"नीचे स्क्रॉल करो",L"नीचे scroll करो",L"కిందకి స్క్రోల్ చేయి",L"కిందకి scroll చేయి",L"scroll down చేయి",L"neeche scroll karo",L"kinda scroll cheyi"})
+  if(words==alias)return prefix+L"scroll down";
+ for(auto alias:{L"ऊपर स्क्रॉल करो",L"ऊपर scroll करो",L"పైకి స్క్రోల్ చేయి",L"పైకి scroll చేయి",L"scroll up చేయి",L"upar scroll karo",L"paiki scroll cheyi"})
+  if(words==alias)return prefix+L"scroll up";
+ for(auto alias:{L"नया टैब खोलो",L"కొత్త ట్యాబ్ తెరువు",L"new tab kholo",L"new tab open cheyi"})
+  if(words==alias)return prefix+L"new tab";
+ if(words==L"go to sleep"||(!prefix.empty()&&words==L"wake up"))return prefix+words;
  // Punctuation is only a separator at an explicit conjunction. Each
  // resulting clause must still match the fixed command grammar in full.
  for(auto join:{L", and then ",L", then ",L", and ",L" and then ",L" and "}){
@@ -45,7 +69,7 @@ inline std::wstring shortcutText(const std::wstring& raw){
   if(!found||((part==L"stop"||part==L"stop listening"||part==L"cancel")&&(count||end!=std::wstring::npos)))return {};
   if(count)result+=L" then ";
   result+=part;
-  if(end==std::wstring::npos)return result;
+  if(end==std::wstring::npos)return prefix+result;
   pos=end+6;
  }
  return {};

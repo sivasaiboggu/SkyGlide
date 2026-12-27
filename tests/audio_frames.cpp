@@ -9,6 +9,13 @@ int main(){
  for(auto unfinished:{"When I say","Let me know when","Watch","Preview","Scroll down until","drag from cell","remember routine study as","switch","snap","Scroll down until you see"})
   assert(VoiceCapture::pauseFrames(unfinished,true)==95);
  using VoiceCapture::shortcutText;
+ assert(VoiceCapture::localProfile("local:te:small")&&VoiceCapture::localProfile("local:hi"));
+ assert(!VoiceCapture::localProfile("local:hi:unknown")&&!VoiceCapture::localProfile("local:"));
+ assert(shortcutText(L"रुको।")==L"stop"&&shortcutText(L"ఆపండి!")==L"stop");
+ assert(shortcutText(L"Hey Sky Glide, नीचे scroll करो।")==L"hey skyglide scroll down");
+ assert(shortcutText(L"కొత్త ట్యాబ్ తెరువు")==L"new tab");
+ assert(shortcutText(L"Hey SkyGlide, scroll down")==L"hey skyglide scroll down");
+ assert(shortcutText(L"నోట్ రాయి ఆపు").empty()&&shortcutText(L"रुको then open paint").empty());
  for(auto phrase:VoiceCapture::shortcuts)assert(!shortcutText(phrase).empty());
  assert(shortcutText(L"  OPEN Calculator and then Snap Left. ")==L"open calculator then snap left");
  assert(shortcutText(L"Open Calculator, then snap left, and open Notepad, then snap right.")==L"open calculator then snap left then open notepad then snap right");

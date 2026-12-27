@@ -53,3 +53,13 @@ test('localized navigation and wake-prefixed Stop require the whole command',()=
   ['New tab kholo','new tab'],['chrome open cheyi','open chrome'],['కిందకి స్క్రోల్ చేయి','scroll down']])assert.equal(D.translate(input),expected)
  for(const draft of ['Type ruko','note skyglide stop','new tab kholo then pay'])assert.equal(D.translate(draft),draft)
 })
+test('standby needs a fresh wake phrase on every final until explicit wake up',()=>{
+ assert.deepEqual(D.wakeTurn('Go to sleep.',false),{standby:true})
+ for(const text of ['scroll down','wake up','tell skyglide scroll down','Hey SkyGlider scroll down','Hey SkyGlide']){
+  assert.deepEqual(D.wakeTurn(text,true),{standby:true})
+ }
+ assert.deepEqual(D.wakeTurn('Hey Sky Glide, नीचे scroll करो',true),{standby:true,text:'नीचे scroll करो'})
+ assert.deepEqual(D.wakeTurn('Hey SkyGlide wake up!',true),{standby:false})
+ assert.equal(D.translate('Hey, SkyGlide, सुनना बंद करो।'),'stop')
+ assert.equal(D.wakeTurn('type go to sleep',false).text,'type go to sleep')
+})

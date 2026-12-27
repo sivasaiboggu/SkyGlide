@@ -211,6 +211,10 @@ with sync_playwright() as pw:
             if expected=='hey sky glide, scroll down' and normalized=='hey skyglide, scroll down':
                 assert steps()==['down'] and p.evaluate("trace.some(x=>x[0]==='act'&&x[1]==='scroll')")
                 normalized=expected
+            if expected=='go to sleep' and normalized==expected:
+                assert not steps()
+                say('Hey SkyGlide, wake up')
+                assert not steps()
             if normalized!=expected:
                 assert not steps(),expected
                 totals['other']+=1

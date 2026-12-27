@@ -14,6 +14,12 @@
 
 [Interaction guide and measurements](SKYDIVE-COMPARISON.md) · [Reference review](FEATURES.md) · [Voice and browser verification](docs/VOICE-BROWSER-VERIFICATION.md)
 
+**Which version am I running?** The public [RC42 installers](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.42) were built from `065931e`. They predate the newer browser, standby and speech changes on main. [Build checks](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml) produce development artifacts. Windows development certificates and temporary Android keys are for testing.
+
+**Voice standby on main.** During a continuous session, say “Go to sleep”. The microphone **stays on** and the selected speech service still processes audio. Start each request with “Hey SkyGlide”, or say “Hey SkyGlide, wake up” to leave standby. Say “Stop” or use the Stop button to end the session. This feature filters recognized speech and cannot wake a closed app. Recognition depends on the selected language and speech service.
+
+**On a site you haven't used before**, try “Wait for the link Continue or Next then click it”. The Windows panel checks the page again before clicking. If both links are visible, name one. On Android, “New tab” needs one visible native browser button or menu row. Open the browser menu yourself if needed. “Show tabs” opens the native picker where supported.
+
 **Source builds after RC42.** Try “Draw freehand” to open a local sketchpad, then save the strokes as SVG or draw.io. In a browser, try “Switch to the second tab then click Filters then wait for the button Next to appear then click Next”. On Android use “Show tabs” or “Open a new tab” when the browser exposes a matching toolbar control. Choose the destination in the phone’s own tab picker.
 
 Choose **Settings → Appearance and shortcuts → Floating bar → Single row** for a compact bar. Try **“Circle Search”**, **“Write Start near Search”** or **“Underline View”**. Say **“Click it”** after a single named guide to review a click. **“Clear drawings”** removes the marks. With a connected model, start a text-only conversation with **“Ask”** and continue with **“Follow up”**. Say **“Pin that answer”** to show a temporary preview alongside the active window. These changes are in source after RC42. The release links below still point to RC42.

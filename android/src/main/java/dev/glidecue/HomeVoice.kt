@@ -31,6 +31,7 @@ internal class HomeVoice(private val context: Context) {
     private var route = GuideSpeech.LOCAL
     private var session = 0
     private var continuous = false
+    private var standby = VoiceStandby()
     private val audio = context.getSystemService(AudioManager::class.java)
     private var devices: InputRoutes? = null
     private var restart: Runnable? = null
@@ -69,6 +70,7 @@ internal class HomeVoice(private val context: Context) {
         if (!source.available(context)) return stop("Speech service unavailable. Check voice settings.")
         route = source
         continuous = repeat
+        standby = VoiceStandby()
         running = true
         val ticket = ++session
         fun checkLock() {
@@ -138,7 +140,7 @@ internal class HomeVoice(private val context: Context) {
                     stage = stage.ready()
                     awaitSpeech()
                     phase = Phase.READY
-                    caption = if (continuous) "Listening · say “Stop” to end" else "Listening…"
+                    caption = if (continuous && standby.required) standby.hint else if (continuous) "Listening · say “Stop” to end" else "Listening…"
                 }
                 override fun onRmsChanged(rmsdB: Float) {
                     if (current() && stage == TalkMicStage.LISTENING) meter.level(rmsdB)
@@ -183,7 +185,7 @@ internal class HomeVoice(private val context: Context) {
                     stage = stage.ready()
                     phase = Phase.READY
                     awaitSpeech()
-                    if (words.isNotBlank()) caption = words.take(70)
+                    if (words.isNotBlank()) caption = if (standby.required) standby.hint else words.take(70)
                 }
                 override fun onResults(results: Bundle?) {
                     if (!current()) return
@@ -199,7 +201,9 @@ internal class HomeVoice(private val context: Context) {
                         } else stop("Unclear speech. Check your microphone and try again.")
                         return
                     }
-                    next(words)
+                    val accepted = if (continuous) standby.accept(options, confidence).firstOrNull().orEmpty() else words
+                    next(accepted)
+                    if (running && standby.required) caption = standby.hint
                 }
             })
             arm(8000, "Speech did not start. Check your language pack in Voice setup.")

@@ -5,6 +5,7 @@ function geminiVoice(secret,hooks,Socket=WebSocket){
  const path='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained'
  const socket=new Socket(path+'?access_token='+encodeURIComponent(secret))
  socket.binaryType='arraybuffer'
+ const desktop=typeof module==='undefined'?Desktop:require('./desktop')
  let live=false,closed=false,words='',discarded=false
  const timeout=setTimeout(()=>fail('Gemini Live did not start. Check the network and token.'),12000)
  function close(){
@@ -35,6 +36,10 @@ function geminiVoice(secret,hooks,Socket=WebSocket){
   if(typeof transcript?.text==='string'){
    words+=transcript.text
    if(words.length>500||/[\x00-\x1f]/.test(words))discarded=true
+   if(!discarded&&desktop.translate(words)==='stop'){
+    words='';discarded=true
+    hooks.heard('stop')
+   }
    if(discarded)words=''
   }
   if(transcript?.finished||content.turnComplete){

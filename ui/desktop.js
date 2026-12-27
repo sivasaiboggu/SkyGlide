@@ -16,9 +16,21 @@ const Desktop=(()=>{
   'नीचे scroll करो':'scroll down','ऊपर scroll करो':'scroll up','स्क्रॉल डाउन':'scroll down','स्क्रॉल अप':'scroll up',
   'కిందకి scroll చేయి':'scroll down','పైకి scroll చేయి':'scroll up','scroll down చేయి':'scroll down','scroll up చేయి':'scroll up','క్యాలిక్యులేటర్ తెరువు':'open calculator','నోట్‌ప్యాడ్ తెరువు':'open notepad'
  }))
+ // Standby gates *final* transcripts in an already active session. Never
+ // turn capture on or keep a wake grant for a later, unrelated utterance.
+ function wakeTurn(text,standby){
+  const clean=text.trim(),wake=/^(?:hey[, ]+)?sky *glide(?=$|[ ,.!?।])(?:[ ,.!?।]*)/i
+  const body=clean.replace(wake,'')
+  const key=body.toLowerCase().replace(/[.!?।]+$/,'').trim()
+  if(/^(?:go to sleep|require (?:the )?wake phrase|go to standby)$/.test(key))return {standby:true}
+  if(!standby)return {standby:false,text}
+  if(!body||body===clean)return {standby:true}
+  if(key==='wake up')return {standby:false}
+  return {standby:true,text:body}
+ }
  function translate(text){
   const key=text.normalize('NFC').trim().replace(/[।.!?]+$/,'').replace(/\s+/g,' ')
-  const local=key.toLowerCase().replace(/^(?:hey )?sky *glide[, ]+/,'')
+  const local=key.toLowerCase().replace(/^(?:hey[, ]+)?sky *glide[,!. ]+/,'')
   if(/^(?:please )?(?:stop|stop listening|cancel)$/.test(local))return 'stop'
   return commands.get(local)||text
  }
@@ -69,6 +81,6 @@ const Desktop=(()=>{
   }else if(tail)return null
   return {verb,name,target,text:body,stamp:''}
  }
- return {translate,percent,evidence,safeReply,matches,notePrefix,note,queuePrefix,enqueue}
+ return {translate,wakeTurn,percent,evidence,safeReply,matches,notePrefix,note,queuePrefix,enqueue}
 })()
 if(typeof module!=='undefined')module.exports=Desktop

@@ -4,6 +4,7 @@ import (
  "os"
  "path/filepath"
  "testing"
+ "net/http"
 )
 func TestReleaseOrder(t *testing.T){
  for tag,want:=range map[string]bool{"v0.12.0-rc.9":false,"v0.12.0-rc.12":false,"v0.12.0-rc.13":true,"v0.12.0":true,"v0.11.0":false,"v1.0.0":true,"v0.12.0-rc.13/../":false}{
@@ -27,4 +28,20 @@ func TestSignedPreviewPreference(t *testing.T){
  assets=append(assets,releaseAsset{Name:"SkyGlide-Setup-x64.exe",State:"uploaded"})
  _,asset=latest([]publishedRelease{{"v9.0.0",false,assets}})
  if asset.Name!="SkyGlide-Setup-x64.exe"{t.Fatal(asset.Name)}
+}
+
+func TestReleaseOriginAndAmbiguity(t *testing.T){
+ for url,ok:=range map[string]bool{
+  "https://release-assets.githubusercontent.com/file":true,
+  "https://objects.githubusercontent.com/file":true,
+  "https://github.com.evil.example/file":false,
+  "https://github.com@127.0.0.1/file":false,
+  "http://github.com/file":false,
+  "https://github.com:9988/file":false,
+ }{
+  req,err:=http.NewRequest("GET",url,nil)
+  if err!=nil||(publicRedirect(req,nil)==nil)!=ok{t.Fatal(url)}
+ }
+ a:=releaseAsset{Name:developmentName,State:"uploaded"}
+ if tag,_:=latest([]publishedRelease{{"v9.0.0",false,[]releaseAsset{a,a}}});tag!=""{t.Fatal("duplicate installer")}
 }

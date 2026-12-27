@@ -15,7 +15,7 @@ import (
 )
 
 // Public downloads never receive the user's account credentials.
-const installedTag = "v0.12.0-rc.42"
+const installedTag = "v0.12.0-rc.43"
 const repo = "sivasaiboggu/SkyGlide"
 const developmentName = "SkyGlide-Setup-x64-development-signed.exe"
 const previewName = "SkyGlide-Setup-x64-unsigned.exe"
@@ -47,6 +47,13 @@ func latest(entries []publishedRelease)(string,releaseAsset){
  for _,r:=range entries{
   if r.Draft||!newer(r.Tag,installedTag)||(best!=""&&!newer(r.Tag,best)){continue}
   priority:=0
+  seen:=map[string]bool{}
+  ambiguous:=false
+  for _,a:=range r.Assets{
+   if seen[a.Name]{ambiguous=true;break}
+   seen[a.Name]=true
+  }
+  if ambiguous{continue}
   for _,a:=range r.Assets{
    rank:=map[string]int{previewName:1,developmentName:2,"SkyGlide-Setup-x64.exe":3}[a.Name]
    if a.State=="uploaded"&&rank>priority{
@@ -57,11 +64,17 @@ func latest(entries []publishedRelease)(string,releaseAsset){
  return best,asset
 }
 
+// Do not follow an asset redirect to arbitrary origins. No credentialed
+// client is used, even for a public release under the same GitHub account.
+func publicRedirect(req *http.Request,via []*http.Request)error{
+ if len(via)>6||req.URL.Scheme!="https"||req.URL.User!=nil{return invalid}
+ switch strings.ToLower(req.URL.Host){
+ case "github.com","api.github.com","release-assets.githubusercontent.com","objects.githubusercontent.com":return nil
+ }
+ return invalid
+}
 func fetchPublic(url string, timeout time.Duration)(io.ReadCloser,error){
- c:=http.Client{Timeout:timeout,CheckRedirect:func(req *http.Request,via []*http.Request)error{
-  if len(via)>6||req.URL.Scheme!="https"||req.URL.User!=nil{return invalid}
-  return nil
- }}
+ c:=http.Client{Timeout:timeout,CheckRedirect:publicRedirect}
  res,err:=c.Get(url)
  if err!=nil{return nil,err}
  if res.StatusCode!=200{res.Body.Close();return nil,invalid}

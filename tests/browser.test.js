@@ -78,3 +78,14 @@ test('wait on unfamiliar sites only accepts one unambiguous option named by the 
  assert.throws(()=>B.parse('Wait for the link Continue or Next or More or Pay then click it'))
  assert.throws(()=>B.parse('Wait for the link Next or click Pay then click it'))
 })
+test('English speech punctuation and browser handoff preserve the entire literal note',()=>{
+ const E=require('../ui/engine')
+ const words='Hey, Sky Glide. Could you please, open Chrome. Then, go to GitHub, after that, open Notepad and then type Review it. Then, click Send, please.'
+ const q=E.englishTurn(words)
+ const plan=B.parse(q)
+ assert.deepEqual(plan.map(a=>a.kind),['open','browse','open','type'])
+ assert.equal(plan.at(-1).value,'Review it. Then, click Send, please.'); assert(plan.at(-1).blankNoteOnly)
+ assert.throws(()=>B.parse('First tab then open Notepad then type password'))
+ for(const phrase of ['type Yes. Then, stop.','Do not open Chrome. Then, type','What if I open Chrome? Then, click it','search for Rock and then Roll'])assert.equal(E.englishTurn(phrase),phrase)
+ assert.equal(B.parse('Wait until the link More or Next is visible then click it')[0].label,'more or next')
+})

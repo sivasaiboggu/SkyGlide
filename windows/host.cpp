@@ -124,7 +124,7 @@ bool interruption(const string& transcript){
    words.erase(0,words.find_first_not_of(L" ,.!?",wake.size()));break;
   }
  }
- if(words.rfind(L"wait for ",0)==0)return false;
+ if(words.rfind(L"wait for ",0)==0||words.rfind(L"wait until ",0)==0)return false;
  for(wstring prefix:{L"please stop",L"सुनना बंद करो",L"ఆపండి",L"sunna band karo",L"aapu",L"వినడం ఆపు",L"रुक जाओ",L"बंद करो",L"stop",L"wait",L"cancel",L"hold on",L"pause now",L"ruko",L"aagu",L"रुको",L"ఆగు",L"ఆపు"}){
   if(words.compare(0,prefix.size(),prefix)==0&&
      (words.size()==prefix.size()||wcschr(L" ,.!?।",words[prefix.size()])))return true;
@@ -647,6 +647,7 @@ bool reduced=false;
 #include "companion.h"
 #include "desktop.h"
 void mark(POINT,string,string,int,bool);
+namespace Freehand {void clear();}
 namespace Ink {void clear();bool active();}
 #include "observation.h"
 void mark(POINT p,string style,string label,int duration,bool click=false){
@@ -660,7 +661,7 @@ void mark(POINT p,string style,string label,int duration,bool click=false){
  SetTimer(bar,2,click?550:4500,nullptr);
 }
 bool speechPreview=false;
-void unmark(){namedPreview=speechPreview=false;Ink::clear();KillTimer(bar,3);hideGrid();ShowWindow(marker,SW_HIDE);KillTimer(bar,2);}
+void unmark(){Freehand::clear();namedPreview=speechPreview=false;Ink::clear();KillTimer(bar,3);hideGrid();ShowWindow(marker,SW_HIDE);KillTimer(bar,2);}
 string boundTitle;
 DWORD boundPid=0;
 vector<COLORREF> pixels;
@@ -918,6 +919,7 @@ void testLevel(int id,UINT device,bool playback,bool sampleTest,string route){
 #include "settings.h"
 #include "phone.h"
 #include "ink.h"
+#include "freehand.h"
 #include "captions.h"
 #include "reading.h"
 #include "price_guide.h"
@@ -1053,7 +1055,7 @@ void bridge(const char* id,const char* raw,void*){
  auto done=[&](string result){reply(web,id,0,result.c_str());};
  auto bad=[&](string reason){reply(web,id,1,quote(reason).c_str());};
  string op=a[1];string arg=a[2];
- if(op!="notes"&&op!="shortcut"&&op!="preview"&&op!="moveBar"&&op!="ink"&&op!="savedNote"&&op!="workspace"&&op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="speechSmallAvailable"&&op!="embeddedSpeech"&&op!="destination"&&op!="browserTabs"&&op!="browserResults"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
+ if(op!="freehand"&&op!="notes"&&op!="shortcut"&&op!="preview"&&op!="moveBar"&&op!="ink"&&op!="savedNote"&&op!="workspace"&&op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="speechSmallAvailable"&&op!="embeddedSpeech"&&op!="destination"&&op!="browserTabs"&&op!="browserResults"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
   bad("Unavailable in this edition.");return;
  }
  if(locked&&op!="stop"&&op!="dock"&&op!="size"&&op!="quit"&&op!="config"&&op!="init"&&!(op=="mic"&&arg=="off")){
@@ -1728,6 +1730,14 @@ void bridge(const char* id,const char* raw,void*){
           ",\"y\":"+to_string((cursor.y-area.top)*1000/(area.bottom-area.top))+"}";
  done(string("{\"browser\":")+(browserWindow(bound)?"true":"false")+",\"pid\":"+to_string(boundPid)+",\"pointer\":"+pointer+",\"windowId\":"+quote(to_string((uintptr_t)bound))+",\"id\":"+to_string(ticket)+",\"title\":"+quote(boundTitle)+",\"labels\":"+names+",\"image\":"+quote(image)+"}");return;
  }
+ if(op=="freehand"){
+  if(arg!=to_string(ticket)||!Ink::stillValid()||protectedFocus()||sensitiveApp(bound)||watch.hwnd||liveTicket){
+   bad("Choose an unlocked public window for drawing.");return;
+  }
+  armed=false;visionTicket=-1;releaseField();pixels.clear();ticket++;unmark();
+  if(!Freehand::create(area)){bad("Choose a smaller drawing surface.");return;}
+  done("true");return;
+ }
  if(op=="ink"||op=="notes"){
  // Consume this view. A drawing can never leave an actionable input ticket.
  if(arg!=to_string(ticket)||!focus()||!Ink::stillValid()||protectedFocus()){
@@ -2105,8 +2115,9 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
  if(msg==WM_TIMER&&w==1){
  // Keep takeover detection responsive during work. Back off while muted
  // without affecting registered hotkeys or the separate animation timers.
+ if(!Freehand::tick()){halt();event("stop");return 0;}
  static UINT interval=30;
- UINT next=(listening||armed||watch.hwnd||dockBusy||Ink::active()||IsWindowVisible(marker)||IsWindowVisible(grid))?16:60;
+ UINT next=(Freehand::canvas.hwnd||listening||armed||watch.hwnd||dockBusy||Ink::active()||IsWindowVisible(marker)||IsWindowVisible(grid))?16:60;
  if(next!=interval){SetTimer(bar,1,next,nullptr);interval=next;}
  static bool esc=false,spoken=false,f12=false;
  bool interrupt=GetAsyncKeyState(VK_F12)<0;

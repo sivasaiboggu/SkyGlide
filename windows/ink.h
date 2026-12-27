@@ -36,7 +36,7 @@ struct Layer {
   dc=nullptr;bits=nullptr;w=h=0;
  }
  void hide(){if(hwnd&&IsWindowVisible(hwnd))ShowWindow(hwnd,SW_HIDE);}
- bool prepare(int width,int height){
+ bool prepare(int width,int height,bool large=false){
   if(!hwnd){
    hwnd=CreateWindowEx(WS_EX_TOPMOST|WS_EX_LAYERED|WS_EX_TRANSPARENT|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW,
     L"SkyGlideInk",nullptr,WS_POPUP,0,0,1,1,nullptr,nullptr,GetModuleHandle(nullptr),nullptr);
@@ -44,7 +44,7 @@ struct Layer {
   }
   if(dc&&w==width&&h==height)return true;
   release();
-  if(width<1||height<1||width>1800||height>1200)return false;
+  if(width<1||height<1||(!large&&(width>1800||height>1200))||width>8192||height>8192||int64_t(width)*height>18000000)return false;
   BITMAPINFO info{};
   info.bmiHeader={sizeof(BITMAPINFOHEADER),width,-height,1,32,BI_RGB};
   dc=CreateCompatibleDC(nullptr);

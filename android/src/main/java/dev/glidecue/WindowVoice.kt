@@ -281,7 +281,7 @@ class WindowVoice : Service() {
             android.widget.Toast.makeText(this, it, android.widget.Toast.LENGTH_LONG).show()
             return end()
         }
-        val accepted = if (continuous) standby.accept(options, confidence) else options
+        val accepted = (if (continuous) standby.accept(options, confidence) else options).map(::englishVoiceTurn)
         val command = context.safeFinal(accepted, confidence, now())
             ?: if (getSharedPreferences("appearance", MODE_PRIVATE).getBoolean("direct", true))
                 quickVoiceTap(accepted, confidence) else null

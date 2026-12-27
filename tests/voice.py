@@ -101,6 +101,27 @@ try:
         print("Exact confident matches on synthetic clips", recognized, "of", len(clips))
         assert passed >= 1, 'No synthetic navigation commands matched confidently'
         assert len(clips) >= 32 and recognized >= 26, "Speech fixture accuracy regressed"
+        # Keep the more challenging English turns separate. No fixture
+        # dispatches a real application or sends audio to a provider.
+        import re
+        turns = sorted((fixtures / "english-turns").glob("*.wav"))
+        assert len(turns) == 6
+        matches = confident = 0
+        for path in turns:
+            with wave.open(str(path)) as audio:
+                clip = bytes(6400) + audio.readframes(audio.getnframes()) + bytes(13440)
+            status = engine.sky_decode(ctx, clip, len(clip)//2, b'en', result, len(result), None, None)
+            assert status in (0, 1, 2)
+            words = re.sub('[,.!?]', '', transcript(result.value.decode()))
+            matches += words == path.stem
+            confident += status == 2 and words == path.stem
+            print("English turn", path.stem, status, ascii(words))
+        print("English chained transcripts / confident / total", matches, confident, len(turns))
+        assert matches > 0
+        abort = c.CFUNCTYPE(c.c_bool, c.c_void_p)(lambda _: True)
+        assert engine.sky_decode(ctx, clip, len(clip)//2, b'en', result, len(result), abort, None) == -1
+        assert not result.value
+        print("PASS cancelled decode leaves no dispatchable words")
         # Repeat synthetic speech at 1/16 gain with DC bias and trailing
         # silence. Include the detector and pre-roll in this pass.
         import array

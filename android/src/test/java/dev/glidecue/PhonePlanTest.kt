@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PhonePlanTest {
+    @Test fun englishVoicePreservesLiteralTextAndUsesExistingPlanGuards() {
+        val q = englishVoiceTurn("Could you please, open Settings. Then, scroll down, after that, open Clock")
+        assertEquals("open Settings then scroll down then open Clock", q)
+        assertEquals(2, phoneStages(q)?.size)
+        assertNull(phoneStages(englishVoiceTurn("Open Chrome. Then, tap Send then open Calculator")))
+        assertEquals("open Notes then type One. Then, two.", englishVoiceTurn("open Notes. Then, type One. Then, two."))
+        for (words in listOf("Never open Photos", "Type One. Then, two.", "Search for A. Then, B", "Stop")) {
+            assertEquals(words, englishVoiceTurn(words))
+        }
+    }
+
     @Test fun watchRequiresExplicitReviewAndCannotBecomeABackgroundAction() {
         for (request in listOf("Watch for Downloads", "Wait for Downloads.", "Tell me when Downloads appears", "Let me know when Downloads is visible")) {
             val command = panelCommand(request, 0)!!

@@ -20,6 +20,9 @@ with sync_playwright() as pw:
       if(op==='browserTabs')return {titles:window.names,current:1}
       if(op==='browserResults')return window.wrongBrowser?'8:9':'7:8'
       if(op==='look')return {browser:!!window.names,id:1,windowId:'7',pid:8,title:window.fixtureTitle||'Example',labels:[['Pay',120,240],['Allow',160,200],['Issues',270,300],['Search',300,400],['Send',400,400]]}
+      if(op==='emptyNote'){window.literal=kind;return window.empty?12:0}
+      if(op==='writeEmptyNote'){window.written=arg;return true}
+      if(op==='launched'&&arg==='notepad'&&window.changed)return '55:6'
       if(op==='launched')return hold?false:'7:8'
       if(op==='placed')return true
       if(op==='destination')return {id:'7:8',title:window.privateWindow?'Inbox - Outlook':'Atlas'}
@@ -72,6 +75,19 @@ with sync_playwright() as pw:
     assert not steps() and not reviewing() and p.evaluate("cloudCalls===0")
     say(chain)
     assert steps()==['calculator','snap left','notepad','snap right'] and not reviewing()
+    reset()
+    say('Hey, Sky Glide. Please, open Calculator. Then, snap left, after that, open Notepad. Then, snap right.')
+    assert steps()==['calculator','snap left','notepad','snap right'],(steps(),p.inner_text('#message'))
+    request='Open Chrome. Then, go to GitHub, then open Notepad then type Review issues. Then, close tab.'
+    for empty,changed in [(False,False),(True,True),(True,False)]:
+        reset()
+        p.evaluate("([empty,changed])=>{window.empty=empty;window.changed=changed;window.written='';window.literal=''}",[empty,changed])
+        say(request)
+        assert steps()==['chrome','github','notepad'],(steps(),p.inner_text('#message'))
+        assert p.evaluate("written")==('12' if empty and not changed else ''),p.inner_text('#message')
+        if not changed:
+            assert p.evaluate('literal')=='Review issues. Then, close tab.',p.evaluate('literal')
+    print("PASS English sentence breaks, browser to blank Notepad, changed-window and occupied-note refusals")
     reset()
     samples=[say('scroll down') for i in range(31)]
     print('Final event to completion with fake host, scroll median ms',round(statistics.median(samples),2))

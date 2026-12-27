@@ -53,7 +53,7 @@ with sync_playwright() as pw:
         if(op==='savePersonal')prefs=arg
         if(op==='look'&&arg==='ocr')return 'Open Calculator'
         if(op==='look'&&window.noFocus)throw Error('Select a window first.')
-        if(op==='look')return {id:5,windowId:window.changed?'11':'9',pid:42,image:arg==='image'?'/9j/2Q==':'',labels:window.targets||[['Edit',500,350]],title:'Draft'}
+        if(op==='look')return {id:5,windowId:window.changed?'11':'9',pid:42,image:arg==='image'?(window.fixturePicture||'/9j/2Q=='):'',labels:window.targets||[['Edit',500,350]],title:'Draft'}
         if(op==='account'){
           const q=JSON.parse(arg)
           if(q.Action==='connect')link=true
@@ -188,6 +188,22 @@ with sync_playwright() as pw:
     el("cancel").click()
     expect(el("preview")).to_be_hidden()
     assert not page.evaluate("window.last || document.querySelector('#preview').hasAttribute('src')")
+    before=act_count()
+    submit("Draw freehand on this window")
+    expect(el("label")).to_have_text("Drawing")
+    page.wait_for_function("calls.some(c=>c[0]==='freehand'&&c[1]==='5')")
+    assert page.evaluate("calls.filter(c=>c[0]==='taskGuard').at(-1)[1]==='end'")
+    el('cancel').click()
+    submit("Watch this window until I stop")
+    expect(el('message')).to_contain_text("In view")
+    page.evaluate("window.targets=[['Open Calculator',1,2],['Password',3,4]];window.fixturePicture='/9j/AA=='")
+    expect(el('message')).to_contain_text("Change 1 · Open Calculator")
+    assert 'Password' not in el('message').inner_text() and not page.evaluate('window.last')
+    page.evaluate("window.changed=true")
+    expect(el('preview')).to_be_hidden()
+    assert act_count()==before and not el('preview').get_attribute('src')
+    page.evaluate("window.changed=false;window.targets=null;window.fixturePicture=''")
+    print("PASS local change summaries, focus loss, read-only labels and temporary drawing mode")
     # Text extracted from the screen must never be interpreted as an action.
     assert not el("replayFrame").get_attribute("src")
     before=act_count()

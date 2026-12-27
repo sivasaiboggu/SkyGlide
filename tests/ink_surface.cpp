@@ -12,6 +12,16 @@ int main(){
  for(float scale:{1.f,1.25f,1.5f,1.75f,2.f}){
   Ink::scale=scale;
   area={-1920,-200,0,880};
+  if(!Freehand::create(area))return 11;
+  Freehand::segment({50,100},{450,350},scale);
+  Freehand::segment({450,350},{200,600},scale);
+  auto& sheet=Freehand::canvas;
+  auto paint=static_cast<DWORD*>(sheet.bits);
+  if(GetWindowLong(sheet.hwnd,GWL_EXSTYLE)&WS_EX_TRANSPARENT||
+     count_if(paint,paint+sheet.w*sheet.h,[](DWORD p){return (p>>24)>120;})<500||
+     !sheet.present(area.left,area.top))return 12;
+  Freehand::clear();
+  if(sheet.bits||sheet.hwnd)return 13;
   for(string shape:{"circle","underline","arrow","highlight","write"}){
    Ink::Item m;
    m.at={-900,360};m.shape=shape;
@@ -48,5 +58,5 @@ int main(){
  }
  Ink::layers[0].release();Ink::plane.release();
  GdiplusShutdown(token);
- puts("PASS native arrow hotspot and 25 ink surfaces and 5 side notes across 5 scales, negative origin, hover and clear");
+ puts("PASS five freehand surfaces with cleanup, native arrow hotspot and 25 ink surfaces and 5 side notes across 5 scales, negative origin, hover and clear");
 }

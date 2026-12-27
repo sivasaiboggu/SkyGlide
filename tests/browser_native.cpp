@@ -77,10 +77,37 @@ static bool armNow(){
  armedAt=info.dwTime;
  return Browser::unchanged();
 }
-int main(){
+// Require the exact disposable Notepad launched by the test. A user's
+// existing document can never satisfy both the process and file checks.
+static int blankEditor(DWORD process){
+ const string text="Review issues. Then, close tab.";
+ for(int attempt=0;attempt<40;attempt++){
+  Sleep(125);
+  bound=target=GetForegroundWindow();
+  if(processId(target)!=process||!Notepad::officialApp(target)||
+     title(target).find("SkyGlide-Blank-Fixture")==string::npos)continue;
+  int grant=Notepad::review(text);
+  if(!grant)continue;
+  HWND edit=Notepad::draft->editor;
+  if(Notepad::draft->chars||Notepad::draft->caret)return 22;
+  LASTINPUTINFO info{sizeof info};
+  if(!GetLastInputInfo(&info))return 23;
+  armed=true;armedAt=info.dwTime;
+  if(!Notepad::write(to_string(grant))||Notepad::write(to_string(grant)))return 24;
+  wchar_t readback[80]{};DWORD_PTR count=0;
+  if(!SendMessageTimeoutW(edit,WM_GETTEXT,80,(LPARAM)readback,SMTO_ABORTIFHUNG|SMTO_BLOCK,500,&count)||
+     count!=text.size()||utf(readback)!=text)return 25;
+  puts("PASS native Notepad literal readback and spent ticket rejection");
+  return 0;
+ }
+ return 21;
+}
+int main(int argc,char** argv){
  SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
  if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED))||
     FAILED(CoCreateInstance(CLSID_CUIAutomation,nullptr,CLSCTX_INPROC_SERVER,IID_IUIAutomation,(void**)&ua)))return 1;
+ if(argc==2)return blankEditor(DWORD(atoi(argv[1])));
+ if(interruption("wait until the link Next is visible"))return 14;
  if(!interruption("hey SkyGlide stop")||!interruption("aapu")||!interruption("Hey Sky Glide, सुनना बंद करो।")||interruption("wait for the link Next")||interruption("type stop"))return 11;
  int count=0;
  while(!readyForTest()){

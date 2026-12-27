@@ -4,6 +4,15 @@ package dev.glidecue
 // can add a second instruction. A literal note or draft consumes its whole tail.
 internal data class PhonePlan(val app: String?, val actions: List<Command>)
 internal const val MAX_PHONE_STEPS = 64
+// Applied only to final recognizer output after Stop, wake and confidence
+// checks. Never split or rewrite the user's literal draft or search terms.
+internal fun englishVoiceTurn(raw: String): String {
+    val start = Regex("""(?i)^(?:(?:could|can|would) you[, ]+)?(?:please[, ]+)?(?=(?:open|launch|scroll|show|tap|click|circle|underline|zoom) )""")
+    if (raw.length > 200 || !start.containsMatchIn(raw)) return raw
+    val words = raw.replaceFirst(start, "")
+    val tail = Regex("""(?i)\b(?:type|enter|write|note|search|map|fill|draft|label|find) """).find(words)?.range?.first ?: words.length
+    return words.take(tail).replace(Regex("""(?i)[,.!?]? +(?:(?:and +)?then|after that)[, ]+"""), " then ") + words.drop(tail)
+}
 private val separator = Regex("""(?i),? +(?:and +)?then +""")
 private val literal = Regex("""(?i)^(type|write|note|search for|map|fill) +""")
 private val fill = Regex("""(?i)fill (?:the )?(city|title|first name|last name|company|country|subject|search(?: box)?|find|filter)(?: field)? with (.{1,120})""")

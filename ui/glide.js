@@ -35,7 +35,7 @@ function report(text='',label=''){
  $('bar').dataset.state=review?'review':label==='Stopped'||label==='Error'?'error':label==='Guide'?'guide':running?(label==='Thinking'?'thinking':'acting'):/^Verified |· Verified in Calculator/.test(text)?'verified':'idle'
  clearTimeout(collapseTimer)
  clearTimeout(choiceTimer);continuation=null;appOptions=[];$('choices').replaceChildren()
- const guard=running&&!review
+ const guard=running&&!review&&label!=='Drawing'&&label!=='Local changes'
  if(guard!==guarded){
   guarded=guard
   const id=epoch
@@ -593,7 +593,7 @@ function quickLaunch(action){
 }
 function commandText(text){
  const plain=text.replace(/^(?:(?:hey )?sky *glide[, ]+)?(?:(?:could|would|can) you )?(?:please )?/i,'')
- if(/^type /i.test(plain))return plain
+ if(/^(type|write) |\bthen (type|write|enter) /i.test(plain))return plain
  const cleaned=/^(open|start|launch|click|bring up|pull up)\b/i.test(plain)?
   plain.replace(/^(open|launch|click)[:,]+\s*/i,'$1 ').replace(/,? (?:please|for me|now)[.!?]*$/i,''):plain
  return Routing.normal(cleaned.replace(/^(?:start|bring up|pull up) (?!a timer|timer)/i,'open ').replace(/ (?:for me|please)[.!?]*$/i,''))
@@ -614,24 +614,45 @@ function clearFrames(){
 }
 $('frameIndex').oninput=e=>showFrame(Number(e.target.value))
 $('keepFrames').onchange=()=>{if(!$('keepFrames').checked)clearFrames()}
-async function watchWindow(id){
+// Keep this channel read-only. Only local UIA labels and changed frames
+// from the same foreground window are compared. Never retain raw labels
+// outside this turn or feed them to a request planner.
+async function watchWindow(id,continuous=false){
  if(!$('images').checked)throw Error('Enable Window previews in Settings to watch this window locally.')
- let expected=''
- const until=performance.now()+60000
+ let expected='',caption='',prior='',previous=null,changes=0
+ const until=continuous?Infinity:performance.now()+60000
  while(id===epoch&&running&&performance.now()<until){
   const frame=await call('look','image','local',expected)
   if(id!==epoch)return
   const key=frame.windowId+':'+frame.pid
   if(!frame.image||frame.image.length>1900000||!frame.pid||!frame.windowId||(expected&&key!==expected))
    throw Error('Window unavailable. Live preview ended.')
+  if(continuous&&(!$('images').checked||!frame.title||Routing.privateView.test(frame.title)||
+     Routing.challenge.test(frame.title)||expected&&caption!==frame.title))
+   throw Error('Preview ended. Choose the same public window.')
   if(!expected){
-   expected=key
-   report('Local preview · 1 minute. Select Stop to clear.','Live')
+   expected=key;caption=frame.title
+   if(continuous)report('Local changes · Stop to end','Local changes')
+   else report('Local preview · 1 minute. Select Stop to clear.','Live')
    $('preview').alt='Local live window preview'
    $('preview').hidden=false
    layout()
   }
   $('preview').src='data:image/jpeg;base64,'+frame.image
+  if(continuous&&frame.image!==prior){
+   const view=await call('look','labels','watchLabel',expected)
+   if(id!==epoch)return
+   if(view.windowId+':'+view.pid!==expected||view.title!==caption||!Array.isArray(view.labels)||
+      view.labels.some(([s])=>Routing.challenge.test(s)))throw Error('View changed or protected. Preview ended.')
+   const labels=new Set(view.labels.map(([s])=>s).filter(s=>s&&s.length<=44&&
+    !Routing.secrets.test(s)&&!Routing.sensitive.test(s)&&!Routing.privateView.test(s)&&
+    !/[\x00-\x1f@\u202a-\u202e\u2066-\u2069]|\d{4,}/.test(s)))
+   const added=[...labels].filter(s=>!previous?.has(s))
+   const removed=previous?[...previous].filter(s=>!labels.has(s)).length:0
+   const summary=previous?'Change '+(++changes):'In view'
+   $('message').textContent=summary+(added.length?' · '+added.slice(0,3).join(' · '):removed?' · '+removed+' labels disappeared':' · Visual update')+' · Stop to end'
+   prior=frame.image;previous=labels;layout()
+  }
   if($('keepFrames').checked){
    startLog()
    recentFrames.push({time:new Date().toLocaleTimeString(),src:$('preview').src})
@@ -831,6 +852,8 @@ async function sequence(actions,request,id,initial='',queue=null){
     if(a.exactTarget&&(!frame.browser||frame.title!==a.waitTitle||
        BrowserTasks.waitingLabel(a,frame.labels)!==a.label))
      throw Error('The requested control changed. Remaining steps stopped.')
+    if(a.pageTarget&&(a.role&&!frame.browser||Routing.challenge.test(frame.title)||
+       frame.labels.some(row=>Routing.challenge.test(row[0]))))throw Error('Choose a public browser page without a verification challenge.')
     const role=a.role
     a=Engine.locate({...a,invoke:true},matches())
     if(role)a.role=role
@@ -850,7 +873,7 @@ async function sequence(actions,request,id,initial='',queue=null){
     if(typeof destination!=='string'||a.kind==='browse'&&destination!==expected)throw Error('Browser target changed. Remaining steps stopped.')
     expected=destination
    }else if(i+1<actions.length){
-    if(Tasks.transition(a)&&!Tasks.global(actions[i+1])){
+    if(Tasks.transition(a)&&(!Tasks.global(actions[i+1])||actions[i+1].kind==='open')){
      const app=a.kind==='search'?'browser':a.value
      expected=await waitFor('launched',[app,a.kind],6000)
      if(id!==epoch)return
@@ -1492,7 +1515,16 @@ async function run(text,spoken=false){
    $('liquidStatus').textContent='Use Open local call to continue. Allow the microphone only on a trusted server.'
    return
   }
-  if(/^watch (?:this |the )?window[.!?]*$/i.test(text))return await watchWindow(id)
+  if(/^draw freehand on (?:this |the )?(?:window|desktop)[.!?]*$/i.test(commandText(text))){
+   const frame=await call('look','basic')
+   if(id!==epoch)return
+   if(!frame.id||Routing.privateView.test(frame.title)||Routing.challenge.test(frame.title))throw Error('Choose a public window first.')
+   report('Drag to draw over this window. Stop or Escape clears all strokes.','Drawing')
+   if(await call('freehand',frame.id)!==true)throw Error('Drawing unavailable.')
+   return
+  }
+  const watching=commandText(text).match(/^watch (?:this |the )?window( until (?:i (?:say )?)?stop)?[.!?]*$/i)
+  if(watching)return await watchWindow(id,!!watching[1])
   const live=text.match(/^explain changes in (?:this |the )?window\b[ ,.:—-]*(.*)$/i)
   if(live)return await shareOnce(live[1],id,true)
   const share=text.match(/^share (?:this |the )?window\b[ ,.:—-]*(.*)$/i)
@@ -1931,6 +1963,7 @@ async function propose(a,frame,id,safe,after=null,progress='',assisted=false,lit
   if(id!==epoch)return
   if(Number.isInteger(draft)&&draft>0)return apply({id,draft,after,progress,args,expires:performance.now()+30000})
  }
+ if(a.blankNoteOnly)throw Error('Choose an empty Notepad document. Nothing typed.')
  if(!global&&!['window','close','browse','pageFind','browserTab'].includes(a.kind)){
   const form=literalDraft&&a.kind==='type'&&a.value.length<=200&&!Routing.privateView.test(frame.title||'')&&
    !Routing.sensitive.test(frame.title+' '+a.value)&&!Tasks.blocked.test(a.value)&&!/@|\d{5,}|[\r\n]/.test(a.value)
@@ -2082,6 +2115,7 @@ window.signal=(name,data)=>{
     data=Desktop.translate(turn.text)
    }else if(standby)return feedback(standbyHint)
   }else if(name==='heard')data=translated
+  if(name==='heard'&&mic!=='test'&&!overlap)data=Engine.englishTurn(data)
  }
  if(name==='link'){linkedEvent(data).catch(()=>{disconnectLink();cancel();report('Phone link interrupted.','Phone')});return}
  if(name==='stop'||name==='locked')disconnectLink()
@@ -2252,7 +2286,7 @@ window.signal=(name,data)=>{
  if(name==='partial'&&data){
   previewGuide(data)
   if(Routing.secrets.test(data))return
-  if(flight&&/^wait\b/i.test(data.trim()))pausePlan()
+  if(flight&&/^wait(?! +(for|until)\b)\b/i.test(data.trim()))pausePlan()
   prepare(data)
   heardSound=true
   if(handsFree&&/^(?:stop|cancel|stop listening)[.!]?$/i.test(data.trim()))return cancel()

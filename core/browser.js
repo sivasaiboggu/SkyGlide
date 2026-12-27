@@ -47,19 +47,31 @@ const BrowserTasks=((engine,requests,tasks,routing)=>{
  }
  function parse(text){
   if(!text||/^(?:type|write|draft|draw|label|note|tell me|explain|remember|queue) /i.test(text))return null
+  // A handoff to Notepad is terminal. Split before parsing the browser
+  // prefix, so no command-like words in the note can become more steps.
+  const handoff=text.match(/^(.+?)[,.]? (?:and then|then) ((?:open|launch) notepad[,.]? (?:and then|then|and) (?:type|write|enter) .+)$/i)
+  if(handoff&&!/\b(?:type|write|draft|enter) /i.test(handoff[1])){
+   const plan=parse(handoff[1])
+   if(!plan)return null
+   if(plan.length>62||plan.some(a=>a.kind==='listTabs')||routing.veto.test(text)||routing.secrets.test(text)||routing.challenge.test(text))invalid()
+   const tail=tasks.compile(tasks.parts(handoff[2]),handoff[2])
+   if(tail.length!==2||tail[0].value!=='notepad'||tail[1].kind!=='type')invalid()
+   return [...plan,tail[0],{...tail[1],blankNoteOnly:true}]
+  }
   let q=text.trim().replace(/[.!?]+$/,'')
   const role=control.exec(q)?.[1]
   if(role){
    // Keep numbered overlays on their own path. Never reinterpret a button
    // number as a coordinate in the desktop grid.
    if(engine.direct(q)?.button>0)return null
-  }else if(!/\b(?:tabs?|page|search|google|visit|chrome|edge|firefox|brave|comet|go to|open|then|wait for)\b/i.test(q))return null
+  }else if(!/\b(?:tabs?|page|search|google|visit|chrome|edge|firefox|brave|comet|go to|open|then|wait for|wait until)\b/i.test(q))return null
   if(/^(list|show|read) (?:my |the |all )?(?:open |browser )*tabs$/i.test(q))return [{kind:'listTabs'}]
   const browser='(?:google chrome|chrome|microsoft edge|edge|firefox|brave|comet)'
   const suffix=q.match(new RegExp('^((?:search |open a new tab|new tab).*) in ('+browser+')$','i'))
   if(suffix)q='in '+suffix[2]+', '+suffix[1]
   const scoped=q.match(new RegExp('^(?:in|using|on|open|launch|start) ('+browser+')(?:,? (?:and then |then |and |to )?)(.+)$','i'))
   if(scoped)q=scoped[2]
+  if(scoped&&/^(?:open|launch) notepad (?:then|and)/i.test(q))invalid()
   q=q.replace(/^(open |visit |go to |search )(.+?) in (?:a )?new tab(?= then |$)/i,'new tab then $1$2')
   q=q.replace(/^open (?:a )?new tab (?:for|with) (.+)$/i,'new tab then open $1')
   // "Open YouTube and search for ..." already has a specific provider.
@@ -72,7 +84,7 @@ const BrowserTasks=((engine,requests,tasks,routing)=>{
    const combined='open '+site+' and '+parts[i+1]
    if(requests.parse(combined)?.kind==='site')parts.splice(i,2,combined)
   }
-  const special=parts.some(s=>control.exec(s)?.[1]||tab(s)||/^wait for (?:the )?(?:button |link )?.{1,72}$/i.test(s)||((scoped||parts.length>1)&&destination(s))||/^find .+ on (?:this|the) page$/i.test(s))
+  const special=parts.some(s=>control.exec(s)?.[1]||tab(s)||/^wait (?:for|until) (?:the )?(?:button |link )?.{1,72}$/i.test(s)||((scoped||parts.length>1)&&destination(s))||/^find .+ on (?:this|the) page$/i.test(s))
   const search=parts.some(s=>/^(?:search |google )/i.test(s)||requests.parse(s)?.kind==='site')
   if(!special&&!(search&&(scoped||parts.length>1))&&!(scoped&&/^(?:(?:open )?(?:a )?new tab|next tab|previous tab)$/i.test(parts[0])))return null
   if(parts.length+!!scoped>64||routing.veto.test(text)||routing.secrets.test(text)||routing.challenge.test(text))invalid()
@@ -81,7 +93,7 @@ const BrowserTasks=((engine,requests,tasks,routing)=>{
   for(const raw of parts){
    const s=raw.trim()
    if(!s||s.length>500||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(s))invalid()
-   const wait=s.match(/^wait for (?:the )?(?:(button|link) )?(.{1,72}?)(?: to appear)?$/i)
+   const wait=s.match(/^wait (?:for|until) (?:the )?(?:(button|link) )?(.{1,72}?)(?: to appear| appears| is visible)?$/i)
    if(wait){
     if(!plan.length&&!/\b(?:page|button|link|tab)\b/i.test(s))return null
     const role=wait[1]?.toLowerCase(),label=engine.norm(wait[2])

@@ -217,7 +217,7 @@ function speech(text,wake='',required=false){
    (body.length===w.length||/[ ,.!?।]/.test(body[w.length])))
  if(prefix)body=body.slice(prefix.length).replace(/^[ ,.!?।]+/,'')
  if(/^(?:mic off cheyi|వినడం ఆపు|सुनना बंद करो|sunna band karo)$/i.test(norm(body).replace(/।$/,'')))body='stop listening'
- const trigger=body.match(/^(?:hold on|pause now|wait(?! +for\b)|stop|cancel|ruko|aagu|रुको|ఆగు|ఆపు)(?=$|[ ,.!?।])[ ,.!?।]*/i)
+ const trigger=body.match(/^(?:hold on|pause now|wait(?! +(?:for|until)\b)|stop|cancel|ruko|aagu|रुको|ఆగు|ఆపు)(?=$|[ ,.!?।])[ ,.!?।]*/i)
  const interrupt=!!trigger
  if(trigger&&norm(body)!=='stop listening')body=body.slice(trigger[0].length)
  return {interrupt,...(trigger&&/^(?:wait|hold on|ruko|aagu|रुको|ఆగు)/i.test(trigger[0])&&body?{redirect:true}:{}),body:required&&!prefix?'':body,woke:!!prefix}
@@ -392,6 +392,16 @@ function direct(text){
 }
 // Only explicit, local, reversible navigation is eligible for unattended execution.
 // Unaddressed free dictation may be another speaker or the PC's own audio.
+// English ASR often inserts a sentence break, filler comma or a new
+// sentence between steps. Never rewrite a literal payload or infer a verb.
+function englishTurn(raw){
+ if(!/^(?:(?:okay|ok|please|hey[, ]+sky *glide|sky *glide|(?:could|would|can) you)[,.!? ]+)*(?:open|launch|start|go to|switch to|in chrome|in edge|click|wait for|scroll|snap|new tab|show|close|zoom|find|search|type|write)\b/i.test(raw))return raw
+ const start=raw.search(/\b(?:type|write|enter|draft|note|dictate|label|search for|google) /i)
+ const head=start<0?raw:raw.slice(0,start)
+ return head.replace(/^(?:(?:okay|ok)[, ]+)?(?:hey[, ]+sky *glide[,.!? ]+|sky *glide[,.!? ]+)?(?:(?:could|would|can) you[, ]+)?(?:please[, ]+)?/i,'')
+  .replace(/[,.!?]? +(?:and then|then|after that)[, ]+/gi,' then ')
+  .replace(/^(open|launch|click), +/i,'$1 ')+(start<0?'':raw.slice(start))
+}
 function voiceRequest(raw){
  const words=raw.trim().replace(/[.?!]+$/,'').replace(/^(?:okay|ok|hey|um|uh)[, ]+(?=(?:please |can you )?(?:open|start|launch|click|scroll)\b)/i,'').replace(/^(open|launch|click)[:,]+\s*/i,'$1 ')
  const address=/^(?:hey[, ]+)?sky *glide[ ,:.!]+/i
@@ -401,7 +411,7 @@ function voiceRequest(raw){
  const q=body.replace(/^(?:(?:could|would|can) you )?(?:please )?/i,'')
  if(/^(?:create|make) (?:a )?(?:new )?folder /i.test(q))return body
  if(/^(?:(?:set|change) (?:the )?)?(?:cursor speed|(?:background|label|text) colou?r) /i.test(q))return body
- if(/^watch (?:this |the )?window$/i.test(q))return body
+ if(/^watch (?:this |the )?window(?: until (?:i (?:say )?)?stop)?$/i.test(q))return body
  if(/^close (?:the )?(?:calculator|calc|notepad|paint|settings|spotify)(?: app| window)?$/i.test(q))return body
  if(/^(?:send (?:this |the )?(?:email|mail|message)|close (?:this |the )?(?:window|app)|(?:set |start )?(?:a |an )?timer\b)/i.test(q))return body
  if(/^(?:scroll (?:down|up)|snap (?:left|right)|new tab|next tab|previous tab|volume (?:up|down))[, ]+(?:and |then )/i.test(q))return body
@@ -660,6 +670,6 @@ function describe(a){
  if(a.kind==='grid')return 'Show the grid'
  return ({browserTab:'Switch to tab ',browse:a.provider==='home'?'Open ':'Search '+(a.provider||'')+' for ',pageFind:'Find on page ',switch:'Switch to ',search:'Search for ',key:'Press ',type:'Type ',click:'Click ',double:'Double-click ',point:'Point to ',scroll:'Scroll ',open:'Open '})[a.kind]+(a.value||'the marked spot')
 }
-return {voiceRequest,appMatches,webApps,restricted,priceGuide,planSteps,notepadDraft,reviewedStep,reviewedPlan,spokenRequest,verbalReference,backgroundMove,sideNotes,checkNotes,wantsNotes,previewPoint,offlineNavigation,readSkill,checkInk,inkRequest,placeInk,teaching,routineLibrary,replyStream,conversation,downloadCategory,validProject,recipes,routine,speech,redirect,resolveButton,quick,sequence,norm,direct,locate,plan,check,review,describe}
+return {englishTurn,voiceRequest,appMatches,webApps,restricted,priceGuide,planSteps,notepadDraft,reviewedStep,reviewedPlan,spokenRequest,verbalReference,backgroundMove,sideNotes,checkNotes,wantsNotes,previewPoint,offlineNavigation,readSkill,checkInk,inkRequest,placeInk,teaching,routineLibrary,replyStream,conversation,downloadCategory,validProject,recipes,routine,speech,redirect,resolveButton,quick,sequence,norm,direct,locate,plan,check,review,describe}
 })()
 if(typeof module!=='undefined')module.exports=Engine

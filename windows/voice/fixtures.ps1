@@ -17,4 +17,14 @@ try {
         $speaker.Speak($words)
         $speaker.SetOutputToNull()
     }
+    # Keep the original 32-command benchmark comparable across releases.
+    $turns = Join-Path $Folder 'english-turns'
+    New-Item -ItemType Directory -Path $turns -Force | Out-Null
+    foreach ($words in 'open chrome then open notepad','open settings then scroll down',
+        'open calculator then open paint','wait for the link next then click it',
+        'please open notepad then snap left','open a new tab then zoom in') {
+        $speaker.SetOutputToWaveFile("$turns/$words.wav", $format)
+        $speaker.Speak($words)
+        $speaker.SetOutputToNull()
+    }
 } finally { $speaker.Dispose() }

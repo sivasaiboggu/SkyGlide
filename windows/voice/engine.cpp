@@ -125,13 +125,17 @@ API int sky_decode(whisper_context* ctx, const short* samples, int n, const char
         const bool quick = p.initial_prompt && n <= 40000;
         if (quick) p.audio_ctx = 320;
         int state = decode();
-        if (state < 0 || state == 2 || !p.initial_prompt || n > 96000 || (cancel && cancel(turn))) return state;
+        if (cancel && cancel(turn)) { result[0] = 0; return -1; }
+        if (state < 0 || state == 2 || !p.initial_prompt || n > 96000) return state;
         if (quick) {
             const std::string fast(result);
+            // Spend the extra prompt only on uncertain short English clips.
+            // A new phrase that disagrees with the first pass stays a draft.
+            p.initial_prompt = "Hey Sky Glide, hey Glide, show grid, open Calculator, open Notepad, snap left, snap right, scroll down, stop listening.";
             p.audio_ctx = 512;
             result[0] = 0;
             int full = decode();
-            if (full < 0 || (cancel && cancel(turn))) return -1;
+            if (full < 0 || (cancel && cancel(turn))) { result[0] = 0; return -1; }
             if (!full) {
                 memcpy(result, fast.c_str(), fast.size()+1);
                 return state;
@@ -146,6 +150,7 @@ API int sky_decode(whisper_context* ctx, const short* samples, int n, const char
         pcm.resize(pcm.size()+4800,0.f);
         n += 4800;
         const int retry = decode();
+        if (retry < 0 || (cancel && cancel(turn))) { result[0] = 0; return -1; }
         // A previously empty decode can recover text as an editable draft
         // only. Never execute a command identified by the fallback alone.
         if (!state) return retry > 0 ? 1 : 0;

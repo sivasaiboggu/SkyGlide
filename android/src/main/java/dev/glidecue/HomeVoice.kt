@@ -202,7 +202,7 @@ internal class HomeVoice(private val context: Context) {
                         return
                     }
                     val accepted = if (continuous) standby.accept(options, confidence).firstOrNull().orEmpty() else words
-                    next(accepted)
+                    next(englishVoiceTurn(accepted))
                     if (running && standby.required) caption = standby.hint
                 }
             })

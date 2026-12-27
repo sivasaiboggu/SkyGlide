@@ -69,6 +69,28 @@ async def check(pw, channel):
             await ctx.close()
 
 
+async def blank_editor():
+    # No system-wide typing. Use an isolated empty file and only close
+    # the exact child we started. The native helper checks PID again.
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "SkyGlide-Blank-Fixture.txt"
+        path.touch()
+        import os
+        child = await asyncio.create_subprocess_exec(str(Path(os.environ["SystemRoot"]) / "System32/notepad.exe"), str(path))
+        try:
+            check = await asyncio.create_subprocess_exec(str(Path("dist/BrowserNative.exe").resolve()), str(child.pid))
+            status = await asyncio.wait_for(check.wait(), 20)
+            if status == 21 and child.returncode is not None:
+                print("::notice::Notepad launcher redirected to another process. Native write not exercised.")
+                return
+            assert status == 0, ("Notepad", status)
+            assert path.stat().st_size == 0
+        finally:
+            if child.returncode is None:
+                child.kill()
+                await child.wait()
+
+
 async def main():
     async with async_playwright() as pw:
         failures = []
@@ -78,6 +100,7 @@ async def main():
             except Exception as exc:
                 failures.append((channel, repr(exc)))
         assert not failures, failures
+        await blank_editor()
 
 
 if __name__ == "__main__":

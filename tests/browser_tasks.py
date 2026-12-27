@@ -118,6 +118,9 @@ async def run():
         await tabs[2].evaluate("delete document.body.dataset.next")
         await say("Wait for the link Continue or Next then click it")
         assert await tabs[2].get_attribute("body", "data-next") == "yes", await panel.inner_text("#message")
+        await tabs[2].evaluate("delete document.body.dataset.next")
+        await say("Wait until the link Next is visible then click it")
+        assert await tabs[2].get_attribute("body", "data-next") == "yes", await panel.inner_text("#message")
         await tabs[2].evaluate("""() => {
             delete document.body.dataset.next
             const link=document.createElement('a')

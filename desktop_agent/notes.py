@@ -131,13 +131,17 @@ def execute(a, root):
 
 def main():
     try:
-        request = parse(iter(lambda: sys.stdin.buffer.read(512), b""))
-        result = execute(request, Path.home() / "SkyGlide Notes")
+        if sys.argv[1:] == ["--sketch"]:
+            from sketch_engine.worker import overlay
+            result = overlay(sys.stdin.buffer.read(4002).rstrip(b"\r\n"))
+        else:
+            request = parse(iter(lambda: sys.stdin.buffer.read(512), b""))
+            result = execute(request, Path.home() / "SkyGlide Notes")
     except FileExistsError:
         result = {"error": "A file already exists. Choose a different name."}
     except FileNotFoundError:
         result = {"error": "File missing from SkyGlide Notes."}
-    except (ValueError, TypeError, OSError, OverflowError):
+    except (ValueError, TypeError, OSError, OverflowError, RecursionError):
         result = {"error": "Could not verify this action. Check the file, folder and permissions."}
     sys.stdout.buffer.write(json.dumps(result, ensure_ascii=True).encode("ascii"))
 

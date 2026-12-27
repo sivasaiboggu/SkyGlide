@@ -1,7 +1,7 @@
 name: Build and check
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/local-sketch-and-voice']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -27,7 +27,8 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '22'
-      - run: python -m pip install ziglang==0.13.0 playwright
+      - run: python -m pip install ziglang==0.13.0 playwright -r sketch_engine/requirements.txt
+      - run: python -m unittest discover -s tests -p test_sketch_engine.py -v
       - name: Use the runner's installed Chrome for panel tests
         run: echo "CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - run: node --test tests/*.test.js
@@ -282,7 +283,7 @@ jobs:
               if ($link.TargetPath -ne (Join-Path $dest 'SkyGlide.exe')) { throw 'Incorrect sign-in target' }
             } elseif (Test-Path $shortcut) { throw 'Sign-in launch remained active' }
           }
-          foreach ($name in 'SkyGlide.exe','SkyAccount.exe','SkyNotes.exe','Python-LICENSE.txt','ZeroDive-LICENSE.txt','Go-LICENSE.txt','webview.dll','SkyVoice.dll','ggml-base-q5_1.bin','Whisper-LICENSE.txt','whisper.cpp-LICENSE.txt') {
+          foreach ($name in 'SkyGlide.exe','SkyAccount.exe','SkyNotes.exe','Python-LICENSE.txt','Sketch-LICENSE.txt','ZeroDive-LICENSE.txt','Go-LICENSE.txt','webview.dll','SkyVoice.dll','ggml-base-q5_1.bin','Whisper-LICENSE.txt','whisper.cpp-LICENSE.txt') {
             if ((Get-FileHash "$dest/$name").Hash -ne (Get-FileHash "dist/Windows/$name").Hash) { throw "Installed file mismatch for $name" }
           }
           if (Get-ChildItem $dest -Include *.gguf,SkyPlan.exe -Recurse) { throw "Unexpected local model component" }

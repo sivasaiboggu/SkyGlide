@@ -166,6 +166,15 @@ class PhonePlanTest {
         }
     }
 
+    @Test fun aSpokenAliasCannotBypassPrivateAppReview() {
+        val app = PhoneResult.Preview(Destination.APP, "Chrome", "Open Chrome")
+        assertTrue(app.immediate("com.android.chrome", true))
+        assertFalse(app.immediate("com.android.chrome", false))
+        for (pkg in listOf("com.microsoft.office.outlook", "com.google.android.gm", "com.whatsapp", "com.fake.chrome"))
+            assertFalse(app.immediate(pkg, true))
+        assertTrue(app.copy(value = "Settings").immediate("com.android.settings", true))
+    }
+
     @Test fun repeatingUncertainSpeechDoesNotGrantInput() {
         repeat(2) {
             assertTrue(needsRepeat(.3f))

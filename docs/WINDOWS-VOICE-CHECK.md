@@ -1,4 +1,4 @@
-> For the current release, use the [RC29 microphone and task checklist](../DEVICE-CHECKS.md). The earlier review workflow below is historical.
+> For current PC checks, use the [RC43 acceptance list](RC43.md) and [device checklist](../DEVICE-CHECKS.md). The earlier review workflow below is historical.
 
 # Does voice control feel responsive?
 
@@ -24,11 +24,11 @@ python tests/voice_responsiveness.py --runs 25
 # If using an existing Chromium: CHROME=/path/to/chrome python tests/voice_responsiveness.py
 ```
 
-The harness opens the assembled panel, opts its test fixture into local standby, and injects recognized speech; it does **not** activate a microphone or Windows APIs. The OS bridge is stubbed. Each trial checks that a provisional wake phrase cannot arm a plan, a final transcript opens the first review, Stop requests revocation, and replaying a stale approval sends no action. It reports one warmup, measured sample count, median, p95, and maximum:
+The harness checks that capture is off at launch. It opts in through the microphone button, enters standby and injects speech events through a simulated native bridge. Each trial checks that provisional speech cannot arm a plan, a final request for Outlook opens review, Stop revokes review and a stale approval sends no action. One warmup is excluded.
 
 | Metric | Start | End |
 |---|---|---|
-| Final → review DOM | Accepted wake-plus-command transcript delivered to panel | DOM observer sees the first step and open review |
+| Final → review DOM | Accepted wake-plus-command transcript delivered to panel | The approval control has a visible layout rectangle after dispatch |
 | Stop final → revoke request | Accepted “Stop” transcript delivered to panel | The panel calls the stubbed native stop bridge |
 
 Neither interval includes capture, speech detection/decoding, WebView2 bridge round trips, screen refresh, OS dispatch or native cancellation completion. The native host can revoke an interrupt before its WebView event arrives; the second measure is **not** that path. Keep no fixed millisecond pass threshold across computers. Compare matched conditions, and also check for wrong actions.

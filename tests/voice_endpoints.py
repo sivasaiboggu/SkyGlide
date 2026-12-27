@@ -14,13 +14,19 @@ driver = r"""
 using Detection = VoiceCapture::Detector;
 int main() {
     Detection d;
+    VoiceCapture::PreRoll pre;
     VoiceCapture::Conditioner filter;
     short frame[160], clean[160];
     int index=0;
     while (std::cin.read(reinterpret_cast<char*>(frame),sizeof frame)) {
         filter.process(frame,clean);
         auto event=d.feed(clean);
-        if (event==Detection::start) std::cout<<"start "<<index-Detection::preRollBytes/320<<"\n";
+        if (event==Detection::idle) pre.push(clean);
+        if (event==Detection::start) {
+            std::string retained;
+            pre.take(retained);
+            std::cout<<"start "<<index-int(retained.size()/320)<<"\n";
+        }
         if (event==Detection::complete) std::cout<<"complete "<<index<<"\n";
         if (event==Detection::reject) std::cout<<"reject "<<index<<"\n";
         ++index;

@@ -577,7 +577,8 @@ function routine(action,text){
  if(!action||Engine.teaching(text)||action.project)return false
  if(action.kind==='installed')return !Routing.sensitive.test(action.value)&&!Engine.restricted.test(action.value)
  if(action.kind==='open')return quickLaunch(action)
- if(action.kind==='switch')return true
+ if(['browserTab','pageFind','switch'].includes(action.kind))return true
+ if(['browse','site'].includes(action.kind))return routine({kind:'search',value:action.value},text)&&!Routing.sensitive.test(action.value)&&!Routing.privateView.test(action.value)
  if(action.kind==='click')return Routing.neutral.test(action.value)&&!Routing.sensitive.test(action.value)
  if(action.kind==='search')return text.toLowerCase().includes(action.value.toLowerCase())&&!/password|secret|account|token|payment|bank|otp|@|\d{5,}/i.test(text)
  return Engine.quick(action)||(action.kind==='key'&&[...Tasks.navigation,...Tasks.tabs].includes(action.value))
@@ -707,6 +708,12 @@ function steerPlan(raw){
   f.actions.pop()
   if(f.queued)f.queued=f.queued.slice(0,-1)
   report('Removed final step · '+f.actions.length+' remaining in plan','Working')
+ }else if(/^(wait|actually|instead|no)[, .!]+/i.test(raw)&&!Routing.steer(raw)){
+  // Correct the pending selector without replaying already completed steps.
+  const correction=BrowserTasks.tab(raw.replace(/^(wait|actually|instead|no)[, .!]+/i,'').replace(/[.!?]+$/,''))
+  const idx=f.actions.findIndex((a,i)=>i>=f.pending&&a.kind==='browserTab')
+  if(!correction||idx<0||Routing.secrets.test(raw))return false
+  f.actions[idx]=correction
  }else if(/^queue /i.test(raw)&&f.queued){
   try{
    const words=Desktop.enqueue(raw.slice(6),f.queued)
@@ -790,13 +797,18 @@ async function sequence(actions,request,id,initial='',queue=null){
   }
   if(!await checkpoint())return
   if(i>=actions.length)return next(actions.length)
-  if(a.kind==='window')a=actions[i]
+  if(a.kind==='window'||a.kind==='browserTab')a=actions[i]
   f.pending=i+1
   const after=async result=>{
    if(actions[i].fieldName&&result!=='verifiedField')throw Error('Draft not verified. Check the form.')
    if(result==='verifiedField')verified=++count===1?'Verified the draft in the field. Nothing submitted.':'Verified '+count+' fields. Nothing submitted.'
    if(a.kind==='window'&&a.value!=='minimize')await waitFor('placed',[frame.id,a.value],2000)
-   if(i+1<actions.length){
+   if(['browse','site','search'].includes(a.kind)){
+    const destination=await waitFor('browserResults',[a.provider||'google',a.value],6000)
+    if(!active())return
+    if(typeof destination!=='string'||a.kind==='browse'&&destination!==expected)throw Error('Browser target changed. Remaining steps stopped.')
+    expected=destination
+   }else if(i+1<actions.length){
     if(Tasks.transition(a)&&!Tasks.global(actions[i+1])){
      const app=a.kind==='search'?'browser':a.value
      expected=await waitFor('launched',[app,a.kind],6000)
@@ -988,7 +1000,7 @@ function clearLog(){
  logExpires=0;clearFrames();journal.length=0;$('historySearch').value='';$('journal').textContent='No recent actions.'
 }
 function logUtterance(text){
- if(!$('logVoice').checked||Routing.secrets.test(text)||Routing.sensitive.test(text)||/\d{5,}|@|ek_|auth_tokens\/|\b(type|fill|write|note|remember|paste|draft)\b/i.test(text))return
+ if(!$('logVoice').checked||Routing.privateView.test(text)||Routing.secrets.test(text)||Routing.sensitive.test(text)||/\d{5,}|@|ek_|auth_tokens\/|\b(type|fill|write|note|remember|paste|draft)\b/i.test(text))return
  startLog()
  journal.unshift(new Date().toLocaleTimeString()+' · voice · '+text.slice(0,120))
  journal.length=Math.min(journal.length,50)
@@ -1316,6 +1328,7 @@ async function chatTurn(q,id){
 const moveBar=/^(?:(?:move|send) (?:the |my )?(?:skyglide )?bar to (?:the )?)?(?:next|previous) (?:monitor|display|screen)[.!?]*$/i
 function routedVoice(text){
  const q=commandText(text)
+ try{if(BrowserTasks.parse(q))return text}catch{return text}
  return LiveGuide.noteRequest.test(q)||chatRequest.test(q)||moveBar.test(q)||/^(?:set|change|make) (?:the )?(?:note |label )?(?:background|label|text|arrow|drawing)(?: colou?r)? (?:to )?(?:blue|yellow|white|green|black)[.!?]*$/i.test(q)||LiveGuide.activate.test(q)||LiveGuide.drawing.test(q)||Desktop.queuePrefix.test(q)||Desktop.notePrefix.test(q)||linkCommand.test(q)||phoneLaunch.test(q)||workstation.test(q)||screenshot.test(q)||settingsRequest.test(q)||/^(?:open|start) (?:a )?liquid ?lilly(?: call)?[.!?]?$/i.test(q)||LiveGuide.accepts(q)||Routines.shortcut(q,prefs.localRoutines)||Requests.notebook(q)||/^(repeat (?:that|answer)|say that again)[.!?]*$/i.test(q)||readScreen.test(q)||Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
 }
 
@@ -1651,6 +1664,19 @@ async function run(text,spoken=false){
   if(seconds){
    startTimer(seconds);running=false;measure();report('Timer · '+seconds+' s','SkyGlide');return
   }
+  const plan=BrowserTasks.parse(normalized)
+  if(plan?.[0].kind==='listTabs'){
+   const frame=await call('look','basic')
+   if(id!==epoch)return
+   const {titles,current}=await call('browserTabs',frame.id)
+   if(id!==epoch)return
+   const rows=titles.map((title,i)=>{
+    const hidden=Routing.secrets.test(title)||Routing.privateView.test(title)||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(title)
+    return (i+1===current?'• ':'')+(i+1)+'. '+(hidden?'Private tab':title.slice(0,100))
+   })
+   measure();running=false;return report(rows.join('\n'),'Tabs')
+  }
+  if(plan)return await sequence(plan,normalized,id)
   const intent=Requests.parse(normalized)
   if(intent?.kind==='play'){
    if(Routing.sensitive.test(intent.value)||Routing.privateView.test(intent.value))throw Error('Keep private information out of playback requests.')
@@ -1815,12 +1841,22 @@ function desktopAction(a){
 }
 async function propose(a,frame,id,safe,after=null,progress='',assisted=false,literal=false){
  if(Routing.challenge.test(frame.title)||Routing.challenge.test(a.value)||(frame.labels||[]).some(row=>Routing.challenge.test(row[0])))throw Error('Robot check detected. Complete it yourself.')
+ const relative=a.kind==='key'&&frame.browser&&['next tab','previous tab'].includes(a.value)
+ if(relative||a.kind==='browserTab'){
+  const {titles,current}=await call('browserTabs',frame.id)
+  if(id!==epoch)return
+  if(relative){
+   const delta=a.value==='next tab'?1:-1
+   a={kind:'browserTab',value:a.value,index:1+(current-1+delta+titles.length)%titles.length}
+  }
+  a=BrowserTasks.resolve(a,titles)
+ }
  const risks=Routing.risks(a,frame.title)
  const policy=policyFor(risks)
  if(risks.length&&policy==='Never')throw Error('Blocked by Action approvals. No input sent.')
  const global=['play','site','open','installed','media','search','switch'].includes(a.kind)||desktopAction(a)
  if(!global&&!frame.id)throw Error('Select the app you want to control, then press Ctrl + Shift + Space and try again.')
- const args=[frame.id,a.kind,a.value,['site','play'].includes(a.kind)?a.provider:a.x,a.y,a.kind==='click'?'invoke':'',a.shape,240]
+ const args=[frame.id,a.kind,a.value,['site','play','browse'].includes(a.kind)?a.provider:a.x,a.y,a.kind==='click'?'invoke':'',a.shape,240]
  if(a.kind==='switch'){
   const actual=await call('destination',a.value)
   if(id!==epoch)return
@@ -1841,7 +1877,7 @@ async function propose(a,frame,id,safe,after=null,progress='',assisted=false,lit
   if(id!==epoch)return
   if(Number.isInteger(draft)&&draft>0)return apply({id,draft,after,progress,args,expires:performance.now()+30000})
  }
- if(!global&&!['window','close'].includes(a.kind)){
+ if(!global&&!['window','close','browse','pageFind','browserTab'].includes(a.kind)){
   const form=literalDraft&&a.kind==='type'&&a.value.length<=200&&!Routing.privateView.test(frame.title||'')&&
    !Routing.sensitive.test(frame.title+' '+a.value)&&!Tasks.blocked.test(a.value)&&!/@|\d{5,}|[\r\n]/.test(a.value)
   if(a.fieldName&&!form)throw Error('Check this field yourself. Nothing entered.')
@@ -1938,7 +1974,9 @@ async function apply(item){
    if(item.id===epoch){running=false;return await answerAloud(response.Answer||'No answer returned.',item.id)}
    return
   }
-  const delay={Deliberate:450,Balanced:flight?.pending>1?80:0,Fast:0}[$('pace').value]
+  // Chained navigation already waits for the browser to settle.
+  const navigation=item.args?.[1]==='browserTab'||item.args?.[1]==='key'&&Tasks.navigation.includes(item.args[2])
+  const delay={Deliberate:450,Balanced:flight?.pending>1&&!navigation?80:0,Fast:0}[$('pace').value]
   if(delay)await new Promise(resolve=>setTimeout(resolve,delay))
   if(item.id!==epoch)return
   if(flight?.blocked)await flight.blocked

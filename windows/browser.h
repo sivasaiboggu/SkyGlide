@@ -1,0 +1,134 @@
+// Browser chrome and the web document are separate trust domains. Never
+// treat a tab rendered by a web page as a browser tab.
+namespace Browser {
+struct Tab {
+ shared_ptr<IUIAutomationElement> element;
+ string name;
+ bool selected;
+};
+struct View {
+ vector<Tab> tabs;
+ shared_ptr<IUIAutomationElement> document;
+ int budget=360;
+ ULONGLONG deadline=GetTickCount64()+900;
+ bool scan(IUIAutomationTreeWalker* walker,IUIAutomationElement* root,int depth=0){
+  Com<IUIAutomationElement> child;
+  if(FAILED(walker->GetFirstChildElement(root,&child.p)))return false;
+  while(child.p){
+   if(--budget<0||GetTickCount64()>deadline)return false;
+   CONTROLTYPEID type{};
+   if(FAILED(child->get_CurrentControlType(&type)))return false;
+   if(type==UIA_DocumentControlTypeId){
+    BOOL hidden=TRUE;
+    if(SUCCEEDED(child->get_CurrentIsOffscreen(&hidden))&&!hidden){
+     if(document)return false;
+     child->AddRef();document.reset(child.p,[](auto p){p->Release();});
+    }
+   }else if(type==UIA_TabItemControlTypeId){
+    Com<IUIAutomationSelectionItemPattern> pattern;
+    BOOL selected=FALSE;BSTR raw=nullptr;
+    if(tabs.size()>=128||
+       FAILED(child->GetCurrentPatternAs(UIA_SelectionItemPatternId,IID_IUIAutomationSelectionItemPattern,(void**)&pattern.p))||
+       !pattern.p||FAILED(pattern->get_CurrentIsSelected(&selected))||
+       FAILED(child->get_CurrentName(&raw))||!raw)return false;
+    string name=utf(wstring(raw,SysStringLen(raw)));SysFreeString(raw);
+    if(name.empty()||name.size()>512||name.find('\0')!=string::npos)return false;
+    child->AddRef();
+    tabs.push_back({shared_ptr<IUIAutomationElement>(child.p,[](auto p){p->Release();}),name,!!selected});
+   }else if(depth<18&&type!=UIA_EditControlTypeId&&type!=UIA_ButtonControlTypeId&&
+            type!=UIA_MenuControlTypeId&&type!=UIA_ListControlTypeId&&type!=UIA_TextControlTypeId){
+    if(!scan(walker,child.p,depth+1))return false;
+   }
+   IUIAutomationElement* next=nullptr;
+   if(FAILED(walker->GetNextSiblingElement(child.p,&next)))return false;
+   child->Release();child.p=next;
+  }
+  return true;
+ }
+ bool read(HWND w){
+  Com<IUIAutomationTreeWalker> walker;Com<IUIAutomationElement> root;
+  return ua&&browserWindow(w)&&SUCCEEDED(ua->get_ControlViewWalker(&walker.p))&&walker.p&&
+   SUCCEEDED(ua->ElementFromHandle(w,&root.p))&&root.p&&scan(walker.p,root.p);
+ }
+};
+vector<Tab> snapshot;
+int snapshotTicket=-1;
+bool enumerate(string& output){
+ snapshot.clear();snapshotTicket=-1;
+ View view;
+ if(!view.read(bound)||!same())return false;
+ string names="[";int current=0,index=0;
+ for(auto& t:view.tabs){
+  if(index++)names+=",";
+  names+=quote(t.name);
+  if(t.selected){if(current)return false;current=index;}
+ }
+ if(!current)return false;
+ snapshot=std::move(view.tabs);snapshotTicket=ticket;
+ output="{\"titles\":"+names+"],\"current\":"+to_string(current)+"}";
+ return true;
+}
+bool unchanged(){
+ LASTINPUTINFO info{sizeof info};
+ return bound==GetForegroundWindow()&&boundPid==processId(bound)&&same()&&!protectedFocus()&&
+        GetLastInputInfo(&info)&&info.dwTime==armedAt;
+}
+bool selectTab(int index,const string& title){
+ auto old=std::move(snapshot);
+ if(ticket!=snapshotTicket||index<1||index>int(old.size()))return false;
+ snapshotTicket=-1;
+ View view;
+ if(!view.read(bound)||view.tabs.size()!=old.size())return false;
+ for(size_t i=0;i<old.size();++i){
+  BOOL equal=FALSE;
+  if(old[i].selected!=view.tabs[i].selected||old[i].name!=view.tabs[i].name||
+     FAILED(ua->CompareElements(old[i].element.get(),view.tabs[i].element.get(),&equal))||!equal)return false;
+ }
+ auto& t=view.tabs[index-1];
+ BOOL selected=FALSE;
+ Com<IUIAutomationSelectionItemPattern> pattern;
+ return t.name==title&&SUCCEEDED(t.element->GetCurrentPatternAs(UIA_SelectionItemPatternId,
+  IID_IUIAutomationSelectionItemPattern,(void**)&pattern.p))&&pattern.p&&unchanged()&&
+  SUCCEEDED(pattern->Select())&&SUCCEEDED(pattern->get_CurrentIsSelected(&selected))&&selected;
+}
+bool findText(const string& needle){
+ View view;
+ if(needle.empty()||needle.size()>512||!view.read(bound)||!view.document)return false;
+ Com<IUIAutomationTextPattern> pattern;Com<IUIAutomationTextRange> all,match;
+ if(FAILED(view.document->GetCurrentPatternAs(UIA_TextPatternId,IID_IUIAutomationTextPattern,(void**)&pattern.p))||
+    !pattern.p||FAILED(pattern->get_DocumentRange(&all.p))||!all.p)return false;
+ BSTR value=SysAllocString(wide(needle).c_str());
+ if(!value)return false;
+ auto result=all->FindText(value,FALSE,TRUE,&match.p);SysFreeString(value);
+ return SUCCEEDED(result)&&match.p&&unchanged()&&SUCCEEDED(match->ScrollIntoView(TRUE));
+}
+bool search(const string& provider,const string& query){
+ const auto url=wide(searchURL(query,provider));
+ Com<IUIAutomationElement> edit,focused;Com<IUIAutomationValuePattern> value;
+ wstring current;
+ if(url.empty()||!browserAddress(bound,current,&edit.p)||!edit.p||
+    FAILED(edit->GetCurrentPatternAs(UIA_ValuePatternId,IID_IUIAutomationValuePattern,(void**)&value.p))||!value.p||
+    !unchanged()||FAILED(edit->SetFocus()))return false;
+ BSTR link=SysAllocString(url.c_str());
+ if(!link)return false;
+ bool written=unchanged()&&SUCCEEDED(value->SetValue(link));SysFreeString(link);
+ if(!written)return false;
+ BSTR raw=nullptr;
+ if(FAILED(value->get_CurrentValue(&raw))||!raw)return false;
+ bool exact=wstring(raw,SysStringLen(raw))==url;SysFreeString(raw);
+ BOOL equal=FALSE;
+ for(auto key:{VK_CONTROL,VK_MENU,VK_SHIFT,VK_LWIN,VK_RWIN})if(GetAsyncKeyState(key)<0)return false;
+ return exact&&unchanged()&&SUCCEEDED(ua->GetFocusedElement(&focused.p))&&focused.p&&
+  SUCCEEDED(ua->CompareElements(edit.p,focused.p,&equal))&&equal&&unchanged()&&keyInput("enter");
+}
+// Use the document URL, not an uncommitted edit in the address bar.
+bool results(HWND hwnd,const string& provider,const string& query){
+ auto url=wide(searchURL(query,provider));
+ View view;Com<IUIAutomationValuePattern> value;BSTR raw=nullptr;
+ if(url.empty()||!view.read(hwnd)||!view.document||
+    FAILED(view.document->GetCurrentPatternAs(UIA_ValuePatternId,IID_IUIAutomationValuePattern,(void**)&value.p))||
+    !value.p||FAILED(value->get_CurrentValue(&raw))||!raw)return false;
+ wstring actual(raw,SysStringLen(raw));SysFreeString(raw);
+ return actual==url||actual.rfind(url+L"&",0)==0||actual.rfind(url+L"#",0)==0;
+}
+}

@@ -126,8 +126,8 @@ bool openFolder(string name){
  CoTaskMemFree(path);return ok;
 }
 #include "workflows.h"
-bool searchWeb(string query,bool chrome,const string& provider="google"){
- if(query.empty()||query.size()>600)return false;
+string searchURL(const string& query,const string& provider){
+ if(query.empty()||query.size()>600)return {};
  static const map<string,string> sites={
   {"youtube","https://www.youtube.com/results?search_query="},{"google","https://www.google.com/search?q="},
   {"maps","https://www.google.com/maps/search/?api=1&query="},{"github","https://github.com/search?q="},
@@ -139,11 +139,16 @@ bool searchWeb(string query,bool chrome,const string& provider="google"){
   {"x","https://x.com/search?q="}
  };
  auto destination=sites.find(provider);
- if(destination==sites.end())return false;
+ if(destination==sites.end())return {};
  string link=destination->second;
  for(unsigned char c:query){
  if((c>='0'&&c<='9')||(c>='a'&&c<='z')||(c>='A'&&c<='Z'))link+=c;
  else{char hex[4];snprintf(hex,4,"%%%02X",c);link+=hex;}}
+ return link;
+}
+bool searchWeb(string query,bool chrome,const string& provider="google"){
+ auto link=searchURL(query,provider);
+ if(link.empty())return false;
  if(chrome)return openTool("chrome",wide(link));
  return (INT_PTR)ShellExecuteW(bar,L"open",wide(link).c_str(),nullptr,nullptr,SW_SHOWNORMAL)>32;
 }

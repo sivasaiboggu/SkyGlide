@@ -757,6 +757,7 @@ bool sendText(wstring t){
 #include "installed_apps.h"
 #include "calculator.h"
 #include "site_target.h"
+#include "browser.h"
 // Web destinations are constant. Never interpolate a transcript into a URL.
 static const map<string,wstring> webApps={
  {"youtube",L"https://www.youtube.com/"},{"gmail",L"https://mail.google.com/"},
@@ -1023,7 +1024,7 @@ void bridge(const char* id,const char* raw,void*){
  auto done=[&](string result){reply(web,id,0,result.c_str());};
  auto bad=[&](string reason){reply(web,id,1,quote(reason).c_str());};
  string op=a[1];string arg=a[2];
- if(op!="notes"&&op!="shortcut"&&op!="preview"&&op!="moveBar"&&op!="ink"&&op!="savedNote"&&op!="workspace"&&op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
+ if(op!="notes"&&op!="shortcut"&&op!="preview"&&op!="moveBar"&&op!="ink"&&op!="savedNote"&&op!="workspace"&&op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="browserTabs"&&op!="browserResults"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
   bad("Unavailable in this edition.");return;
  }
  if(locked&&op!="stop"&&op!="dock"&&op!="size"&&op!="quit"&&op!="config"&&op!="init"&&!(op=="mic"&&arg=="off")){
@@ -1328,6 +1329,20 @@ void bridge(const char* id,const char* raw,void*){
   if(locked||!LockWorkStation()){bad("Windows could not lock this session.");return;}
   done("true");return;
  }
+ if(op=="browserTabs"){
+  string output;
+  if(!bound||!valid(bound)||arg!=to_string(ticket)||boundPid!=processId(bound)||!same()||
+     sensitiveApp(bound)||protectedFocus()||!Browser::enumerate(output))bad("Could not verify the browser tab strip.");
+  else done(output);
+  return;
+ }
+ if(op=="browserResults"){
+  HWND w=GetForegroundWindow();
+  if(valid(w)&&!sensitiveApp(w)&&Browser::results(w,arg,a[3])&&GetForegroundWindow()==w){
+   done(quote(to_string((uintptr_t)w)+":"+to_string(processId(w))));
+  }else done("false");
+  return;
+ }
  if(op=="ready"){
   if(!bound||!valid(bound)||bound!=GetForegroundWindow()||boundPid!=processId(bound)||
      (arg!=to_string(ticket)&&!(completedTicket>=0&&ticket==completedTicket+1&&arg==to_string(completedTicket)))||sensitiveApp(bound)){bad("Focus changed. I stopped the sequence.");return;}
@@ -1543,6 +1558,7 @@ void bridge(const char* id,const char* raw,void*){
   done("true");return;
  }
  if(op=="look"){
+ Browser::snapshot.clear();
  if(watch.follow){bad("Stop reading before requesting a desktop action.");return;}
  Notepad::clear();unmark();ticket++;liveTicket=0;
  if(arg=="live"||arg=="changes"){
@@ -1673,7 +1689,7 @@ void bridge(const char* id,const char* raw,void*){
  if((arg=="basic"||arg=="labels")&&GetCursorPos(&cursor)&&PtInRect(&area,cursor)&&hit(cursor))
   pointer="{\"x\":"+to_string((cursor.x-area.left)*1000/(area.right-area.left))+
           ",\"y\":"+to_string((cursor.y-area.top)*1000/(area.bottom-area.top))+"}";
- done("{\"pid\":"+to_string(boundPid)+",\"pointer\":"+pointer+",\"windowId\":"+quote(to_string((uintptr_t)bound))+",\"id\":"+to_string(ticket)+",\"title\":"+quote(boundTitle)+",\"labels\":"+names+",\"image\":"+quote(image)+"}");return;
+ done(string("{\"browser\":")+(browserWindow(bound)?"true":"false")+",\"pid\":"+to_string(boundPid)+",\"pointer\":"+pointer+",\"windowId\":"+quote(to_string((uintptr_t)bound))+",\"id\":"+to_string(ticket)+",\"title\":"+quote(boundTitle)+",\"labels\":"+names+",\"image\":"+quote(image)+"}");return;
  }
  if(op=="ink"||op=="notes"){
  // Consume this view. A drawing can never leave an actionable input ticket.
@@ -1786,6 +1802,13 @@ void bridge(const char* id,const char* raw,void*){
  if(!::launch(value)&&!installedApp(value=="chrome"?"Google Chrome":value=="vs code"?"Visual Studio Code":value)){bad("Windows could not launch this shortcut. Check the installation or default browser.");return;}done("true");return;}
  if(atoi(arg.c_str())!=ticket||sensitiveApp(bound)||boundPid!=processId(bound)||!same()||!focus()||(kind!="window"&&protectedFocus())){
  bad("Focus changed or the field is protected. Ask again.");return;}
+ if(op=="act"&&(kind=="browserTab"||kind=="browse"||kind=="pageFind")){
+  bool ok=kind=="browserTab"?Browser::selectTab(x,value):
+          kind=="browse"?Browser::search(a[5],value):Browser::findText(value);
+  if(!ok)bad("Could not verify the browser action. Check the current tab.");
+  else{completedTicket=ticket++;done("true");}
+  return;
+ }
  if(kind=="nyx"&&op=="act"){
   if(!guarding||listening||takenOver||!appWindow(bound)||value.size()>2048||
      value.find_first_of("\r\n")!=string::npos||value.find('\0')!=string::npos||

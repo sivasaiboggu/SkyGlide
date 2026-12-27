@@ -1,0 +1,78 @@
+// Parse explicit local browser instructions only. A tab title is data, never a step.
+const BrowserTasks=((engine,requests,tasks,routing)=>{
+ const positions='first second third fourth fifth sixth seventh eighth ninth tenth'.split(' ')
+ const numbers='one two three four five six seven eight nine ten'.split(' ')
+ const invalid=()=>{throw Error('Check the browser steps. Nothing dispatched.')}
+ function tab(text){
+  const q=text.replace(/^(?:(?:switch|go|jump|move) to |select |activate |show )?(?:the |my )?/i,'')
+  if(/^(?:new|next|previous|close|reopen|current|this|active|shift|open a new) tab$/i.test(q))return null
+  const prefix=q.match(/^tab (?:number |called |named |titled )?(.{1,100})$/i)
+  const suffix=q.match(/^(.{1,100}?) tab$/i)
+  if(!prefix&&!suffix)return null
+  const value=(prefix||suffix)[1].toLowerCase()
+  let n=positions.indexOf(value)+1||numbers.indexOf(value)+1
+  if(/^\d+(?:st|nd|rd|th)?$/.test(value))n=parseInt(value)||-1
+  if(n||value==='last')return {kind:'browserTab',value,index:n||'last'}
+  return prefix||/^(?:switch to|go to|select|activate|show|jump to|move to) /i.test(text)?{kind:'browserTab',value}:null
+ }
+ function resolve(action,titles){
+  if(!Array.isArray(titles)||!titles.length)throw Error('Could not read the browser tabs.')
+  const clean=s=>s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+  const name=clean(action.value)
+  let index=action.index==='last'?titles.length:action.index
+  if(!index&&name){
+   const named=titles.map((s,i)=>({name:clean(s),index:i+1}))
+   let matches=named.filter(t=>t.name===name)
+   if(!matches.length)matches=named.filter(t=>(' '+t.name+' ').includes(' '+name+' '))
+   if(matches.length>1)throw Error('Several tabs match. Say the tab number.')
+   index=matches[0]?.index
+  }
+  const title=titles[index-1]
+  if(!title||routing.secrets.test(title)||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(title))throw Error('No matching accessible tab.')
+  return {kind:'browserTab',value:title,x:index}
+ }
+ function parse(text){
+  if(!text||/^(?:type|write|draft|draw|label|note|tell me|explain|remember|queue) /i.test(text))return null
+  let q=text.trim().replace(/[.!?]+$/,'')
+  if(/^(list|show|read) (?:my |the |all )?(?:open |browser )*tabs$/i.test(q))return [{kind:'listTabs'}]
+  const browser='(?:google chrome|chrome|microsoft edge|edge|firefox|brave|opera|vivaldi)'
+  const suffix=q.match(new RegExp('^((?:search |open a new tab|new tab).*) in ('+browser+')$','i'))
+  if(suffix)q='in '+suffix[2]+', '+suffix[1]
+  const scoped=q.match(new RegExp('^(?:in|using|on|open|launch|start) ('+browser+')(?:,? (?:and then |then |and |to )?)(.+)$','i'))
+  if(scoped)q=scoped[2]
+  // "Open YouTube and search for ..." already has a specific provider.
+  if(!scoped&&!/\bthen\b|\band (?:click |scroll |zoom |switch to |go back|go forward)/i.test(q)&&requests.parse(q)?.kind==='site')return null
+  const parts=q.split(/[,.]?\s+(?:and then|then)\s+|\s+and\s+(?=(?:open (?:a )?new tab|search |switch to |click |scroll |zoom |go back|go forward))/i)
+  if(parts.some(s=>/^(type|write|draft|enter) /i.test(s))&&!parts.some(s=>/^search /i.test(s)))return null
+  if(parts.length>1&&/^open /i.test(parts[0])&&/^search for /i.test(parts[1])&&
+     requests.parse(parts[0]+' and '+parts[1])?.kind==='site')parts.splice(0,2,parts[0]+' and '+parts[1])
+  const special=parts.some(s=>tab(s)||/^find .+ on (?:this|the) page$/i.test(s))
+  const search=parts.some(s=>/^(?:search |google )/i.test(s)||requests.parse(s)?.kind==='site')
+  if(!special&&!(search&&(scoped||parts.length>1))&&!(scoped&&/^(?:(?:open )?(?:a )?new tab|next tab|previous tab)$/i.test(parts[0])))return null
+  if(parts.length+!!scoped>64||routing.veto.test(text)||routing.secrets.test(text)||routing.challenge.test(text))invalid()
+  const plan=scoped?[engine.direct('open '+scoped[1])]:[]
+  if(scoped&&plan[0]?.kind!=='open')invalid()
+  for(const raw of parts){
+   const s=raw.trim()
+   if(!s||s.length>500||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(s))invalid()
+   const target=tab(s),find=s.match(/^find (.{1,128}) on (?:this|the) page$/i)
+   if(target){plan.push(target);continue}
+   if(find){plan.push({kind:'pageFind',value:find[1]});continue}
+   const site=requests.parse(s)
+   const a=site?.kind==='site'?site:engine.direct(s.replace(/^(?:tap|click on) /i,'click '))
+   if(!a||a.project)invalid()
+   if(['site','search'].includes(a.kind)){
+    if(!a.value||a.value.length>160||/[\r\n]/.test(a.value))invalid()
+    // An unscoped initial search uses the OS default. Later searches stay
+    // in the browser established by the preceding step.
+    plan.push(plan.length?{kind:'browse',value:a.value,provider:a.provider||'google'}:a)
+   }else if(a.kind==='key'&&(tasks.navigation.includes(a.value)||tasks.tabs.includes(a.value))||
+            a.kind==='scroll'||a.kind==='window'||a.kind==='click'&&a.label||
+            a.kind==='open'&&a.value!=='terminal')plan.push(a)
+   else invalid()
+  }
+  return plan
+ }
+ return {parse,resolve,tab}
+})(...(typeof module==='undefined'?[Engine,Requests,Tasks,Routing]:[require('../ui/engine'),require('../ui/requests'),require('../ui/tasks'),require('./routing')]))
+if(typeof module!=='undefined')module.exports=BrowserTasks

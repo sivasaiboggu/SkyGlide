@@ -1,6 +1,6 @@
 // Verify the browser's address field rather than trusting a page title.
 // Ignore edits inside documents (including arbitrary HTML from a web page).
-bool atSite(HWND hwnd,const wstring& origin){
+bool browserAddress(HWND hwnd,wstring& url,IUIAutomationElement** out=nullptr){
  if(!ua||!browserWindow(hwnd))return false;
  Com<IUIAutomationTreeWalker> walker;
  if(FAILED(ua->get_ControlViewWalker(&walker.p))||!walker.p)return false;
@@ -28,11 +28,17 @@ bool atSite(HWND hwnd,const wstring& origin){
   BSTR raw=nullptr;
   if(FAILED(edit->GetCurrentPatternAs(UIA_ValuePatternId,IID_IUIAutomationValuePattern,(void**)&value.p))||
      !value.p||FAILED(value->get_CurrentValue(&raw))||!raw)continue;
-  wstring url(raw,SysStringLen(raw));SysFreeString(raw);
+  url.assign(raw,SysStringLen(raw));SysFreeString(raw);
+  if(out){edit->AddRef();*out=edit.p;}
+  return true;
+ }
+ return false;
+}
+bool atSite(HWND hwnd,const wstring& origin){
+  wstring url;
+  if(!browserAddress(hwnd,url))return false;
   if(url.rfind(L"https://",0)==0)url.erase(0,8);
   auto host=url.substr(0,url.find(L'/'));
   auto expected=origin.substr(8,origin.size()-9);
   return host==expected||(expected.rfind(L"www.",0)==0&&host==expected.substr(4));
- }
- return false;
 }

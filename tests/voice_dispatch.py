@@ -17,7 +17,9 @@ with sync_playwright() as pw:
       if(op==='account'||(op==='look'&&arg==='image'))cloudCalls++
       if(op==='personal')return JSON.stringify({glide:{ready:true,localMode:true}})
       if(op==='onboarding')return false
-      if(op==='look')return {id:1,windowId:'7',pid:8,title:'Example',labels:[['Search',300,400],['Send',400,400]]}
+      if(op==='browserTabs')return {titles:window.names,current:1}
+      if(op==='browserResults')return window.wrongBrowser?'8:9':'7:8'
+      if(op==='look')return {browser:!!window.names,id:1,windowId:'7',pid:8,title:'Example',labels:[['Issues',270,300],['Search',300,400],['Send',400,400]]}
       if(op==='launched')return hold?false:'7:8'
       if(op==='placed')return true
       if(op==='destination')return {id:'7:8',title:window.privateWindow?'Inbox - Outlook':'Atlas'}
@@ -128,6 +130,42 @@ with sync_playwright() as pw:
         reset()
         say(command)
         assert len(steps())==1 and not reviewing(),command
+    p.evaluate("window.names=['Example','GitHub - SkyGlide','Outlook Inbox']")
+    for words,expected in [
+        ('In Chrome, open a new tab then search GitHub for SkyGlide then click Issues then scroll down',['chrome','new tab','SkyGlide','Issues','down']),
+        ('Search GitHub for SkyGlide then zoom in',['SkyGlide','zoom in']),
+        ('Switch to the GitHub tab then find Releases on this page',['GitHub - SkyGlide','Releases']),
+        ('go to tab two',['GitHub - SkyGlide']),
+        ('next tab',['GitHub - SkyGlide']),
+        ('first tab',['Example'])]:
+        reset()
+        say(words)
+        assert steps()==expected and not reviewing(),(words,steps(),p.inner_text('#message'))
+    reset()
+    say('list browser tabs')
+    assert 'GitHub - SkyGlide' in p.inner_text('#message') and 'Inbox' not in p.inner_text('#message')
+    for words in ['last tab','previous tab','switch to the third tab']:
+        reset()
+        say(words)
+        assert reviewing() and not steps(),words
+    reset()
+    p.evaluate("window.names=['Example','GitHub - SkyGlide','GitHub - Notes']")
+    say('switch to the GitHub tab then scroll down')
+    assert not steps() and not reviewing()
+    reset()
+    p.evaluate("hold=true;void signal('heard','Open Edge then switch to the third tab then scroll down')")
+    wait_steps(1)
+    say('Wait, switch to the first tab')
+    p.evaluate("hold=false")
+    wait_steps(3)
+    assert steps()==['edge','Example','down'],steps()
+    reset()
+    p.evaluate("window.wrongBrowser=true")
+    say('In Edge search GitHub for SkyGlide then click Issues')
+    assert steps()==['edge','SkyGlide'] and not reviewing(),steps()
+    p.evaluate("window.wrongBrowser=false;window.names=null")
+    assert p.evaluate("cloudCalls===0")
+    print('PASS scoped search, tab identity, find, ambiguity, private targets, changed browser and no cloud calls')
     # Optional replay of CI's synthesized English speech. No user recordings.
     if len(sys.argv)==2:
         import json

@@ -3,7 +3,7 @@ const Tasks=(function(engine){
  const blocked=/\b(pay\w*|buy|checkout|purchase|authorize|approve|grant|allow|install|unlock|log in|sign in|transfer|delete|erase|password|passcode|otp|pin|security code|one.time code|private key|secret|token|bank|credentials?|credit card)\b/i
  const tabs=['close tab','reopen tab']
  const navigation=['tab','shift tab','new tab','address bar','next tab','previous tab','find','go back','go forward','refresh','full screen','zoom in','zoom out','reset zoom','home','end','page up','page down','up','down','left','right']
- const transition=a=>['open','installed','switch','search'].includes(a.kind)
+ const transition=a=>['open','installed','switch','search','site'].includes(a.kind)
  const global=a=>transition(a)||a.kind==='media'
  const invalid=()=>{throw Error('Unsupported sequence. Try “Open Notepad then snap right”.')}
  function parts(text){

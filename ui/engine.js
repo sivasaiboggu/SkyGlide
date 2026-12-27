@@ -658,7 +658,7 @@ function describe(a){
  if(['window','media'].includes(a.kind))return a.value[0].toUpperCase()+a.value.slice(1)
  if(a.kind==='list')return 'List open windows'
  if(a.kind==='grid')return 'Show the grid'
- return ({switch:'Switch to ',search:'Search for ',key:'Press ',type:'Type ',click:'Click ',double:'Double-click ',point:'Point to ',scroll:'Scroll ',open:'Open '})[a.kind]+(a.value||'the marked spot')
+ return ({browserTab:'Switch to tab ',browse:'Search '+(a.provider||'')+' for ',pageFind:'Find on page ',switch:'Switch to ',search:'Search for ',key:'Press ',type:'Type ',click:'Click ',double:'Double-click ',point:'Point to ',scroll:'Scroll ',open:'Open '})[a.kind]+(a.value||'the marked spot')
 }
 return {voiceRequest,appMatches,webApps,restricted,priceGuide,planSteps,notepadDraft,reviewedStep,reviewedPlan,spokenRequest,verbalReference,backgroundMove,sideNotes,checkNotes,wantsNotes,previewPoint,offlineNavigation,readSkill,checkInk,inkRequest,placeInk,teaching,routineLibrary,replyStream,conversation,downloadCategory,validProject,recipes,routine,speech,redirect,resolveButton,quick,sequence,norm,direct,locate,plan,check,review,describe}
 })()

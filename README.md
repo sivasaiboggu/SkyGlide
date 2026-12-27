@@ -8,34 +8,34 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-15488f" alt="MIT license"></a>
 </div>
 
-[Downloads](#download-skyglide) · [Windows](#windows) · [Android](#android) · [Examples](#try-a-task) · [Troubleshooting](#voice-and-troubleshooting) · [Build](#build-and-verify) · [Windows feature status](FEATURES.md) · [Release tests](docs/RC42.md)
+[Downloads](#download-skyglide) · [Windows](#windows) · [Android](#android) · [Examples](#try-a-task) · [Troubleshooting](#voice-and-troubleshooting) · [Build](#build-and-verify) · [Windows feature status](FEATURES.md) · [Release tests](docs/RC43.md)
 
-## Desktop changes on main
+## What to try in RC43
 
-[Interaction guide and measurements](SKYDIVE-COMPARISON.md) · [Reference review](FEATURES.md) · [Voice and browser verification](docs/VOICE-BROWSER-VERIFICATION.md)
+[Release verification](docs/RC43.md) · [Interaction guide](SKYDIVE-COMPARISON.md) · [Reference review](FEATURES.md) · [Earlier voice and browser results](docs/VOICE-BROWSER-VERIFICATION.md)
 
-**Which version am I running?** The public [RC42 installers](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.42) were built from `065931e`. They predate the newer browser, standby and speech changes on main. [Build checks](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml) produce development artifacts. Windows development certificates and temporary Android keys are for testing.
+- **English voice** — Try “Open Calculator. Then, snap left. Then, open Notepad. Then, snap right.” A pause can end an utterance. Keep the request in one turn. Uncertain speech still requires a repeat.
+- **Browser to Notepad on Windows** — Try “Open Chrome then go to GitHub then open Notepad then type Review issues”. Use a blank Notepad document. The rest of the request is literal text. An occupied document or a change of focus stops the handoff.
+- **Page controls** — Try “Wait until the link Continue or Next is visible then click it”. Name one link if both are visible. The panel checks the window, title, label and control type again. Android can open a new tab when the browser exposes one matching control.
+- **Draw on Windows** — Say “Draw freehand on this window” and drag. Stop, Escape or switching windows clears the temporary layer. “Draw freehand” opens the separate Studio canvas for export.
+- **Watch locally** — Enable Window previews, then say “Watch this window until I stop”. Changed frames trigger local checks for newly visible labels. A title or window change ends the session. Stop clears the live preview. Optional frame history has a separate setting.
 
-**Voice standby on main.** During a continuous session, say “Go to sleep”. The microphone **stays on** and the selected speech service still processes audio. Start each request with “Hey SkyGlide”, or say “Hey SkyGlide, wake up” to leave standby. Say “Stop” or use the Stop button to end the session. This feature filters recognized speech and cannot wake a closed app. Recognition depends on the selected language and speech service.
+**Voice standby.** During a continuous session, say “Go to sleep”. The microphone **stays on** and the selected speech service still processes audio. Start each request with “Hey SkyGlide”, or say “Hey SkyGlide, wake up” to leave standby. Say “Stop” or use the Stop button to end the session. This feature filters recognized speech and cannot wake a closed app. Recognition depends on the selected language and speech service.
 
-**On a site you haven't used before**, try “Wait for the link Continue or Next then click it”. The Windows panel checks the page again before clicking. If both links are visible, name one. On Android, “New tab” needs one visible native browser button or menu row. Open the browser menu yourself if needed. “Show tabs” opens the native picker where supported.
-
-**Source builds after RC42.** Try “Draw freehand” to open a local sketchpad, then save the strokes as SVG or draw.io. In a browser, try “Switch to the second tab then click Filters then wait for the button Next to appear then click Next”. On Android use “Show tabs” or “Open a new tab” when the browser exposes a matching toolbar control. Choose the destination in the phone’s own tab picker.
-
-Choose **Settings → Appearance and shortcuts → Floating bar → Single row** for a compact bar. Try **“Circle Search”**, **“Write Start near Search”** or **“Underline View”**. Say **“Click it”** after a single named guide to review a click. **“Clear drawings”** removes the marks. With a connected model, start a text-only conversation with **“Ask”** and continue with **“Follow up”**. Say **“Pin that answer”** to show a temporary preview alongside the active window. These changes are in source after RC42. The release links below still point to RC42.
+Choose **Settings → Appearance and shortcuts → Floating bar → Single row** for a compact bar. Try **“Circle Search”**, **“Write Start near Search”** or **“Underline View”**. Say **“Click it”** after a single named guide to review a click. **“Clear drawings”** removes the marks. With a connected model, start a text-only conversation with **“Ask”** and continue with **“Follow up”**. Say **“Pin that answer”** to show a temporary preview alongside the active window.
 
 ## Download SkyGlide
 
-**[RC42 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.42)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51976338464)
+**[RC43 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.43)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52129849375)
 
 | Platform | Preview | Requirements |
 | --- | --- | --- |
-| Windows | [Development-signed installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.42/SkyGlide-Setup-x64-development-signed.exe) · [Unsigned build](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.42/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
-| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.42/SkyGlide-rc.apk) | Android 8 or newer |
+| Windows | [Development-signed installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.43/SkyGlide-Setup-x64-development-signed.exe) · [Unsigned build](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.43/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
+| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.43/SkyGlide-rc.apk) | Android 8 or newer |
 
-[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.42/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.42)
+[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.43/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.43)
 
-**For testing only.** The Windows test certificate is self-signed, so Windows may warn about an unknown publisher. Never add it to your trusted roots. Check the SHA-256 hash and GitHub build attestation before installing. [Read the verification steps and test report](docs/RC42.md).
+**For testing only.** The Windows test certificate is self-signed, so Windows may warn about an unknown publisher. Never add it to your trusted roots. Check the SHA-256 hash and GitHub build attestation before installing. [Read the verification steps and test report](docs/RC43.md).
 
 A temporary Android signing key can prevent an in-place upgrade. Use a separate test device or profile to avoid losing existing app data.
 
@@ -55,7 +55,7 @@ Open with **Ctrl + Space**. If another app owns that shortcut, try **Ctrl + Shif
 
 The queue holds up to 12 navigation steps. Stop clears pending steps. A dispatch count records inputs sent. Check the destination before relying on the result. File review expires after 30 seconds. The full installer includes the file worker.
 
-[See all 12 Windows screens](https://skyglide.pages.dev/#windows) · [Android screens](https://skyglide.pages.dev/#screens) · [Test on Windows 11](docs/RC42.md#remaining-pc-acceptance-checks)
+[See all 12 Windows screens](https://skyglide.pages.dev/#windows) · [Android screens](https://skyglide.pages.dev/#screens) · [Test on Windows 11](docs/RC43.md#remaining-pc-acceptance-checks)
 
 **Windows 11 development** · [Build brief and milestones](docs/DESKTOP-AGENT.md) · [Source notices](THIRD_PARTY_NOTICES.md)
 
@@ -222,7 +222,7 @@ Direct searches support YouTube, GitHub, Google, Google Maps, Wikipedia, Reddit,
 | Write Hello on my screen | Displays click-through text for 30 seconds. Try “Change the background color to blue”, “Text color yellow” or “Clear labels”. |
 | Open Chrome then new tab then zoom in | Checks that the browser is active before using shortcuts. |
 
-**Browser control on main.** Try “List browser tabs”, “Switch to the GitHub tab”, “Find Releases on this page” or “In Chrome, open a new tab then search GitHub for SkyGlide then scroll down”. A correction like “Wait, switch to the first tab” can replace a pending tab choice. Use ordinary speech mode for names and searches. SkyGlide stops if it cannot verify the browser control. See [voice and browser checks](docs/VOICE-BROWSER-VERIFICATION.md) for supported cases and remaining device tests.
+**Browser control.** Try “List browser tabs”, “Switch to the GitHub tab”, “Find Releases on this page” or “In Chrome, open a new tab then search GitHub for SkyGlide then scroll down”. A correction like “Wait, switch to the first tab” can replace a pending tab choice. Use ordinary speech mode for names and searches. SkyGlide stops if it cannot verify the browser control. See [voice and browser checks](docs/VOICE-BROWSER-VERIFICATION.md) for supported cases and remaining device tests.
 
 **Take over at any time.** Click Stop, press F12, press Esc twice, or press Ctrl + Shift + Space during the task. Manual mouse and keyboard activity cancels queued Windows actions. Completed actions cannot be undone by Stop. The gear beside the microphone opens **Action speed & instructions**. Deliberate pauses before actions, Balanced spaces out successive steps and Fast skips the added delay. Custom instructions accompany ChatGPT planning requests. Keep personal information and secrets out of them.
 
@@ -291,13 +291,13 @@ Use **Microphone test** to check capture without a speech service. **Read one sc
 
 **Inside an app.** A local sequence can use up to four different supported navigation taps in a single window. SkyGlide waits for evidence of a screen change after each tap. A change alone cannot prove that the task succeeded. On Home and the floating bar, Volume Down stops active voice capture while SkyGlide has focus. Use the on-screen Stop control during a sequence.
 
-**Across apps.** Enable Accessibility and Quick navigation. Use “then” between steps. Name up to three different supported apps. On main, explicit sequences have a 64-step safety limit and a 200-character input limit. Supported destinations include Settings, Clock, Calculator, Chrome, YouTube, Maps, Firefox and Spotify. Android package names vary by manufacturer. If a destination does not match, try a single command. The phone stops listening before starting a sequence.
+**Across apps.** Enable Accessibility and Quick navigation. Use “then” between steps. Name up to three different supported apps. Explicit sequences have a 64-step safety limit and a 200-character input limit. Supported destinations include Settings, Clock, Calculator, Chrome, YouTube, Maps, Firefox and Spotify. Android package names vary by manufacturer. If a destination does not match, try a single command. The phone stops listening before starting a sequence.
 
 **Continuous listening** waits for your next command until you say “Stop” or tap Stop. By default, wait for a pending reply. To interrupt spoken replies on Home, select **Home voice → On device**, enable **Read answers aloud** and **Duplex with headphones**, and keep continuous listening on. Review words heard during playback. Home capture ends when you leave. A spoken navigation command from the bar can continue in the original window with a visible Stop control. Changing windows, locking the phone or focusing a password ends that session. Your phone manages the audio input. If on-device recognition is unavailable, you can opt in to a phone speech service that may send audio to its provider.
 
 ## Updates
 
-Both apps can check GitHub on launch and every six hours. Use the Windows gear or Android **Settings → App updates** to change that preference. Android offers a browser download for a newer APK after finding its exact asset on the project’s GitHub release. Windows can stage a verified installer in `%LOCALAPPDATA%\SkyGlide\Updates` for manual installation. Choose **Show download** to locate it. A matching checksum does not establish publisher identity.
+Both apps can check GitHub on launch and every six hours. Use the Windows gear or Android **Settings → App updates** to change that preference. Android offers a browser download for a newer APK after finding its exact asset on the project’s GitHub release. Windows can stage a checksum-verified installer in `%LOCALAPPDATA%\SkyGlide\Updates` for manual installation. Choose **Show download** to locate it. A matching checksum does not establish publisher identity.
 
 ## Build and verify
 

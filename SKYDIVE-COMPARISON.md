@@ -1,5 +1,7 @@
 # SkyGlide desktop comparison
 
+See [RC43 verification](docs/RC43.md) for the latest English speech, cross-app, freehand and window observation results. Earlier measurements below describe their original builds.
+
 The baseline is [SkyGlide 2ab120a](https://github.com/sivasaiboggu/SkyGlide/tree/2ab120ad9184c1ff2da7c8759ee816a9f12ad281). The reference is the public [product demonstration](https://openai.com/index/meet-skydive/) and [controls guide](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows) reviewed on 27 December 2026. The calendar and image-editing clips show a recorded session. This review had no interactive instance of the proprietary app. The clips do not establish event timings, failure rates or internal algorithms.
 
 | Experience | Reference evidence | SkyGlide at baseline | Engineering decision |

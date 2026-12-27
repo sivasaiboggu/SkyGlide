@@ -1,6 +1,6 @@
 # Checking voice and browser control on main
 
-This audit started at [59120be](https://github.com/sivasaiboggu/SkyGlide/commit/59120be0c65162ed10b4b86e11770d5b9dd4cc9e). The [RC42 release job](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51976338464) published from `065931e`, already 18 commits behind that baseline. The website and README link to RC42. A push to main runs checks. Publishing and the subsequent Pages deploy require separate release steps. The Windows development signature, unsigned compatibility installer and temporary Android signing key do not provide a production update chain.
+This audit started at [59120be](https://github.com/sivasaiboggu/SkyGlide/commit/59120be0c65162ed10b4b86e11770d5b9dd4cc9e). The [RC42 release job](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51976338464) published from `065931e`, already 18 commits behind that baseline. At the start of this audit the website and README linked to RC42. See the [RC43 report](RC43.md) for newer results. A push to main runs checks. Publishing and the subsequent Pages deploy require separate release steps. The Windows development signature, unsigned compatibility installer and temporary Android signing key do not provide a production update chain.
 
 ## Verification boundary
 

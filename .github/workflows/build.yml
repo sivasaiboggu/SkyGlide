@@ -50,6 +50,7 @@ jobs:
       - run: python tests/voice_dispatch.py
       - run: python tests/browser_tasks.py
       - run: python tests/continuous_voice.py --seconds 15
+      - run: python tests/window_watch.py
       - run: python tests/voice_scroll.py
       - run: python tests/desktop_interactions.py
       - run: python tests/interaction_bench.py
@@ -304,7 +305,7 @@ jobs:
 
   preview:
     name: Publish direct preview downloads
-    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.event.before == '514f05c42ed67bb74392444fcb72e94c610e7fe7' && github.event.head_commit.message == 'Publish SkyGlide RC43 with English voice and cross-app verification'))
+    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
     needs: [android, device, installer, desktop, browsers]
     outputs:
       new_tag: ${{ steps.release.outputs.new_tag }}

@@ -1,5 +1,7 @@
 # SkyGlide on Windows 11
 
+See [RC43 verification](docs/RC43.md) for the latest English speech, cross-app, freehand and window observation results. Earlier measurements below describe their original builds.
+
 [Current desktop comparison and timing measurements](SKYDIVE-COMPARISON.md) · 27 December 2026
 
 | Added since RC42 | Implementation | Check |

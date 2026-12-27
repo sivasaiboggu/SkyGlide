@@ -17,3 +17,9 @@ test('classify named controls independently of model recommendations',()=>{
 test('short navigation names stay local',()=>{
  for(const [text,key] of [['back','go back'],['reload','refresh']])assert.equal(engine.direct(text)?.value,key)
 })
+test('localized controls and private browser titles are reviewed even without English labels',()=>{
+ for(const [value,key] of [['भुगतान करें','payment'],['అనుమతించు','settings'],['పంపు','send'],['अनुमति दें','settings']])
+  assert.deepEqual(routing.risks({kind:'click',value}),[key])
+ for(const title of ['InPrivate','Incognito','Private browsing','भुगतान करें','ఇన్‌బాక్స్'])
+  assert.ok(routing.privateView.test(title),title)
+})

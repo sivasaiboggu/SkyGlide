@@ -25,6 +25,8 @@ class BrowserVoiceDeviceTest {
         }
         listOf("stop", "रुको", "ఆపు", "ruko", "hey skyglide stop", "Hey Sky Glide, रुको।", "SkyGlide, ఆపండి!").forEach { assertTrue(endConversation(it)) }
         assertFalse(endConversation("type stop"))
+        for (label in listOf("अनुमति दें", "भुगतान करें", "అనుమతించు", "చెల్లించు"))
+            assertFalse(safeToInvoke(label))
     }
 
     @Test fun onlyRecognizedNativeBrowserControlsQualify() {

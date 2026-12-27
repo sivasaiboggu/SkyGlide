@@ -1,6 +1,6 @@
 // Local routing only. A hypothesis never holds a native ticket or submits text.
 const Routing=(()=>{
- const privateView=/\b(outlook|mail|email|messages?|inbox|gmail|whats ?app|teams|discord|slack|telegram|signal|messenger|chats?|direct messages?|banking|security|windows defender)\b/i
+ const privateView=/\b(outlook|mail|email|messages?|inbox|gmail|whats ?app|teams|discord|slack|telegram|signal|messenger|chats?|direct messages?|banking|security|windows defender|inprivate|incognito|private (?:window|browsing|tab)|wallet|payment|checkout)\b|इनबॉक्स|भुगतान|ईमेल|गुप्त टैब|ఇన్‌బాక్స్|చెల్లింపు|ఈమెయిల్|అజ్ఞాత ట్యాబ్/i
  const secrets=/\b(pass(?:word|phrase|code)|credentials?|api[ _-]?key|one.time (?:password|code)|otp|pin code|secret|auth(?:orization)? token|private key|security code|recovery (?:key|phrase)|bearer |sk-[\w-]{8}|gh[pousr]_[\w]{8}|github_pat_|AKIA[A-Z0-9]{12})|(?:\d[ -]?){13,19}/i
  const sensitive=/\b(send|post|publish|share|upload|order|subscribe|donate|bid|book|erase|empty|wipe|execute|approve|authorize|apply changes|update account|save changes|change password|buy|pay|purchase|checkout|transfer|subscribe|delete|remove|overwrite|replace|discard|format disk|install|uninstall|allow|reset|sign in|login|submit|confirm|accept|run as|grant|security|firewall|permissions?)\b/i
  const neutral=/^(issues|pull requests|repositories|documentation|readme|code|results|videos|images|edit|file|settings|open|new|new document|new file|new folder|downloads|browse|next|previous|search|home|back|next page|previous page|help|zoom in|zoom out|refresh|library|history tab|view|sort|menu|more options|expand|collapse|next tab|previous tab|find|play|pause|filter|filters|close menu|cancel|new tab|address bar|search box|clear search|more|show more|show less|overview|details|sort by|favorites|bookmarks|all apps|documents|pictures|videos|music|this pc|desktop|folders|up one level|zoom|full screen|exit full screen|mute|unmute|restart playback)$/i
@@ -42,12 +42,12 @@ const Routing=(()=>{
  const challenge=/\b(?:(?:re|h)?captcha|robot check|(?:i am|i['’]?m) not a robot|verify (?:that )?you(?: are|['’]re) (?:a )?human|human verification)\b/i
  const veto=/\b(?:do\s+not|don['’]?t|never|without|avoid|no)\s+(?:(?:ever|actually|please|also|press|click|hit|automatically)\s+)*(?:send(?:ing)?|submit(?:ting)?|post(?:ing)?|publish(?:ing)?)\b/i
  const categories={
-  send:/\b(send|submit|reply|post|publish|share|upload|forward message)\b/i,
-  delete:/\b(delete|erase|remove|discard|wipe|empty trash|move to trash|overwrite)\b/i,
-  payment:/\b(pay|payment|transfer|donate|authorize|wire money)\b/i,
-  purchase:/\b(purchase|buy|order|subscribe|checkout|place bid|book now)\b/i,
-  password:/\b(passcode|password|pin code|security code|sign in|log in)\b/i,
-  settings:/\b(lock pc|lock computer|change settings|save changes|enable|disable|turn on|turn off|install|uninstall|allow|grant|permissions?|reset device|apply changes)\b/i
+  send:/\b(send|submit|reply|post|publish|share|upload|forward message)\b|भेजें|भेजो|जमा करें|పంపు|పంపండి|సమర్పించు/i,
+  delete:/\b(delete|erase|remove|discard|wipe|empty trash|move to trash|overwrite)\b|हटाएं|हटाएँ|मिटाएँ|తొలగించు|తొలగించండి/i,
+  payment:/\b(pay|payment|transfer|donate|authorize|wire money)\b|भुगतान|पैसे भेजें|చెల్లించు|చెల్లింపు/i,
+  purchase:/\b(purchase|buy|order|subscribe|checkout|place bid|book now)\b|खरीदें|खरीदो|కొనండి|కొనుగోలు/i,
+  password:/\b(passcode|password|pin code|security code|sign in|log in)\b|पासवर्ड|పాస్‌వర్డ్/i,
+  settings:/\b(lock pc|lock computer|change settings|save changes|enable|disable|turn on|turn off|install|uninstall|allow|grant|permissions?|reset device|apply changes)\b|अनुमति दें|स्वीकार करें|अनुमतियां|అనుమతించు|అనుమతులు/i
  }
  function risks(action,title=''){
   if(!action||!['click','key','lock','installed','type'].includes(action.kind))return []

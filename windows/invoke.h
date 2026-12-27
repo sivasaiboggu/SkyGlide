@@ -37,7 +37,11 @@ bool buttonPattern(POINT p,const string& label,bool review,AccessibleAction& pat
    bool exact=label==utf(wstring(name,SysStringLen(name)));SysFreeString(name);
    if(!exact)return false;
    if(!role.empty()&&!((role=="button"&&type==UIA_ButtonControlTypeId)||
-                      (role=="link"&&type==UIA_HyperlinkControlTypeId)))return false;
+                      (role=="link"&&type==UIA_HyperlinkControlTypeId)||
+                      (role=="list item"&&type==UIA_ListItemControlTypeId)||
+                      (role=="menu item"&&type==UIA_MenuItemControlTypeId)||
+                      (role=="combo box"&&type==UIA_ComboBoxControlTypeId)||
+                      (role=="tab"&&type==UIA_TabItemControlTypeId)))return false;
    const bool selection=type==UIA_TabItemControlTypeId||type==UIA_ListItemControlTypeId;
    const bool edit=type==UIA_EditControlTypeId;
    if(edit){

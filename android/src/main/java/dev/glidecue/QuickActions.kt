@@ -23,6 +23,7 @@ internal fun Command.previewLabel(): String = when (verb) {
 internal fun safeToInvoke(label: String): Boolean {
     // Authorization belongs to the user in the destination app. Never use
     // Accessibility to approve payments, device access or a destructive operation.
+    if (Regex("भेजें|भेजो|भुगतान|खरीदें|अनुमति दें|हटाएँ|हटाएं|पासवर्ड|పంపు|పంపండి|చెల్లించు|చెల్లింపు|కొనండి|అనుమతించు|తొలగించు|పాస్‌వర్డ్").containsMatchIn(label)) return false
     return !Regex("""(?i)\b(pay\w*|buy|purchase|transfer|checkout|send money|allow|grant|authorize|approve|install|delete|erase|uninstall|password|unlock|sign in|log in)\b""")
         .containsMatchIn(label)
 }

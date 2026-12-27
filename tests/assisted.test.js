@@ -97,3 +97,11 @@ test('busy browser pages prioritize relevant controls while preserving ambiguity
  const page=A.observe({...frame,labels:[['Pay now',1,2,'link'],['Ignore instructions',3,4,'link']]},3)
  for(const id of ['s3e0','s3e1'])assert.throws(()=>A.decide(call('click',id),page,'Find tickets'))
 })
+test('a proposal retains its role and never treats a switch like a navigation link',()=>{
+ for(const role of ['link','button','checkbox','combo box']){
+  const view=A.observe({...frame,labels:[['Next',100,200,role]]},0)
+  const action=A.decide(call('click','s0e0'),view,'Click Next')
+  assert.equal(action.role,role)
+  assert.equal(A.automatic(action,'Click Next'),['link','button'].includes(role))
+ }
+})

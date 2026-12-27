@@ -61,3 +61,9 @@ test('a spoken wait is not Stop, and literal role names keep their ordinal',()=>
  const click=B.parse(phrase)[1]
  assert.equal(E.locate(click,[['Steps',20,50],['First Steps',80,100]]).value,'First Steps')
 })
+test('role waits reach the sequence parser while the watcher stays read-only',()=>{
+ const guide=require('../ui/live-guide')
+ assert(!guide.accepts('Wait for the link Next to appear then click it'))
+ assert(guide.accepts('Watch for the link Next'))
+ assert(guide.accepts('Wait for Downloads'))
+})

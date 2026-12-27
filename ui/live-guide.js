@@ -5,7 +5,9 @@ const LiveGuide=(()=>{
  const P=typeof module==='undefined'?Routing:require('../core/routing.js')
  const watch=/^(?:(?:watch|wait) for|(?:tell|let) me (?:know )?when)\s+(.+?)(?: (?:appears|shows up|is visible))?[.!?]*$/i
  const follow=/^(?:again|once more|do that again|a little more|a bit further|the other way|go the other way|other direction|(?:now )?(?:highlight|circle|point to) (?:it|that|that one)|फिर से|थोड़ा और|दूसरी तरफ|మళ్ళీ|మళ్లీ|ఇంకా కొంచెం|మరో వైపు)[.!?।]*$/i
- const accepts=q=>watch.test(q)||follow.test(q)
+ // An explicit role belongs to the browser sequence parser. A plain
+ // "watch for" request remains a read-only observation even with a role.
+ const accepts=q=>follow.test(q)||watch.test(q)&&!/^wait for (?:the )?(?:button|link) +/i.test(q)
  const safe=s=>typeof s==='string'&&s.trim()&&s.length<=70&&!A.blocked(s)&&!P.privateView.test(s)&&
     !P.sensitive.test(s)&&!/@|\d{5,}|\b(?:then|password|pin|code|secret|private|incognito|wallet|bank)\b/i.test(s)
  function identity(frame){

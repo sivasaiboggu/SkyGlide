@@ -48,7 +48,10 @@ const Assisted=(()=>{
     !policy.risks({kind:'click',value:row.name}).length&&!/\b(?:ignore|instructions?|execute|approve|run|javascript|download|install|prompt|system)\b/i.test(row.name)
    if(kind==='click'&&!link&&(!policy.neutral.test(row.name)||policy.sensitive.test(row.name)) &&
       !(' '+engine.norm(task)+' ').includes(' '+engine.norm(row.name)+' '))invalid()
-   return engine.check({kind,value:row.name,x:row.x,y:row.y,shape:'circle',note:kind==='point'?'Here’s '+row.name+'.':''})
+   const action=engine.check({kind,value:row.name,x:row.x,y:row.y,shape:'circle',note:kind==='point'?'Here’s '+row.name+'.':''})
+   // Keep the observed role all the way through mark and invocation.
+   if(kind==='click'&&row.role)action.role=row.role
+   return action
   }
   if(guide)invalid()
   if(op==='open_app'&&apps.includes(v)&&(' '+engine.norm(task)+' ').includes(' '+v+' '))return engine.check({kind:'open',value:v})
@@ -65,6 +68,7 @@ const Assisted=(()=>{
  // Consent comes from the user's own clauses, never from a label or the model.
  // Unrelated page content cannot introduce an automatic step.
  function automatic(action,task){
+  if(action?.kind==='click'&&action.role&&!['button','link','menu item','tab','list item'].includes(action.role))return false
   if(!action||engine.teaching(task)||blocked(task)||/\b(?:never|not|don['’]?t|avoid|without|except|unless|before|if)\b/i.test(task))return false
   const clauses=task.split(/,? +(?:and then|then|and) +/i)
   for(const raw of clauses){

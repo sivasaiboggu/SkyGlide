@@ -1399,8 +1399,36 @@ async function chatTurn(q,id){
  return answerAloud(answer,id,chosen?.name||'ChatGPT')
 }
 const moveBar=/^(?:(?:move|send) (?:the |my )?(?:skyglide )?bar to (?:the )?)?(?:next|previous) (?:monitor|display|screen)[.!?]*$/i
+// Direct requests only. A model can supply point arrays, never actions,
+// tool names, filenames or a success flag. The native host owns the view.
+const sketchRequest=/^(?:sketch .+|draw (?:an? |the )?(?:system architecture|architecture|diagram|wireframe|ui |pipeline|vector|svg|stroke|polyline|cat|kitten|mountains?|landscape|sunset|sunrise|lake|forest|trees?|house|rocket|spaceship)\b)/i
+async function sketch(q,id){
+ if(q.length>500||Routing.secrets.test(q))throw Error('Choose a short public description.')
+ const frame=await call('look','basic')
+ if(id!==epoch)return
+ if(!frame.id||Routing.privateView.test(frame.title)||Routing.challenge.test(frame.title))throw Error('Choose a public window first.')
+ const request={goal:q}
+ if(/^sketch with ai\b/i.test(q)){
+  const chosen=$('useProvider').checked?provider:null
+  if(!chosen&&(!connected||!model))throw Error('Connect a model in Settings for questions. You can use a local server without an API key.')
+  if(Routing.privateView.test(q)||/@|\d{5,}|ek_|auth_tokens\//i.test(q))throw Error('Ask a short question without private details.')
+  report((chosen?.name||'ChatGPT')+' · text only','Thinking')
+  const instructions='Sketch the subject as line art. Output JSON only, exactly {"strokes":[[[100,100],[300,200],[150,250]], ...]}. Each stroke is an array of at least two integer [x,y] points on a 960 by 540 canvas, origin top left. Use up to 100 points total. No text or tools.'
+  const result=chosen?await providerReply(chosen,q,id,[{role:'system',content:instructions},{role:'user',content:q}]):await account('ask',{Model:model,Instructions:instructions,Text:q})
+  if(id!==epoch)return
+  const raw=result.Answer?.trim()
+  if(!raw||raw.length>3600)throw Error('Drawing unavailable.')
+  let scene
+  try{scene=JSON.parse(raw)}catch{throw Error('Drawing unavailable.')}
+  if(!Array.isArray(scene?.strokes)||Object.keys(scene).length!==1)throw Error('Drawing unavailable.')
+  request.strokes=scene.strokes
+ }
+ if(await call('sketch',frame.id,JSON.stringify(request))!==true)throw Error('Drawing unavailable.')
+ if(id===epoch)report('Drag to draw over this window. Stop or Escape clears all strokes.','Drawing')
+}
 function routedVoice(text){
  const q=commandText(text)
+ if(sketchRequest.test(q))return text
  if(prepared?.plan&&prepared.normalized===q&&prepared.until>performance.now())return text
  try{if(BrowserTasks.parse(q))return text}catch{return text}
  return LiveGuide.noteRequest.test(q)||chatRequest.test(q)||moveBar.test(q)||/^(?:set|change|make) (?:the )?(?:note |label )?(?:background|label|text|arrow|drawing)(?: colou?r)? (?:to )?(?:blue|yellow|white|green|black)[.!?]*$/i.test(q)||LiveGuide.activate.test(q)||LiveGuide.drawing.test(q)||Desktop.queuePrefix.test(q)||Desktop.notePrefix.test(q)||linkCommand.test(q)||phoneLaunch.test(q)||workstation.test(q)||screenshot.test(q)||settingsRequest.test(q)||/^(?:open|start) (?:a )?liquid ?lilly(?: call)?[.!?]?$/i.test(q)||LiveGuide.accepts(q)||Routines.shortcut(q,prefs.localRoutines)||Requests.notebook(q)||/^(repeat (?:that|answer)|say that again)[.!?]*$/i.test(q)||readScreen.test(q)||Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
@@ -1515,6 +1543,7 @@ async function run(text,spoken=false){
    $('liquidStatus').textContent='Use Open local call to continue. Allow the microphone only on a trusted server.'
    return
   }
+  if(sketchRequest.test(commandText(text)))return await sketch(commandText(text),id)
   if(/^draw freehand on (?:this |the )?(?:window|desktop)[.!?]*$/i.test(commandText(text))){
    const frame=await call('look','basic')
    if(id!==epoch)return

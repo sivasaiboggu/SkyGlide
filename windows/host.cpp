@@ -920,6 +920,7 @@ void testLevel(int id,UINT device,bool playback,bool sampleTest,string route){
 #include "phone.h"
 #include "ink.h"
 #include "freehand.h"
+#include "sketch_preview.h"
 #include "captions.h"
 #include "reading.h"
 #include "price_guide.h"
@@ -1055,7 +1056,7 @@ void bridge(const char* id,const char* raw,void*){
  auto done=[&](string result){reply(web,id,0,result.c_str());};
  auto bad=[&](string reason){reply(web,id,1,quote(reason).c_str());};
  string op=a[1];string arg=a[2];
- if(op!="freehand"&&op!="notes"&&op!="shortcut"&&op!="preview"&&op!="moveBar"&&op!="ink"&&op!="savedNote"&&op!="workspace"&&op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="speechSmallAvailable"&&op!="embeddedSpeech"&&op!="destination"&&op!="browserTabs"&&op!="browserResults"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
+ if(op!="sketch"&&op!="freehand"&&op!="notes"&&op!="shortcut"&&op!="preview"&&op!="moveBar"&&op!="ink"&&op!="savedNote"&&op!="workspace"&&op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="speechSmallAvailable"&&op!="embeddedSpeech"&&op!="destination"&&op!="browserTabs"&&op!="browserResults"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
   bad("Unavailable in this edition.");return;
  }
  if(locked&&op!="stop"&&op!="dock"&&op!="size"&&op!="quit"&&op!="config"&&op!="init"&&!(op=="mic"&&arg=="off")){
@@ -1729,6 +1730,26 @@ void bridge(const char* id,const char* raw,void*){
   pointer="{\"x\":"+to_string((cursor.x-area.left)*1000/(area.right-area.left))+
           ",\"y\":"+to_string((cursor.y-area.top)*1000/(area.bottom-area.top))+"}";
  done(string("{\"browser\":")+(browserWindow(bound)?"true":"false")+",\"pid\":"+to_string(boundPid)+",\"pointer\":"+pointer+",\"windowId\":"+quote(to_string((uintptr_t)bound))+",\"id\":"+to_string(ticket)+",\"title\":"+quote(boundTitle)+",\"labels\":"+names+",\"image\":"+quote(image)+"}");return;
+ }
+ if(op=="sketch"){
+  auto request=a[3];
+  if(request.empty()||request.size()>4000||arg!=to_string(ticket)||!Ink::stillValid()||
+     protectedFocus()||sensitiveApp(bound)||watch.hwnd||liveTicket){
+   bad("Choose an unlocked public window for drawing.");return;
+  }
+  armed=false;visionTicket=-1;releaseField();pixels.clear();unmark();
+  struct Preview{string seq,result;int generation,view;};
+  thread([seq=string(id),request,gen=int(epoch),view=int(++ticket)](){
+   auto exe=LocalVoice::path(L"SkyNotes.exe");
+   auto output=BundledPlan::exchangeWithWorker(exe,L"\""+exe+L"\" --sketch",request,gen,270000,12000);
+   dispatch(web,[](View,void* data){
+    unique_ptr<Preview> p(static_cast<Preview*>(data));
+    bool valid=p->generation==epoch&&ticket==p->view&&Ink::stillValid()&&!protectedFocus()&&
+               !sensitiveApp(bound)&&!watch.hwnd&&!liveTicket;
+    if(valid&&Freehand::preview(p->result))reply(web,p->seq.c_str(),0,"true");
+    else reply(web,p->seq.c_str(),1,quote(valid?"Could not verify the sketch.":"Window changed.").c_str());
+   },new Preview{seq,std::move(output),gen,view});
+  }).detach();return;
  }
  if(op=="freehand"){
   if(arg!=to_string(ticket)||!Ink::stillValid()||protectedFocus()||sensitiveApp(bound)||watch.hwnd||liveTicket){

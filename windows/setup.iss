@@ -31,6 +31,7 @@ LicenseFile=..\LICENSE
 Source: "..\dist\Windows\SkyNotes.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\Windows\ZeroDive-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\Windows\Python-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\Windows\Sketch-LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\Windows\SkyVoice.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\Windows\ggml-base-q5_1.bin"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\Windows\Whisper-LICENSE.txt"; DestDir: "{app}"

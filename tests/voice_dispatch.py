@@ -15,6 +15,7 @@ with sync_playwright() as pw:
       const [,op,arg,kind,val]=raw.split('|').map(decodeURIComponent)
       if(op==='mic'&&arg!=='off')captures++
       if(op==='account'||(op==='look'&&arg==='image'))cloudCalls++
+      if(op==='sketch'){window.sketchRequest=JSON.parse(kind);return true}
       if(op==='personal')return JSON.stringify({glide:{ready:true,localMode:true}})
       if(op==='onboarding')return false
       if(op==='browserTabs')return {titles:window.names,current:1}
@@ -49,6 +50,19 @@ with sync_playwright() as pw:
         p.evaluate("window.trace=[];if(!document.querySelector('#approve').hidden)document.querySelector('#cancel').click()")
     def reviewing():
         return p.is_visible('#approve')
+    for phrase in ['Sketch a cat','Draw a system architecture with client then api then database']:
+        p.evaluate('window.sketchRequest=null')
+        say(phrase)
+        assert p.evaluate('window.sketchRequest?.goal?.toLowerCase()')==phrase.lower(),p.evaluate('window.sketchRequest')
+        assert not steps() and not reviewing() and not p.evaluate("cloudCalls")
+        p.evaluate("signal('stop','')")
+        if not p.evaluate("document.querySelector('#bar').classList.contains('listening')"):
+            p.click("#mic")
+            p.evaluate("signal('micReady','')")
+    p.evaluate("window.fixtureTitle='Inbox - Outlook';window.sketchRequest=null")
+    say('Sketch a cat')
+    assert not p.evaluate('window.sketchRequest')
+    p.evaluate("window.fixtureTitle=''")
     say("Draw freehand")
     assert steps()==["freehand"],steps()
     reset()

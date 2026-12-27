@@ -43,11 +43,11 @@ On Linux with Chromium 158.0.8127.0, the baseline and updated documents ran in a
 
 | Event | 2ab120a median / p95 | Updated median / p95 |
 | --- | --- | --- |
-| Form submit → scroll request | 1.30 / 3.00 | 0.50 / 1.00 |
-| Partial transcript → DOM | 0.10 / 0.40 | 0.10 / 0.40 |
-| Final voice transcript → scroll request | 2.60 / 5.50 | 0.60 / 1.40 |
+| Form submit → scroll request | 1.80 / 6.30 | 0.50 / 1.90 |
+| Partial transcript → DOM | 0.10 / 0.60 | 0.10 / 0.80 |
+| Final voice transcript → scroll request | 1.90 / 5.00 | 0.50 / 0.80 |
 
-The new panel defers intermediate size measurements to the animation frame while keeping guard changes synchronous. This removes repeated forced layout during short commands. Sub-millisecond changes are sensitive to timer resolution and load. Reproduce with `python windows/build.py --ui`, save each version’s dist/Windows/panel.html separately and run `python tests/interaction_bench.py before.html after.html`.
+The new panel defers intermediate size measurements to the animation frame while keeping guard changes synchronous. This removes repeated forced layout during short commands. Sub-millisecond changes, including the higher partial p95, are sensitive to timer resolution and load. Reproduce with `python windows/build.py --ui`, save each version’s dist/Windows/panel.html separately and run `python tests/interaction_bench.py before.html after.html`.
 
 The [baseline Windows installer job](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51977997073/job/160709036473) logged a median of 750 ms and p95 of 1,422 ms across 32 synthesized English clips using bundled Whisper, with 28 exact confident matches. This measures decoding from prepared PCM only. The new tests preserve that workload. Use the installer log on the [new commit’s checks](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml) to compare. Neither test measures a live conversation or establishes a speed ratio to Skydive.
 

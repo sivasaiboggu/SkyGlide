@@ -9,6 +9,7 @@ struct Tab {
 struct View {
  vector<Tab> tabs;
  shared_ptr<IUIAutomationElement> document;
+ bool ambiguousDocument=false;
  int budget=360;
  ULONGLONG deadline=GetTickCount64()+900;
  bool scan(IUIAutomationTreeWalker* walker,IUIAutomationElement* root,int depth=0){
@@ -20,9 +21,19 @@ struct View {
    if(FAILED(child->get_CurrentControlType(&type)))return false;
    if(type==UIA_DocumentControlTypeId){
     BOOL hidden=TRUE;
-    if(SUCCEEDED(child->get_CurrentIsOffscreen(&hidden))&&!hidden){
-     if(document)return false;
-     child->AddRef();document.reset(child.p,[](auto p){p->Release();});
+    // Chromium can expose additional top-level renderer HWND documents
+    // alongside its native UIA tree. Their presence must not hide the strip.
+    // Only consider the embedded document under the browser client. Never
+    // descend into a document (a page can render its own tab controls).
+    if(depth>0&&!ambiguousDocument&&SUCCEEDED(child->get_CurrentIsOffscreen(&hidden))&&!hidden){
+     if(document){
+      BOOL equal=FALSE;
+      if(FAILED(ua->CompareElements(document.get(),child.p,&equal))||!equal){
+       ambiguousDocument=true;document.reset();
+      }
+     }else{
+      child->AddRef();document.reset(child.p,[](auto p){p->Release();});
+     }
     }
    }else if(type==UIA_TabItemControlTypeId){
     Com<IUIAutomationSelectionItemPattern> pattern;

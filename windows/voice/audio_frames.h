@@ -15,7 +15,7 @@ inline int pauseFrames(std::string text,bool confident){
  for(char& c:text)c=char(std::tolower((unsigned char)c));
  while(!text.empty()&&std::string(" .!?,").find(text.back())!=std::string::npos)text.pop_back();
  auto word=text.substr(text.find_last_of(' ')+1);
- for(auto tail:{"then","and","next","open","click","type","search","for","to","the","with","on","into","press","please","plus","minus","times","divided","multiply","add","in","by","until","see","find","drag","from","cell","snap","scroll","move","routine","as","tell","show","switch","when","watch","wait","say","preview","actually","instead"})
+ for(auto tail:{"then","and","next","open","click","type","search","for","to","the","with","on","into","press","please","plus","minus","times","divided","multiply","add","in","by","until","see","find","drag","from","cell","snap","scroll","move","routine","as","tell","show","switch","when","watch","wait","say","preview","searching","navigate","named","called","second","third","actually","instead"})
   if(word==tail)return 95;
  // A complete Stop still takes precedence over the extended pause.
  if(confident&&(text=="stop"||text=="cancel"||text=="stop listening"))return 36;
@@ -55,7 +55,7 @@ struct Conditioner {
  }
 };
 struct Detector {
- static constexpr int preRollBytes=160*2*40;
+ static constexpr int preRollBytes=160*2*50;
  int quiet=0,voiced=0,hot=0,clipped=0,frames=0,level=0,endpoint;
  bool active=false,overload=false,impulse=false;
  float floor=65.f;

@@ -396,6 +396,7 @@ async function listen(test=false,again=false,probe='',hold=false){
   }catch{fail('Use a fresh one-session token (ek_… or auth_tokens/…) in Settings.')}
   return
  }
+ VoiceMetrics.signal('micRequested')
  try{await call('mic',mic,hold?'hold':probe||'windows',probe==='playback'?output:device,!test&&handsFree?'continuous':'once',hold?'local:en':profile,$('commandsOnly').checked?'commands':'mixed')}catch(e){handsFree=false;stopMic();if(test)feedback(error(e));else report(error(e),'Microphone')}
 }
 $('mic').onclick=()=>handsFree||$('bar').classList.contains('paused')?cancel():listen()
@@ -2163,9 +2164,8 @@ window.signal=(name,data)=>{
  }
  if(name==='uncertain'&&mic==='on'&&!running&&!review){
   if(/^(?:stop|cancel|stop listening)[.!?]?$/i.test(data.trim()))return cancel()
-  const shortcut=!waitingVoice&&!appOptions.length&&performance.now()>=echoUntil&&voiceShortcut(data)
-  if(!shortcut)return repeatSpeech()
-  data=shortcut;name='heard'
+  // A recognized phrase is not evidence of acoustic confidence.
+  return repeatSpeech()
  }
  if(name==='micError'&&mic==='on'){cancel();report(data,'Microphone');return}
  if(name==='micError'||name==='timeout'||name==='uncertain'||name==='heard'){

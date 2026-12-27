@@ -12,11 +12,11 @@ inline constexpr const wchar_t* shortcuts[]={L"stop",L"cancel",L"stop listening"
      L"open the calculator",L"start calculator",L"open file explorer",L"open Edge",
      L"open Google Chrome",L"center",L"restore",L"maximize it",L"snap it left",L"snap it right",
      L"close this tab",L"close the active tab",L"close the current tab",L"close tab",L"new tab",L"open a new tab",L"next tab",
-     L"previous tab",L"reopen closed tab",L"refresh this page",L"go back",L"go forward",
+     L"previous tab",L"first tab",L"last tab",L"second tab",L"third tab",L"fourth tab",L"fifth tab",L"list tabs",L"reopen closed tab",L"refresh this page",L"go back",L"go forward",
      L"zoom in",L"zoom out",L"back",L"reload",L"copy",L"paste",L"undo",L"volume up",L"volume down",L"screenshot",L"lock computer",L"scroll to the top",L"scroll to the bottom",L"show desktop"};
 
 inline std::wstring shortcutText(const std::wstring& raw){
- if(raw.empty()||raw.size()>800)return {};
+ if(raw.empty()||raw.size()>4096)return {};
  std::wstring words;
  for(auto c:raw){
   if(c==L' '||c==L'\t'){
@@ -32,7 +32,7 @@ inline std::wstring shortcutText(const std::wstring& raw){
  }
  std::wstring result;
  size_t pos=0;
- for(int count=0;count<8;count++){
+ for(int count=0;count<64;count++){
   auto end=words.find(L" then ",pos);
   auto part=words.substr(pos,end==std::wstring::npos?end:end-pos);
   if(end!=std::wstring::npos&&part.size()>=4&&part.compare(part.size()-4,4,L" and")==0)part.resize(part.size()-4);

@@ -15,9 +15,13 @@ int main(){
  assert(shortcutText(L"stop and open calculator").empty());
  assert(shortcutText(L"open calculator, then pay").empty());
  assert(shortcutText(L"New tab!")==L"new tab");
- for(auto unsafe:{L"",L"never open calculator",L"open calculator then type hello",L"scroll down then",L"stop and send",L"open notepad. click pay",L"zoom in then zoom in then zoom in then zoom in then zoom in then zoom in then zoom in then zoom in then zoom in"})
+ for(auto unsafe:{L"",L"never open calculator",L"open calculator then type hello",L"scroll down then",L"stop and send",L"open notepad. click pay"})
   assert(shortcutText(unsafe).empty());
- std::cout<<"PASS shared shortcut vocabulary, rejection of free text and eight-step limit\n";
+ std::wstring chain=L"scroll down";
+ for(int i=1;i<64;++i)chain+=L" then scroll down";
+ assert(shortcutText(chain)==chain);
+ assert(shortcutText(chain+L" then scroll down").empty());
+ std::cout<<"PASS shared shortcut vocabulary, rejection of free text and 64-step limit\n";
  for(unsigned rate:{8000u,16000u,44100u,48000u,96000u}){
   for(unsigned target:{16000u,24000u}){
    VoiceCapture::NativePcm pcm;
@@ -48,7 +52,15 @@ int main(){
  softPCM[0]=30000;
  assert(VoiceCapture::inputScale(softPCM,16000)*240>.3f);
  assert(VoiceCapture::pauseFrames("open calculator and add seven plus",true)==95);
- static_assert(D::preRollBytes==12800);
+ static_assert(D::preRollBytes==16000);
+ // Quiet fricative preceding the vowel that finally arms the detector.
+ D onset;int triggered=-1;
+ for(int f=0;f<220;++f){
+  short soft[160];
+  for(int i=0;i<160;i++)soft[i]=(i%2?1:-1)*(f<100?10:f<146?34:550);
+  if(onset.feed(soft)==D::start)triggered=f;
+ }
+ assert(triggered>=146&&triggered-D::preRollBytes/320<=100);
  short frame[160]{};
  // A low-gain 200 Hz voice-like signal on a microphone with DC offset.
  VoiceCapture::Conditioner conditioner;

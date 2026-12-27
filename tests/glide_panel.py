@@ -630,13 +630,12 @@ with sync_playwright() as pw:
     assert sent()=="calculator"
     before=act_count()
     page.evaluate("signal('unclear','');signal('transient','');signal('uncertain','Open Calculator')")
-    expect(el("message")).to_contain_text("Opening calculator")
-    assert act_count()==before+1
+    assert act_count()==before
     for event,words in [('uncertain','Click Pay'),('uncertain','Click Pay'),('uncertain','open terminal'),
                         ('uncertain','Open Calculator then send'),('draftChanged','Open Calculator'),
                         ('rejected','Open Calculator'),('partial','Open Calculator'),('unclear','')]:
         page.evaluate("([k,w])=>signal(k,w)",[event,words])
-        assert act_count()==before+1
+        assert act_count()==before
         expect(el("choices").locator("button")).to_have_count(0)
         expect(el("command")).to_have_value("")
     # A retry keeps listening. Exercise the visible Stop control to type.

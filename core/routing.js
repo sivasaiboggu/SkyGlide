@@ -36,7 +36,7 @@ const Routing=(()=>{
  }
  function noise(text){
   const q=text.trim()
-  return !q||q.length>500||q.split(/\bthen\b/i).some(looped)||secrets.test(q)||/^(?:\[.*\]|\(.*\)|[♪♫]+|thank you(?: for watching)?|subtitles by .*)[.!?]*$/i.test(q)||
+  return !q||q.length>4096||(q.length>500&&!/ then /i.test(q))||q.split(/\bthen\b/i).some(looped)||secrets.test(q)||/^(?:\[.*\]|\(.*\)|[♪♫]+|thank you(?: for watching)?|subtitles by .*)[.!?]*$/i.test(q)||
    /\b(\w+)(?: +\1){4,}\b/i.test(q)||/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/.test(q)
  }
  const challenge=/\b(?:(?:re|h)?captcha|robot check|(?:i am|i['’]?m) not a robot|verify (?:that )?you(?: are|['’]re) (?:a )?human|human verification)\b/i

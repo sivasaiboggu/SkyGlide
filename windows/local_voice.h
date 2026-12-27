@@ -66,7 +66,10 @@ struct Decoder {
   return (value>>8)==unsigned(revision.load())?int(value&255):0;
  }
  int generation;
- explicit Decoder(int id,bool small):generation(id){
+ promise<void> loaded;
+ shared_future<void> ready=loaded.get_future().share();
+ explicit Decoder(int id):generation(id){}
+ void load(bool small){
   if(!installed()||(small&&!smallAvailable()))return;
   library=LoadLibraryExW(path(L"SkyVoice.dll").c_str(),nullptr,
                       LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -84,6 +87,10 @@ struct Decoder {
  }
  void transcribe(string& pcm,const string& language,int version,bool preview,VoiceAnchor anchor,future<bool> verdict){
   Turn turn{this,version};
+  // Never block the capture callback on model I/O or an earlier decode.
+  if(preview&&ready.wait_for(chrono::milliseconds(0))!=future_status::ready)return;
+  ready.wait();
+  if(!ctx||stale(&turn))return;
   lock_guard<mutex> guard(exclusive);
   if(stale(&turn))return;
   char text[4096]{};

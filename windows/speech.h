@@ -257,14 +257,16 @@ VoiceCapture::Start communications(int id,WAVEFORMATEX fmt,HANDLE signal,Consume
 void listen(int id,string language,bool embedded,bool diagnostic,string choice,bool small,UINT pinned=WAVE_MAPPER,bool meterOnly=false,bool playback=false,bool streaming=false,bool sampleTest=false,const string& pinnedName="",bool gemini=false){
  shared_ptr<LocalVoice::Decoder> engine;
  if(embedded){
-  engine=make_shared<LocalVoice::Decoder>(id,small);
+  // User already started the mic. Buffer the selected input during model
+  // verification and warm-up. No audio can be decoded by an invalid model.
+  engine=make_shared<LocalVoice::Decoder>(id);
   if(id!=micEpoch)return;
-  if(!engine->ctx){
-   post("micError",small?
-    "Whisper Small could not be loaded. Check the model file, use the matching installer, or select Base. No microphone was opened.":
-    "Local speech pack missing or damaged. Reinstall SkyGlide or choose a Windows speech profile.",id);
-   return;
-  }
+  thread([engine,id,small]{
+   try{if(id==micEpoch)engine->load(small);}catch(...){}
+   engine->loaded.set_value();
+   if(id==micEpoch&&!engine->ctx)
+    post("micError","Local speech pack missing or damaged. Reinstall SkyGlide or choose a Windows speech profile.",id);
+  }).detach();
  }
  if(language!="te"&&language!="hi"&&language!="en")language="en";
  WAVEFORMATEX fmt{WAVE_FORMAT_PCM,1,16000,32000,2,16,0};

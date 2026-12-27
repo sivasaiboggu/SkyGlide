@@ -3,7 +3,7 @@
 const VoiceMetrics=(()=>{
  const samples=new Map()
  const now=()=>performance.now()
- let speech=0,end=0,final=0,first=false
+ let requested=0,speech=0,end=0,final=0,first=false
  function add(key,start){
   if(!start)return
   const values=samples.get(key)||[]
@@ -12,6 +12,8 @@ const VoiceMetrics=(()=>{
   samples.set(key,values)
  }
  function signal(name){
+  if(name==='micRequested')requested=now()
+  if(name==='micReady'||name==='check:micReady'){add('micStartup',requested);requested=0}
   if(name==='soundStart'){speech=now();first=true;end=final=0}
   if(name==='soundEnd')end=now()
   if(name==='partial'&&first){add('firstPartial',speech);first=false}

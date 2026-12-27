@@ -603,20 +603,30 @@ class Cue : AccessibilityService() {
             "notifications" -> return performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)
         }
         if (command.verb == "note") return showNotes(command.label.split(';'))
-        val toolbar = command.browserControl()
-        fun validButton(node: Node) = toolbarTarget(app, command.label, node.viewIdResourceName,
-            node.toolbarNames()) && nativeToolbarButton(node, root, app, windowId)
+        if (command.browserControl()) {
+            fun resolve(tree: Node) = uniqueToolbarRow(tree, app, windowId) { row, names ->
+                toolbarTarget(app, command.label, row.viewIdResourceName, names)
+            }
+            val original = resolve(root) ?: return false
+            val current = rootInActiveWindow ?: return false
+            if (current != root || locked()) return false
+            val fresh = resolve(current) ?: return false
+            if (original != fresh || !fresh.refresh() || !toolbarTarget(app, command.label,
+                    fresh.viewIdResourceName, toolbarRowNames(fresh, current, app, windowId)) ||
+                locked() || rootInActiveWindow != current) return false
+            indicate(fresh)
+            beforeInput()
+            return fresh.performAction(Node.ACTION_CLICK)
+        }
         val headings = linkedSetOf<String>()
         val scrolling = command.verb == "down" || command.verb == "up"
         var budget = 2000
         val matches = mutableListOf<Node>()
         fun visit(node: Node, depth: Int) {
             if (--budget < 0 || depth > 32) { budget = -1; return }
-            if (node.isPassword || node.packageName?.toString() != app || (toolbar && node.isWebContent())) return
+            if (node.isPassword || node.packageName?.toString() != app) return
             if (node.isVisibleToUser && node.isEnabled) {
-                if (toolbar) {
-                    if (validButton(node)) matches.add(node)
-                } else if (command.verb == "headings") {
+                if (command.verb == "headings") {
                     if (android.os.Build.VERSION.SDK_INT >= 28 && node.isHeading && !node.isEditable) {
                         val text = node.text?.toString()?.trim().orEmpty()
                         if (text.isNotEmpty() && text.length <= 120 && draftFrame(text) != null) headings.add(text)
@@ -653,7 +663,6 @@ class Cue : AccessibilityService() {
         if (!scrolling && listOf(target.text, target.contentDescription).none {
             sameControl(command.label, it?.toString().orEmpty())
         }) return false
-        if (toolbar && !validButton(target)) return false
         if (command.verb in setOf("find","circle","underline")) {
             val bounds = Rect().also(target::getBoundsInScreen)
             if (bounds.isEmpty) return false

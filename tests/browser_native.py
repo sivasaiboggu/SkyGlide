@@ -1,5 +1,6 @@
 """Only run on an isolated Windows desktop. The three documents are local fixtures."""
 import asyncio
+import ctypes
 import tempfile
 from pathlib import Path
 from playwright.async_api import async_playwright
@@ -40,8 +41,19 @@ async def check(pw, channel):
             print(channel, "heading", position, flush=True)
             # Same title set and count after reordering. Keep the original
             # requested page alive while its index moves from three to two.
-            await spare.close()
-            await populate(await ctx.new_page(), "Spare")
+            await mail.bring_to_front()
+            await mail.wait_for_timeout(350)
+            # Playwright's page keyboard targets the renderer. Use the native
+            # tab shortcut only on this foreground disposable fixture.
+            user = ctypes.windll.user32
+            user.GetForegroundWindow.restype = ctypes.c_void_p
+            title = ctypes.create_unicode_buffer(512)
+            user.GetWindowTextW(ctypes.c_void_p(user.GetForegroundWindow()), title, len(title))
+            assert "SG-Fixture-Outlook" in title.value, channel
+            for key, flags in [(17, 0), (16, 0), (33, 1), (33, 3), (16, 2), (17, 2)]:
+                user.keybd_event(key, 0, flags, 0)
+            await mail.wait_for_timeout(350)
+            assert all(not p.is_closed() for p in (home, spare, mail))
             await home.bring_to_front()
             await home.wait_for_timeout(650)
             output, _ = await asyncio.wait_for(proc.communicate(b"Y\n"), 30)

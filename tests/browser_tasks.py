@@ -111,6 +111,10 @@ async def run():
         await say("Switch to tab three then click Filters then wait for the button Next to appear then choose the link Next")
         assert await tabs[2].get_attribute('body', 'data-next') == 'yes', await panel.inner_text("#message")
         assert not await tabs[2].get_attribute('body', 'data-wrong')
+        await tabs[2].evaluate("delete document.body.dataset.next")
+        await say("Wait for the link Next to appear then click it")
+        assert await tabs[2].get_attribute("body", "data-next") == "yes", await panel.inner_text("#message")
+        assert not await tabs[2].get_attribute("body", "data-wrong")
         await say("Switch to the Documentation tab")
         assert current == 0
         await say("Switch to tab three then click Send")

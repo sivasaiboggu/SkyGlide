@@ -119,10 +119,13 @@ bool interruption(const string& transcript){
  words.erase(0,start);
  if(words.empty()||words.size()>800)return false;
  CharLowerBuffW(words.data(),DWORD(words.size()));
- for(wstring wake:{L"hey skyglide ",L"hey sky glide ",L"skyglide ",L"sky glide "}){
-  if(words.rfind(wake,0)==0){words.erase(0,wake.size());break;}
+ for(wstring wake:{L"hey skyglide",L"hey sky glide",L"skyglide",L"sky glide"}){
+  if(words.size()>wake.size()&&words.rfind(wake,0)==0&&wcschr(L" ,.!?",words[wake.size()])){
+   words.erase(0,words.find_first_not_of(L" ,.!?",wake.size()));break;
+  }
  }
- for(wstring prefix:{L"please stop",L"aapu",L"వినడం ఆపు",L"रुक जाओ",L"बंद करो",L"stop",L"wait",L"cancel",L"hold on",L"pause now",L"ruko",L"aagu",L"रुको",L"ఆగు",L"ఆపు"}){
+ if(words.rfind(L"wait for ",0)==0)return false;
+ for(wstring prefix:{L"please stop",L"सुनना बंद करो",L"ఆపండి",L"sunna band karo",L"aapu",L"వినడం ఆపు",L"रुक जाओ",L"बंद करो",L"stop",L"wait",L"cancel",L"hold on",L"pause now",L"ruko",L"aagu",L"रुको",L"ఆగు",L"ఆపు"}){
   if(words.compare(0,prefix.size(),prefix)==0&&
      (words.size()==prefix.size()||wcschr(L" ,.!?।",words[prefix.size()])))return true;
  }

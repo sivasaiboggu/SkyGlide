@@ -19,6 +19,8 @@ class Conversation {
     }
 }
 
-fun endConversation(text: String) = text.lowercase().trim().trimEnd('.', '!', '?', '।') in setOf(
-    "stop", "hey skyglide stop", "skyglide stop", "aapu", "aagu", "ruko", "stop listening", "end conversation", "stop talking", "please stop", "stop now", "that’s enough", "cancel", "सुनना बंद करो", "వినడం ఆపు", "रुको", "बंद करो", "ఆపు", "ఆగు"
+private val wakePrefix = Regex("""^(?:hey +)?sky ?glide[,! ]+""")
+fun endConversation(text: String) = text.lowercase().trim().trimEnd('.', '!', '?', '।')
+    .replaceFirst(wakePrefix, "") in setOf(
+    "stop", "रुक जाओ", "ఆపండి", "aapu", "aagu", "ruko", "stop listening", "end conversation", "stop talking", "please stop", "stop now", "that’s enough", "cancel", "सुनना बंद करो", "వినడం ఆపు", "रुको", "बंद करो", "ఆపు", "ఆగు"
 )

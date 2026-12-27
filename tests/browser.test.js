@@ -47,3 +47,17 @@ test('wait for an accessible control without interpreting its name as a command'
  assert.equal(B.parse('type wait for the link Send then click it'),null)
  assert.equal(B.parse('wait for a train'),null)
 })
+test('only an immediately preceding typed role can supply a click reference',()=>{
+ const steps=B.parse('Wait for the link Documentation to appear then click it')
+ assert.deepEqual(steps[1],{kind:'click',label:'documentation',role:'link',pageTarget:true,exactTarget:true})
+ assert.throws(()=>B.parse('wait for the link Docs then choose that button'))
+ assert.throws(()=>B.parse('wait for the button Details then scroll down then tap it'))
+ assert.throws(()=>B.parse('In Edge wait for Next then click that'))
+})
+test('a spoken wait is not Stop, and literal role names keep their ordinal',()=>{
+ const E=require('../ui/engine')
+ const phrase='Wait for the link First Steps then click it'
+ assert.equal(E.speech(phrase).interrupt,false)
+ const click=B.parse(phrase)[1]
+ assert.equal(E.locate(click,[['Steps',20,50],['First Steps',80,100]]).value,'First Steps')
+})

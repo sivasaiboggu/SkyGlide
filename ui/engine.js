@@ -217,7 +217,7 @@ function speech(text,wake='',required=false){
    (body.length===w.length||/[ ,.!?।]/.test(body[w.length])))
  if(prefix)body=body.slice(prefix.length).replace(/^[ ,.!?।]+/,'')
  if(/^(?:mic off cheyi|వినడం ఆపు|सुनना बंद करो|sunna band karo)$/i.test(norm(body).replace(/।$/,'')))body='stop listening'
- const trigger=body.match(/^(?:hold on|pause now|wait|stop|cancel|ruko|aagu|रुको|ఆగు|ఆపు)(?=$|[ ,.!?।])[ ,.!?।]*/i)
+ const trigger=body.match(/^(?:hold on|pause now|wait(?! +for\b)|stop|cancel|ruko|aagu|रुको|ఆగు|ఆపు)(?=$|[ ,.!?।])[ ,.!?।]*/i)
  const interrupt=!!trigger
  if(trigger&&norm(body)!=='stop listening')body=body.slice(trigger[0].length)
  return {interrupt,...(trigger&&/^(?:wait|hold on|ruko|aagu|रुको|ఆగు)/i.test(trigger[0])&&body?{redirect:true}:{}),body:required&&!prefix?'':body,woke:!!prefix}
@@ -460,7 +460,7 @@ function sequence(text){
  return [text]
 }
 function locate(a,labels){
- const ordinal=!a.fieldTarget&&a.label.match(/^(first|second|third|fourth|fifth) (.+)$/)
+ const ordinal=!a.fieldTarget&&!a.exactTarget&&a.label.match(/^(first|second|third|fourth|fifth) (.+)$/)
  const label=ordinal?ordinal[2]:a.label
  const wanted=compact(label)
  const exact=labels.filter(([s])=>norm(s)===label)

@@ -23,7 +23,7 @@ class BrowserVoiceDeviceTest {
             assertEquals(Command("tap", "New tab"), quickVoiceTap(listOf(request), .91f))
             assertNull(quickVoiceTap(listOf(request, "stop"), .91f))
         }
-        listOf("stop", "रुको", "ఆపు", "ruko", "hey skyglide stop").forEach { assertTrue(endConversation(it)) }
+        listOf("stop", "रुको", "ఆపు", "ruko", "hey skyglide stop", "Hey Sky Glide, रुको।", "SkyGlide, ఆపండి!").forEach { assertTrue(endConversation(it)) }
         assertFalse(endConversation("type stop"))
     }
 
@@ -87,8 +87,46 @@ class BrowserVoiceDeviceTest {
             // and separately check the production package and name policy.
             assertFalse(toolbarTarget(fixture, "New tab", null, button.toolbarNames()))
             assertTrue(toolbarTarget("com.android.chrome", "New tab", null, button.toolbarNames()))
+            fun resolve(tree: Node) = uniqueToolbarRow(tree, fixture, tree.windowId) { _, names ->
+                toolbarTarget("com.android.chrome", "New tab", null, names)
+            }
+            assertEquals(button, resolve(root))
             assertTrue(button.performAction(Node.ACTION_CLICK))
             assertTrue(clicked.await(3, TimeUnit.SECONDS))
+            val rowClicked = CountDownLatch(1)
+            lateinit var row: LinearLayout
+            lateinit var other: Button
+            scenario.onActivity { activity ->
+                activity.setContentView(LinearLayout(activity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    row = LinearLayout(activity).apply {
+                        setOnClickListener { rowClicked.countDown() }
+                        addView(android.widget.TextView(activity).apply {
+                            text = "नया टैब"
+                            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                        })
+                    }
+                    addView(row)
+                    other = Button(activity).apply {
+                        text = "New tab"
+                        setAllCaps(false)
+                        setOnClickListener { fail("ambiguous button clicked") }
+                    }
+                    addView(other)
+                })
+            }
+            fun reread(): Node? {
+                inst.waitForIdleSync()
+                automation.waitForIdle(300, 8000)
+                return resolve(requireNotNull(automation.rootInActiveWindow))
+            }
+            assertNull(reread())
+            scenario.onActivity { other.visibility = android.view.View.GONE }
+            val menu = requireNotNull(reread())
+            assertTrue(menu.performAction(Node.ACTION_CLICK))
+            assertTrue(rowClicked.await(3, TimeUnit.SECONDS))
+            scenario.onActivity { row.contentDescription = "Pay" }
+            assertNull(reread())
         }
     }
 }

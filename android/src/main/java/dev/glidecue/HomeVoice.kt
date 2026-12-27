@@ -187,7 +187,10 @@ internal class HomeVoice(private val context: Context) {
                 }
                 override fun onResults(results: Bundle?) {
                     if (!current()) return
-                    val words = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty().trim()
+                    val options = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                    val words = options.firstOrNull().orEmpty().trim()
+                    // A competing Stop hypothesis must never allow the top action through.
+                    if (options.any(::endConversation)) { stop(); onCommand("stop"); return }
                     val confidence = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull()
                     if (!endConversation(words) && words.isNotBlank() && needsRepeat(confidence)) {
                         if (continuous) {

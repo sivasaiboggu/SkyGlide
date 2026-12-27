@@ -809,7 +809,7 @@ async function sequence(actions,request,id,initial='',queue=null){
     const exact=row=>Engine.norm(row[0])===a.label
     const available=()=>a.required?a.required.every(name=>frame.labels.filter(r=>Engine.norm(r[0])===name).length===1):matches().some(exact)
     while(i<actions.length&&!available()&&performance.now()<until){
-     if(!a.fieldTarget&&matches().length&&pause>=260){
+     if(!a.fieldTarget&&!a.exactTarget&&matches().length&&pause>=260){
       try{Engine.locate({...a,invoke:true},matches());break}catch{}
      }
      await new Promise(resolve=>setTimeout(resolve,pause))
@@ -822,6 +822,8 @@ async function sequence(actions,request,id,initial='',queue=null){
     if(i>=actions.length)return next(actions.length)
     if(a.required&&!available())throw Error('Show one visible field for each requested name. Check the form.')
     if(a.fieldTarget&&(Routing.privateView.test(frame.title||'')||Routing.sensitive.test(frame.title||'')||frame.labels.filter(exact).length!==1))throw Error('Choose one visible '+a.label+' field. Nothing entered.')
+    if(a.exactTarget&&(!frame.browser||matches().filter(exact).length!==1))
+     throw Error('The requested control changed. Remaining steps stopped.')
     const role=a.role
     a=Engine.locate({...a,invoke:true},matches())
     if(role)a.role=role
@@ -2056,7 +2058,11 @@ window.signal=(name,data)=>{
    else if(mic&&name!=='partial'){stopMic();feedback('Private speech discarded.')}
    return
   }
-  if(name==='heard'||Desktop.translate(data)==='stop')data=Desktop.translate(data)
+  const translated=Desktop.translate(data)
+  // Stop is the sole action a draft may take, including during approval,
+  // output playback or an active workflow. Never turn another draft into input.
+  if(translated==='stop'&&mic!=='test'&&(mic||running||review||handsFree))return cancel()
+  if(name==='heard')data=translated
  }
  if(name==='link'){linkedEvent(data).catch(()=>{disconnectLink();cancel();report('Phone link interrupted.','Phone')});return}
  if(name==='stop'||name==='locked')disconnectLink()

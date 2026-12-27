@@ -12,7 +12,9 @@ const Desktop=(()=>{
   'కిందకి స్క్రోల్ చేయి':'scroll down','పైకి స్క్రోల్ చేయి':'scroll up','వెనక్కి వెళ్ళు':'go back',
   'kinda scroll cheyi':'scroll down','paiki scroll cheyi':'scroll up','neeche scroll karo':'scroll down','upar scroll karo':'scroll up',
   'chrome kholo':'open chrome','chrome open cheyi':'open chrome','क्रोम खोलो':'open chrome','క్రోమ్ తెరువు':'open chrome',
-  'ఆపు':'stop','క్యాలిక్యులేటర్ తెరువు':'open calculator','నోట్‌ప్యాడ్ తెరువు':'open notepad'
+  'ఆపు':'stop','ఆపండి':'stop','sunna band karo':'stop',
+  'नीचे scroll करो':'scroll down','ऊपर scroll करो':'scroll up','स्क्रॉल डाउन':'scroll down','स्क्रॉल अप':'scroll up',
+  'కిందకి scroll చేయి':'scroll down','పైకి scroll చేయి':'scroll up','scroll down చేయి':'scroll down','scroll up చేయి':'scroll up','క్యాలిక్యులేటర్ తెరువు':'open calculator','నోట్‌ప్యాడ్ తెరువు':'open notepad'
  }))
  function translate(text){
   const key=text.normalize('NFC').trim().replace(/[।.!?]+$/,'').replace(/\s+/g,' ')

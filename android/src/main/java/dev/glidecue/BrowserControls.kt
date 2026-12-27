@@ -58,3 +58,43 @@ internal fun nativeToolbarButton(node: Node, root: Node, app: String, windowId: 
     }
     return false
 }
+
+// Some overflow menus expose ACTION_CLICK on the row and the accessible
+// name on its TextView. Don't climb out of a web page or borrow a sibling's
+// name. A conflicting description or another actionable child disqualifies it.
+internal fun toolbarRowNames(row: Node, root: Node, app: String, windowId: Int): List<String> {
+    if (!nativeToolbarButton(row, root, app, windowId)) return emptyList()
+    val names = row.toolbarNames().toMutableList()
+    if (row.childCount !in 0..6) return emptyList()
+    for (i in 0 until row.childCount) {
+        val child = row.getChild(i) ?: return emptyList()
+        if (child.isWebContent() || child.isPassword || child.isEditable || child.isClickable ||
+            child.windowId != windowId || child.packageName?.toString() != app ||
+            child.childCount != 0 || !child.isVisibleToUser || !child.isEnabled) return emptyList()
+        names.addAll(child.toolbarNames())
+    }
+    return names
+}
+
+internal fun uniqueToolbarRow(root: Node, app: String, windowId: Int, accepts: (Node, List<String>) -> Boolean): Node? {
+    var found: Node? = null
+    var budget = 2000
+    fun walk(node: Node, depth: Int): Boolean {
+        if (--budget < 0 || depth > 32) return false
+        if (node.isWebContent() || node.isPassword || node.packageName?.toString() != app ||
+            node.windowId != windowId) return true
+        if (node.isClickable) {
+            val names = toolbarRowNames(node, root, app, windowId)
+            if (names.isNotEmpty() && accepts(node, names)) {
+                if (found != null) return false
+                found = node
+            }
+        }
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: return false
+            if (!walk(child, depth + 1)) return false
+        }
+        return true
+    }
+    return if (walk(root, 0)) found else null
+}

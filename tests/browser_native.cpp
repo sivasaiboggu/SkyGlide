@@ -81,7 +81,7 @@ int main(){
  SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
  if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED))||
     FAILED(CoCreateInstance(CLSID_CUIAutomation,nullptr,CLSCTX_INPROC_SERVER,IID_IUIAutomation,(void**)&ua)))return 1;
- if(!interruption("hey SkyGlide stop")||!interruption("aapu")||interruption("type stop"))return 11;
+ if(!interruption("hey SkyGlide stop")||!interruption("aapu")||!interruption("Hey Sky Glide, सुनना बंद करो।")||interruption("wait for the link Next")||interruption("type stop"))return 11;
  int count=0;
  while(!readyForTest()){
   if(++count>12){diagnose();printf("No matching foreground strip, tabs=%zu\n",Browser::snapshot.size());return 2;}

@@ -79,6 +79,14 @@ const BrowserTasks=((engine,requests,tasks,routing)=>{
     plan.push({kind:'waitControl',label:engine.norm(wait[2]),role:wait[1]?.toLowerCase()})
     continue
    }
+   // Bind a pronoun only to the immediately preceding explicit role.
+   // Re-observe the document for the click. Never reuse old coordinates.
+   if(/^(?:click|tap|choose|select)(?: on)? (?:it|that|that (?:link|button))$/i.test(s)){
+    const last=plan[plan.length-1]
+    if(last?.kind!=='waitControl'||!last.role||/ (button|link)$/i.test(s)&&!s.toLowerCase().endsWith(' '+last.role))invalid()
+    plan.push({kind:'click',label:last.label,role:last.role,pageTarget:true,exactTarget:true})
+    continue
+   }
    const target=tab(s),find=s.match(/^find (.{1,128}) on (?:this|the) page$/i)
    if(target){plan.push(target);continue}
    if(find){plan.push({kind:'pageFind',value:find[1]});continue}

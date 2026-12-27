@@ -76,7 +76,10 @@ API int sky_decode(whisper_context* ctx, const short* samples, int n, const char
         p.n_threads = std::clamp(std::thread::hardware_concurrency(), 1u, 4u);
         // Most commands fit in a few seconds. Skip the trailing silence in
         // Whisper's 30-second encoder window on short clips.
-        if (n <= 96000) p.audio_ctx = 512;
+        // Short English navigation can finish while the endpoint is still
+        // pending. Preserve the larger context for dictation and other locales.
+        if (n <= 40000 && language && !strcmp(language, "en")) p.audio_ctx = 384;
+        else if (n <= 96000) p.audio_ctx = 512;
         p.language = language;
         // Static vocabulary only. No previous request or private title enters
         // the next turn. Keep dictation open and the confidence gate intact.

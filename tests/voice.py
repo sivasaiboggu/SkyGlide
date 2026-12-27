@@ -47,6 +47,24 @@ try:
     assert status in (1, 2) and b'american' in result.value.lower()
     assert engine.sky_decode(ctx, bytes(32000), 16000, b'en', result, len(result), None, None) == 0
     assert not result.value
+    # Never forward unknown speech as an action in the harness. Exercise
+    # the same confidence gate and controller in the separate replay step.
+    probes = fixtures.parent / 'speech-probes'
+    if probes.exists():
+        rows = []
+        for lang in ('en', 'hi', 'te'):
+            assert engine.sky_decode(ctx, bytes(64000), 32000, lang.encode(), result, len(result), None, None) == 0
+            assert not result.value
+        for path in sorted(probes.glob('*.wav')):
+            with wave.open(str(path)) as audio:
+                block = audio.readframes(audio.getnframes())
+            start = time.monotonic()
+            state = engine.sky_decode(ctx, block, len(block)//2, path.stem[:2].encode(), result, len(result), None, None)
+            assert state >= 0
+            rows.append([path.stem, state, result.value.decode().strip()])
+            print('Language probe', path.stem, state, ascii(rows[-1][2]), round(time.monotonic()-start, 3))
+        assert len(rows) == 9
+        (fixtures / 'language.json').write_text(json.dumps(rows), encoding='utf-8')
     passed = recognized = 0
     clips = list(fixtures.glob('*.wav'))
     replay = []

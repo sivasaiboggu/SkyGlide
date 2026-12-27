@@ -236,7 +236,10 @@ with sync_playwright() as pw:
             p.evaluate("signal('micReady','')")
         p.evaluate("hold=true;void signal('heard','Open Calculator then snap left')")
         wait_steps(1)
-        say('stop')
+        if trial % 2:
+            p.evaluate("signal('uncertain','Hey Sky Glide, सुनना बंद करो।')")
+        else:
+            say('stop')
         p.evaluate('hold=false')
         p.wait_for_timeout(170)
         assert steps()==['calculator']

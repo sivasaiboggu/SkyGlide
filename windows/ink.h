@@ -4,6 +4,10 @@ namespace Ink {
 using namespace Gdiplus;
 constexpr int limit=5;
 constexpr DWORD lifetime=20000;
+ARGB paperColor=0xfffcfdffu,letterColor=0xff111823u,strokeColor=0xff141d2au;
+HWND dismiss=nullptr;
+int over=-1;
+void clear();
 struct PriceMark { RECT box; DWORD inputAt,pid; size_t identity; };
 struct GuidePointer { float x=0,y=0; int dx=0,dy=0; };
 struct Item {
@@ -74,12 +78,47 @@ LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
  if(m==WM_MOUSEACTIVATE)return MA_NOACTIVATE;
  return DefWindowProc(h,m,w,l);
 }
+// Only the close affordance accepts a click. The scene remains click-through.
+void hideDismiss(){
+ over=-1;
+ if(dismiss&&IsWindowVisible(dismiss))ShowWindow(dismiss,SW_HIDE);
+}
+LRESULT CALLBACK closeProc(HWND h,UINT msg,WPARAM w,LPARAM l){
+ if(msg==WM_MOUSEACTIVATE)return MA_NOACTIVATE;
+ if(msg==WM_LBUTTONDOWN){SetCapture(h);return 0;}
+ if(msg==WM_LBUTTONUP&&GetCapture()==h){
+  ReleaseCapture();
+  POINT p{};RECT r{};
+  if(GetCursorPos(&p)&&GetWindowRect(h,&r)&&PtInRect(&r,p)&&over>=0&&over<int(items.size())){
+   auto& layer=layers[over];layer.hide();
+   if(layer.bits)SecureZeroMemory(layer.bits,layer.w*layer.h*4);
+   items[over].shape.clear();items[over].anchor.reset();items[over].text.clear();
+   hideDismiss();
+   if(none_of(items.begin(),items.end(),[](const Item& i){return !i.shape.empty();}))clear();
+  }
+  return 0;
+ }
+ if(msg==WM_PAINT){
+  PAINTSTRUCT ps;HDC dc=BeginPaint(h,&ps);RECT r{};GetClientRect(h,&r);
+  {
+   Graphics g(dc);g.Clear(Color(23,32,48));g.SetSmoothingMode(SmoothingModeAntiAlias);
+   Pen line(Color(255,255,255),max(1.5f,r.right*.08f));
+   float a=r.right*.33f,b=r.right*.67f;
+   g.DrawLine(&line,a,a,b,b);g.DrawLine(&line,b,a,a,b);
+  }
+  EndPaint(h,&ps);return 0;
+ }
+ return DefWindowProc(h,msg,w,l);
+}
 void init(HINSTANCE inst){
  WNDCLASS wc{};wc.lpfnWndProc=proc;wc.hInstance=inst;wc.lpszClassName=L"SkyGlideInk";
  RegisterClass(&wc);
+ wc.lpfnWndProc=closeProc;wc.lpszClassName=L"SkyGlideCloseInk";wc.hCursor=LoadCursor(nullptr,IDC_HAND);
+ RegisterClass(&wc);
+ dismiss=CreateWindowEx(WS_EX_TOPMOST|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW,wc.lpszClassName,L"Remove drawing",WS_POPUP,0,0,1,1,nullptr,nullptr,inst,nullptr);
 }
 void clear(){
- KillTimer(bar,8);plane.hide();following=false;
+ hideDismiss();KillTimer(bar,8);plane.hide();following=false;
  for(int i=0;i<int(items.size());i++){
   auto& layer=layers[i];layer.hide();
   if(layer.bits)SecureZeroMemory(layer.bits,layer.w*layer.h*4);
@@ -99,7 +138,7 @@ void movePlane(float x,float y,float unit,Pose pose=Draw){
    g.ScaleTransform(unit,unit);
    painted=avatar;lastPose=pose;
    if(avatar!="plane")character(g,pose);
-   else if(pose==Draw)drawJoy(g,26,23,30); // keep the sharp annotation endpoint
+   else if(pose==Draw)guideCursor(g,28,28,.94f,!reduced);
    else drawEmber(g,true,pose==Blink||pose==Rest,pose==Smile,pose==Thinking?.9f:0.f);
   }
   plane.present(left,top);
@@ -109,7 +148,26 @@ void movePlane(float x,float y,float unit,Pose pose=Draw){
 // Follow only while listening in the compact overlay. The existing input
 // timer supplies positions. Stop scheduling animation once the plane settles.
 void hover(POINT cursor,HWND current){
- if(!items.empty())return;
+ if(!items.empty()){
+  if(!dismiss||completed!=int(items.size())||items.front().fixedPrice||current!=bound){hideDismiss();return;}
+  RECT box{};
+  if(over>=0&&GetWindowRect(dismiss,&box)&&PtInRect(&box,cursor))return;
+  for(int i=int(items.size())-1;i>=0;--i){
+   const auto& item=items[i];
+   if(item.shape.empty()||item.shape=="note"||!PtInRect(&item.tile,cursor))continue;
+   int d=int(24*scale);
+   if(area.right-area.left<d||area.bottom-area.top<d)break;
+   int x=clamp(item.tile.left,area.left,area.right-d),y=clamp(item.tile.top,area.top,area.bottom-d);
+   if(i!=over||box.left!=x||box.top!=y){
+    over=i;
+    HRGN round=CreateEllipticRgn(0,0,d+1,d+1);
+    if(round&&!SetWindowRgn(dismiss,round,TRUE))DeleteObject(round);
+    SetWindowPos(dismiss,HWND_TOPMOST,x,y,d,d,SWP_NOACTIVATE|SWP_SHOWWINDOW);
+   }
+   return;
+  }
+  hideDismiss();return;
+ }
  if(!follow||!listening||locked||!compactNative||current!=target||
     !valid(target)||IsWindowVisible(marker)||IsWindowVisible(grid)||
     GetAncestor(WindowFromPoint(cursor),GA_ROOT)!=target){
@@ -245,7 +303,7 @@ bool paint(Item& m,int index,float trace,float write){
   g.SetSmoothingMode(SmoothingModeAntiAlias);g.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
   g.TranslateTransform(float(-r.left),float(-r.top));
   g.SetClip(Rect(area.left,area.top,area.right-area.left,area.bottom-area.top));
-  Color shade(20,35,65),accent(112,255,211),blue(38,123,255);
+  Color shade(20,35,65),accent(173,221,255),blue(m.fixedPrice?0xff267bffu:strokeColor);
   int n=1+int(trace*(m.path.size()-1));
   if(m.shape=="highlight"&&trace==1){
    SolidBrush tint(Color(60,77,194,255));g.FillRectangle(&tint,m.at.x-64*scale,m.at.y-22*scale,128*scale,44*scale);
@@ -262,7 +320,7 @@ bool paint(Item& m,int index,float trace,float write){
    GraphicsPath card;
    card.AddArc(x,y,d,d,180,90);card.AddArc(x+w-d,y,d,d,270,90);
    card.AddArc(x+w-d,y+h-d,d,d,0,90);card.AddArc(x,y+h-d,d,d,90,90);card.CloseFigure();
-   SolidBrush bg(Color(242,16,29,53)),mint(accent),navy(shade),paper(Color(249,251,255));
+   SolidBrush bg{Color(paperColor)},mint(accent),navy(shade),paper{Color(letterColor)};
    g.FillPath(&bg,&card);
    Pen edge(Color(165,146,184,237),1.4f*scale);g.DrawPath(&edge,&card);
    g.FillEllipse(&mint,x+10*scale,y+h/2-11*scale,22*scale,22*scale);
@@ -282,7 +340,7 @@ bool paint(Item& m,int index,float trace,float write){
  return layer.present(r.left,r.top);
 }
 bool stillValid(){
- return !locked&&valid(bound)&&bound==GetForegroundWindow()&&boundPid==processId(bound)&&same()&&
+ return !locked&&valid(bound)&&(bound==GetForegroundWindow()||(!items.empty()&&!items.front().fixedPrice&&items.front().shape!="note"&&GetForegroundWindow()==bar&&target==bound))&&boundPid==processId(bound)&&same()&&
         (!liveTicket||(watch.version==liveTicket&&approved(watch)));
 }
 // Bind only explicit, named controls. Don't guess a scroll displacement for
@@ -313,6 +371,14 @@ bool reflow(){
   if(m.path.empty()||!paint(m,i,1.f,1.f))return false;
  }
  return true;
+}
+void restyle(){
+ if(items.empty()||items.front().fixedPrice||items.front().shape=="note")return;
+ if(!stillValid()){clear();return;}
+ for(int i=0;i<completed;i++){
+  auto& m=items[i];
+  if(!m.shape.empty()&&!paint(m,i,1.f,1.f)){clear();return;}
+ }
 }
 #include "notes.h"
 void tick(){
@@ -376,7 +442,7 @@ void tick(){
  }
  // No frame work while the finished notes are being read. Check their
  // lifetime and window identity at a lower frequency.
- SetTimer(bar,8,150,nullptr);
+ plane.hide();SetTimer(bar,8,150,nullptr);
 }
 bool start(const vector<string>& args,const PriceMark* price=nullptr){
  vector<Item> scene;

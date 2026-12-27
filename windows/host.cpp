@@ -898,7 +898,29 @@ void revealFrame(){
 }
 bool opening=false;
 int panelWidth=410;
-bool sheet=false;
+bool sheet=false,inlineBar=false;
+BOOL CALLBACK collectDisplay(HMONITOR screen,HDC,LPRECT,LPARAM data){
+ auto& entries=*reinterpret_cast<vector<MONITORINFO>*>(data);
+ MONITORINFO mi{sizeof mi};
+ if(GetMonitorInfo(screen,&mi)&&!IsRectEmpty(&mi.rcWork))entries.push_back(mi);
+ return TRUE;
+}
+bool moveBar(bool back){
+ vector<MONITORINFO> displays;
+ if(!EnumDisplayMonitors(nullptr,nullptr,collectDisplay,reinterpret_cast<LPARAM>(&displays))||displays.size()<2)return false;
+ sort(displays.begin(),displays.end(),[](const auto& a,const auto& b){
+  return a.rcWork.left==b.rcWork.left?a.rcWork.top<b.rcWork.top:a.rcWork.left<b.rcWork.left;
+ });
+ MONITORINFO current{sizeof current};
+ if(!GetMonitorInfo(MonitorFromWindow(bar,MONITOR_DEFAULTTONEAREST),&current))return false;
+ for(size_t i=0;i<displays.size();i++){
+  if(!EqualRect(&current.rcMonitor,&displays[i].rcMonitor))continue;
+  RECT desk=displays[(i+(back?displays.size()-1:1))%displays.size()].rcWork;
+  RECT w{};if(!GetWindowRect(bar,&w))return false;
+  return SetWindowPos(bar,HWND_TOPMOST,(desk.left+desk.right-(w.right-w.left))/2,desk.top+12,0,0,SWP_NOSIZE|SWP_NOACTIVATE)!=FALSE;
+ }
+ return false;
+}
 struct SheetSize{int width=0,height=0;} setupSize,settingsSize;
 SheetSize* userSize=nullptr;
 POINT dragStart{};
@@ -915,7 +937,7 @@ void resizeBar(int height){
  else if(w!=r.right-r.left)x=(r.left+r.right-w)/2;
  x=max(int(desk.left),min(x,int(desk.right)-w));y=max(int(desk.top),min(y,int(desk.bottom)-h));
  bool previousLogo=floatingLogo;
- floatingLogo=!sheet&&!compactNative&&height>=142&&h>=MulDiv(142,GetDpiForWindow(bar),96);
+ floatingLogo=!inlineBar&&!sheet&&!compactNative&&height>=142&&h>=MulDiv(142,GetDpiForWindow(bar),96);
  int radius=floatingLogo&&height==142?int(66*k):(compactNative||height<=66)?h:int(38*k);
  bool expand=opening&&!compactNative&&height>66;
  if(previousLogo==floatingLogo&&!opening&&!compactNative&&height&&w==r.right-r.left&&h==r.bottom-r.top&&x==r.left&&y==r.top)return;
@@ -983,7 +1005,7 @@ void bridge(const char* id,const char* raw,void*){
  auto done=[&](string result){reply(web,id,0,result.c_str());};
  auto bad=[&](string reason){reply(web,id,1,quote(reason).c_str());};
  string op=a[1];string arg=a[2];
- if(op!="savedNote"&&op!="workspace"&&op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
+ if(op!="preview"&&op!="moveBar"&&op!="ink"&&op!="savedNote"&&op!="workspace"&&op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
   bad("Unavailable in this edition.");return;
  }
  if(locked&&op!="stop"&&op!="dock"&&op!="size"&&op!="quit"&&op!="config"&&op!="init"&&!(op=="mic"&&arg=="off")){
@@ -1349,19 +1371,30 @@ void bridge(const char* id,const char* raw,void*){
    cursorDuration=a[3]=="slow"?400:a[3]=="fast"?100:0;
    done("true");return;
   }
-  if(arg=="color"||arg=="background"){
+  if(arg=="color"||arg=="background"||arg=="stroke"){
    bool bg=arg=="background";
    auto color=a[3]=="blue"?(bg?0xff104879u:0xff8edaffu):a[3]=="yellow"?0xffffe277u:a[3]=="green"?0xff97ffbbu:a[3]=="black"?0xff070d16u:0xffffffffu;
+   if(arg=="stroke"){Ink::strokeColor=color;Ink::restyle();done("true");return;}
+   (bg?Ink::paperColor:Ink::letterColor)=color;
+   if(bg)Ink::strokeColor=color;
+   if(Ink::paperColor==Ink::letterColor)(bg?Ink::letterColor:Ink::paperColor)=color==0xff070d16u?0xffffffffu:0xff070d16u;
+   Ink::restyle();
    (bg?Captions::background:Captions::inkColor)=color;
    if(Captions::background==Captions::inkColor)(bg?Captions::inkColor:Captions::background)=color==0xff070d16u?0xffffffffu:0xff070d16u;
    Captions::render(1.f);
    done("true");return;
   }
-  if(arg=="clear"){Captions::clear();done("true");return;}
+  if(arg=="clear"){unmark();Captions::clear();done("true");return;}
   if(arg!="write"||!Captions::show(a[3],a[4])){bad("Could not show text on this display.");return;}
   done("true");return;
  }
+ if(op=="moveBar"){
+  done(!sheet&&moveBar(arg=="back")?"true":"false");return;
+ }
  if(op=="size"){
+  inlineBar=a[6]=="inline";
+  BOOL effects=TRUE;
+  reduced=a[7]=="still"||(SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION,0,&effects,0)&&!effects);
   sheet=a[4]=="sheet";
   userSize=sheet?(a[5]=="setup"?&setupSize:&settingsSize):nullptr;
   panelWidth=userSize&&userSize->width?userSize->width:clamp(atoi(a[3].c_str()),280,740);
@@ -1427,7 +1460,7 @@ void bridge(const char* id,const char* raw,void*){
   // A partial transcript never binds a window, captures an image or arms input.
   if(speechPreview)unmark();
   RECT frame{};
-  if(arg!="off"&&listening&&compactNative&&!dockBusy&&!armed&&!Ink::active()&&
+  if(arg!="off"&&listening&&!dockBusy&&!guarding&&!armed&&!Ink::active()&&!IsWindowVisible(marker)&&!IsWindowVisible(grid)&&
      !IsWindowVisible(marker)&&!IsWindowVisible(grid)&&target==GetForegroundWindow()&&
      region(target,frame)&&!sensitiveApp(target)&&!protectedFocus()){
    POINT p{};
@@ -1627,6 +1660,7 @@ void bridge(const char* id,const char* raw,void*){
   bad("Choose an unlocked, visible window for drawing.");return;
  }
  armed=false;visionTicket=-1;releaseField();pixels.clear();ticket++;
+ if(cursorDuration)a[3]=to_string(cursorDuration);
  if(!(op=="notes"?Ink::startNotes(a):Ink::start(a))){bad("Move the panel away or choose a visible spot in a larger window.");return;}
  done("true");return;
  }
@@ -1929,6 +1963,10 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
  if(msg==WM_APP+44){if(l==WM_RBUTTONUP)dockMenu();if(l==WM_LBUTTONUP){ShowWindow(bar,SW_SHOW);SetForegroundWindow(bar);event("focus");}return 0;}
  if(msg==WM_APP+45){endWatch();halt();event("configured",configJSON());return 0;}
  if(msg==WM_APP+46){if(!locked&&!LiveVoice::active)event("cloudVoiceEnd");return 0;}
+ if(msg==WM_DISPLAYCHANGE&&bar&&web&&!locked){
+  Captions::clear();endWatch();halt();++micEpoch;listening=false;
+  event("stop");event("layout");return 0;
+ }
  if(msg==WM_SETTINGCHANGE)appIndex.clear();
  if(msg==WM_DEVICECHANGE&&sheet)event("inputsChanged");
  if(msg==WM_TIMER&&w==13){Captions::tick();return 0;}
@@ -2003,7 +2041,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
   lastVoiceFocus=current;++voiceFocusEpoch;
   if(listening&&!valid(current))event("voiceAnchorLost");
  }
- if(speechPreview&&(current!=target||!compactNative||!listening||(namedPreview&&!hints.fresh())))unmark();
+ if(speechPreview&&(current!=target||!listening||(namedPreview&&!hints.fresh())))unmark();
  if(watch.hwnd&&current!=bar&&current!=watch.hwnd){endWatch();event("watchEnd");}
  if(valid(current)&&current!=target){Notepad::clear();badges.clear();unmark();target=current;event("target",sensitiveApp(target)?"Protected window":title(target));}
  POINT p{};

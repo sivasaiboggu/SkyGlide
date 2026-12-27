@@ -10,6 +10,12 @@
 
 [Downloads](#download-skyglide) · [Windows](#windows) · [Android](#android) · [Examples](#try-a-task) · [Troubleshooting](#voice-and-troubleshooting) · [Build](#build-and-verify) · [Windows feature status](FEATURES.md) · [Release tests](docs/RC42.md)
 
+## Desktop changes on main
+
+[Interaction guide and measurements](SKYDIVE-COMPARISON.md) · [Reference review](FEATURES.md)
+
+Choose **Settings → Floating bar → Single row** for a compact bar. Try **“Circle Search”**, **“Write Start near Search”** or **“Underline View”**. Say **“Click it”** after a single named guide to review a click. **“Clear drawings”** removes the marks. With a connected model, start a text-only conversation with **“Ask”** and continue with **“Follow up”**. These changes are in source after RC42. The release links below still point to RC42.
+
 ## Download SkyGlide
 
 **[RC42 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.42)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51976338464)

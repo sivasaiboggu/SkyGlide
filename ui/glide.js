@@ -19,13 +19,15 @@ let retries=0,readTimer,collapseTimer,localMode=false
 let handsFree=false,resumeTimer,waitingVoice=false,device='',output='',heardSound=false
 let page='setup',step=0,prefs={},model='',connected=false,authBusy=false,epoch=0,review=null,deadline,mic='',timeout,running=false
 const error=e=>String(e?.message||e||'Please try again.')
-const layout=()=>call('size',page==='bar'?76+($('details').hidden?66:Math.min(440,($('preview').hidden?92:$('preview').alt==='One-time phone code'?318:266)+$('message').scrollHeight+$('choices').scrollHeight+56)):page==='setup'?578:695,page==='bar'?(mic==='on'&&$('details').hidden?326:406):page==='setup'?668:552,page==='bar'?'bar':'sheet',page)
+const compact=()=>$('barStyle').value==='inline'
+const layout=()=>call('size',page==='bar'?(compact()?0:76)+($('details').hidden?66:Math.min(440,($('preview').hidden?92:$('preview').alt==='One-time phone code'?318:266)+$('message').scrollHeight+$('choices').scrollHeight+56)):page==='setup'?578:695,page==='bar'?(mic==='on'&&$('details').hidden?326:406):page==='setup'?668:552,page==='bar'?'bar':'sheet',page,compact()?'inline':'orb',$('reduce').checked?'still':'animate')
 function view(id){
  page=id
  for(const name of ['setup','bar','settings'])$(name).hidden=name!==id
  if(id!=='bar')$(id==='setup'?'connect':'accountSlot').prepend($('account'))
  layout()
 }
+let resizeFrame=0
 function report(text='',label=''){
  $('bar').classList.remove('talking')
  $('bar').dataset.state=review?'review':label==='Stopped'||label==='Error'?'error':label==='Guide'?'guide':running?(label==='Thinking'?'thinking':'acting'):/^Verified |· Verified in Calculator/.test(text)?'verified':'idle'
@@ -61,14 +63,18 @@ function report(text='',label=''){
   $('mic').setAttribute('aria-label','Stop listening')
  }
  if(text&&handsFree&&!review&&!running&&label==='SkyGlide')collapseTimer=setTimeout(()=>{if(page==='bar'&&!review&&!running)report()},2400)
- layout()
+ if(resizeFrame)cancelAnimationFrame(resizeFrame)
+ resizeFrame=0
+ if(running)resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;layout()})
+ else layout()
 }
 function appearance(){
+ $('bar').classList.toggle('inline',compact())
  const dark=$('theme').value==='dark'||($('theme').value==='system'&&matchMedia('(prefers-color-scheme: dark)').matches)
  document.documentElement.classList.toggle('night',dark)
  document.documentElement.classList.toggle('still',$('reduce').checked)
 }
-$('theme').onchange=$('reduce').onchange=appearance
+$('barStyle').onchange=$('theme').onchange=$('reduce').onchange=appearance
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',appearance)
 function save(){
  if(provider&&metered(provider)&&page==='settings'){
@@ -79,7 +85,7 @@ function save(){
  }
  const guidance=$('guidance').value.trim().slice(0,420)
  if(Routing.secrets.test(guidance)||/ek_\w+/.test(guidance))return Promise.reject(Error('Remove sensitive information from custom instructions.'))
- prefs.glide={theme:$('theme').value,reduced:$('reduce').checked,policies:Object.fromEntries([...policyInputs].map(([k,input])=>[k,input.value])),model,device,output,profile,pace:$('pace').value,guidance,commandsOnly:$('commandsOnly').checked,localMode,autoUpdate:$('autoUpdate').checked,stage:$('stage').checked,share:$('share').checked,images:$('images').checked,duplex:$('duplex').checked,interrupt:$('interrupt').checked,speak:$('speak').checked,continuous:$('continuous').checked,ready:step===7}
+ prefs.glide={barStyle:$('barStyle').value,theme:$('theme').value,reduced:$('reduce').checked,policies:Object.fromEntries([...policyInputs].map(([k,input])=>[k,input.value])),model,device,output,profile,pace:$('pace').value,guidance,commandsOnly:$('commandsOnly').checked,localMode,autoUpdate:$('autoUpdate').checked,stage:$('stage').checked,share:$('share').checked,images:$('images').checked,duplex:$('duplex').checked,interrupt:$('interrupt').checked,speak:$('speak').checked,continuous:$('continuous').checked,ready:step===7}
  return call('savePersonal',JSON.stringify(prefs)).then(ok=>{if(!ok)throw Error('Could not save settings.')})
 }
 function wizard(n){
@@ -275,10 +281,11 @@ function muted(active){
 }
 $('mute').onclick=async()=>{
  if($('bar').classList.contains('paused')){
+  if(running||review)return feedback('Finish review first')
   muted(false);$('bar').classList.remove('listening')
   return listen()
  }
- if(stream||pushToTalk||running||review||waitingVoice)return cancel()
+ if(stream||pushToTalk||waitingVoice)return cancel()
  handsFree=false
  await stopMic()
  if(page!=='bar'||mic)return
@@ -288,6 +295,7 @@ $('mute').onclick=async()=>{
 }
 let pushToTalk=false,overlap=false
 function stopMic(){
+ previewGuide()
  muted(false)
  pushToTalk=overlap=false
  $('setupAutoSpeech').hidden=$('autoSpeech').hidden=true
@@ -305,6 +313,7 @@ function stopMic(){
  $('setupLevel').value=$('level').value=0;$('heard').textContent=''
  $('listeningState').style.removeProperty('--level')
  $('bar').style.removeProperty('--gain')
+ for(const bar of $('listeningState').querySelectorAll('.wave b'))bar.style.removeProperty('--sample')
  $('mic').setAttribute('aria-label','Microphone')
  $('command').placeholder='Control computer'
  if(active==='on'&&page==='bar')layout()
@@ -377,13 +386,17 @@ function setGuide(reference=null){
  guideReference=reference
  if(reference)guideTimer=setTimeout(()=>setGuide(),Math.max(0,reference.until-performance.now()))
 }
+let chatTurns=[],chatOwner='',forgetTimer
+function forgetTurns(){
+ clearTimeout(forgetTimer);chatTurns=[];chatOwner=''
+}
 function cancel(clear=true){
  abortLinkRequest()
  pairingId=null
  if(flight){const f=flight;flight=null;clearTimeout(f.timer);f.release?.()}
  clearTimeout(readTimer);clearTimeout(resumeTimer);waitingVoice=false
  prepared=null
- if(clear){queued=[];setGuide();$('temporary').value='';handsFree=false;call('caption','clear')}
+ if(clear){if(chatTurns.length)lastSpokenAnswer='';forgetTurns();queued=[];setGuide();$('temporary').value='';handsFree=false;call('caption','clear')}
  $('costNow').hidden=true
  ++epoch;clearTimeout(deadline);review=null;running=false;if(clear||!handsFree)stopMic()
  call('stop','all').catch(()=>{})
@@ -499,16 +512,17 @@ $('checkRuntime').onclick=async()=>{
  try{$('nyxStatus').textContent=await call('nyxReady')?'Nyx files detected. Check your provider in Nyx.':'No Nyx installation found in the default folder. Local commands are still available.'}
  catch{$('nyxStatus').textContent='Could not check the installation.'}
 }
-async function providerReply(q,text,id){
+async function providerReply(q,text,id,conversation=null){
  const local=q.id==='local'
- // Only explicit text. Keep window content, history, screenshots and keys out of this request.
+ // Only explicit Follow up can send earlier Ask turns. No desktop context.
  const body={model:q.model,stream:true,messages:[
   {role:'system',content:rules+' Suggest one command for review. For multi-step requests, explain the steps as an answer. You have no screen access.'},
   {role:'user',content:JSON.stringify({request:text,labels:[]})}]}
- if(local)body.format='json'
+ if(conversation)body.messages=conversation
+ else if(local)body.format='json'
  let ticket
  if(metered(q)){
-  if(q.id==='cloud'){body.max_completion_tokens=800;body.response_format={type:'json_object'}}
+  if(q.id==='cloud'){body.max_completion_tokens=800;if(!conversation)body.response_format={type:'json_object'}}
   else body.max_tokens=800
   if(['cloud','deepseek','router'].includes(q.id))body.stream_options={include_usage:true}
   ticket=Spending.reserve(prefs.textPrices,q,prefs.textLedger,body)
@@ -665,7 +679,12 @@ function steerPlan(raw){
  if(!f||review||f.id!==epoch)return false
  const q=Engine.norm(raw)
  if(q==='wait'||q==='hold on'){pausePlan();return true}
- if(/^queue /i.test(raw)&&f.queued){
+ if(/^(?:skip|drop|remove|cancel) (?:the )?(?:last|final) (?:step|task)$/.test(q)){
+  if(f.pending>=f.actions.length||f.actions.length<2){feedback('No pending final step');return true}
+  f.actions.pop()
+  if(f.queued)f.queued=f.queued.slice(0,-1)
+  report('Removed final step · '+f.actions.length+' remaining in plan','Working')
+ }else if(/^queue /i.test(raw)&&f.queued){
   try{
    const words=Desktop.enqueue(raw.slice(6),f.queued)
    const last=Engine.direct(words.at(-1))
@@ -720,6 +739,7 @@ async function sequence(actions,request,id,initial='',queue=null){
    const mode=a.fieldTarget?'fields':a.label?'labels':a.kind==='window'?'layout':'basic'
    frame=await call('look',mode)
    if(id!==epoch)return
+   if(i>=actions.length)return next(actions.length)
    if(!key(frame)||expected&&key(frame)!==expected)throw Error('Active window changed. Remaining steps stopped.')
    expected=key(frame)
    if(a.label){
@@ -728,7 +748,7 @@ async function sequence(actions,request,id,initial='',queue=null){
     let pause=65
     const exact=row=>Engine.norm(row[0])===a.label
     const available=()=>a.required?a.required.every(name=>frame.labels.filter(r=>Engine.norm(r[0])===name).length===1):frame.labels.some(exact)
-    while(!available()&&performance.now()<until){
+    while(i<actions.length&&!available()&&performance.now()<until){
      if(!a.fieldTarget&&frame.labels.length&&pause>=260){
       try{Engine.locate({...a,invoke:true},frame.labels);break}catch{}
      }
@@ -739,12 +759,14 @@ async function sequence(actions,request,id,initial='',queue=null){
      if(key(frame)!==expected)throw Error('Active window changed. Remaining steps stopped.')
      pause=Math.min(380,pause*2)
     }
+    if(i>=actions.length)return next(actions.length)
     if(a.required&&!available())throw Error('Show one visible field for each requested name. Check the form.')
     if(a.fieldTarget&&(Routing.privateView.test(frame.title||'')||Routing.sensitive.test(frame.title||'')||frame.labels.filter(exact).length!==1))throw Error('Choose one visible '+a.label+' field. Nothing entered.')
     a=Engine.locate({...a,invoke:true},frame.labels)
    }
   }
   if(!await checkpoint())return
+  if(i>=actions.length)return next(actions.length)
   if(a.kind==='window')a=actions[i]
   f.pending=i+1
   const after=async result=>{
@@ -767,6 +789,14 @@ async function sequence(actions,request,id,initial='',queue=null){
  return next(0)
 }
 let prepared=null
+let previewKey=''
+function previewGuide(words=''){
+ const args=words&&handsFree&&!review&&!running&&!waitingVoice&&Engine.previewPoint(words)
+ const next=args?args.join('|'):''
+ if(next===previewKey)return
+ previewKey=next
+ call('preview',...(args||['off'])).catch(()=>{})
+}
 function prepare(raw){
  prepared=null
  if(!handsFree||review||running||raw.length>500||Routing.noise(raw))return
@@ -1233,9 +1263,37 @@ async function answerAloud(text,id,label='ChatGPT',once=false){
 
 const readScreen=/^(?:read (?:the |this )?(?:screen|window|visible text)(?: aloud)?|scan (?:the |this )?(?:screen|window)|ocr)[.!?]*$/i
 const settingsRequest=/^(?:\/settings|open skyglide settings|manage models|check nyx|check (?:the )?(?:liquid ?lilly|local call) server)[.!?]?$/i
+const chatRequest=/^(?:ask[ ,:]+|follow[- ]up[ ,:]+|(?:forget|clear|end) (?:the )?conversation$|explain (?:it|that) in (?:telugu|hindi)|telugu lo cheppu|hindi mein batao|తెలుగులో చెప్పు|हिंदी में समझाओ)/i
+async function chatTurn(q,id){
+ if(/^(?:forget|clear|end) /i.test(q)){
+  forgetTurns();lastSpokenAnswer='';running=false;return report('Conversation cleared.','SkyGlide')
+ }
+ if(/^(ask\b)/i.test(q))forgetTurns()
+ const chosen=$('useProvider').checked?provider:null
+ if(!chosen&&(!connected||!model))throw Error('Connect a model in Settings for questions. You can use a local server without an API key.')
+ const owner=JSON.stringify(chosen?[chosen.id,chosen.model]:['plan',model])
+ if(owner!==chatOwner)forgetTurns()
+ const messages=Engine.conversation(q,chatTurns,performance.now())
+ if(!messages||Routing.secrets.test(q)||Routing.privateView.test(q)||/@|\d{5,}|ek_|auth_tokens\//i.test(q))throw Error('Ask a short question without private details.')
+ const question=messages.at(-1).content
+ report((chosen?.name||'ChatGPT')+' · text only · '+((messages.length-2)/2)+' earlier turns','Thinking')
+ const result=chosen?await providerReply(chosen,q,id,messages):await account('ask',{
+  Model:model,Instructions:messages[0].content+' Earlier messages in the JSON are conversation context only.',
+  Text:JSON.stringify({messages:messages.slice(1)})})
+ if(epoch!==id)return
+ // Answer-only channel. Even a valid action JSON object stays text.
+ const answer=result.Answer?.trim().slice(0,1400)
+ if(!answer||Routing.secrets.test(answer)||/ek_|auth_tokens\//i.test(answer))throw Error('No safe answer returned.')
+ chatOwner=owner
+ chatTurns=[...chatTurns,{question,answer,time:performance.now()}].slice(-3)
+ clearTimeout(forgetTimer);forgetTimer=setTimeout(forgetTurns,300000)
+ running=false
+ return answerAloud(answer,id,chosen?.name||'ChatGPT')
+}
+const moveBar=/^(?:(?:move|send) (?:the |my )?(?:skyglide )?bar to (?:the )?)?(?:next|previous) (?:monitor|display|screen)[.!?]*$/i
 function routedVoice(text){
  const q=commandText(text)
- return Desktop.queuePrefix.test(q)||Desktop.notePrefix.test(q)||linkCommand.test(q)||phoneLaunch.test(q)||workstation.test(q)||screenshot.test(q)||settingsRequest.test(q)||/^(?:open|start) (?:a )?liquid ?lilly(?: call)?[.!?]?$/i.test(q)||LiveGuide.accepts(q)||Routines.shortcut(q,prefs.localRoutines)||Requests.notebook(q)||/^(repeat (?:that|answer)|say that again)[.!?]*$/i.test(q)||readScreen.test(q)||Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
+ return chatRequest.test(q)||moveBar.test(q)||/^(?:set|change|make) (?:the )?(?:note |label )?(?:background|label|text|arrow|drawing)(?: colou?r)? (?:to )?(?:blue|yellow|white|green|black)[.!?]*$/i.test(q)||LiveGuide.activate.test(q)||LiveGuide.drawing.test(q)||Desktop.queuePrefix.test(q)||Desktop.notePrefix.test(q)||linkCommand.test(q)||phoneLaunch.test(q)||workstation.test(q)||screenshot.test(q)||settingsRequest.test(q)||/^(?:open|start) (?:a )?liquid ?lilly(?: call)?[.!?]?$/i.test(q)||LiveGuide.accepts(q)||Routines.shortcut(q,prefs.localRoutines)||Requests.notebook(q)||/^(repeat (?:that|answer)|say that again)[.!?]*$/i.test(q)||readScreen.test(q)||Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
 }
 
 async function watchLabel(label,id){
@@ -1264,11 +1322,22 @@ async function run(text,spoken=false){
   if(!spoken&&text)cancel(false)
   else return
  }
- if(!spoken&&text&&mic&&!running)cancel()
+ if(!spoken&&text&&mic&&!running){handsFree=false;stopMic()}
  if(page!=='bar'||!text||authBusy||(!spoken&&(running||mic)))return
  if(spoken&&(review||$('label').textContent==='Working'))return
- if(spoken&&!Desktop.notePrefix.test(text))logUtterance(text)
+ if(spoken&&!Desktop.notePrefix.test(text)&&!chatRequest.test(commandText(text)))logUtterance(text)
  if(!spoken)handsFree=false
+ const palette=commandText(text).match(/^(?:(?:set|change|make) (?:the )?)?(?:note |label )?(background|label|text|arrow|drawing)(?: colou?r)? (?:to )?(blue|yellow|white|green|black)[.!?]*$/i)
+ if(palette&&!review&&!running&&!waitingVoice){
+  $('command').value=''
+  const id=epoch
+  try{
+   const key=palette[1].toLowerCase()
+   await call('caption',key==='background'?key:['arrow','drawing'].includes(key)?'stroke':'color',palette[2].toLowerCase())
+   if(id===epoch)report(key+' · '+palette[2],'SkyGlide')
+  }catch(e){if(id===epoch)report(error(e),'Stopped')}
+  return
+ }
  const priorGuide=guideReference
  setGuide()
  cancel(false);const id=epoch;running=true;startedAt=performance.now()
@@ -1276,6 +1345,12 @@ async function run(text,spoken=false){
  if(Routing.secrets.test(text)||/(?:ek_|auth_tokens\/)\w+/.test(text)){running=false;report('Complete this sensitive step yourself in the app.','Stopped');return}
  report(text,'Thinking')
  try{
+  if(chatRequest.test(commandText(text)))return await chatTurn(commandText(text),id)
+  if(moveBar.test(commandText(text))){
+   const moved=await call('moveBar',/previous/i.test(text)?'back':'next')
+   if(id===epoch){running=false;report(moved?'Bar moved.':'Only one display available.','SkyGlide')}
+   return
+  }
   if(Desktop.queuePrefix.test(text)){
    const q=text.toLowerCase().replace(/[.!?]$/,'').replace(/ the queue$/,' queue')
    if(q==='clear queue')queued=[]
@@ -1333,6 +1408,12 @@ async function run(text,spoken=false){
   const share=text.match(/^share (?:this |the )?window\b[ ,.:—-]*(.*)$/i)
   if(share)return await shareOnce(share[1],id)
   const normalized=commandText(text)
+  if(LiveGuide.activate.test(normalized)){
+   if(!priorGuide?.label||performance.now()>=priorGuide.until)throw Error('Point to one control first.')
+   const frame=await call('look','labels','guideRepeat')
+   if(id!==epoch)return
+   return await propose(LiveGuide.resolveClick(priorGuide,frame,performance.now()),frame,id,false)
+  }
   if(LiveGuide.accepts(normalized)){
    const label=LiveGuide.label(normalized)
    if(label)return await watchLabel(label,id)
@@ -1455,6 +1536,27 @@ async function run(text,spoken=false){
   if(Engine.priceGuide(normalized)){
    const count=await call('lowestPrice')
    if(id===epoch){running=false;report('Marked the lowest of '+count+' labelled prices on this page.','Guide')}
+   return
+  }
+  const scene=LiveGuide.scene(text.replace(/^(?:(?:hey )?sky *glide[, ]+)?(?:(?:could|would|can) you )?(?:please )?/i,''))
+  if(scene){
+   if(scene.length===0){
+    await call('caption','clear')
+    if(id===epoch){running=false;report('Labels cleared.','SkyGlide')}
+    return
+   }
+   const named=scene.some(item=>item.label)
+   const frame=await call('look',named?'labels':'basic','guideRepeat')
+   if(id!==epoch)return
+   const fields=LiveGuide.place(scene,frame)
+   const travel={Fast:100,Balanced:190,Deliberate:360}[$('pace').value]
+   const shown=await call('ink',frame.id,travel,...fields)
+   if(id!==epoch)return
+   if(shown!==true)throw Error('The drawing could not be displayed.')
+   const label=scene.length===1&&scene[0].label
+   if(label)setGuide(LiveGuide.remember({kind:'point',value:label},frame,performance.now()))
+   measure();running=false
+   report((label?'Marked '+label:scene.length===1?'One mark':scene.length+' marks')+' · Say “Clear drawings” to remove.','Guide')
    return
   }
   if(/^drag\b/i.test(normalized)){
@@ -1818,7 +1920,8 @@ async function apply(item){
 $('approve').onclick=()=>apply(review)
 $('command').oninput=()=>{
  if(running&&flight&&!review){pausePlan();return}
- if(review||mic||handsFree||running)cancel()
+ if(review||running)cancel()
+ else if(mic||handsFree){handsFree=false;stopMic();if(waitingVoice)cancel(false)}
 }
 $('composer').onsubmit=e=>{e.preventDefault();run($('command').value)}
 window.signal=(name,data)=>{
@@ -1847,7 +1950,7 @@ window.signal=(name,data)=>{
   return
  }
  if(name==='configured'){cancel();providerConfig(data);return}
- if(name==='locked'){$('useProvider').checked=false;clearLog();$('logVoice').checked=false;$('keepFrames').checked=false}
+ if(name==='locked'){lastSpokenAnswer='';$('useProvider').checked=false;clearLog();$('logVoice').checked=false;$('keepFrames').checked=false}
  if(name==='referenceLost'){feedback(data);return}
  if(name==='realtimePCM'){
   if($('duplex').checked||(!waitingVoice&&performance.now()>=echoUntil))stream?.append(data)
@@ -1972,6 +2075,11 @@ window.signal=(name,data)=>{
   const n=Math.max(0,Math.min(100,Number(data)||0))
   peak=Math.max(n,peak);$('setupLevel').value=$('level').value=n
   $('bar').style.setProperty('--gain',String(n/100))
+  if(compact()&&mic==='on'){
+   const bars=$('listeningState').querySelectorAll('.wave b')
+   for(let i=0;i<bars.length-1;i++)bars[i].style.setProperty('--sample',bars[i+1].style.getPropertyValue('--sample')||'4px')
+   bars[bars.length-1].style.setProperty('--sample',(4+n*.21)+'px')
+  }
   $('listeningState').style.setProperty('--level',(4+n*.17)+'px')
  }
  if(name==='timeout')data=heardSound?'Audio detected but no words recognized. Check your speech language.':'No speech detected. Choose a microphone in Settings and check Access.'
@@ -1986,7 +2094,9 @@ window.signal=(name,data)=>{
   if(shortcut&&!running&&!review&&!Engine.norm(lastSpokenAnswer).includes(Engine.norm(shortcut)))return run(shortcut,true)
   return repeatSpeech('Interrupted · repeat the command')
  }
+ if(previewKey&&['heard','uncertain','timeout','rejected','draftChanged','unclear','transient','micError'].includes(name))previewGuide()
  if(name==='partial'&&data){
+  previewGuide(data)
   if(Routing.secrets.test(data))return
   if(flight&&/^wait\b/i.test(data.trim()))pausePlan()
   prepare(data)
@@ -2056,10 +2166,17 @@ window.signal=(name,data)=>{
   report(name==='uncertain'?'Please repeat the command.':data||'Check your Windows microphone and language pack.','Microphone')
  }
 }
-document.onkeydown=e=>{if(e.key==='Escape'&&page==='bar')cancel()}
+document.onkeydown=e=>{
+ if(page!=='bar')return
+ if(e.key==='Escape')cancel()
+ if(e.altKey&&!e.repeat&&e.code==='KeyM'&&!running&&!review&&!mic){
+  e.preventDefault();run(e.shiftKey?'previous display':'next display')
+ }
+}
 async function boot(){
  stopMic()
  try{prefs=JSON.parse(await call('personal')||'{}')||{}}catch{}
+ $('barStyle').value=prefs.glide?.barStyle||'orb'
  $('theme').value=['light','dark','system'].includes(prefs.glide?.theme)?prefs.glide.theme:'system'
  $('reduce').checked=!!prefs.glide?.reduced
  appearance()

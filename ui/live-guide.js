@@ -68,6 +68,50 @@ const LiveGuide=(()=>{
   if(a?.kind!=='scroll')throw Error('Try “Scroll down” first.')
   return E.check(a)
  }
- return {accepts,label,watcher,remember,repeat}
+ // Only an explicit new request can transition from pointing to a reviewed click.
+ const activate=/^(?:now )?(?:click|open|activate) (?:it|that|that one)[.!?]*$/i
+ function resolveClick(ref,frame,now){
+  if(!ref?.label||now>=ref.until||ref.key!==identity(frame)||!safe(ref.label))
+   throw Error('Point to one control in this window first.')
+  const row=hit(frame,ref.label)
+  if(!row)throw Error('That control is no longer visible.')
+  return E.check({kind:'click',value:row.name,x:row.x,y:row.y})
+ }
+ const drawing=/^(?:(?:draw )?(?:a |an )?(?:circle|arrow|box|highlight|underline) |write .+ (?:here|(?:at|near|beside|above|below) .+)|(?:erase|clear|hide|remove) (?:the |all )?(?:ink|drawings?|annotations?|screen notes|screen writing|pointer|marks?|labels?)$)/i
+ function scene(raw){
+  let q=raw.trim().replace(/[.!?]+$/,'')
+  if(!drawing.test(q))return null
+  if(/^(clear|erase|hide|remove) /i.test(q))return []
+  // The body of a callout is always literal, even if it looks like a command.
+  const note=q.match(/^write (.+?) (?:at|near|beside|above|below) (.+)$/i)
+  if(note&&!/^(?:number |cell |the (?:cursor|pointer)$)/i.test(note[2])){
+   const text=note[1].replace(/^["“](.*)["”]$/,'$1')
+   E.checkInk([{shape:'write',text,x:0,y:0}])
+   return [{shape:'write',text,label:E.norm(note[2]).replace(/^the /,'')}]
+  }
+  if(/^write /i.test(q))return E.inkRequest(q)
+  q=q.replace(/^(?:draw )?(?:a |an )?(circle|box) (?:around |on )?/i,(_,s)=>s.toLowerCase()==='box'?'highlight ':'circle ')
+     .replace(/^(?:draw )?(?:an? )?arrow (?:to |at |towards? )?/i,'draw an arrow to ')
+     .replace(/ (here|at my (?:pointer|cursor))$/i,' the pointer')
+  if(/^(?:circle|highlight|draw an arrow to) (?:button|target|link) (?:number )?\d+$/i.test(q))return null
+  const multi=E.inkRequest(q)
+  if(multi)return multi
+  // The legacy parser leaves single circles and arrows to the short marker.
+  const match=q.match(/^(circle|highlight|draw an arrow to) (.+)$/i)
+  if(!match)throw Error('Name a control, a grid cell or the pointer.')
+  const shape=match[1].toLowerCase().replace('draw an arrow to','arrow')
+  const item=E.inkRequest('underline '+match[2])[0]
+  return [{...item,shape}]
+ }
+ function place(items,frame){
+  if(!frame.id||P.challenge.test(frame.title)||frame.labels.some(row=>P.challenge.test(row[0])))throw Error('Choose an unlocked window without a robot check.')
+  for(const item of items){
+   if(item.label&&(P.secrets.test(item.label)||frame.labels.filter(row=>E.norm(row[0])===E.norm(item.label)).length!==1))
+    throw Error('Name one exact visible control, or use a grid number.')
+  }
+  const marks=E.placeInk(items,frame)
+  return marks.map((m,i)=>[m.x,m.y,(items[i].label?'@':'')+m.shape,m.text].join(','))
+ }
+ return {accepts,label,watcher,remember,repeat,activate,resolveClick,drawing,scene,place}
 })()
 if(typeof module!=='undefined')module.exports=LiveGuide

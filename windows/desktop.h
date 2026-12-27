@@ -181,6 +181,29 @@ string shape;
 wstring caption;
 bool ripple=false;
 constexpr int paneW=280,paneH=168;
+// Hotspot at (0,0). This is a visual layer, never a system cursor replacement.
+void guideCursor(Gdiplus::Graphics& g,float x,float y,float factor,bool trail){
+ using namespace Gdiplus;
+ auto state=g.Save();
+ g.TranslateTransform(x,y);g.ScaleTransform(factor,factor);
+ g.SetSmoothingMode(SmoothingModeAntiAlias);
+ GraphicsPath path;
+ path.AddBezier(0.f,2.f,-.6f,-.8f,1.f,-1.f,3.f,.1f);
+ path.AddLine(3.f,.1f,22.f,10.f);
+ path.AddBezier(22.f,10.f,25.f,12.f,24.f,14.f,21.f,14.4f);
+ path.AddLine(21.f,14.4f,13.f,15.5f);
+ path.AddLine(13.f,15.5f,8.5f,23.f);
+ path.AddBezier(8.5f,23.f,7.f,25.7f,5.f,25.f,4.6f,22.f);
+ path.CloseFigure();
+ Pen edge(Color(252,254,255),3.6f);edge.SetLineJoin(LineJoinRound);
+ SolidBrush body(Color(12,18,28)),spark(Color(139,221,255));
+ g.DrawPath(&edge,&path);g.FillPath(&body,&path);
+ g.FillEllipse(&spark,5.f,6.f,3.2f,3.2f);
+ if(trail){
+  g.DrawEllipse(&edge,17.f,19.f,6.f,6.f);g.FillEllipse(&body,17.f,19.f,6.f,6.f);
+ }
+ g.Restore(state);
+}
 LRESULT CALLBACK pointerProc(HWND h,UINT m,WPARAM w,LPARAM l){
  if(m==WM_NCHITTEST)return HTTRANSPARENT;
  if(m!=WM_PAINT)return DefWindowProc(h,m,w,l);
@@ -222,19 +245,8 @@ LRESULT CALLBACK pointerProc(HWND h,UINT m,WPARAM w,LPARAM l){
   }
  }
  {
-  // Keep the branded pointer visible through the action pulse.
-  // The pearl tip stays on the action coordinate throughout the flight.
-  if(!reduced){
-   SolidBrush halo(Color(49,129,242));
-   g.FillEllipse(&halo,-4,-4,15,15);
-  }
-  // Render the actual SkyGlide icon slightly behind the tip so the target stays visible.
-  static HICON emblem=(HICON)LoadImageW(GetModuleHandleW(nullptr),MAKEINTRESOURCEW(1),IMAGE_ICON,36,36,LR_SHARED);
-  if(emblem){
-   HDC iconDC=g.GetHDC();
-   DrawIconEx(iconDC,paneW/2+6,paneH/2+6,emblem,36,36,0,nullptr,DI_NORMAL);
-   g.ReleaseHDC(iconDC);
-  }else drawJoy(g,-1,-1,34);
+  float unit=clamp(GetDpiForWindow(h)/96.f,1.f,2.5f);
+  guideCursor(g,0,0,unit,!reduced&&t<1.f);
  }
  }
  BitBlt(dest,0,0,paneW,paneH,dc,0,0,SRCCOPY);
@@ -244,7 +256,7 @@ void animateMarker(){
  double t=flightMs?min(1.,double(GetTickCount()-ping)/flightMs):1.;
  double ease=1.-pow(1.-t,3.);
  int x=int(departure.x+(markPoint.x-departure.x)*ease);
- int y=int(departure.y+(markPoint.y-departure.y)*ease-180*ease*(1-ease));
+ int y=int(departure.y+(markPoint.y-departure.y)*ease-min(180.,hypot(double(markPoint.x-departure.x),double(markPoint.y-departure.y))*.32)*ease*(1-ease));
  SetWindowPos(marker,HWND_TOPMOST,x-paneW/2,y-paneH/2,paneW,paneH,SWP_NOACTIVATE|SWP_SHOWWINDOW);
  InvalidateRect(marker,nullptr,FALSE);UpdateWindow(marker);
 }

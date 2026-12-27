@@ -1,62 +1,54 @@
-# SkyGlide and Skydive
+# SkyGlide desktop comparison
 
-> [Current Windows and Android capabilities](docs/RC33.md) · [Earlier capability matrix](docs/RC28.md). The comparison below is historical through RC11. See the [current setup and supported commands](README.md) for the ChatGPT plan flow and smaller builds.
+The baseline is [SkyGlide 2ab120a](https://github.com/sivasaiboggu/SkyGlide/tree/2ab120ad9184c1ff2da7c8759ee816a9f12ad281). The reference is the public [product demonstration](https://openai.com/index/meet-skydive/) and [controls guide](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows) reviewed on 27 December 2026. The calendar and image-editing clips show a recorded session. This review had no interactive instance of the proprietary app. The clips do not establish event timings, failure rates or internal algorithms.
 
-SkyGlide is an independent MIT-licensed Windows assistant and Android companion, not a port of Skydive. The goal is to keep the parts that make the interaction useful: talk or type, see what will happen, correct it while it is pending, and stop. It does not promise the same model, speed, or app coverage.
-
-OpenAI [added Skydive to ChatGPT for Windows on December 18, 2026](https://openai.com/index/meet-skydive/). It is distinct from SkyGlide's [independent Windows preview](README.md#download-skyglide).
-
-## What each platform does
-
-| Capability | [OpenAI Skydive](https://openai.com/index/meet-skydive/) | SkyGlide Windows | SkyGlide Android |
+| Experience | Reference evidence | SkyGlide at baseline | Engineering decision |
 | --- | --- | --- | --- |
-| Voice and text | OpenAI documents switching between speech and typing during a session, with live audio and desktop video. | Bundled Whisper and a small Qwen navigation planner on supported x64 PCs, with Windows Speech available. Known commands have a fast local path; the planner drafts only supported steps for review. Optional conversation is separate from app control. | On-device or phone-provided speech is selected explicitly; the new Focus flow has its own on-device-only English speech option. |
-| Seeing and explaining | Live desktop video plus an overlay for instructions and drawings. | Local UI Automation, a visible overlay and a scoped Live Guide. The optional image path shares approved, masked snapshots with the selected provider. It is not a continuous desktop video feed. | The separate Voice guide can highlight accessible controls with permission. Focus needs neither Accessibility nor a screen capture. |
-| Acting and steering | OpenAI describes navigating apps, visibly carrying out requests, taking guidance mid-task and stopping on demand. | The source adds two to four reviewed navigation steps, with the remaining plan visible. Revising a pending step replaces its approval. Stop cancels pending work, not an action already sent. | The source adds an editable in-memory Focus card and a separate handoff to Android's Calendar editor. The user saves or discards in Calendar; SkyGlide cannot confirm the outcome. |
+| Start and place | Demo shows a top-centred pale bar with Control computer and microphone. Help covers keyboard and drag. | WebView2 pill with a separate logo orb, per-monitor region and drag | Offer a single-row layout with the SkyGlide logo. Keep orb mode. |
+| Listen and speak | Help covers voice and typing during a session, mic mute and stopping separately | Continuous listening, synthetic and local speech paths, partial transcripts, optional duplex, wake-word routing | Improve follow-up turns, keep final-only execution and separate mute. |
+| Understand the screen | Reference works across changing windows with video | UI Automation, local OCR, optional reviewed stills and time-limited monitoring | Reacquire controls on each follow-up. Retain explicit sharing. |
+| Point and act | Calendar clip shows dark arrow with white rim and trailing dot | Icon follows an arc. UIA input and selected keyboard actions have separate guards. | Give the pointer a precise tip, leave the system pointer alone on guide requests. |
+| Draw and write | Image-editing clip shows a pointer, text callout and revised colour. Help describes hover X. | Caption pills and short marks. Native ink exists but the shipping bridge denies ink, and caption parsing consumes arrow commands. | Connect the native scene, add anchored callouts, colour changes and dismissal. |
+| Tasks and corrections | Help covers mid-task revisions, stop and takeover | Local queue, constrained plans, editing, manual takeover and stop | Add safe follow-up targeting without reusing screen coordinates or approvals. |
+| Confirmations | Help separates guidance from action and sensitive operations | Review, deny policies, timeouts, password and challenge restrictions | Keep boundaries for every input route. |
+| Settings and limits | Action speed, custom instructions, model speed and usage pauses | Pace, style instructions, speech and provider controls, plan and budget notices | Keep provider-specific limits. No way to reproduce another service’s quotas. |
+| Displays | No verified multi-display baseline from the clips | Virtual desktop coordinates, per-monitor DPI, bar work area | Handle changes in topology and support moving between displays. |
+| Latency | Edited video lacks paired microphone, dispatch and display clocks | Local dispatch tests use simulated native responses | Compare the same panel workload before and after. Separate dispatch from real speech and OS timing. |
 
-RC9 includes reviewed plans on Windows. Optional ChatGPT on both platforms accepts typed questions and returns text. It cannot execute a plan. Windows does not offer unrestricted model-driven clicks, shell execution, or a guarantee that every app exposes usable controls. Android's calendar handoff does not create an event in the background or operate another app's private fields.
+## Source review
 
-## Architecture
+[FEATURES.md](FEATURES.md) maps the original pinned revisions and files. ZeroDive separates input dispatch and proof. OpenDive decouples observation from execution. MiniSkydive separates voice activity and reflection. Nyx checks settling and completion. Airspace separates queued events from visual state. Freedive keeps approval separate from commands and distinguishes dispatched gestures from results. The awesome list is discovery material. LiquidLilly supplies a separate optional local voice path in the existing project.
 
-- **Windows:** Switchable speech recognition or typed text feeds the plan parser in `ui/engine.js`. The controller in `ui/app.js` shows each step, clears stale approvals on revision, and sends only reviewed navigation through the Windows host. The launch and placement paths check the resulting window or layout; scroll and zoom can report dispatch, not what the app did with it. [Microsoft UI Automation control patterns](https://learn.microsoft.com/en-us/dotnet/framework/ui-automation/ui-automation-control-patterns-overview) explain why supported actions depend on what each control exposes.
-- **Android:** `FocusPlan.java` handles the bounded plan and revision; `FocusActivity.kt` handles review, optional speech and the editable calendar handoff. No model or permission is needed for the typed plan. Voice uses [Android on-device recognition](https://developer.android.com/reference/android/speech/SpeechRecognizer#createOnDeviceSpeechRecognizer(android.content.Context)) when supported, without falling back to network dictation. The handoff uses the [calendar insert intent](https://developer.android.com/guide/components/intents-common#AddEvent), not direct calendar writes.
+[BUA Dive](https://github.com/AliSharjeell/BUADive/tree/5749133826df4ae161b7244ec88c48950571e12a) adds useful comparisons in crates/buadive-app/src/notch.rs (bar), buadive-core/src/steer.rs and buadive-agent/src/agenda.rs (turns), buadive-voice/src/vad.rs (speech) and buadive-cursor/src/{overlay,annotate}.rs (motion and ink). Source review only. No external UI, cursor art or code was imported in this change.
 
-### What is public about Skydive's implementation?
+## Implemented in the Windows source
 
-[OpenAI's launch article](https://openai.com/index/meet-skydive/) describes continuous desktop video and streamed audio tokens instead of waiting for a screenshot after every action. The user can interrupt an action; an overlay can point, draw or explain. The [Skydive system-card appendix, §§10.1 and 10.4.2](https://deploymentsafety.openai.com/gpt-6-1-terra/skydive) names the launch model and describes a synchronous two-stage safeguard: a fast check can refer a proposed action to a second check before execution. The [Mac and Windows setup guide](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows) distinguishes screen access, input control and optional microphone access; muting the mic, stopping a task and quitting the app are different operations.
+The packaged panel was inspected in Chromium with simulated host events. Set the CAPTURE environment variable to an output directory when running tests/desktop_interactions.py to save the ready, listening and review states. Win32 renders the cursor and annotations separately.
 
-These sources do **not** specify an implementable transport protocol, action schema, frame cadence or model weights. SkyGlide does not recreate those internals. Its meaningful comparison is whether someone can point things out, get work done and take back control, not whether two systems share a model or an advertised speed.
-
-The public [GPT-Live WebRTC API](https://developers.openai.com/api/docs/guides/voice-webrtc?api=live) supplies low-latency conversation and optional video. It does not supply a Windows controller, verify a target, or approve actions. SkyGlide keeps those local responsibilities separate from voice conversation.
-
-### The Windows interaction to preserve
-
-Keep three requests with similar wording separate:
-
-| User's intention | Local route | What counts as success |
+| Interaction | Try it | Boundary |
 | --- | --- | --- |
-| “Write Check units here” | The compact controller resolves the pointer or grid target and sends the drawing to [native ink](windows/ink.h). | The mark appears over the intended window without altering its contents or moving the pointer. Clearing ink removes the mark. |
-| “Note Check the dates” | [Native note cards](windows/notes.h) display the supplied text; no screenshot or provider is needed. | A click-through card appears. Changing the target clears it rather than carrying the note into the next app. |
-| Insert text or act in an app | Unlike either overlay, this goes through the review and target checks in the [controller](ui/app.js) and [Windows host](windows/host.cpp). | A changed target cancels the action. Report execution as verified only when the app provides a readback; otherwise report that input was dispatched. |
+| Bar and voice | Settings → Floating bar → Single row. Tap the mic. Say “Circle number 23”. | The floating logo remains the default. The single row displays recent audio levels. Partial grid requests can preview a mark, never issue input. |
+| Write and draw | “Draw an arrow to Search”, “Write Start here”, “Write Check this near Search”, “Circle Search and underline View” | Up to five marks on one unlocked window. Exact accessible names, a grid cell or a pointer inside the app. Notes accept one line of up to 48 characters. The existing longer screen captions remain available. |
+| Edit and dismiss | “Change the background to green”, “Make the arrow blue”, “Clear drawings” or hover and select × | Palette changes apply to the current scene. Individual close controls are separate from the click-through layer. Ink expires after 20 seconds. |
+| Act after guidance | “Circle Search” then “Click it” | Reacquires the exact non-private label, window, process and title within 20 seconds. Requires a separate click on Approve. Duplicate, changed and missing targets fail closed. |
+| Interrupt | During a navigation plan, say “Skip the last step”. F12 stops the whole task. | Removes a pending final step. Cannot reverse a dispatched action. |
+| Conversation | Enable Read replies aloud. Say “Ask why the sky is blue”, then “Follow up explain that in Hindi”. | Requires a connected model or local server. Only these explicit follow-ups reuse up to three recent turns. Answers have no input path. |
+| Displays | Focus the idle bar and press Alt + M or Alt + Shift + M. Say “Move the bar to the next monitor”. | Moves the bar in work-area order. Topology changes cancel work and invalidate marks. The target window stays on its display. |
 
-Shortcut-free does **not** mean permission-free. The user enables voice standby once. After that, “Hey SkyGlide, snap left” is an example of eligible hands-free navigation. Muting or locking must not silently reactivate capture. A command that needs manual review does not become voice-approved just because it was spoken. See [Windows voice setup and examples](README.md#windows-sessions).
+### Timing evidence
 
-### Bounded next increments and their release gates
+On Linux with Chromium 158.0.8127.0, the baseline and updated documents ran in alternation against the same in-process bridge. Each row has five warmups and 51 observations per version. Times in milliseconds. These measure JavaScript event handling up to the first simulated action call or transcript DOM update. They exclude paints, WebView IPC, speech recognition, network and OS response.
 
-1. **A complete no-keyboard walkthrough.** From opted-in standby on a real Windows PC, place two windows, point out an item, revise a pending step and stop. Test duplicate titles, another speaker, mic loss and a target disappearing. Fail the run if input reaches the wrong app or an unapproved step fires. Keep typed input usable when a mic is unavailable.
-2. **Better writing over a window.** Keep overlay text distinct from app dictation in the transcript and on screen. Verify marks and their removal on two monitors with different scaling, a moved target, reduced motion and large system text. Never turn a missing label into a guessed click.
-3. **Instrument the whole interaction before tuning it.** Use monotonic times for recognition end, final transcript, review shown, input dispatched and observed result. Keep human approval dwell separate from processing time. For audible speech to visible pixels, use synchronized physical audio/display capture; a dispatch timestamp is not a completed UI response. Record device, backend, sample count, failures and cold/warm p50 and p95, without storing utterances or screenshots by default. Follow the [device protocol](DEVICE-CHECKS.md).
+| Event | 2ab120a median / p95 | Updated median / p95 |
+| --- | --- | --- |
+| Form submit → scroll request | 1.70 / 3.00 | 0.70 / 2.60 |
+| Partial transcript → DOM | 0.10 / 0.30 | 0.10 / 0.40 |
+| Final voice transcript → scroll request | 2.10 / 6.00 | 0.70 / 3.50 |
 
-These are acceptance criteria, not claims about released features, acoustic accuracy or new measurements.
+The new panel defers intermediate size measurements to the animation frame while keeping guard changes synchronous. This removes repeated forced layout during short commands. Sub-millisecond changes, including the worse partial p95, are sensitive to timer resolution and load. Reproduce with `python windows/build.py --ui`, save each version’s dist/Windows/panel.html separately and run `python tests/interaction_bench.py before.html after.html`.
 
-## Sources and reuse
+The [baseline Windows installer job](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51977997073/job/160709036473) logged a median of 750 ms and p95 of 1,422 ms across 32 synthesized English clips using bundled Whisper, with 28 exact confident matches. This measures decoding from prepared PCM only. The new tests preserve that workload. Use the installer log on the [new commit’s checks](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml) to compare. Neither test measures a live conversation or establishes a speed ratio to Skydive.
 
-- [Mobilerun Portal](https://github.com/droidrun/mobilerun-portal) is an Android Accessibility service with visible highlights. The upstream [license](https://github.com/droidrun/mobilerun-portal/blob/main/LICENSE) is AGPL-3.0-or-later. The feedback pattern is a reference; this change does not bundle its code, remote-control servers or permissions.
-- [Freefall (walidboulanouar)](https://github.com/walidboulanouar/freefall) lists an unsigned Windows preview; [Glide (kendrekaran/freefall)](https://github.com/kendrekaran/freefall) and [OpenDive](https://github.com/zicojiao/opendive) document macOS interaction. Their respective MIT licenses allow source reuse with notices; the comparison does not imply a dependency. OpenDive's visible pointer, captions and takeover controls are useful design references, not a Windows implementation.
-- [DeskDive](https://github.com/lymvista/DeskDive) offers a Windows build under MIT or Apache-2.0. Its linked demo timings describe its own Linux X11 setup, not Windows or end-to-end voice latency. Audit third-party notices separately before incorporating any source or assets.
+### Verification scope
 
-## Device acceptance
-
-- **Windows:** With the mic muted, type “Walk me through opening Notepad then snapping it right.” Verify both steps appear before anything runs. Approve Notepad, change the pending step to “Snap left,” approve it, and verify placement. Repeat with speech and try the old approval phrase. Try switching apps, a failed launch, and Stop before the second step; none should advance the plan.
-- **Android:** Type “Focus on database revision for 25 minutes,” revise the duration, then keep the card. Check Calendar's prefilled title and times and verify that discarding produces no event. Test missing calendar and speech services, microphone denial, and leaving the screen during recognition on real hardware.
-- **Measurements:** SkyGlide's earlier [hosted Windows recording](https://github.com/sivasaiboggu/SkyGlide/actions/runs/49960515712) reported a 15 ms median across nine scripted navigation commands, from the working state to the next state. That excludes voice recognition and screen presentation and is not a measurement of these new flows. An automated source, emulator or hosted desktop test cannot establish physical mic latency, acoustics, Bluetooth reliability or usability across Windows apps. Record those separately following [Device checks](DEVICE-CHECKS.md); don't infer them from Skydive or the alternatives.
+Run `node --test tests/*.test.js`, then build the panel and run `python tests/desktop_interactions.py`, `python tests/glide_panel.py` and `python tests/voice_dispatch.py` with Playwright and Chrome. The bridge tests simulate host events. The separate Windows job compiles the production renderer and exercises its layered windows, hit affordance, clearing and cursor pixels at four scale factors. A physical microphone, mixed-DPI monitors, actual third-party app focus, live provider response, and a five-run user-PC acceptance test still require interactive validation. General autonomous control, arbitrary app editing, continuous screen video and unrestricted free-form sketching remain outside these commands. No parity claim.

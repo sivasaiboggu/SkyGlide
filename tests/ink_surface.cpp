@@ -1,0 +1,43 @@
+// Link the shipping renderer directly. No test bridge in the executable.
+#include "../windows/host.cpp"
+#include <cstdio>
+
+int main(){
+ using namespace Gdiplus;
+ SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+ ULONG_PTR token{};GdiplusStartupInput input;
+ if(GdiplusStartup(&token,&input,nullptr)!=Ok)return 1;
+ Ink::init(GetModuleHandle(nullptr));
+ if(!Ink::dismiss)return 2;
+ for(float scale:{1.f,1.25f,1.5f,2.f}){
+  Ink::scale=scale;
+  area={-1920,-200,0,880};
+  for(string shape:{"circle","underline","arrow","highlight","write"}){
+   Ink::Item m;
+   m.at={-900,360};m.shape=shape;
+   if(shape=="write")m.text=L"Check this step";
+   Ink::items.push_back(m);
+   auto& item=Ink::items.front();
+   Ink::layout(item,0);
+   if(item.path.empty()||!Ink::paint(item,0,1,1))return 3;
+   auto& layer=Ink::layers[0];
+   DWORD* pixels=static_cast<DWORD*>(layer.bits);
+   if(count_if(pixels,pixels+layer.w*layer.h,[](DWORD p){return (p>>24)>120;})<50)return 4;
+   Ink::completed=1;
+   Ink::hover(item.at,bound);
+   if(!IsWindowVisible(Ink::dismiss))return 5;
+   Ink::clear();
+   if(IsWindowVisible(Ink::dismiss)||IsWindowVisible(layer.hwnd)||
+      any_of(pixels,pixels+layer.w*layer.h,[](DWORD p){return p!=0;}))return 6;
+  }
+  Ink::movePlane(200,200,scale);
+  auto& layer=Ink::plane;
+  if(!layer.bits||!IsWindowVisible(layer.hwnd))return 7;
+  auto* pixels=static_cast<DWORD*>(layer.bits);
+  if(!(pixels[(layer.h/2)*layer.w+layer.w/2]>>24))return 8;
+  Ink::clear();
+ }
+ Ink::layers[0].release();Ink::plane.release();
+ GdiplusShutdown(token);
+ puts("PASS native arrow hotspot and 20 ink surfaces across 4 scales, negative origin, hover and clear");
+}

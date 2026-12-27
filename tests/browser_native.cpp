@@ -79,13 +79,23 @@ static bool armNow(){
 }
 // Require the exact disposable Notepad launched by the test. A user's
 // existing document can never satisfy both the process and file checks.
-static int blankEditor(DWORD process){
- const string text="Review issues. Then, close tab.";
+static int blankEditor(DWORD process,const string& text="Review issues. Then, close tab.",const string& preview=""){
  for(int attempt=0;attempt<40;attempt++){
   Sleep(125);
   bound=target=GetForegroundWindow();
   if(processId(target)!=process||!Notepad::officialApp(target)||
      title(target).find("SkyGlide-Blank-Fixture")==string::npos)continue;
+  if(!preview.empty()){
+   boundPid=process;
+   if(!region(bound,area)||!Freehand::preview(preview))return 26;
+   auto& layer=Freehand::canvas;
+   auto pixels=static_cast<DWORD*>(layer.bits);
+   const auto end=pixels+layer.w*layer.h;
+   if(count_if(pixels,end,[](DWORD v){return (v>>24)>200&&(v&0xffffff)<0x909090;})<50)return 27;
+   Freehand::clear();
+   if(Freehand::canvas.hwnd||Freehand::canvas.bits)return 28;
+   puts("PASS worker PNG displayed on verified Notepad window and cleared");
+  }
   int grant=Notepad::review(text);
   if(!grant)continue;
   HWND edit=Notepad::draft->editor;
@@ -106,6 +116,16 @@ int main(int argc,char** argv){
  SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
  if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED))||
     FAILED(CoCreateInstance(CLSID_CUIAutomation,nullptr,CLSCTX_INPROC_SERVER,IID_IUIAutomation,(void**)&ua)))return 1;
+ if(argc==3){
+  if(_stricmp(argv[2],"review issues")&&_stricmp(argv[2],"review issues."))return 29;
+  Gdiplus::GdiplusStartupInput input;ULONG_PTR gdi{};
+  if(Gdiplus::GdiplusStartup(&gdi,&input,nullptr)!=Gdiplus::Ok)return 30;
+  char preview[270001]{};
+  if(!fgets(preview,sizeof preview,stdin))return 31;
+  int code=blankEditor(DWORD(atoi(argv[1])),argv[2],preview);
+  Gdiplus::GdiplusShutdown(gdi);
+  return code;
+ }
  if(argc==2)return blankEditor(DWORD(atoi(argv[1])));
  if(interruption("wait until the link Next is visible"))return 14;
  if(!interruption("hey SkyGlide stop")||!interruption("aapu")||!interruption("Hey Sky Glide, सुनना बंद करो।")||interruption("wait for the link Next")||interruption("type stop"))return 11;

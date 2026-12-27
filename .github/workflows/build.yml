@@ -50,6 +50,7 @@ jobs:
       - run: python tests/glide_panel.py
       - run: python tests/voice_dispatch.py
       - run: python tests/browser_tasks.py
+      - run: python tests/voice_handoff.py --controller
       - run: python tests/continuous_voice.py --seconds 15
       - run: python tests/window_watch.py
       - run: python tests/voice_scroll.py
@@ -237,6 +238,12 @@ jobs:
             if ($LASTEXITCODE) { throw 'Synthetic transcript dispatch failed' }
             python tests/voice_latency.py
             if ($LASTEXITCODE) { throw 'Speech-to-scroll replay failed' }
+            python -m pip install ziglang==0.13.0
+            if ($LASTEXITCODE) { throw 'Cannot install test compiler' }
+            python -m ziglang c++ -std=c++17 -Os -target x86_64-windows-gnu -o dist/BrowserNative.exe tests/browser_native.cpp -lgdiplus -lole32 -loleaut32 -luuid -lwinhttp -lcrypt32 -luser32 -lgdi32 -lshell32 -ldwmapi -lwinmm -lws2_32 -ladvapi32 -lwtsapi32
+            if ($LASTEXITCODE) { throw 'Cannot compile the native editor probe' }
+            python tests/voice_handoff.py
+            if ($LASTEXITCODE) { throw 'Synthetic speech to browser to native editor failed' }
             Remove-Item dist/Windows/panel.html
           }
           if (!(Get-Command ISCC.exe -ErrorAction SilentlyContinue) -and !(Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) {

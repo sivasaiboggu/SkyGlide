@@ -13,6 +13,10 @@ with sync_playwright() as pw:
     window.captures=0;window.cloudCalls=0
     window.hostBridge=async raw=>{
       const [,op,arg,kind,val]=raw.split('|').map(decodeURIComponent)
+      if(op==='stop' && window.stopStart!=null){
+        stopTimes.push(performance.now()-stopStart)
+        window.stopStart=null
+      }
       if(op==='mic'&&arg!=='off')captures++
       if(op==='account'||(op==='look'&&arg==='image'))cloudCalls++
       if(op==='sketch'){window.sketchRequest=JSON.parse(kind);return true}
@@ -263,6 +267,7 @@ with sync_playwright() as pw:
         print('Controller replay of synthetic Windows speech',totals)
         assert len(cases)>=32 and totals['exact action']>=18
     # Cancel a delayed launch repeatedly to catch late actions.
+    p.evaluate("window.stopTimes=[]")
     for trial in range(20):
         reset()
         if not p.evaluate("document.querySelector('#bar').classList.contains('listening')"):
@@ -270,6 +275,7 @@ with sync_playwright() as pw:
             p.evaluate("signal('micReady','')")
         p.evaluate("hold=true;void signal('heard','Open Calculator then snap left')")
         wait_steps(1)
+        p.evaluate("window.stopStart=performance.now()")
         if trial % 2:
             p.evaluate("signal('uncertain','Hey Sky Glide, सुनना बंद करो।')")
         else:
@@ -277,6 +283,9 @@ with sync_playwright() as pw:
         p.evaluate('hold=false')
         p.wait_for_timeout(170)
         assert steps()==['calculator']
+    times=sorted(p.evaluate("stopTimes"))
+    assert len(times)==20,times
+    print("Controller Stop to bridge ms (includes Playwright round trip), median / p95 / max", round(statistics.median(times),2),round(times[18],2),round(times[-1],2))
     print("PASS 20 delayed launches interrupted by Stop without a later snap")
     assert p.evaluate('cloudCalls===0')
     print('PASS 24 single voice routes, changed partial, typed steering, target review and stop')

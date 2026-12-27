@@ -17,6 +17,11 @@ try {
         $speaker.Speak($words)
         $speaker.SetOutputToNull()
     }
+    $handoff = Join-Path $Folder 'handoff'
+    New-Item -ItemType Directory -Path $handoff -Force | Out-Null
+    $speaker.SetOutputToWaveFile("$handoff/request.wav", $format)
+    $speaker.Speak('Open Chrome then go to GitHub then open Notepad then type review issues')
+    $speaker.SetOutputToNull()
     # Keep the original 32-command benchmark comparable across releases.
     $turns = Join-Path $Folder 'english-turns'
     New-Item -ItemType Directory -Path $turns -Force | Out-Null

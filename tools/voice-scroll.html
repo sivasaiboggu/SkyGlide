@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Scroll timing fixture</title>
+<style>
+body{margin:0;height:1200vh;background:repeating-linear-gradient(0deg,#d9f2ff,#fcfaff 115px,#38799e 116px,#fff 117px);color:#142e46;font:17px/1.45 system-ui}
+main{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(86vw,34rem);background:white;padding:1.4rem;border-radius:20px;box-shadow:0 8px 28px #203f6226}
+button{font:inherit;background:#174978;color:white;padding:.55em .9em;border:none;border-radius:1em}
+button:disabled{opacity:.45}
+h1{font-size:1.45rem;margin:0}
+output{display:block;white-space:pre-line;font-variant-numeric:tabular-nums}
+#state{font-weight:600}
+</style>
+<main>
+<h1>Voice to scroll</h1>
+<p>This local page uses your browser’s default microphone to estimate speech timing. No recording or upload. Use the same input in SkyGlide. Keep this tab focused and do not scroll by hand.</p>
+<button id="start">Measure one turn</button> <button id="stop" disabled>Cancel</button>
+<p id="state" role="status">Start SkyGlide listening first.</p>
+<output id="results"></output>
+</main>
+<script>
+'use strict'
+const button=document.querySelector('#start'),cancel=document.querySelector('#stop')
+const statusLine=document.querySelector('#state'),results=document.querySelector('#results')
+const samples=[]
+let active
+class Trial {
+  constructor(start,y){
+    this.start=start
+    this.y=y
+    this.floor=[]
+    this.count=0
+  }
+  step(now,level,y){
+    const elapsed=now-this.start
+    if(elapsed<1000){this.floor.push(level);return}
+    if(this.threshold===undefined){
+      if(this.floor.length<10)return {error:'Insufficient calibration'}
+      this.floor.sort((a,b)=>a-b)
+      this.threshold=Math.max(.004,3*this.floor[Math.floor(.9*this.floor.length)])
+      statusLine.textContent='Say “Scroll down” now.'
+    }
+    if(level>this.threshold){
+      if(!this.count)this.edge=now
+      if(++this.count>=3){
+        this.first??=this.edge
+        this.last=now
+      }
+    }else this.count=0
+    if(y<this.y-2)return {error:'Wrong direction'}
+    if(y>this.y+2){
+      if(!this.last||now-this.last<120)return {error:'Early scroll or noise'}
+      return {onset:Math.round(now-this.first),end:Math.round(now-this.last)}
+    }
+    if(elapsed>12000)return {error:this.first?'No scroll':'No speech detected'}
+  }
+}
+function summarize(row){
+  samples.push(row)
+  const ok=samples.filter(s=>!s.error)
+  const quantile=(key,q)=>ok.map(s=>s[key]).sort((a,b)=>a-b)[Math.ceil(q*ok.length)-1]
+  const stats=key=>quantile(key,.5)+' / '+quantile(key,.95)+' ms'
+  results.textContent=[
+    row.error||('Last onset / estimated end to scroll · '+row.onset+' / '+row.end+' ms'),
+    ok.length+' of '+samples.length+' timed · '+ok.filter(s=>s.end<1000).length+' under 1 s from end',
+    ok.length?'Median / p95 from onset · '+stats('onset')+'\nMedian / p95 from end · '+stats('end'):'',
+    ...[...new Set(samples.map(s=>s.error).filter(Boolean))].map(e=>e+' · '+samples.filter(s=>s.error===e).length)
+  ].filter(Boolean).join('\n')
+}
+function finish(session,row){
+  if(active!==session)return
+  active=null
+  clearTimeout(session.timer)
+  session.stream?.getTracks().forEach(t=>t.stop())
+  session.ctx?.close().catch(()=>{})
+  button.disabled=false
+  cancel.disabled=true
+  statusLine.textContent=row?'Turn finished.':'Cancelled.'
+  if(row)summarize(row)
+}
+function abort(){if(active)finish(active)}
+cancel.onclick=abort
+addEventListener('pagehide',abort)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)abort()})
+button.onclick=async()=>{
+  if(active)return
+  const session=active={}
+  button.disabled=true
+  cancel.disabled=false
+  scrollTo(0,innerHeight*5)
+  statusLine.textContent='Waiting for microphone permission…'
+  session.timer=setTimeout(()=>finish(session,{error:'Microphone timeout'}),30000)
+  try{
+    const ctx=session.ctx=new AudioContext()
+    await ctx.resume()
+    if(active!==session)return
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true})
+    if(active!==session){stream.getTracks().forEach(t=>t.stop());return}
+    session.stream=stream
+    stream.getAudioTracks()[0].onended=()=>finish(session,{error:'Microphone disconnected'})
+    const analyser=ctx.createAnalyser()
+    analyser.fftSize=1024
+    ctx.createMediaStreamSource(stream).connect(analyser)
+    const pcm=new Float32Array(analyser.fftSize)
+    statusLine.textContent='Stay quiet for one second…'
+    const trial=new Trial(performance.now(),scrollY)
+    function frame(){
+      if(active!==session)return
+      analyser.getFloatTimeDomainData(pcm)
+      let sum=0
+      for(const v of pcm)sum+=v*v
+      const row=trial.step(performance.now(),Math.sqrt(sum/pcm.length),scrollY)
+      if(row)finish(session,row)
+      else requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+  }catch{finish(session,{error:'Microphone unavailable'})}
+}
+</script>
+</html>

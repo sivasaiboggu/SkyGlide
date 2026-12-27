@@ -64,9 +64,10 @@ static bool clickFixture(){
  int x=0,y=0;
  if(sscanf(data.c_str()+at+quote(label).size(),",%d,%d",&x,&y)!=2)return false;
  auto pt=xy(x,y);
- AccessibleAction first,second;
- bool ok=Browser::unchanged()&&hit(pt)&&buttonPattern(pt,label,true,first)&&
-    buttonPattern(pt,label,false,second)&&second.invoke.p&&Browser::unchanged()&&SUCCEEDED(second.run());
+ AccessibleAction first,second,wrong;
+ if(buttonPattern(pt,label,true,wrong,"link")){forgetInvoke();return false;}
+ bool ok=Browser::unchanged()&&hit(pt)&&buttonPattern(pt,label,true,first,"button")&&
+    buttonPattern(pt,label,false,second,"button")&&second.invoke.p&&Browser::unchanged()&&SUCCEEDED(second.run());
  forgetInvoke();
  return ok;
 }

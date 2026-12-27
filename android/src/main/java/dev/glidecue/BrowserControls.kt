@@ -1,5 +1,7 @@
 package dev.glidecue
 
+import android.view.accessibility.AccessibilityNodeInfo as Node
+
 // A phone browser exposes toolbar actions, not a stable desktop tab strip.
 // Use the native picker for choosing a tab. Never infer its position from page text.
 internal fun browserCommand(raw: String): String? = when (
@@ -36,4 +38,23 @@ internal fun toolbarTarget(pkg: String, wanted: String, viewId: String?, labels:
         "show tabs" -> id in setOf("tab_switcher_button", "tab_switcher_mode_tab_switcher_button", "tabs_button", "toolbar_tab_counter", "tab_counter")
         else -> false
     }
+}
+
+internal fun Node.isWebContent() = className?.toString()?.endsWith("WebView") == true
+internal fun Node.toolbarNames() = listOfNotNull(text, contentDescription)
+    .map { it.toString() }.filter { it.isNotBlank() }
+
+// Check provenance on the refreshed object too. The label and resource ID
+// alone cannot distinguish a native toolbar from a page imitation.
+internal fun nativeToolbarButton(node: Node, root: Node, app: String, windowId: Int): Boolean {
+    if (!node.isVisibleToUser || !node.isEnabled || !node.isClickable || node.isEditable ||
+        node.actionList.none { it.id == Node.ACTION_CLICK }) return false
+    var ancestor = node
+    repeat(33) {
+        if (ancestor.isWebContent() || ancestor.isPassword || ancestor.packageName?.toString() != app ||
+            ancestor.windowId != windowId) return false
+        if (ancestor == root) return true
+        ancestor = ancestor.parent ?: return false
+    }
+    return false
 }

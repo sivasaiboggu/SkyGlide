@@ -19,7 +19,7 @@ bool draftLabel(wstring label){
  return label==L"search"||label==L"search box"||label==L"find"||label==L"filter"||
         label==L"subject"||label==L"company"||label==L"country"||label==L"title"||label==L"first name"||label==L"last name"||label==L"city";
 }
-bool buttonPattern(POINT p,const string& label,bool review,AccessibleAction& pattern){
+bool buttonPattern(POINT p,const string& label,bool review,AccessibleAction& pattern,const string& role=""){
  Com<IUIAutomationElement> el;
  Com<IUIAutomationTreeWalker> parents;
  if(!ua||label.empty()||FAILED(ua->ElementFromPoint(p,&el.p))||!el.p)return false;
@@ -36,6 +36,8 @@ bool buttonPattern(POINT p,const string& label,bool review,AccessibleAction& pat
    if(FAILED(el->get_CurrentName(&name))||!name)return false;
    bool exact=label==utf(wstring(name,SysStringLen(name)));SysFreeString(name);
    if(!exact)return false;
+   if(!role.empty()&&!((role=="button"&&type==UIA_ButtonControlTypeId)||
+                      (role=="link"&&type==UIA_HyperlinkControlTypeId)))return false;
    const bool selection=type==UIA_TabItemControlTypeId||type==UIA_ListItemControlTypeId;
    const bool edit=type==UIA_EditControlTypeId;
    if(edit){

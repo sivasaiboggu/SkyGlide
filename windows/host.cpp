@@ -1924,7 +1924,7 @@ void bridge(const char* id,const char* raw,void*){
  bool form=kind=="type"&&a[10]=="form";
  if(op=="mark"){
  releaseField();
- if(invoke&&!buttonPattern(p,value,true,pattern)){
+ if(invoke&&!buttonPattern(p,value,true,pattern,a[10])){
   bad("That control is not available for activation. Try another visible button or link.");return;
  }
  if(at){
@@ -1953,7 +1953,7 @@ void bridge(const char* id,const char* raw,void*){
  }
  if(at&&(pixels.empty()||sample(p)!=pixels)){bad("The target changed. Please ask again.");return;}
  if(GetAsyncKeyState(VK_CONTROL)<0||GetAsyncKeyState(VK_MENU)<0||GetAsyncKeyState(VK_SHIFT)<0||GetAsyncKeyState(VK_LWIN)<0||GetAsyncKeyState(VK_RWIN)<0){bad("Release modifier keys first.");return;}
- if(invoke&&(!buttonPattern(p,value,false,pattern)||!same()||!hit(p)||protectedFocus())){
+ if(invoke&&(!buttonPattern(p,value,false,pattern,a[10])||!same()||!hit(p)||protectedFocus())){
   forgetInvoke();bad("The reviewed button changed. Ask again.");return;
  }
  if(!invoke&&invokeTarget){forgetInvoke();bad("The requested operation changed.");return;}

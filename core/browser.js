@@ -1,5 +1,6 @@
 // Parse explicit local browser instructions only. A tab title is data, never a step.
 const BrowserTasks=((engine,requests,tasks,routing)=>{
+ const control=/^(?:tap|click on|select|choose|click) (?:the )?(?:(button|link) (?:called |named )?)?/i
  const positions='first second third fourth fifth sixth seventh eighth ninth tenth'.split(' ')
  const numbers='one two three four five six seven eight nine ten'.split(' ')
  function destination(step){
@@ -37,8 +38,14 @@ const BrowserTasks=((engine,requests,tasks,routing)=>{
   return {kind:'browserTab',value:title,x:index}
  }
  function parse(text){
-  if(!text||!/\b(?:tabs?|page|search|google|visit|chrome|edge|firefox|brave|comet|go to|open|then)\b/i.test(text)||/^(?:type|write|draft|draw|label|note|tell me|explain|remember|queue) /i.test(text))return null
+  if(!text||/^(?:type|write|draft|draw|label|note|tell me|explain|remember|queue) /i.test(text))return null
   let q=text.trim().replace(/[.!?]+$/,'')
+  const role=control.exec(q)?.[1]
+  if(role){
+   // Keep numbered overlays on their own path. Never reinterpret a button
+   // number as a coordinate in the desktop grid.
+   if(engine.direct(q)?.button>0)return null
+  }else if(!/\b(?:tabs?|page|search|google|visit|chrome|edge|firefox|brave|comet|go to|open|then|wait for)\b/i.test(q))return null
   if(/^(list|show|read) (?:my |the |all )?(?:open |browser )*tabs$/i.test(q))return [{kind:'listTabs'}]
   const browser='(?:google chrome|chrome|microsoft edge|edge|firefox|brave|comet)'
   const suffix=q.match(new RegExp('^((?:search |open a new tab|new tab).*) in ('+browser+')$','i'))
@@ -57,7 +64,7 @@ const BrowserTasks=((engine,requests,tasks,routing)=>{
    const combined='open '+site+' and '+parts[i+1]
    if(requests.parse(combined)?.kind==='site')parts.splice(i,2,combined)
   }
-  const special=parts.some(s=>tab(s)||/^wait for (?:the )?(?:button |link )?.{1,72}$/i.test(s)||((scoped||parts.length>1)&&destination(s))||/^find .+ on (?:this|the) page$/i.test(s))
+  const special=parts.some(s=>control.exec(s)?.[1]||tab(s)||/^wait for (?:the )?(?:button |link )?.{1,72}$/i.test(s)||((scoped||parts.length>1)&&destination(s))||/^find .+ on (?:this|the) page$/i.test(s))
   const search=parts.some(s=>/^(?:search |google )/i.test(s)||requests.parse(s)?.kind==='site')
   if(!special&&!(search&&(scoped||parts.length>1))&&!(scoped&&/^(?:(?:open )?(?:a )?new tab|next tab|previous tab)$/i.test(parts[0])))return null
   if(parts.length+!!scoped>64||routing.veto.test(text)||routing.secrets.test(text)||routing.challenge.test(text))invalid()
@@ -66,10 +73,10 @@ const BrowserTasks=((engine,requests,tasks,routing)=>{
   for(const raw of parts){
    const s=raw.trim()
    if(!s||s.length>500||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(s))invalid()
-   const wait=s.match(/^wait for (?:the )?(?:(?:button|link) )?(.{1,72}?)(?: to appear)?$/i)
+   const wait=s.match(/^wait for (?:the )?(?:(button|link) )?(.{1,72}?)(?: to appear)?$/i)
    if(wait){
     if(!plan.length&&!/\b(?:page|button|link|tab)\b/i.test(s))return null
-    plan.push({kind:'waitControl',label:engine.norm(wait[1])})
+    plan.push({kind:'waitControl',label:engine.norm(wait[2]),role:wait[1]?.toLowerCase()})
     continue
    }
    const target=tab(s),find=s.match(/^find (.{1,128}) on (?:this|the) page$/i)
@@ -81,8 +88,12 @@ const BrowserTasks=((engine,requests,tasks,routing)=>{
     continue
    }
    const site=requests.parse(s)
-   const a=site?.kind==='site'?site:engine.direct(s.replace(/^(?:tap|click on|select|choose|click) (?:the )?(?:(?:button|link) (?:called |named )?)?/i,'click '))
+   const a=site?.kind==='site'?site:engine.direct(s.replace(control,'click '))
    if(!a||a.project)invalid()
+   if(a.kind==='click'&&a.label){
+    a.pageTarget=true
+    a.role=control.exec(s)?.[1]?.toLowerCase()
+   }
    if(['site','search'].includes(a.kind)){
     if(!a.value||a.value.length>160||/[\r\n]/.test(a.value))invalid()
     // An unscoped initial search uses the OS default. Later searches stay

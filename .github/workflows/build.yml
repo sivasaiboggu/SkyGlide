@@ -48,6 +48,7 @@ jobs:
       - run: python tests/voice_dispatch.py
       - run: python tests/browser_tasks.py
       - run: python tests/continuous_voice.py --seconds 15
+      - run: python tests/voice_scroll.py
       - run: python tests/desktop_interactions.py
       - run: python tests/interaction_bench.py
       - run: python tests/budget_panel.py

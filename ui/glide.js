@@ -771,7 +771,11 @@ async function sequence(actions,request,id,initial='',queue=null){
   running=true;report(progress,'Working')
   if(!Tasks.global(a)){
    const mode=a.fieldTarget?'fields':a.label?'labels':a.kind==='window'?'layout':'basic'
-   frame=a.kind==='waitControl'?await call('look','labels','planner'):await call('look',mode)
+   // Keep browser actions inside the embedded document, including retries.
+   // A requested role never falls back to a same-name control of another type.
+   const inspect=()=>a.kind==='waitControl'||a.pageTarget?call('look','labels','planner'):call('look',mode)
+   const matches=()=>a.role?frame.labels.filter(r=>r[3]===a.role):frame.labels
+   frame=await inspect()
    if(id!==epoch)return
    if(i>=actions.length)return next(actions.length)
    if(!key(frame)||expected&&key(frame)!==expected)throw Error('Active window changed. Remaining steps stopped.')
@@ -783,7 +787,7 @@ async function sequence(actions,request,id,initial='',queue=null){
      if(!frame.browser||key(frame)!==expected||Routing.privateView.test(frame.title||'')||
          Routing.challenge.test(frame.title)||frame.labels.some(r=>Routing.challenge.test(r[0])))
       throw Error('Choose the same public browser window to continue.')
-     const hits=frame.labels.filter(r=>Engine.norm(r[0])===a.label)
+     const hits=matches().filter(r=>Engine.norm(r[0])===a.label)
      if(hits.length>1)throw Error('Several controls match. Remaining steps stopped.')
      if(hits.length===1){
       if(!await checkpoint())return
@@ -794,7 +798,7 @@ async function sequence(actions,request,id,initial='',queue=null){
      await new Promise(done=>setTimeout(done,pause))
      if(!await checkpoint())return
      pause=Math.min(350,pause*2)
-     frame=await call('look','labels','planner')
+     frame=await inspect()
     }
     return
    }
@@ -803,14 +807,14 @@ async function sequence(actions,request,id,initial='',queue=null){
     const until=performance.now()+2600
     let pause=65
     const exact=row=>Engine.norm(row[0])===a.label
-    const available=()=>a.required?a.required.every(name=>frame.labels.filter(r=>Engine.norm(r[0])===name).length===1):frame.labels.some(exact)
+    const available=()=>a.required?a.required.every(name=>frame.labels.filter(r=>Engine.norm(r[0])===name).length===1):matches().some(exact)
     while(i<actions.length&&!available()&&performance.now()<until){
-     if(!a.fieldTarget&&frame.labels.length&&pause>=260){
-      try{Engine.locate({...a,invoke:true},frame.labels);break}catch{}
+     if(!a.fieldTarget&&matches().length&&pause>=260){
+      try{Engine.locate({...a,invoke:true},matches());break}catch{}
      }
      await new Promise(resolve=>setTimeout(resolve,pause))
      if(!await checkpoint())return
-     frame=await call('look',mode)
+     frame=await inspect()
      if(!active())return
      if(key(frame)!==expected)throw Error('Active window changed. Remaining steps stopped.')
      pause=Math.min(380,pause*2)
@@ -818,7 +822,9 @@ async function sequence(actions,request,id,initial='',queue=null){
     if(i>=actions.length)return next(actions.length)
     if(a.required&&!available())throw Error('Show one visible field for each requested name. Check the form.')
     if(a.fieldTarget&&(Routing.privateView.test(frame.title||'')||Routing.sensitive.test(frame.title||'')||frame.labels.filter(exact).length!==1))throw Error('Choose one visible '+a.label+' field. Nothing entered.')
-    a=Engine.locate({...a,invoke:true},frame.labels)
+    const role=a.role
+    a=Engine.locate({...a,invoke:true},matches())
+    if(role)a.role=role
    }
   }
   if(!await checkpoint())return
@@ -1906,6 +1912,7 @@ async function propose(a,frame,id,safe,after=null,progress='',assisted=false,lit
 
  if(a.kind==='click'&&Routing.secrets.test(a.value))throw Error('Complete this sensitive step yourself in the app.')
  if(a.kind==='click'&&(Tasks.blocked.test(a.value)||Routing.sensitive.test(a.value)))safe=false
+ if(a.kind==='click'&&a.role)args.push(a.role)
  if(a.kind==='scroll'&&safe)args.push('','instant')
  // Assisted typing is already checked against the literal user suffix.
  const literalDraft=!assisted||literal

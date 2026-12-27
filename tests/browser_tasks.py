@@ -33,7 +33,8 @@ async def run():
              <article hidden style="padding-top:200vh"><h2>Releases</h2>
              <button onclick="document.title='Sent'">Send</button>
              <button onclick="setTimeout(()=>document.querySelector('#next').hidden=false,280)">Filters</button>
-             <button id="next" hidden onclick="document.body.dataset.next='yes'">Next</button></article>""")
+             <button id="next" hidden onclick="document.body.dataset.wrong='yes'">Next</button>
+             <a href="#preview" onclick="document.body.dataset.next='yes';return false">Next</a></article>""")
 
         async def new_tab(title):
             nonlocal current
@@ -58,9 +59,12 @@ async def run():
             if op == "look":
                 assert a[0] != "image"
                 ticket += 1
-                names = await page.locator("button:visible").all_text_contents()
+                rows = await page.locator("button:visible,a:visible").evaluate_all(
+                    "items=>items.map(e=>[e.textContent,e.localName==='a'?'link':'button'])")
+                if len(a)<2 or a[1]!='planner':
+                    rows.insert(0, ['Filters', 'button'])  # same name in browser chrome
                 return dict(id=ticket, windowId="77", pid=8, title=await page.title(), browser=True,
-                            labels=[[n, 300, 100 + i * 30] for i, n in enumerate(names)])
+                            labels=[[n, 300, 100 + i * 30, role] for i, (n, role) in enumerate(rows)])
             if op == "browserTabs":
                 assert int(a[0]) == ticket
                 return dict(current=current+1, titles=[await t.title() for t in tabs])
@@ -76,7 +80,10 @@ async def run():
                     await page.goto("https://github.com/search?q=SkyGlide")
                 elif kind == "click":
                     assert value in {"Issues", "Filters", "Next"}
-                    await page.get_by_role("button", name=value, exact=True).click()
+                    if value == "Next":
+                        assert await page.locator("#next").is_visible()
+                        assert a[4] == "220" and a[8] == "link", a
+                    await page.get_by_role("link" if value == "Next" else "button", name=value, exact=True).click()
                 elif kind == "pageFind":
                     await page.get_by_text(value, exact=True).scroll_into_view_if_needed()
                 elif kind == "browserTab":
@@ -103,6 +110,7 @@ async def run():
         assert current == 2 and await tabs[2].evaluate("scrollY > 0"), await panel.inner_text("#message")
         await say("Switch to tab three then click Filters then wait for the button Next to appear then choose the link Next")
         assert await tabs[2].get_attribute('body', 'data-next') == 'yes', await panel.inner_text("#message")
+        assert not await tabs[2].get_attribute('body', 'data-wrong')
         await say("Switch to the Documentation tab")
         assert current == 0
         await say("Switch to tab three then click Send")

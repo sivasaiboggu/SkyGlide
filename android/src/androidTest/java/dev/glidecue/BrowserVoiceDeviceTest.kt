@@ -1,6 +1,13 @@
 package dev.glidecue
 
 import android.speech.RecognizerIntent
+import android.view.accessibility.AccessibilityNodeInfo as Node
+import android.widget.Button
+import android.widget.LinearLayout
+import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -38,5 +45,50 @@ class BrowserVoiceDeviceTest {
         assertTrue(toolbarTarget("com.microsoft.emmx", "Show tabs", null, listOf("Switch tabs. 3 open tabs")))
         assertFalse(toolbarTarget(chrome, "Show tabs", null, listOf("Close all tabs")))
         assertEquals("Show tabs", panelCommand("Show tabs", 0)?.label)
+    }
+
+    @Test fun accessibleNewTabFixtureRequiresNativeAncestryAndTheSameWindow() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        val automation = inst.uiAutomation
+        val clicked = CountDownLatch(1)
+        ActivityScenario.launch(Main::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                activity.setContentView(LinearLayout(activity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(Button(activity).apply {
+                        text = "New tab"
+                        setAllCaps(false)
+                        setOnClickListener { clicked.countDown() }
+                    })
+                    addView(object : LinearLayout(activity) {
+                        override fun getAccessibilityClassName(): CharSequence = "android.webkit.WebView"
+                    }.apply {
+                        importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                        addView(Button(activity).apply {
+                            text = "New tab"
+                            setAllCaps(false)
+                            setOnClickListener { fail("Page imitation was activated") }
+                        })
+                    })
+                })
+            }
+            inst.waitForIdleSync()
+            automation.waitForIdle(250, 8000)
+            val root = requireNotNull(automation.rootInActiveWindow)
+            val fixture = inst.targetContext.packageName
+            assertEquals(fixture, root.packageName.toString())
+            val nodes = root.findAccessibilityNodeInfosByText("New tab").filter { it.isClickable }
+            assertEquals(2, nodes.size)
+            val button = nodes.single { nativeToolbarButton(it, root, fixture, root.windowId) }
+            assertFalse(nativeToolbarButton(button, root, fixture, root.windowId + 1))
+            assertTrue(button.refresh())
+            assertTrue(nativeToolbarButton(button, root, fixture, root.windowId))
+            // Our test app is not a browser. Exercise its own view directly,
+            // and separately check the production package and name policy.
+            assertFalse(toolbarTarget(fixture, "New tab", null, button.toolbarNames()))
+            assertTrue(toolbarTarget("com.android.chrome", "New tab", null, button.toolbarNames()))
+            assertTrue(button.performAction(Node.ACTION_CLICK))
+            assertTrue(clicked.await(3, TimeUnit.SECONDS))
+        }
     }
 }

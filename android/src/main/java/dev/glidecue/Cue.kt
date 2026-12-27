@@ -604,26 +604,15 @@ class Cue : AccessibilityService() {
         }
         if (command.verb == "note") return showNotes(command.label.split(';'))
         val toolbar = command.browserControl()
-        fun isWeb(node: Node) = node.className?.toString()?.endsWith("WebView") == true
-        fun validButton(node: Node): Boolean {
-            if (!node.isClickable || node.isEditable || !toolbarTarget(app, command.label, node.viewIdResourceName,
-                    listOfNotNull(node.text, node.contentDescription).map { it.toString() }.filter { it.isNotBlank() })) return false
-            var ancestor = node
-            repeat(33) {
-                if (isWeb(ancestor) || ancestor.isPassword || ancestor.packageName?.toString() != app ||
-                    ancestor.windowId != windowId) return false
-                if (ancestor == root) return true
-                ancestor = ancestor.parent ?: return false
-            }
-            return false
-        }
+        fun validButton(node: Node) = toolbarTarget(app, command.label, node.viewIdResourceName,
+            node.toolbarNames()) && nativeToolbarButton(node, root, app, windowId)
         val headings = linkedSetOf<String>()
         val scrolling = command.verb == "down" || command.verb == "up"
         var budget = 2000
         val matches = mutableListOf<Node>()
         fun visit(node: Node, depth: Int) {
             if (--budget < 0 || depth > 32) { budget = -1; return }
-            if (node.isPassword || node.packageName?.toString() != app || (toolbar && isWeb(node))) return
+            if (node.isPassword || node.packageName?.toString() != app || (toolbar && node.isWebContent())) return
             if (node.isVisibleToUser && node.isEnabled) {
                 if (toolbar) {
                     if (validButton(node)) matches.add(node)

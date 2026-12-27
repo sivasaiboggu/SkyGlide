@@ -1,5 +1,6 @@
 package dev.glidecue
 
+import android.os.SystemClock
 import android.speech.RecognizerIntent
 import android.view.accessibility.AccessibilityNodeInfo as Node
 import android.widget.Button
@@ -92,8 +93,23 @@ class BrowserVoiceDeviceTest {
             }
             inst.waitForIdleSync()
             automation.waitForIdle(250, 8000)
-            val root = requireNotNull(automation.rootInActiveWindow)
             val fixture = inst.targetContext.packageName
+            // An idle event stream can belong to a transient Android window.
+            // Wait only for the fixture. Never interact with system dialogs or
+            // retry a click. A persistent overlay must fail the test.
+            fun fixtureRoot(): Node {
+                val deadline = SystemClock.elapsedRealtime() + 8000
+                var current = automation.rootInActiveWindow
+                while (current?.packageName?.toString() != fixture &&
+                    SystemClock.elapsedRealtime() < deadline) {
+                    SystemClock.sleep(100)
+                    current = automation.rootInActiveWindow
+                }
+                val tree = requireNotNull(current) { "No active accessibility root for the browser fixture" }
+                assertEquals("Unexpected active window after waiting for fixture", fixture, tree.packageName.toString())
+                return tree
+            }
+            val root = fixtureRoot()
             assertEquals(fixture, root.packageName.toString())
             val nodes = root.findAccessibilityNodeInfosByText("New tab").filter { it.isClickable }
             assertEquals(2, nodes.size)
@@ -143,8 +159,10 @@ class BrowserVoiceDeviceTest {
             fun reread(): Node? {
                 inst.waitForIdleSync()
                 automation.waitForIdle(300, 8000)
-                val tree = requireNotNull(automation.rootInActiveWindow)
+                val tree = fixtureRoot()
                 assertTrue(tree.refresh())
+                assertEquals(fixture, tree.packageName.toString())
+                assertEquals(root.windowId, tree.windowId)
                 return resolve(tree)
             }
             assertNull(reread())

@@ -21,7 +21,7 @@ struct Item {
  POINT offset{};
  size_t identity=0;
  GuidePointer pointer{};
- bool fixedPrice=false; RECT freezeAt{}; DWORD inputAt=0,verifiedPid=0;
+ bool dismissed=false,fixedPrice=false; RECT freezeAt{}; DWORD inputAt=0,verifiedPid=0;
  DWORD start{},writeTime{};
 };
 struct Layer {
@@ -92,9 +92,9 @@ LRESULT CALLBACK closeProc(HWND h,UINT msg,WPARAM w,LPARAM l){
   if(GetCursorPos(&p)&&GetWindowRect(h,&r)&&PtInRect(&r,p)&&over>=0&&over<int(items.size())){
    auto& layer=layers[over];layer.hide();
    if(layer.bits)SecureZeroMemory(layer.bits,layer.w*layer.h*4);
-   items[over].shape.clear();items[over].anchor.reset();items[over].text.clear();
+   items[over].dismissed=true;items[over].anchor.reset();items[over].text.clear();
    hideDismiss();
-   if(none_of(items.begin(),items.end(),[](const Item& i){return !i.shape.empty();}))clear();
+   if(none_of(items.begin(),items.end(),[](const Item& i){return !i.dismissed;}))clear();
   }
   return 0;
  }
@@ -154,10 +154,13 @@ void hover(POINT cursor,HWND current){
   if(over>=0&&GetWindowRect(dismiss,&box)&&PtInRect(&box,cursor))return;
   for(int i=int(items.size())-1;i>=0;--i){
    const auto& item=items[i];
-   if(item.shape.empty()||item.shape=="note"||!PtInRect(&item.tile,cursor))continue;
+   if(item.dismissed)continue;
+   const RECT& tile=item.shape=="note"?item.card:item.tile;
+   if(!PtInRect(&tile,cursor))continue;
    int d=int(24*scale);
-   if(area.right-area.left<d||area.bottom-area.top<d)break;
-   int x=clamp(item.tile.left,area.left,area.right-d),y=clamp(item.tile.top,area.top,area.bottom-d);
+   RECT extent=item.shape=="note"?tile:area;
+   if(extent.right-extent.left<d||extent.bottom-extent.top<d)break;
+   int x=clamp(tile.left,extent.left,extent.right-d),y=clamp(tile.top,extent.top,extent.bottom-d);
    if(i!=over||box.left!=x||box.top!=y){
     over=i;
     HRGN round=CreateEllipticRgn(0,0,d+1,d+1);
@@ -377,7 +380,7 @@ void restyle(){
  if(!stillValid()){clear();return;}
  for(int i=0;i<completed;i++){
   auto& m=items[i];
-  if(!m.shape.empty()&&!paint(m,i,1.f,1.f)){clear();return;}
+  if(!m.dismissed&&!paint(m,i,1.f,1.f)){clear();return;}
  }
 }
 #include "notes.h"

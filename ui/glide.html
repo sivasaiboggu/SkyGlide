@@ -227,6 +227,9 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 #apiPrices small,#dayTotal,#costNow{font-size:13px;line-height:1.45}
 #dayTotal,#costNow{display:block;font-variant-numeric:tabular-nums;color:inherit}
 #costNow{margin:0 0 7px}
+body>#account{display:none}
+body:has(#bar:not([hidden])),#bar{overflow:clip}
+#bar #details{min-height:0;overflow:auto}
 /* The single-row surface uses the native window's work area and clip. */
 body:has(#bar.inline:not([hidden])){padding-top:0}
 #bar.inline:not([hidden]){animation:none}
@@ -258,6 +261,12 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
 #bar.inline.listening .wave b{width:3px;height:var(--sample,4px);border-radius:4px;transition:height .08s linear}
 #bar.inline.paused .wave{display:none}
 @media(forced-colors:active){#bar.inline{border:2px solid CanvasText}}
+#bar.listening.paused #listeningState{display:none}
+#bar.listening.paused #command{display:block;color:#effaff;min-width:0;flex:1}
+#bar.listening.paused #command::placeholder{color:#c3d8f1}
+#bar.listening.paused #command:not(:disabled):not(:placeholder-shown)+#send{display:grid}
+#bar.paused #composer{gap:4px}
+#bar.paused #mute[aria-pressed=true]{color:#0b436b;background:#cbf2ff}
 </style>
 <section id="setup" class="sheet">
 <header id="setupDrag"><span class="row"><img src="LOGO" alt="">SkyGlide</span><span class="row"><button id="minimize" aria-label="Hide setup to tray">—</button><button class="icon" id="exit" aria-label="Quit SkyGlide">✕</button></span></header>
@@ -313,11 +322,16 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
 <small>Level tests last six seconds. System audio only measures playback and never sends commands.</small></div>
 
 <details class="tile advanced"><summary>Appearance and shortcuts</summary>
+<label>Additional keyboard shortcut<select id="shortcut">
+<option value="space">Ctrl + Space</option><option value="altSpace">Ctrl + Alt + Space</option>
+<option value="shiftG">Ctrl + Shift + G</option><option value="altG">Ctrl + Alt + G</option><option value="off">Off</option>
+</select></label>
+<small id="shortcutState" role="status">Ctrl + Shift + Space stays registered separately.</small>
 <label>Floating bar<select id="barStyle"><option value="inline">Single row</option><option value="orb">Floating logo</option></select></label>
 <small>Drag the logo or press Alt + M with the bar focused to move to the next display. Say “Move the bar to the next monitor” to switch by voice.</small>
 <label>Theme <select id="theme"><option value="system">Match Windows</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
 <label><input type="checkbox" id="reduce"> Reduce motion</label>
-<small>Ctrl + Space opens the bar when available. Ctrl + Shift + Space also works. Hold Ctrl + F8 to speak. Press F12 or Esc twice to stop.</small>
+<small>Ctrl + Shift + Space opens the bar when available. Hold Ctrl + F8 to speak. Press F12 or Esc twice to stop.</small>
 </details>
 <details class="tile advanced"><summary>Action approvals</summary>
 <small>Ask requires a fresh click for each sensitive action. Never blocks that category. Stop cancels the three-second countdown.</small>

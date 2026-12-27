@@ -90,3 +90,15 @@ test('explicit click-it request rebinds safely and only the caller can request a
  assert.throws(()=>G.resolveClick(ref,next,20100))
  assert.throws(()=>G.resolveClick({...ref,label:'Send'},frame(['Send',123,234]),300))
 })
+
+test('side notes and pinned replies are literal and preserve Unicode',()=>{
+ assert.deepEqual(G.cards('Side note Send it next note click it',''),['Send it','click it'])
+ assert.deepEqual(G.cards('clear side notes',''),[])
+ assert.deepEqual(G.cards('नोट लिखो नमस्ते',''),['नमस्ते'])
+ assert.deepEqual(G.cards('నోట్ రాయి ధన్యవాదాలు',''),['ధన్యవాదాలు'])
+ const answer='A'.repeat(179)+'🚀'+'B'.repeat(178)
+ assert.equal(G.cards('Pin that answer',answer).join(''),answer)
+ assert.throws(()=>G.cards('Pin that answer',''))
+ assert.throws(()=>G.cards('Pin that answer','secret code'))
+ assert.equal(G.cards('Save note Trip.txt: book tickets',''),null)
+})

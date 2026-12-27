@@ -11,6 +11,7 @@ with sync_playwright() as pw:
     window.hostBridge=async raw=>{
       const [,op,...args]=raw.split('|').map(decodeURIComponent)
       log.push([op,...args])
+      if(op==='shortcut')return args[0]!=='shiftG'
       if(op==='personal')return JSON.stringify({glide:{ready:true,model:'alpha',barStyle:'inline',speak:true}})
       if(op==='onboarding')return false
       if(op==='look')return {id:7,windowId:'9',pid:32,title:'Editor',labels:targets,pointer:{x:750,y:400}}
@@ -25,6 +26,7 @@ with sync_playwright() as pw:
     p.goto(Path('dist/Windows/panel.html').resolve().as_uri())
     p.wait_for_function("()=>document.querySelector('#bar.inline.pill:not([hidden])')")
     def check_fit():
+        assert p.evaluate("document.documentElement.scrollHeight===innerHeight")
         assert p.evaluate("""()=>['handle','mic','gear','heard','command','mute'].every(id=>{
           const r=document.getElementById(id).getBoundingClientRect()
           return !r.width||(r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&r.top>=0)
@@ -80,6 +82,14 @@ with sync_playwright() as pw:
     print('PASS single-row geometry, live previews, literal and anchored marks, palette, fresh click approval')
     say('Ask why is the sky blue')
     assert p.evaluate("request.messages.length===1") and calls('say')[-1][0]=='Blue sky.'
+    p.evaluate("signal('quiet','')")
+    p.wait_for_timeout(400)
+    say('Pin that answer')
+    assert calls('notes')[-1]==['7','Blue sky.']
+    say('Side note Check this next note Call tomorrow')
+    assert calls('notes')[-1]==['7','Check this','Call tomorrow']
+    say('Clear side notes')
+    assert calls('caption')[-1]==['clear']
     p.evaluate("""signal('quiet','');window.reply='{"command":"click Send"}'""")
     p.wait_for_timeout(400)
     say('Follow up tell me more')
@@ -100,4 +110,32 @@ with sync_playwright() as pw:
     p.wait_for_function("()=>document.getElementById('label').textContent==='SkyGlide'")
     assert [r[2] for r in calls('act')]==['calculator','snap right'],calls('act')
     print('PASS spoken correction removes the final pending step')
+    p.evaluate("signal('stop','')")
+    p.click('#mic')
+    p.evaluate("signal('micReady','');window.reply='It scatters light.'")
+    say('Ask how air affects light')
+    p.evaluate("signal('quiet','')")
+    p.wait_for_selector('#bar.listening')
+    p.click('#mute')
+    expect(p.locator('#command')).to_be_visible()
+    expect(p.locator('#mute')).to_have_attribute('aria-pressed','true')
+    assert calls('mic')[-1][0]=='off'
+    p.fill('#command','Follow up explain that')
+    check_fit()
+    p.press('#command','Enter')
+    expect(p.locator('#message')).to_contain_text('It scatters light')
+    assert p.evaluate("request.messages.length===3")
+    assert calls('mic')[-1][0]=='off'
+    p.evaluate("signal('stop','')")
+    p.set_viewport_size({'width':552,'height':695})
+    p.click('#gear')
+    p.get_by_text('Appearance and shortcuts',exact=True).click()
+    p.select_option('#shortcut','altG')
+    expect(p.locator('#shortcutState')).to_contain_text('Shortcut active')
+    p.select_option('#shortcut','shiftG')
+    expect(p.locator('#shortcutState')).to_contain_text('unavailable')
+    expect(p.locator('#shortcut')).to_have_value('altG')
+    p.click('#back')
+    assert p.evaluate("JSON.parse(log.filter(r=>r[0]==='savePersonal').at(-1)[1]).glide.shortcut==='altG'")
+    print('PASS mute-to-typing with context, shortcut conflict recovery and persistence')
     b.close()

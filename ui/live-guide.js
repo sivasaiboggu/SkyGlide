@@ -112,6 +112,24 @@ const LiveGuide=(()=>{
   const marks=E.placeInk(items,frame)
   return marks.map((m,i)=>[m.x,m.y,(items[i].label?'@':'')+m.shape,m.text].join(','))
  }
- return {accepts,label,watcher,remember,repeat,activate,resolveClick,drawing,scene,place}
+ const noteRequest=/^(?:(?:side note|show a note|write a note|नोट लिखो|నోట్ రాయి)[ :]|(?:hide|clear|erase) (?:all |the )?side notes[.!?]*$|(?:pin|show) (?:the |that |last )?answer(?: on screen)?[.!?]*$|(?:notes hatao|notes teesey|नोट हटाओ|నోట్స్ తీసేయి)$)/iu
+ function cards(q,answer){
+  if(!noteRequest.test(q))return null
+  if(!/^(?:pin|show) (?:the |that |last )?answer/i.test(q))return E.sideNotes(q)
+  let remaining=answer.replace(/\s+/gu,' ').trim()
+  if(!remaining||P.secrets.test(remaining))throw Error('Ask a question before pinning its answer.')
+  const lines=[]
+  while(remaining){
+   let end=Math.min(180,remaining.length)
+   if(end<remaining.length){
+    const boundary=remaining.lastIndexOf(' ',end)
+    if(boundary>90)end=boundary
+    if(/[\uD800-\uDBFF]/.test(remaining[end-1]))end--
+   }
+   lines.push(remaining.slice(0,end));remaining=remaining.slice(end).trimStart()
+  }
+  return E.checkNotes(lines)
+ }
+ return {accepts,label,watcher,remember,repeat,activate,resolveClick,drawing,scene,place,noteRequest,cards}
 })()
 if(typeof module!=='undefined')module.exports=LiveGuide

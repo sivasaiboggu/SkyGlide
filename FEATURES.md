@@ -1,5 +1,14 @@
 # SkyGlide on Windows 11
 
+[Current desktop comparison and timing measurements](SKYDIVE-COMPARISON.md) · 27 December 2026
+
+| Added since RC42 | Implementation | Check |
+| --- | --- | --- |
+| Single-row command and voice bar, mute-to-type and shortcut selection | ui/glide.html, ui/glide.js, windows/host.cpp | Browser geometry and host conflict simulation in tests/desktop_interactions.py |
+| Gesture previews, animated desktop ink, temporary cards and an individual close target | ui/live-guide.js, windows/ink.h, windows/notes.h, windows/desktop.h | tests/live-guide.test.js, tests/ink_surface.cpp |
+| Answer-only conversations and explicit follow-ups | ui/engine.js, ui/glide.js | Simulated turns and command-shaped reply isolation |
+| Reviewed pronoun clicks, skipping a pending final step, moving the bar between monitors | ui/live-guide.js, ui/glide.js, windows/host.cpp | Panel dispatch and stale label tests. Physical displays remain a manual check. |
+
 RC42 • [Release evidence and open device checks](docs/RC42.md) • 26 December 2026 • [SkyGlide baseline](https://github.com/sivasaiboggu/SkyGlide/tree/e1dd1c72bec72ceb335c7fb811115000dd69d276) • [Desktop build brief](docs/DESKTOP-AGENT.md) • [Test report](docs/DESKTOP-BASELINE.md)
 
 The Windows app keeps its native input and WebView2 interface. The installer adds a Python worker for reviewed UTF-8 text file creation, rename, archive and restore. It uses the same bar, review and Stop controls. The portable archive omits that worker and the bundled speech recognizer.

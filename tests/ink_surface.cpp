@@ -30,6 +30,15 @@ int main(){
    if(IsWindowVisible(Ink::dismiss)||IsWindowVisible(layer.hwnd)||
       any_of(pixels,pixels+layer.w*layer.h,[](DWORD p){return p!=0;}))return 6;
   }
+  Ink::Item note;
+  note.shape="note";note.text=L"Two words";note.fontSize=16.f*scale;
+  note.card={120,120,120+LONG(300*scale),120+LONG(96*scale)};
+  Ink::items.push_back(note);
+  if(!Ink::paintNote(0,1.f))return 9;
+  Ink::completed=1;
+  Ink::hover({150,145},bound);
+  if(!IsWindowVisible(Ink::dismiss))return 10;
+  Ink::clear();
   Ink::movePlane(200,200,scale);
   auto& layer=Ink::plane;
   if(!layer.bits||!IsWindowVisible(layer.hwnd))return 7;
@@ -39,5 +48,5 @@ int main(){
  }
  Ink::layers[0].release();Ink::plane.release();
  GdiplusShutdown(token);
- puts("PASS native arrow hotspot and 20 ink surfaces across 4 scales, negative origin, hover and clear");
+ puts("PASS native arrow hotspot and 20 ink surfaces and 4 side notes across 4 scales, negative origin, hover and clear");
 }

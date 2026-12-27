@@ -27,7 +27,9 @@ The packaged panel was inspected in Chromium with simulated host events. Set the
 
 | Interaction | Try it | Boundary |
 | --- | --- | --- |
-| Bar and voice | Settings → Floating bar → Single row. Tap the mic. Say “Circle number 23”. | The floating logo remains the default. The single row displays recent audio levels. Partial grid requests can preview a mark, never issue input. |
+| Bar and voice | Settings → Appearance and shortcuts → Floating bar → Single row. Tap the mic. Say “Circle number 23”. | The floating logo remains the default. The single row displays recent audio levels. Partial grid requests can preview a mark, never issue input. |
+| Keyboard and mute | Choose a second hotkey under Appearance and shortcuts. Mute, type a follow-up and press Enter. | Conflicts leave the current binding in place. The default Ctrl + Shift + Space registration remains separate. Submitting a typed request leaves the mic off. |
+| Side notes | “Side note Check the chart next note Explain the legend”, “Pin that answer”, “Clear side notes” | Up to three literal 180-character cards. The answer preview uses at most the first 420 characters. Cards expire in 45 seconds. |
 | Write and draw | “Draw an arrow to Search”, “Write Start here”, “Write Check this near Search”, “Circle Search and underline View” | Up to five marks on one unlocked window. Exact accessible names, a grid cell or a pointer inside the app. Notes accept one line of up to 48 characters. The existing longer screen captions remain available. |
 | Edit and dismiss | “Change the background to green”, “Make the arrow blue”, “Clear drawings” or hover and select × | Palette changes apply to the current scene. Individual close controls are separate from the click-through layer. Ink expires after 20 seconds. |
 | Act after guidance | “Circle Search” then “Click it” | Reacquires the exact non-private label, window, process and title within 20 seconds. Requires a separate click on Approve. Duplicate, changed and missing targets fail closed. |
@@ -41,14 +43,16 @@ On Linux with Chromium 158.0.8127.0, the baseline and updated documents ran in a
 
 | Event | 2ab120a median / p95 | Updated median / p95 |
 | --- | --- | --- |
-| Form submit → scroll request | 1.70 / 3.00 | 0.70 / 2.60 |
-| Partial transcript → DOM | 0.10 / 0.30 | 0.10 / 0.40 |
-| Final voice transcript → scroll request | 2.10 / 6.00 | 0.70 / 3.50 |
+| Form submit → scroll request | 1.30 / 3.00 | 0.50 / 1.00 |
+| Partial transcript → DOM | 0.10 / 0.40 | 0.10 / 0.40 |
+| Final voice transcript → scroll request | 2.60 / 5.50 | 0.60 / 1.40 |
 
-The new panel defers intermediate size measurements to the animation frame while keeping guard changes synchronous. This removes repeated forced layout during short commands. Sub-millisecond changes, including the worse partial p95, are sensitive to timer resolution and load. Reproduce with `python windows/build.py --ui`, save each version’s dist/Windows/panel.html separately and run `python tests/interaction_bench.py before.html after.html`.
+The new panel defers intermediate size measurements to the animation frame while keeping guard changes synchronous. This removes repeated forced layout during short commands. Sub-millisecond changes are sensitive to timer resolution and load. Reproduce with `python windows/build.py --ui`, save each version’s dist/Windows/panel.html separately and run `python tests/interaction_bench.py before.html after.html`.
 
 The [baseline Windows installer job](https://github.com/sivasaiboggu/SkyGlide/actions/runs/51977997073/job/160709036473) logged a median of 750 ms and p95 of 1,422 ms across 32 synthesized English clips using bundled Whisper, with 28 exact confident matches. This measures decoding from prepared PCM only. The new tests preserve that workload. Use the installer log on the [new commit’s checks](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml) to compare. Neither test measures a live conversation or establishes a speed ratio to Skydive.
 
 ### Verification scope
+
+In the [first Windows run](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52089896987/job/161065978902) the native arrow hotspot and 20 rendered ink surfaces passed at 100%, 125%, 150% and 200% simulated scale, including a negative display origin, hover and clear. The follow-on check adds side notes. On Linux, 109 JavaScript tests passed. The expanded packaged-panel test passed five consecutive runs after fixing off-screen account controls that could scroll the muted input out of view. These five runs cover simulated interactions only.
 
 Run `node --test tests/*.test.js`, then build the panel and run `python tests/desktop_interactions.py`, `python tests/glide_panel.py` and `python tests/voice_dispatch.py` with Playwright and Chrome. The bridge tests simulate host events. The separate Windows job compiles the production renderer and exercises its layered windows, hit affordance, clearing and cursor pixels at four scale factors. A physical microphone, mixed-DPI monitors, actual third-party app focus, live provider response, and a five-run user-PC acceptance test still require interactive validation. General autonomous control, arbitrary app editing, continuous screen video and unrestricted free-form sketching remain outside these commands. No parity claim.

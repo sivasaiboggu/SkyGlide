@@ -543,6 +543,24 @@ string capture(RECT r,const vector<RECT>& masks){
 }
 vector<POINT> badges;
 bool hotkeys[4]{};
+// Acquire the replacement first. A conflict must leave the working key intact.
+int shortcutId=0;
+string shortcutName="off";
+bool bindShortcut(const string& name){
+ if(name==shortcutName)return true;
+ UINT mods=MOD_CONTROL|MOD_NOREPEAT,key=VK_SPACE;
+ if(name=="shiftG"){mods|=MOD_SHIFT;key='G';}
+ else if(name=="altG"){mods|=MOD_ALT;key='G';}
+ else if(name=="altSpace")mods|=MOD_ALT;
+ else if(name!="space"&&name!="off")return false;
+ int next=name=="off"?0:shortcutId==6?7:6;
+ if(next&&!RegisterHotKey(bar,next,mods,key))return false;
+ if(shortcutId&&!UnregisterHotKey(bar,shortcutId)){
+  if(next)UnregisterHotKey(bar,next);
+  return false;
+ }
+ shortcutId=next;shortcutName=name;return true;
+}
 string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false){
  if(buttons)badges.clear();
  if(!ua)return "[]";
@@ -1005,7 +1023,7 @@ void bridge(const char* id,const char* raw,void*){
  auto done=[&](string result){reply(web,id,0,result.c_str());};
  auto bad=[&](string reason){reply(web,id,1,quote(reason).c_str());};
  string op=a[1];string arg=a[2];
- if(op!="preview"&&op!="moveBar"&&op!="ink"&&op!="savedNote"&&op!="workspace"&&op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
+ if(op!="notes"&&op!="shortcut"&&op!="preview"&&op!="moveBar"&&op!="ink"&&op!="savedNote"&&op!="workspace"&&op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="embeddedSpeech"&&op!="destination"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
   bad("Unavailable in this edition.");return;
  }
  if(locked&&op!="stop"&&op!="dock"&&op!="size"&&op!="quit"&&op!="config"&&op!="init"&&!(op=="mic"&&arg=="off")){
@@ -1388,6 +1406,9 @@ void bridge(const char* id,const char* raw,void*){
   if(arg!="write"||!Captions::show(a[3],a[4])){bad("Could not show text on this display.");return;}
   done("true");return;
  }
+ if(op=="shortcut"){
+  done(bindShortcut(arg)?"true":"false");return;
+ }
  if(op=="moveBar"){
   done(!sheet&&moveBar(arg=="back")?"true":"false");return;
  }
@@ -1660,7 +1681,7 @@ void bridge(const char* id,const char* raw,void*){
   bad("Choose an unlocked, visible window for drawing.");return;
  }
  armed=false;visionTicket=-1;releaseField();pixels.clear();ticket++;
- if(cursorDuration)a[3]=to_string(cursorDuration);
+ if(op=="ink"&&cursorDuration)a[3]=to_string(cursorDuration);
  if(!(op=="notes"?Ink::startNotes(a):Ink::start(a))){bad("Move the panel away or choose a visible spot in a larger window.");return;}
  done("true");return;
  }
@@ -1986,7 +2007,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
   }
   return 0;
  }
- if(msg==WM_HOTKEY){if(w==6)w=1;if(w==4||w==3){ShowWindow(h,SW_SHOW);SetForegroundWindow(h);event(w==4?"preferences":"toggleMic");return 0;}if(w==1&&!guarding&&!listening){ShowWindow(h,SW_SHOW);SetForegroundWindow(h);event("focus");}else{++micEpoch;listening=false;Captions::clear();halt();event("stop");}return 0;}
+ if(msg==WM_HOTKEY){if(w==6||w==7){if(w!=shortcutId)return 0;w=1;}if(w==4||w==3){ShowWindow(h,SW_SHOW);SetForegroundWindow(h);event(w==4?"preferences":"toggleMic");return 0;}if(w==1&&!guarding&&!listening){ShowWindow(h,SW_SHOW);SetForegroundWindow(h);event("focus");}else{++micEpoch;listening=false;Captions::clear();halt();event("stop");}return 0;}
  if(msg==WM_TIMER&&w==12){Captions::clear();return 0;}
  if(msg==WM_TIMER&&w==11){
   if(GetAsyncKeyState(VK_LBUTTON)>=0){KillTimer(bar,11);return 0;}
@@ -2110,7 +2131,7 @@ int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR args,int){
  Ink::init(inst);createDock(inst);
  WTSRegisterSessionNotification(bar,NOTIFY_FOR_THIS_SESSION);
  SetWindowDisplayAffinity(bar,0x11); // WDA_EXCLUDEFROMCAPTURE on supported Windows builds
- RegisterHotKey(bar,6,MOD_CONTROL|MOD_NOREPEAT,VK_SPACE);
+ // The panel registers the optional keyboard shortcut after reading preferences.
  RegisterHotKey(bar,5,MOD_CONTROL|MOD_NOREPEAT,VK_F8);
  hotkeys[3]=RegisterHotKey(bar,4,MOD_CONTROL|MOD_SHIFT|MOD_NOREPEAT,VK_OEM_COMMA);
  resizeBar(0);SetTimer(bar,1,30,nullptr);

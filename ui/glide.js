@@ -76,6 +76,19 @@ function appearance(){
 }
 $('barStyle').onchange=$('theme').onchange=$('reduce').onchange=appearance
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',appearance)
+let activeShortcut='off'
+async function changeShortcut(name){
+ const key=$('shortcut')
+ key.disabled=true
+ try{
+  if(![...key.options].some(item=>item.value===name)||await call('shortcut',name)!==true)
+   throw Error('Shortcut unavailable. Pick another combination.')
+  activeShortcut=name
+  $('shortcutState').textContent=name==='off'?'Additional shortcut disabled.':'Shortcut active. Ctrl + Shift + Space remains separate.'
+ }catch(e){$('shortcutState').textContent=error(e)}
+ finally{key.value=activeShortcut;key.disabled=false}
+}
+$('shortcut').onchange=()=>changeShortcut($('shortcut').value)
 function save(){
  if(provider&&metered(provider)&&page==='settings'){
   try{
@@ -85,7 +98,7 @@ function save(){
  }
  const guidance=$('guidance').value.trim().slice(0,420)
  if(Routing.secrets.test(guidance)||/ek_\w+/.test(guidance))return Promise.reject(Error('Remove sensitive information from custom instructions.'))
- prefs.glide={barStyle:$('barStyle').value,theme:$('theme').value,reduced:$('reduce').checked,policies:Object.fromEntries([...policyInputs].map(([k,input])=>[k,input.value])),model,device,output,profile,pace:$('pace').value,guidance,commandsOnly:$('commandsOnly').checked,localMode,autoUpdate:$('autoUpdate').checked,stage:$('stage').checked,share:$('share').checked,images:$('images').checked,duplex:$('duplex').checked,interrupt:$('interrupt').checked,speak:$('speak').checked,continuous:$('continuous').checked,ready:step===7}
+ prefs.glide={shortcut:activeShortcut,barStyle:$('barStyle').value,theme:$('theme').value,reduced:$('reduce').checked,policies:Object.fromEntries([...policyInputs].map(([k,input])=>[k,input.value])),model,device,output,profile,pace:$('pace').value,guidance,commandsOnly:$('commandsOnly').checked,localMode,autoUpdate:$('autoUpdate').checked,stage:$('stage').checked,share:$('share').checked,images:$('images').checked,duplex:$('duplex').checked,interrupt:$('interrupt').checked,speak:$('speak').checked,continuous:$('continuous').checked,ready:step===7}
  return call('savePersonal',JSON.stringify(prefs)).then(ok=>{if(!ok)throw Error('Could not save settings.')})
 }
 function wizard(n){
@@ -168,7 +181,7 @@ $('grant').onchange=()=>{$('share').checked=$('grant').checked}
 $('pictures').onchange=()=>{$('images').checked=$('pictures').checked}
 $('prev').onclick=()=>{stopMic();wizard(Math.max(0,step-1))}
 async function enter(){
- if(authBusy)return
+ if(authBusy||$('shortcut').disabled)return
  stopMic()
  if(!model||!connected){localMode=true;model=''}
  step=7
@@ -285,13 +298,21 @@ $('mute').onclick=async()=>{
   muted(false);$('bar').classList.remove('listening')
   return listen()
  }
- if(stream||pushToTalk||waitingVoice)return cancel()
+ if(pushToTalk)return cancel()
+ if(waitingVoice){
+  waitingVoice=false;clearTimeout(readTimer);call('say','').catch(()=>{})
+  $('bar').classList.remove('talking');$('cancel').textContent='Dismiss'
+ }
  handsFree=false
+ const id=epoch
  await stopMic()
- if(page!=='bar'||mic)return
+ if(page!=='bar'||mic||id!==epoch)return
  muted(true);$('bar').classList.add('listening')
  $('mic').innerHTML=stopIcon;$('mic').setAttribute('aria-label','End voice session')
- $('heard').textContent='Muted';layout()
+ $('heard').textContent='Muted'
+ $('command').placeholder='Muted · type a request'
+ layout()
+ if(!running&&!review)$('command').focus()
 }
 let pushToTalk=false,overlap=false
 function stopMic(){
@@ -388,6 +409,7 @@ function setGuide(reference=null){
 }
 let chatTurns=[],chatOwner='',forgetTimer
 function forgetTurns(){
+ if(chatTurns.length&&lastSpokenAnswer===chatTurns.at(-1).answer.slice(0,420))lastSpokenAnswer=''
  clearTimeout(forgetTimer);chatTurns=[];chatOwner=''
 }
 function cancel(clear=true){
@@ -396,7 +418,7 @@ function cancel(clear=true){
  if(flight){const f=flight;flight=null;clearTimeout(f.timer);f.release?.()}
  clearTimeout(readTimer);clearTimeout(resumeTimer);waitingVoice=false
  prepared=null
- if(clear){if(chatTurns.length)lastSpokenAnswer='';forgetTurns();queued=[];setGuide();$('temporary').value='';handsFree=false;call('caption','clear')}
+ if(clear){forgetTurns();queued=[];setGuide();$('temporary').value='';handsFree=false;call('caption','clear')}
  $('costNow').hidden=true
  ++epoch;clearTimeout(deadline);review=null;running=false;if(clear||!handsFree)stopMic()
  call('stop','all').catch(()=>{})
@@ -1263,7 +1285,7 @@ async function answerAloud(text,id,label='ChatGPT',once=false){
 
 const readScreen=/^(?:read (?:the |this )?(?:screen|window|visible text)(?: aloud)?|scan (?:the |this )?(?:screen|window)|ocr)[.!?]*$/i
 const settingsRequest=/^(?:\/settings|open skyglide settings|manage models|check nyx|check (?:the )?(?:liquid ?lilly|local call) server)[.!?]?$/i
-const chatRequest=/^(?:ask[ ,:]+|follow[- ]up[ ,:]+|(?:forget|clear|end) (?:the )?conversation$|explain (?:it|that) in (?:telugu|hindi)|telugu lo cheppu|hindi mein batao|తెలుగులో చెప్పు|हिंदी में समझाओ)/i
+const chatRequest=/^(?:ask[ ,:]+|follow[- ]up[ ,:]+|(?:forget|clear|end) (?:the )?conversation[.!?]*$|explain (?:it|that) in (?:telugu|hindi)|telugu lo cheppu|hindi mein batao|తెలుగులో చెప్పు|हिंदी में समझाओ)/i
 async function chatTurn(q,id){
  if(/^(?:forget|clear|end) /i.test(q)){
   forgetTurns();lastSpokenAnswer='';running=false;return report('Conversation cleared.','SkyGlide')
@@ -1293,7 +1315,7 @@ async function chatTurn(q,id){
 const moveBar=/^(?:(?:move|send) (?:the |my )?(?:skyglide )?bar to (?:the )?)?(?:next|previous) (?:monitor|display|screen)[.!?]*$/i
 function routedVoice(text){
  const q=commandText(text)
- return chatRequest.test(q)||moveBar.test(q)||/^(?:set|change|make) (?:the )?(?:note |label )?(?:background|label|text|arrow|drawing)(?: colou?r)? (?:to )?(?:blue|yellow|white|green|black)[.!?]*$/i.test(q)||LiveGuide.activate.test(q)||LiveGuide.drawing.test(q)||Desktop.queuePrefix.test(q)||Desktop.notePrefix.test(q)||linkCommand.test(q)||phoneLaunch.test(q)||workstation.test(q)||screenshot.test(q)||settingsRequest.test(q)||/^(?:open|start) (?:a )?liquid ?lilly(?: call)?[.!?]?$/i.test(q)||LiveGuide.accepts(q)||Routines.shortcut(q,prefs.localRoutines)||Requests.notebook(q)||/^(repeat (?:that|answer)|say that again)[.!?]*$/i.test(q)||readScreen.test(q)||Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
+ return LiveGuide.noteRequest.test(q)||chatRequest.test(q)||moveBar.test(q)||/^(?:set|change|make) (?:the )?(?:note |label )?(?:background|label|text|arrow|drawing)(?: colou?r)? (?:to )?(?:blue|yellow|white|green|black)[.!?]*$/i.test(q)||LiveGuide.activate.test(q)||LiveGuide.drawing.test(q)||Desktop.queuePrefix.test(q)||Desktop.notePrefix.test(q)||linkCommand.test(q)||phoneLaunch.test(q)||workstation.test(q)||screenshot.test(q)||settingsRequest.test(q)||/^(?:open|start) (?:a )?liquid ?lilly(?: call)?[.!?]?$/i.test(q)||LiveGuide.accepts(q)||Routines.shortcut(q,prefs.localRoutines)||Requests.notebook(q)||/^(repeat (?:that|answer)|say that again)[.!?]*$/i.test(q)||readScreen.test(q)||Engine.priceGuide(q)||/^(?:(?:nyx|drag|explain changes in|assist me|guide me|(?:run|show|remember|forget) routine)[ ,:]+|(?:list|show) (?:my )?routines\b|scroll (?:up |down )?(?:until|to) )/i.test(q)||Requests.parse(q)||Requests.context(q)||Requests.formPlan(q)||Requests.taskIntent(q)?text:Engine.voiceRequest(text)
 }
 
 async function watchLabel(label,id){
@@ -1408,6 +1430,20 @@ async function run(text,spoken=false){
   const share=text.match(/^share (?:this |the )?window\b[ ,.:—-]*(.*)$/i)
   if(share)return await shareOnce(share[1],id)
   const normalized=commandText(text)
+  const cards=LiveGuide.cards(normalized,lastSpokenAnswer)
+  if(cards){
+   if(cards.length){
+    const frame=await call('look','basic')
+    if(id!==epoch)return
+    if(!frame.id||Routing.challenge.test(frame.title)||Routing.privateView.test(frame.title))throw Error('Choose a non-private window first.')
+    if(await call('notes',frame.id,...cards)!==true)throw Error('Move the bar or choose a larger display.')
+   }else await call('caption','clear')
+   if(id===epoch){
+    running=false
+    report(cards.length?'On screen for 45 seconds. Say “Clear side notes” to remove.':'Notes cleared.','Guide')
+   }
+   return
+  }
   if(LiveGuide.activate.test(normalized)){
    if(!priorGuide?.label||performance.now()>=priorGuide.until)throw Error('Point to one control first.')
    const frame=await call('look','labels','guideRepeat')
@@ -2176,6 +2212,7 @@ document.onkeydown=e=>{
 async function boot(){
  stopMic()
  try{prefs=JSON.parse(await call('personal')||'{}')||{}}catch{}
+ await changeShortcut(prefs.glide?.shortcut||'space')
  $('barStyle').value=prefs.glide?.barStyle||'orb'
  $('theme').value=['light','dark','system'].includes(prefs.glide?.theme)?prefs.glide.theme:'system'
  $('reduce').checked=!!prefs.glide?.reduced

@@ -564,7 +564,7 @@ bool bindShortcut(const string& name){
  }
  shortcutId=next;shortcutName=name;return true;
 }
-string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false,bool semantic=false){
+string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false,IUIAutomationElement* document=nullptr){
  if(buttons)badges.clear();
  if(!ua)return "[]";
  Com<IUIAutomationElement> root;Com<IUIAutomationCondition> cond;Com<IUIAutomationElementArray> list;
@@ -574,7 +574,11 @@ string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false,boo
  for(auto prop:{UIA_NamePropertyId,UIA_BoundingRectanglePropertyId,UIA_IsPasswordPropertyId,UIA_ControlTypePropertyId,UIA_IsEnabledPropertyId})
  if(FAILED(cache->AddProperty(prop)))return "[]";
  VARIANT v{};v.vt=VT_BOOL;v.boolVal=VARIANT_FALSE;
- if(FAILED(ua->ElementFromHandle(h,&root.p))||!root.p||
+ // For semantic browser tasks enumerate just the embedded page, not the
+ // tab strip, address bar, extensions or duplicate renderer surfaces.
+ if(document){document->AddRef();root.p=document;}
+ else if(FAILED(ua->ElementFromHandle(h,&root.p)))return "[]";
+ if(!root.p||
  FAILED(ua->CreatePropertyCondition(UIA_IsOffscreenPropertyId,v,&cond.p))||
  FAILED(root->FindAllBuildCache(TreeScope_Descendants,cond.p,cache.p,&list.p))||!list.p)return "[]";
  int n=0;
@@ -586,7 +590,7 @@ string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false,boo
  FAILED(el->get_CachedBoundingRectangle(&r))||r.right<=r.left||r.bottom<=r.top)continue;
  int x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;
  const char* role="";
- if(semantic){
+ if(document){
   // Do not export edit values or static document text as controls.
   CONTROLTYPEID type{};BOOL enabled=FALSE;
   if(FAILED(el->get_CachedControlType(&type))||FAILED(el->get_CachedIsEnabled(&enabled))||!enabled||
@@ -630,7 +634,7 @@ string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false,boo
  badges.push_back(p);
  }
  if(s.size()>1)s+=",";
- s+="["+quote(label)+","+to_string((x-area.left)*1000/(area.right-area.left))+","+to_string((y-area.top)*1000/(area.bottom-area.top))+(semantic?","+quote(role):"")+"]";
+ s+="["+quote(label)+","+to_string((x-area.left)*1000/(area.right-area.left))+","+to_string((y-area.top)*1000/(area.bottom-area.top))+(document?","+quote(role):"")+"]";
  }return s+"]";
 }
 POINT xy(int x,int y){
@@ -1642,7 +1646,14 @@ void bridge(const char* id,const char* raw,void*){
  if(boundTitle.find("SkyGlide settings")!=string::npos||boundTitle.find("GlideCue settings")!=string::npos){bad("Switch away from SkyGlide settings first.");return;}
  if(arg!="layout"&&protectedFocus()){bad("Focus a non-password control in the target app.");return;}
  const bool guideLabels=arg=="labels"&&(a[3]=="watchLabel"||a[3]=="guideRepeat");
- string names=arg=="basic"||arg=="layout"||arg=="image"?"[]":controls(bound,arg=="buttons",arg=="fields",guideLabels,arg=="labels"&&a[3]=="planner"&&browserWindow(bound));
+ Browser::View pageView;
+ if(arg=="labels"&&a[3]=="planner"&&browserWindow(bound)&&(!pageView.read(bound)||!pageView.document)){
+  bad("No unique browser document. Close split view or focus the page and try again.");return;
+ }
+ string names=arg=="basic"||arg=="layout"||arg=="image"?"[]":controls(bound,arg=="buttons",arg=="fields",guideLabels,pageView.document.get());
+ if(pageView.document&&(!same()||GetForegroundWindow()!=bound||protectedFocus())){
+  bad("The browser changed while reading. Ask again.");return;
+ }
  if(guideLabels&&(names=="null"||!same()||GetForegroundWindow()!=bound||protectedFocus())){
   bad("Cannot verify this view. Try a smaller, stable window.");return;
  }

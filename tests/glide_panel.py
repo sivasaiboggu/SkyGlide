@@ -218,6 +218,7 @@ with sync_playwright() as pw:
     el("approve").click()
     expect(el("label")).to_have_text("Sharing · 1/6")
     assert page.evaluate("last.Image==='/9j/2Q==' && !last.Desktop")
+    assert page.evaluate("JSON.parse(last.Text).frame===1 && !JSON.parse(last.Text).previousDescription")
     assert act_count()==1
     page.evaluate("signal('target','Other window')")
     expect(el("label")).to_have_text("Stopped")
@@ -249,6 +250,7 @@ with sync_playwright() as pw:
         tick("image"+str(n))
     expect(el("label")).to_have_text("Sharing ended")
     assert page.evaluate("shareCount()")==before+6 and act_count()==1
+    assert page.evaluate("JSON.parse(last.Text).frame===6 && JSON.parse(last.Text).previousDescription.length<=800 && !last.Desktop")
     assert not el("preview").is_visible()
     page.evaluate("()=>{window.setTimeout=realTimer;window.hostBridge=savedBridge}")
     print("PASS opt-in observation, deduplication, six-image cap, target change and read-only replies")

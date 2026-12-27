@@ -54,6 +54,22 @@ static bool readyForTest(){
    indexOfFixture("SG-Fixture-Spare")&&indexOfFixture("SG-Fixture-Outlook")&&
    Browser::snapshot[indexOfFixture("SG-Fixture-Home")-1].selected;
 }
+static bool clickFixture(){
+ Browser::View browser;
+ if(!browser.read(bound)||!browser.document)return false;
+ string data=controls(bound,false,false,false,browser.document.get());
+ const string label="SG Fixture Preview";
+ auto at=data.find(quote(label)+",");
+ if(at==string::npos||data.find(quote(label),at+1)!=string::npos)return false;
+ int x=0,y=0;
+ if(sscanf(data.c_str()+at+quote(label).size(),",%d,%d",&x,&y)!=2)return false;
+ auto pt=xy(x,y);
+ AccessibleAction first,second;
+ bool ok=Browser::unchanged()&&hit(pt)&&buttonPattern(pt,label,true,first)&&
+    buttonPattern(pt,label,false,second)&&second.invoke.p&&Browser::unchanged()&&SUCCEEDED(second.run());
+ forgetInvoke();
+ return ok;
+}
 static bool armNow(){
  LASTINPUTINFO info{sizeof info};
  if(!GetLastInputInfo(&info))return false;
@@ -73,6 +89,8 @@ int main(){
  int index=indexOfFixture("SG-Fixture-Outlook");
  auto label=Browser::snapshot[index-1].name;
  if(!armNow())return 3;
+ bool clicked=clickFixture();
+ fprintf(stderr,"UIA fixture invoke=%d\n",clicked);
  bool found=Browser::findText("Fixture heading");
  fprintf(stderr,"UIA text visible=%d\n",found);
  puts("READY");fflush(stdout);
@@ -86,7 +104,7 @@ int main(){
   Sleep(100);
   if(GetForegroundWindow()==bound&&title(bound).find("SG-Fixture-Outlook")!=string::npos){
    puts("PASS native document, tab identity, stale approval rejected and new selection verified");
-   return found?0:10;
+   return !found?10:clicked?0:12;
   }
  }
  return 9;

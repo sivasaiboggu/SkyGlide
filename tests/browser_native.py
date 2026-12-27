@@ -18,6 +18,7 @@ async def check(pw, channel):
                 file = Path(profile) / (name + ".html")
                 file.write_text(f"""<title>SG-Fixture-{name}</title>
                     <div role="tablist"><button role="tab">SG-Fixture-Outlook</button></div>
+                    <button onclick="document.body.dataset.checked='yes'">SG Fixture Preview</button>
                     <h2 style="margin-top:2500px">Fixture heading</h2>""", encoding="utf-8")
                 await page.goto(file.as_uri())
                 return page
@@ -47,6 +48,7 @@ async def check(pw, channel):
             print(channel, output.decode(), flush=True)
             assert proc.returncode == 0, (channel, proc.returncode)
             assert await mail.evaluate("document.visibilityState === 'visible'")
+            assert await home.get_attribute("body", "data-checked") == "yes"
             assert position["visible"] and position["scroll"] > 0, position
         finally:
             if proc and proc.returncode is None:

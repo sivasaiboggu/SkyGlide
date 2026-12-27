@@ -12,7 +12,9 @@
 
 ## Desktop changes on main
 
-[Interaction guide and measurements](SKYDIVE-COMPARISON.md) · [Reference review](FEATURES.md)
+[Interaction guide and measurements](SKYDIVE-COMPARISON.md) · [Reference review](FEATURES.md) · [Voice and browser verification](docs/VOICE-BROWSER-VERIFICATION.md)
+
+**Source builds after RC42.** Try “Draw freehand” to open a local sketchpad, then save the strokes as SVG or draw.io. In a browser, try “Switch to the second tab then click Filters then wait for the button Next to appear then click Next”. On Android use “Show tabs” or “Open a new tab” when the browser exposes a matching toolbar control. Choose the destination in the phone’s own tab picker.
 
 Choose **Settings → Appearance and shortcuts → Floating bar → Single row** for a compact bar. Try **“Circle Search”**, **“Write Start near Search”** or **“Underline View”**. Say **“Click it”** after a single named guide to review a click. **“Clear drawings”** removes the marks. With a connected model, start a text-only conversation with **“Ask”** and continue with **“Follow up”**. Say **“Pin that answer”** to show a temporary preview alongside the active window. These changes are in source after RC42. The release links below still point to RC42.
 

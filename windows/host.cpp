@@ -119,7 +119,7 @@ bool interruption(const string& transcript){
  words.erase(0,start);
  if(words.empty()||words.size()>800)return false;
  CharLowerBuffW(words.data(),DWORD(words.size()));
- for(wstring wake:{L"hey skyglide",L"hey sky glide",L"skyglide",L"sky glide"}){
+ for(wstring wake:{L"hey skyglide",L"hey sky glide",L"skyglide",L"sky glide",L"hey glide"}){
   if(words.size()>wake.size()&&words.rfind(wake,0)==0&&wcschr(L" ,.!?",words[wake.size()])){
    words.erase(0,words.find_first_not_of(L" ,.!?",wake.size()));break;
   }

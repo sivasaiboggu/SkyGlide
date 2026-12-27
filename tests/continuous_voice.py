@@ -46,7 +46,14 @@ with sync_playwright() as pw:
       await signal('routeChanged','');signal('micReady','')
       await signal('heard','scroll down')
       if(stats.acts)throw Error('standby lost across recovery')
-      await signal('heard','Hey SkyGlide, scroll down')
+      for(const name of ['uncertain','heard']){
+        for(const wake of ['Hey Glide','Hey Sky Glide']){
+          await signal(name,wake)
+          await signal('heard','scroll down')
+          if(stats.acts)throw Error('standalone wake leaked permission')
+        }
+      }
+      await signal('heard','Hey Glide, scroll down')
       await signal('heard','scroll down')
       if(stats.acts!==1)throw Error('expected one wake-prefixed action')
       await signal('heard','Hey SkyGlide, wake up')

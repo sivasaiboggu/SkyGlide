@@ -19,7 +19,7 @@ const Desktop=(()=>{
  // Standby gates *final* transcripts in an already active session. Never
  // turn capture on or keep a wake grant for a later, unrelated utterance.
  function wakeTurn(text,standby){
-  const clean=text.trim(),wake=/^(?:hey[, ]+)?sky *glide(?=$|[ ,.!?।])(?:[ ,.!?।]*)/i
+  const clean=text.trim(),wake=/^(?:(?:hey[, ]+)?sky *glide|hey[, ]+glide)(?=$|[ ,.!?।])(?:[ ,.!?।]*)/i
   const body=clean.replace(wake,'')
   const key=body.toLowerCase().replace(/[.!?।]+$/,'').trim()
   if(/^(?:go to sleep|require (?:the )?wake phrase|go to standby)$/.test(key))return {standby:true}
@@ -30,7 +30,7 @@ const Desktop=(()=>{
  }
  function translate(text){
   const key=text.normalize('NFC').trim().replace(/[।.!?]+$/,'').replace(/\s+/g,' ')
-  const local=key.toLowerCase().replace(/^(?:hey[, ]+)?sky *glide[,!. ]+/,'')
+  const local=key.toLowerCase().replace(/^(?:(?:hey[, ]+)?sky *glide|hey[, ]+glide)[,!. ]+/,'')
   if(/^(?:please )?(?:stop|stop listening|cancel)$/.test(local))return 'stop'
   return commands.get(local)||text
  }

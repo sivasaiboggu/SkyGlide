@@ -1,5 +1,7 @@
 #pragma once
 #include <algorithm>
+#include <array>
+#include <cstring>
 #include <cmath>
 #include <cstdint>
 #include <cctype>
@@ -58,8 +60,48 @@ struct Conditioner {
   }
  }
 };
+// Fixed-size PCM history. Only the onset copies the retained half second.
+// Discontinuities and device changes erase samples before reusing this buffer.
+class PreRoll {
+ static constexpr size_t frame=320, capacity=50*frame;
+ std::array<char,capacity> pcm{};
+ size_t next=0,used=0;
+public:
+ static constexpr int bytes=int(capacity);
+ void push(const short* samples){
+  std::memcpy(pcm.data()+next,samples,frame);
+  next=(next+frame)%capacity;
+  used=std::min(used+frame,capacity);
+ }
+ void clear(){
+  volatile char* p=pcm.data();
+  for(size_t i=0;i<capacity;++i)p[i]=0;
+  next=used=0;
+ }
+ void take(std::string& clip){
+  clip.clear();
+  if(used==capacity)clip.append(pcm.data()+next,capacity-next);
+  clip.append(pcm.data(),next);
+  clear();
+ }
+ ~PreRoll(){clear();}
+};
+// Compare a whole wake phrase only. Ignore spelling and punctuation
+// variations without relaxing comparison of commands or literal dictation.
+inline int standaloneWake(const std::string& text){
+ std::string plain;
+ for(unsigned char c:text){
+  if(c==' '||c==','||c=='!'||c=='.'||c=='?'){
+   if(!plain.empty()&&plain.back()!=' ')plain.push_back(' ');
+  }else plain.push_back(char(std::tolower(c)));
+ }
+ if(!plain.empty()&&plain.back()==' ')plain.pop_back();
+ if(plain=="hey glide")return 1;
+ if(plain=="hey skyglide"||plain=="hey sky glide")return 2;
+ return 0;
+}
 struct Detector {
- static constexpr int preRollBytes=160*2*50;
+ static constexpr int preRollBytes=PreRoll::bytes;
  int quiet=0,voiced=0,hot=0,clipped=0,frames=0,level=0,endpoint;
  bool active=false,overload=false,impulse=false;
  float floor=65.f;

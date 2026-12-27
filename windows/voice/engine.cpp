@@ -140,6 +140,23 @@ API int sky_decode(whisper_context* ctx, const short* samples, int n, const char
                 memcpy(result, fast.c_str(), fast.size()+1);
                 return state;
             }
+            const int wake = VoiceCapture::standaloneWake(fast);
+            if (wake && wake == VoiceCapture::standaloneWake(result)) {
+                // Retry only an isolated wake. Never promote a command from
+                // this pass, even if the decoder appends a confident suffix.
+                if (full == 2) return 2;
+                const std::string name(result);
+                p.initial_prompt = nullptr;
+                pcm.insert(pcm.begin(), 3200, 0.f);
+                pcm.resize(pcm.size()+4800,0.f);
+                n = int(pcm.size());
+                result[0] = 0;
+                const int check = decode();
+                if (check < 0 || (cancel && cancel(turn))) { result[0] = 0; return -1; }
+                const bool confirmed = check == 2 && VoiceCapture::standaloneWake(result) == wake;
+                memcpy(result,name.c_str(),name.size()+1);
+                return confirmed ? 2 : 1;
+            }
             if (!state || normalized(fast) != normalized(result)) return 1;
             if (full == 2) return 2;
         }

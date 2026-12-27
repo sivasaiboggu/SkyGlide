@@ -592,7 +592,7 @@ function quickLaunch(action){
   action.value!=='terminal'
 }
 function commandText(text){
- const plain=text.replace(/^(?:(?:hey )?sky *glide[, ]+)?(?:(?:could|would|can) you )?(?:please )?/i,'')
+ const plain=text.replace(/^(?:(?:(?:hey[, ]+)?sky *glide|hey[, ]+glide)[, ]+)?(?:(?:could|would|can) you )?(?:please )?/i,'')
  if(/^(type|write) |\bthen (type|write|enter) /i.test(plain))return plain
  const cleaned=/^(open|start|launch|click|bring up|pull up)\b/i.test(plain)?
   plain.replace(/^(open|launch|click)[:,]+\s*/i,'$1 ').replace(/,? (?:please|for me|now)[.!?]*$/i,''):plain
@@ -1703,7 +1703,7 @@ async function run(text,spoken=false){
    if(id===epoch){running=false;report('Marked the lowest of '+count+' labelled prices on this page.','Guide')}
    return
   }
-  const scene=LiveGuide.scene(text.replace(/^(?:(?:hey )?sky *glide[, ]+)?(?:(?:could|would|can) you )?(?:please )?/i,''))
+  const scene=LiveGuide.scene(text.replace(/^(?:(?:(?:hey[, ]+)?sky *glide|hey[, ]+glide)[, ]+)?(?:(?:could|would|can) you )?(?:please )?/i,''))
   if(scene){
    if(scene.length===0){
     await call('caption','clear')
@@ -2339,7 +2339,7 @@ window.signal=(name,data)=>{
   heardSound=true
   return feedback('Uncertain · “'+data.slice(0,72)+'”. Pause, then repeat “Open Calculator”.')
  }
- if((name==='heard'||name==='uncertain')&&mic==='on'&&handsFree&&!running&&!review&&/^(?:hey[, ]+)?sky *glide[.!?]*$/i.test(data.trim())){
+ if((name==='heard'||name==='uncertain')&&mic==='on'&&handsFree&&!running&&!review&&/^(?:(?:hey[, ]+)?sky *glide|hey[, ]+glide)[,.!?]*$/i.test(data.trim())){
   report();return listeningHint('Listening · what do you need?')
  }
  if(name==='uncertain'&&mic==='on'&&!running&&!review){

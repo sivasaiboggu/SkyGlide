@@ -6,6 +6,23 @@
 #include <iostream>
 using D=VoiceCapture::Detector;
 int main(){
+ assert(VoiceCapture::standaloneWake(" Hey Glide.")==1);
+ assert(VoiceCapture::standaloneWake("Hey, SkyGlide!")==2);
+ assert(VoiceCapture::standaloneWake("Hey Sky Glide")==2);
+ for(auto words:{"Glide","hey glider","hey sky glide send","type hey glide","heyglide"})
+  assert(!VoiceCapture::standaloneWake(words));
+ VoiceCapture::PreRoll history;
+ std::string retained;
+ short block[160];
+ for(int i=1;i<=123;++i){std::fill_n(block,160,short(i));history.push(block);}
+ history.take(retained);
+ assert(retained.size()==16000);
+ for(int i=0;i<8000;++i){
+  short v=0;std::memcpy(&v,retained.data()+2*i,2);assert(v==74+i/160);
+ }
+ history.take(retained);assert(retained.empty());
+ history.push(block);history.clear();history.take(retained);assert(retained.empty());
+ history.push(block);history.take(retained);assert(retained.size()==320);
  for(auto unfinished:{"When I say","Let me know when","Watch","Preview","Scroll down until","drag from cell","remember routine study as","switch","snap","Scroll down until you see"})
   assert(VoiceCapture::pauseFrames(unfinished,true)==95);
  using VoiceCapture::shortcutText;

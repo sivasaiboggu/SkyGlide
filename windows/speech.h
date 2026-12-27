@@ -277,7 +277,7 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
  VoiceCapture::Conditioner filter;
  VoiceCapture::StreamLevel levels;int interruptionFrames=0;
  VoiceCapture::Detector gate(endpointMs());VoiceAnchor anchor{};
- string pre,clip;
+ VoiceCapture::PreRoll pre;string clip;
  unique_ptr<promise<bool>> pending;
  auto resolve=[&](bool complete){
   if(!pending)return;
@@ -299,7 +299,7 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
    SecureZeroMemory(sample.data(),sample.size());sample.clear();
   }
   if(engine)++engine->revision;
-  SecureZeroMemory(clip.data(),clip.size());SecureZeroMemory(pre.data(),pre.size());
+  SecureZeroMemory(clip.data(),clip.size());
   filter={};levels={};interruptionFrames=0;pre.clear();clip.clear();gate=VoiceCapture::Detector(gate.endpoint*10);
  };
  auto consume=[&](const short* samples,DWORD length){
@@ -351,15 +351,14 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
   auto event=gate.feed(samples,pending&&engine?engine->pauseHint():0);
   using D=VoiceCapture::Detector;
   if(++index%3==0||event==D::start)post("level",to_string(min(100,gate.level/15)),id);
-  if(meterOnly||*decoding)return;
+  if(meterOnly)return;
   if(event==D::idle){
-   pre.append((const char*)samples,length);
-   if(pre.size()>D::preRollBytes)pre.erase(0,pre.size()-D::preRollBytes);
+   pre.push(samples);
    return;
   }
   if(event==D::start){
    anchor={GetForegroundWindow(),voiceFocusEpoch.load(),epoch.load()};
-   clip.swap(pre);post("soundStart","",id);
+   pre.take(clip);post("soundStart","",id);
   }
   clip.append((const char*)samples,length);
   // Start an isolated decode after 180 ms. More speech revokes the
@@ -384,8 +383,11 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
     invalidate();post(clipped?"inputClipped":"unclear","",id);
    }else if(pending)resolve(true);
    else if(engine)LocalVoice::dispatchClip(engine,std::move(clip),language,false,anchor);
-   else{
-    *decoding=true;
+   else if(decoding->exchange(true)){
+    // Never submit just the tail of a turn that started during a slow
+    // server decode. Keep recording, but do not queue complete commands.
+    SecureZeroMemory(clip.data(),clip.size());post("unclear","",id);
+   }else{
     thread([pcm=std::move(clip),id,language,decoding](){
      string result=request(true,multipart(pcm,language),id);
      if(result.empty())post("micError","Start whisper-server on 127.0.0.1:8080 with a multilingual model.",id);

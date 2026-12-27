@@ -54,6 +54,10 @@ test('localized navigation and wake-prefixed Stop require the whole command',()=
  for(const draft of ['Type ruko','note skyglide stop','new tab kholo then pay'])assert.equal(D.translate(draft),draft)
 })
 test('standby needs a fresh wake phrase on every final until explicit wake up',()=>{
+ assert.deepEqual(D.wakeTurn('Hey Glide, scroll down',true),{standby:true,text:'scroll down'})
+ assert.deepEqual(D.wakeTurn('Hey Glide!',true),{standby:true})
+ assert.deepEqual(D.wakeTurn('Glide scroll down',true),{standby:true})
+ assert.equal(D.translate('Hey Glide, stop!'),'stop')
  assert.deepEqual(D.wakeTurn('Go to sleep.',false),{standby:true})
  for(const text of ['scroll down','wake up','tell skyglide scroll down','Hey SkyGlider scroll down','Hey SkyGlide']){
   assert.deepEqual(D.wakeTurn(text,true),{standby:true})

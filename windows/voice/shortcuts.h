@@ -33,7 +33,7 @@ inline std::wstring shortcutText(const std::wstring& raw){
  // Preserve the wake prefix for the session gate. Translated aliases
  // must cover the whole utterance. They never grant arbitrary dictation.
  std::wstring prefix;
- for(std::wstring wake:{L"hey sky glide",L"hey skyglide",L"skyglide",L"sky glide"}){
+ for(std::wstring wake:{L"hey sky glide",L"hey skyglide",L"skyglide",L"sky glide",L"hey glide"}){
   if(words.size()>wake.size()&&words.rfind(wake,0)==0&&std::wstring(L" ,.").find(words[wake.size()])!=std::wstring::npos){
    words.erase(0,words.find_first_not_of(L" ,.",wake.size()));
    prefix=L"hey skyglide ";break;

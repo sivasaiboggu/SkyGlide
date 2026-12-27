@@ -24,8 +24,9 @@ window.hostBridge = async raw => {
   trace.push({op, first: args[0], at: performance.now()});
   if (op === 'init') return 'Fixture Notepad';
   if (op === 'config') return {provider:'basic',model:'',flags:'000000'};
-  if (op === 'personal') return JSON.stringify({standby:true,speechInput:'embedded'});
-  if (op === 'look') return {windowId:'100',id:1,title:'Fixture Notepad',labels:[]};
+  if (op === 'personal') return JSON.stringify({glide:{ready:true,localMode:true}});
+  if (op === 'onboarding') return false;
+  if (op === 'look') return {windowId:'100',pid:7,id:1,title:'Fixture Notepad',labels:[]};
   if (op === 'embeddedSpeech') return true;
   return true;
 };
@@ -35,40 +36,27 @@ TRIAL = """
 async () => {
   const $ = id => document.getElementById(id);
   const assert = (pass, detail) => { if (!pass) throw new Error(detail) };
-  signal('micReady','');
-  assert($('state').textContent === 'Standby', 'standby not active');
-  const forbidden = new Set(['act','ask','chat','editNotepad','writeNotepad']);
-  let start = trace.length;
-  signal('draft', 'Hey SkyGlide, walk me through open Calculator then snap right');
-  assert($('review').hidden && !trace.slice(start).some(e=>forbidden.has(e.op)),
+  trace.length=0;
+  $('mic').click();
+  await signal('micReady','');
+  assert(trace.some(e=>e.op==='mic' && e.first!=='off'),'no microphone start');
+  const forbidden = new Set(['act','ask','account','chat','writeEmptyNote']);
+  await signal('heard','Go to sleep');
+  await signal('partial', 'Hey SkyGlide, open Outlook');
+  assert($('approve').hidden && !trace.some(e=>forbidden.has(e.op)),
          'provisional speech must not open review or execute');
-  const ready = () => !$('review').hidden &&
-    $('planList').querySelector('[aria-current="step"]')?.textContent.includes('Open Calculator');
-  // Register before delivery so even synchronous DOM changes are counted.
-  const visible = new Promise((resolve,reject) => {
-    let timer;
-    const observer = new MutationObserver(() => {
-      if (!ready()) return;
-      clearTimeout(timer); observer.disconnect(); resolve(performance.now());
-    });
-    observer.observe($('shell'), {attributes:true, childList:true, subtree:true, characterData:true});
-    timer = setTimeout(()=>{observer.disconnect();reject(Error('no review: '+$('state').textContent))},2500);
-  });
-  const begin = performance.now();
-  signal('heard','Hey SkyGlide, walk me through open Calculator then snap right');
-  const reviewAt = await visible;
-  const code = $('hint').textContent.match(/“([^”]+)”/)?.[1];
-  assert(code && !trace.slice(start).some(e=>forbidden.has(e.op)), 'missing approval or early action');
-  const mark = trace.length;
-  const cancelAt = performance.now();
-  signal('heard','Stop');
-  const stop = trace.slice(mark).find(e=>e.op==='stop'&&e.first==='all');
-  assert(stop && $('review').hidden && $('planCard').hidden, 'Stop failed to revoke review');
-  signal('heard',code);
-  // Longer than the native-action preparation timer in the local panel.
+  const begin=performance.now();
+  await signal('heard','Hey SkyGlide, open Outlook');
+  const reviewAt=performance.now();
+  assert(!$('approve').hidden && $('approve').getClientRects().length,'review not visible');
+  const mark=trace.length;
+  const cancelAt=performance.now();
+  await signal('heard','Stop');
+  const stop=trace.slice(mark).find(e=>e.op==='stop'&&e.first==='all');
+  assert(stop && $('approve').hidden,'Stop failed to revoke review');
+  await signal('heard','Allow once');
   await new Promise(resolve=>setTimeout(resolve,500));
-  assert(!trace.slice(start).some(e=>forbidden.has(e.op)), 'action after cancellation');
-  signal('heard','Go to sleep');
+  assert(!trace.some(e=>forbidden.has(e.op)),'action after cancellation');
   return {final_to_review_dom_ms: reviewAt-begin, stop_final_to_revoke_request_ms: stop.at-cancelAt};
 }
 """
@@ -86,8 +74,8 @@ def main():
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.add_init_script(BRIDGE)
-        page.goto((ROOT/'dist/Windows/panel.html').as_uri()+'?voice')
-        assert page.evaluate("trace.some(e=>e.op==='mic' && e.first==='on')"), 'microphone fixture not initialized'
+        page.goto((ROOT/'dist/Windows/panel.html').as_uri())
+        assert not page.evaluate("trace.some(e=>e.op==='mic' && e.first!=='off')"), 'microphone on at launch'
         page.evaluate(TRIAL)  # warmup excluded
         samples = [page.evaluate(TRIAL) for _ in range(args.runs)]
         if errors:

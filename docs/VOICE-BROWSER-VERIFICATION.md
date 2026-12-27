@@ -24,6 +24,14 @@ The Windows job synthesizes English commands, and the Linux job generates Hindi,
 
 `tests/voice_latency.py` replays the conditioned 16 kHz “scroll down” sample with 180 ms of lookahead, waits for at least the normal 650 ms endpoint, passes the real decoder output through the packaged panel, and checks for positive scroll position in Chromium. Segmentation is precomputed. The second timer includes the file region after artificial pre-roll. This excludes device startup, mic capture, the native input bridge, competing preview decodes and display scanout. The [physical timing page](../tools/voice-scroll.html) and [device protocol](WINDOWS-VOICE-CHECK.md) cover different measurements. There is no paired Skydive benchmark.
 
+### Reproduced checkpoints before adaptive decoding
+
+The [afa4d68 run](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52112077485) passed 25 device tests each on Android 8 and 15. It exercised five simulated scales including 175%. Chrome and Edge also passed the [native tab and scroll test](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52112077517). The modern Windows Calculator was unavailable, so native arithmetic was skipped. The listening simulation completed 71 actions and two recoveries with no dispatch errors in 15.99 seconds.
+
+The English decoder at that checkpoint got 32/32 normalized transcripts including drafts, 28/32 exact confident matches and 6/6 low-gain commands. The synthetic end-to-scroll median was 1,145 ms and p95 was 1,214 ms over 20 trials. A previous shorter context got a median of 864 ms over seven trials but missed two isolated wake phrases. Different hosted runners prevent a controlled speed comparison.
+
+None of six Hindi, Telugu and mixed-language commands worked with the bundled Base model on this synthetic set. Three unrelated clips produced no actions. Repeating weak speech with a vocabulary prompt added delay without recovering a command. That retry was removed. The follow-up uses a short English first pass and restores the larger context for uncertain audio, with conflicting decodes confined to drafts. When available the CI runner checks separately pinned Small weights in its disposable build folder. They stay outside both the desktop archive and the installer.
+
 ## What changed
 
 | Failure | Cause and change | Files |

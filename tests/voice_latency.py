@@ -85,13 +85,12 @@ with sync_playwright() as pw:
         assert actions == [['scroll', 'down']] * 20
     finally:
         dll.sky_close(ctx)
-    samples = build / "language.json"
-    if samples.exists():
+    for samples in sorted(build.glob("*-language.json")):
         for name, state, words in json.loads(samples.read_text()):
             actions.clear()
             panel.evaluate("([k,w])=>signal(k,w)", ["heard" if state == 2 else "uncertain", words])
             allowed = [] if name.endswith("neutral") or state != 2 else [["scroll", "up" if name.endswith("up") else "down"]]
-            print("Probe controller", name, state, actions)
+            print("Probe controller", samples.stem, name, state, actions)
             assert not actions or actions == allowed, name
             assert not panel.is_visible("#approve")
     browser.close()

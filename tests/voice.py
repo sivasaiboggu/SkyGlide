@@ -51,20 +51,30 @@ try:
     # the same confidence gate and controller in the separate replay step.
     probes = fixtures.parent / 'speech-probes'
     if probes.exists():
-        rows = []
-        for lang in ('en', 'hi', 'te'):
-            assert engine.sky_decode(ctx, bytes(64000), 32000, lang.encode(), result, len(result), None, None) == 0
-            assert not result.value
-        for path in sorted(probes.glob('*.wav')):
-            with wave.open(str(path)) as audio:
-                block = audio.readframes(audio.getnframes())
-            start = time.monotonic()
-            state = engine.sky_decode(ctx, block, len(block)//2, path.stem[:2].encode(), result, len(result), None, None)
-            assert state >= 0
-            rows.append([path.stem, state, result.value.decode().strip()])
-            print('Language probe', path.stem, state, ascii(rows[-1][2]), round(time.monotonic()-start, 3))
-        assert len(rows) == 9
-        (fixtures / 'language.json').write_text(json.dumps(rows), encoding='utf-8')
+        def probe_model(model, variant):
+            rows = []
+            for lang in ('en', 'hi', 'te'):
+                assert engine.sky_decode(model, bytes(64000), 32000, lang.encode(), result, len(result), None, None) == 0
+                assert not result.value
+            for path in sorted(probes.glob('*.wav')):
+                with wave.open(str(path)) as audio:
+                    block = audio.readframes(audio.getnframes())
+                start = time.monotonic()
+                state = engine.sky_decode(model, block, len(block)//2, path.stem[:2].encode(), result, len(result), None, None)
+                assert state >= 0
+                rows.append([path.stem, state, result.value.decode().strip()])
+                print('Language probe', variant, path.stem, state, ascii(rows[-1][2]), round(time.monotonic()-start, 3))
+            assert len(rows) == 9
+            (fixtures / (variant + "-language.json")).write_text(json.dumps(rows), encoding='utf-8')
+        probe_model(ctx, "base")
+        small_path = fixtures / "ggml-small-q5_1.bin"
+        if small_path.is_file():
+            optional = engine.sky_open_small(str(small_path))
+            assert optional
+            try:
+                probe_model(optional, "small")
+            finally:
+                engine.sky_close(optional)
     passed = recognized = 0
     clips = list(fixtures.glob('*.wav'))
     replay = []

@@ -20,5 +20,16 @@ Copy-Item "$build/Release/SkyVoice.dll",$model,"$PSScriptRoot/Whisper-LICENSE.tx
 Copy-Item "$source/LICENSE" "$out/whisper.cpp-LICENSE.txt"
 powershell.exe -NoProfile -NonInteractive -File "$PSScriptRoot/fixtures.ps1" -Folder $build
 if ($LASTEXITCODE) { throw 'Speech fixture creation failed' }
+# Only the disposable Windows test runner compares the optional model.
+# Never package it, download it on a user's PC or trust a release-provided hash.
+if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted' -and (Test-Path "$root/dist/speech-probes")) {
+    $small = "$build/ggml-small-q5_1.bin"
+    $digest = 'ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb'
+    curl.exe --fail --silent --show-error --proto '=https' --proto-redir '=https' -L --retry 1 --max-time 120 --max-filesize 190085487 -o $small 'https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin?download=true'
+    if ($LASTEXITCODE -or !(Test-Path $small) -or (Get-FileHash $small).Hash -ne $digest) {
+        Remove-Item $small -ErrorAction SilentlyContinue
+        Write-Host '::warning::Optional Small comparison unavailable. No unverified weights loaded.'
+    }
+}
 python "$root/tests/voice.py" $out "$source/samples/jfk.wav" $build
 if ($LASTEXITCODE) { throw 'Bundled speech recognition failed' }

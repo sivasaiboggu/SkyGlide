@@ -33,7 +33,7 @@ def main():
             seed=args.seed,
             executable=args.excalidraw_cli,
         )
-    except (ValueError, OSError, subprocess.SubprocessError) as e:
+    except (ValueError, OSError, RecursionError, subprocess.SubprocessError) as e:
         print(json.dumps({"verified": False, "error": type(e).__name__}))
         return 2
     print(json.dumps(result))

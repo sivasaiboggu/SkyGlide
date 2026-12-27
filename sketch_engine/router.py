@@ -156,10 +156,59 @@ def line_art(goal: str, seed: int) -> list[Node]:
     return strokes
 
 
+def compose(goal: str, seed: int) -> list[Node]:
+    """Choose subject templates independently and fit them without stretching."""
+    parts = re.split(
+        r"\s+(?:next to|beside|to the left of|to the right of)\s+",
+        goal,
+        flags=re.IGNORECASE,
+    )
+    if len(parts) == 1:
+        return line_art(goal, seed)
+    if len(parts) > 4:
+        raise ValueError("Use up to four subjects")
+    if re.search(r"\bto the right of\b", goal, re.IGNORECASE):
+        if len(parts) > 2:
+            raise ValueError("Ambiguous direction")
+        parts.reverse()
+    width = 960 // len(parts)
+    result = []
+    for index, part in enumerate(parts):
+        strokes = line_art(part, seed + index)
+        if not strokes:
+            return []
+        xs, ys = zip(*(point for n in strokes for point in n.points), strict=True)
+        cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+        scale = min(
+            (width - 48) / max(max(xs) - min(xs), 1),
+            420 / max(max(ys) - min(ys), 1),
+            1.25,
+        )
+        for n in strokes:
+            points = [
+                [round(width / 2 + (x - cx) * scale), round(270 + (y - cy) * scale)]
+                for x, y in n.points
+            ]
+            result.append(
+                Node(
+                    id=f"obj{index}_{n.id}",
+                    kind="path",
+                    x=index * width,
+                    y=0,
+                    width=width,
+                    height=540,
+                    points=points,
+                )
+            )
+    if len(result) > 96:
+        raise ValueError("Too many strokes")
+    return result
+
+
 def route(goal: str, seed=1, adapter: LineArt | None = None) -> SketchProgram:
     mode = classify(goal)
     if mode == "raster_sketch":
-        nodes = adapter.draw(goal, seed) if adapter else line_art(goal, seed)
+        nodes = adapter.draw(goal, seed) if adapter else compose(goal, seed)
         return SketchProgram(mode=mode, seed=seed, nodes=nodes)
     if mode == "bpy_3d":
         return SketchProgram(mode=mode, seed=seed)
@@ -169,7 +218,7 @@ def route(goal: str, seed=1, adapter: LineArt | None = None) -> SketchProgram:
     body = spec[-1].strip(" .")
     if len(spec) == 1:
         body = re.sub(
-            r"^(?:draw|sketch|diagram|flowchart|architecture|show|create|make)\s+",
+            r"^(?:(?:draw|sketch|show|create|make)\s+)?(?:an?\s+)?(?:(?:system architecture|diagram|flow ?chart|architecture|pipeline|wireframe|workflow)\s+(?:of\s+)?)?",
             "",
             body,
             flags=re.IGNORECASE,

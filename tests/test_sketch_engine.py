@@ -83,6 +83,52 @@ class SketchTests(unittest.TestCase):
             "unsupported_concept",
         )
 
+    def test_relative_placement(self):
+        scene = route("sketch a cat to the right of a rocket")
+        self.assertTrue(run("compose", self.out, program=scene)["verified"])
+        self.assertEqual({n.x for n in scene.nodes}, {0, 480})
+        self.assertNotEqual(
+            len([n for n in scene.nodes if n.x == 0]),
+            len([n for n in scene.nodes if n.x == 480]),
+        )
+        self.assertFalse(route("a cat beside an unknown creature").nodes)
+
+    def test_cli_and_tool_envelope(self):
+        import subprocess
+        import sys
+
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "sketch_engine",
+                "Sketch a flow chart of Login then Check then Show",
+                "--out",
+                str(self.out),
+            ],
+            capture_output=True,
+            check=True,
+        )
+        self.assertTrue(json.loads(result.stdout)["verified"])
+        tool = json.loads((self.out / "scene.mcp.json").read_text())
+        self.assertEqual(tool["name"], "create_view")
+        elements = json.loads(tool["arguments"]["elements"])
+        self.assertEqual(
+            [e["text"] for e in elements if "text" in e], ["Login", "Check", "Show"]
+        )
+        self.assertEqual(elements[0]["width"], 960)
+
+    def test_repair_overlap_and_reject_missing_labels(self):
+        nodes = [Node(id=k, x=10, y=10, width=80, height=80, label=k) for k in "ab"]
+        scene = SketchProgram(mode="vector_scene", nodes=nodes)
+        report = run("repair", self.out, program=scene)
+        self.assertEqual(report["history"][0]["violations"][0]["code"], "overlap")
+        self.assertTrue(report["verified"])
+        scene.nodes[1].label = " "
+        error = run("missing", self.out.parent / "missing", program=scene)
+        self.assertFalse(error["verified"])
+        self.assertIn("empty_label", [g["code"] for g in error["gaps"]])
+
     def test_unsatisfiable_aspect_ratio(self):
         scene = route("diagram")
         scene.aspect_ratio = 1.0

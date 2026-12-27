@@ -13,8 +13,8 @@ from PIL import Image, ImageChops
 from .critic import critic
 from .linter import LintReport, Violation, lint
 from .models import SketchProgram, apply_patches
-from .render import cli_render, excalidraw, render
-from .router import route
+from .render import cli_render, excalidraw, mcp_arguments, render
+from .router import classify, route
 
 MAX_ITERS = 2
 TOOLS = MappingProxyType(
@@ -38,6 +38,8 @@ def verify_png(path, size=None):
 def run(goal, out, *, program=None, max_iters=2, seed=1, adapter=None, executable=None):
     if type(max_iters) is not int or not 0 <= max_iters <= MAX_ITERS:
         raise ValueError("Revision budget must be 0, 1 or 2")
+    if program is not None:
+        classify(goal)
     s = (
         SketchProgram.model_validate(program)
         if program is not None
@@ -110,6 +112,11 @@ def run(goal, out, *, program=None, max_iters=2, seed=1, adapter=None, executabl
                 (folder / "scene.excalidraw").write_text(
                     json.dumps(data), encoding="utf-8"
                 )
+                # A reviewable request envelope, never dispatched implicitly.
+                request = {"name": "create_view", "arguments": mcp_arguments(s)}
+                (folder / "scene.mcp.json").write_text(
+                    json.dumps(request), encoding="utf-8"
+                )
                 if executable:
                     cli_render(Path(executable), folder)
                     if not verify_png(folder / "excalidraw.png"):
@@ -120,6 +127,7 @@ def run(goal, out, *, program=None, max_iters=2, seed=1, adapter=None, executabl
                 "scene.svg",
                 "program.json",
                 "scene.excalidraw",
+                "scene.mcp.json",
                 "excalidraw.png",
             ):
                 path = folder / name

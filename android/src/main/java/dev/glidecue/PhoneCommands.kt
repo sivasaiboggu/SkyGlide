@@ -31,6 +31,7 @@ internal fun quickDestination(target: Destination, packageName: String = "") = w
 internal fun screenRead(text: String) = Regex("""(?i)(?:(?:read|scan) (?:the |this )?(?:screen|window|visible text)|ocr)[.!?]*""").matches(text.trim())
 
 internal fun diagramRequest(text: String): String? {
+    if (Regex("""(?i)(draw freehand|open (?:a )?sketchpad|freehand drawing)[.!?]*""").matches(text.trim())) return "freehand"
     if (text.length > 200 || text.any { it.isISOControl() }) return null
     return Regex("""(?i)(?:please )?(?:(?:draw|create|make|show) (?:a )?)?((?:flow ?chart|bar chart)\b.*)""")
         .matchEntire(text.trim())?.groupValues?.get(1)

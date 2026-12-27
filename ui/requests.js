@@ -35,6 +35,7 @@ const Requests=(()=>{
  const site=new RegExp('^search ('+providers+') for (.+)$','i')
  function parse(text){
   if(!text||text.length>500||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(text))return null
+  if(/^(?:draw freehand|open (?:a )?sketchpad|freehand drawing)[.!?]*$/i.test(text.trim()))return {kind:'play',provider:'studio',value:'freehand'}
   const diagram=text.trim().match(/^(?:please )?(?:(?:draw|create|make|show) (?:a )?)?((?:flow ?chart|bar chart)\b.{0,190})$/i)
   if(diagram)return {kind:'play',provider:'studio',value:diagram[1]}
   const play=text.trim().replace(/^(?:please )?/i,'').replace(/[.!?]+$/,'')

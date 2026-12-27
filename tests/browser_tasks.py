@@ -31,7 +31,9 @@ async def run():
             await route.fulfill(content_type="text/html", body="""
              <title>GitHub results</title><button onclick="document.querySelector('article').hidden=false">Issues</button>
              <article hidden style="padding-top:200vh"><h2>Releases</h2>
-             <button onclick="document.title='Sent'">Send</button></article>""")
+             <button onclick="document.title='Sent'">Send</button>
+             <button onclick="setTimeout(()=>document.querySelector('#next').hidden=false,280)">Filters</button>
+             <button id="next" hidden onclick="document.body.dataset.next='yes'">Next</button></article>""")
 
         async def new_tab(title):
             nonlocal current
@@ -73,7 +75,7 @@ async def run():
                     assert x == "github" and value == "SkyGlide"
                     await page.goto("https://github.com/search?q=SkyGlide")
                 elif kind == "click":
-                    assert value == "Issues"
+                    assert value in {"Issues", "Filters", "Next"}
                     await page.get_by_role("button", name=value, exact=True).click()
                 elif kind == "pageFind":
                     await page.get_by_text(value, exact=True).scroll_into_view_if_needed()
@@ -99,6 +101,8 @@ async def run():
             await panel.evaluate("async q => await signal('heard', q)", words)
         await say("New tab then search GitHub for SkyGlide then click Issues then find Releases on this page")
         assert current == 2 and await tabs[2].evaluate("scrollY > 0"), await panel.inner_text("#message")
+        await say("Switch to tab three then click Filters then wait for the button Next to appear then choose the link Next")
+        assert await tabs[2].get_attribute('body', 'data-next') == 'yes', await panel.inner_text("#message")
         await say("Switch to the Documentation tab")
         assert current == 0
         await say("Switch to tab three then click Send")

@@ -111,7 +111,39 @@ bool findText(const string& needle){
  BSTR value=SysAllocString(wide(needle).c_str());
  if(!value)return false;
  auto result=all->FindText(value,FALSE,TRUE,&match.p);SysFreeString(value);
- return SUCCEEDED(result)&&match.p&&unchanged()&&SUCCEEDED(match->ScrollIntoView(TRUE));
+ if(FAILED(result)||!match.p||!unchanged())return false;
+ // Chromium can acknowledge a range scroll without moving the viewport.
+ // Prefer the node's native scroll action and fall back to the range.
+ Com<IUIAutomationElement> element;
+ Com<IUIAutomationScrollItemPattern> item;
+ if(SUCCEEDED(match->GetEnclosingElement(&element.p))&&element.p&&
+    SUCCEEDED(element->GetCurrentPatternAs(UIA_ScrollItemPatternId,IID_IUIAutomationScrollItemPattern,(void**)&item.p))&&
+    item.p&&unchanged())item->ScrollIntoView();
+ auto visible=[&](){
+  RECT doc{};
+  if(FAILED(view.document->get_CurrentBoundingRectangle(&doc)))return false;
+  SAFEARRAY* boxes=nullptr;
+  if(FAILED(match->GetBoundingRectangles(&boxes))||!boxes)return false;
+  LONG lo=0,hi=-1;
+  bool ok=false;
+  if(SafeArrayGetElemsize(boxes)==sizeof(double)&&SafeArrayGetDim(boxes)==1&&SUCCEEDED(SafeArrayGetLBound(boxes,1,&lo))&&
+     SUCCEEDED(SafeArrayGetUBound(boxes,1,&hi))&&hi-lo<1024){
+   for(LONG i=lo;i+3<=hi&&!ok;i+=4){
+    double r[4]{};bool validBox=true;
+    for(int j=0;j<4;++j){LONG k=i+j;if(FAILED(SafeArrayGetElement(boxes,&k,r+j)))validBox=false;}
+    ok=validBox&&r[2]>0&&r[3]>0&&r[0]<doc.right&&r[1]<doc.bottom&&
+       r[0]+r[2]>doc.left&&r[1]+r[3]>doc.top;
+   }
+  }
+  SafeArrayDestroy(boxes);
+  return ok;
+ };
+ for(int i=0;i<9&&unchanged();i++){
+  if(visible())return true;
+  if(i==1||i==5)match->ScrollIntoView(i==1?TRUE:FALSE);
+  Sleep(35);
+ }
+ return false;
 }
 wstring destination(const string& provider,const string& query){
  if(provider!="home")return wide(searchURL(query,provider));

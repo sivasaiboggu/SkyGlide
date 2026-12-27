@@ -19,7 +19,7 @@ with sync_playwright() as pw:
       if(op==='onboarding')return false
       if(op==='browserTabs')return {titles:window.names,current:1}
       if(op==='browserResults')return window.wrongBrowser?'8:9':'7:8'
-      if(op==='look')return {browser:!!window.names,id:1,windowId:'7',pid:8,title:'Example',labels:[['Issues',270,300],['Search',300,400],['Send',400,400]]}
+      if(op==='look')return {browser:!!window.names,id:1,windowId:'7',pid:8,title:window.fixtureTitle||'Example',labels:[['Pay',120,240],['Allow',160,200],['Issues',270,300],['Search',300,400],['Send',400,400]]}
       if(op==='launched')return hold?false:'7:8'
       if(op==='placed')return true
       if(op==='destination')return {id:'7:8',title:window.privateWindow?'Inbox - Outlook':'Atlas'}
@@ -46,6 +46,9 @@ with sync_playwright() as pw:
         p.evaluate("window.trace=[];if(!document.querySelector('#approve').hidden)document.querySelector('#cancel').click()")
     def reviewing():
         return p.is_visible('#approve')
+    say("Draw freehand")
+    assert steps()==["freehand"],steps()
+    reset()
     say("Draw a flowchart Plan then Review then Ship")
     assert steps()==["flowchart Plan then Review then Ship"],steps()
     reset()
@@ -84,6 +87,15 @@ with sync_playwright() as pw:
     say('send this email')
     send=reviewing() and not steps()
     reset()
+    for title,phrase in [('Outlook Inbox','send this email'),('Settings','Click Allow'),('Checkout','Click Pay')]:
+        p.evaluate("s=>window.fixtureTitle=s",title)
+        say(phrase)
+        assert reviewing() and not steps(),(phrase,steps(),p.inner_text('#message'))
+        p.click('#cancel')
+        assert not steps() and not reviewing()
+        reset()
+    p.evaluate("window.fixtureTitle=''")
+    print('PASS isolated Outlook, system permission and payment cancellation')
     say(' then '.join(['scroll down']*10))
     long_chain=len(steps())==10
     reset()

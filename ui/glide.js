@@ -763,15 +763,37 @@ async function sequence(actions,request,id,initial='',queue=null){
    measure();running=false;report(verified||'Dispatched '+i+' steps.','SkyGlide');return
   }
   let a=actions[i],frame={id:0}
-  const progress='Step '+(i+1)+' of '+actions.length+' · '+(a.label?'Click '+a.label:Engine.describe(a))
+  const progress='Step '+(i+1)+' of '+actions.length+' · '+(a.kind==='waitControl'?'Waiting for '+a.label:a.label?'Click '+a.label:Engine.describe(a))
   running=true;report(progress,'Working')
   if(!Tasks.global(a)){
    const mode=a.fieldTarget?'fields':a.label?'labels':a.kind==='window'?'layout':'basic'
-   frame=await call('look',mode)
+   frame=a.kind==='waitControl'?await call('look','labels','planner'):await call('look',mode)
    if(id!==epoch)return
    if(i>=actions.length)return next(actions.length)
    if(!key(frame)||expected&&key(frame)!==expected)throw Error('Active window changed. Remaining steps stopped.')
    expected=key(frame)
+   if(a.kind==='waitControl'){
+    const until=performance.now()+6000
+    let pause=50
+    while(active()){
+     if(!frame.browser||key(frame)!==expected||Routing.privateView.test(frame.title||'')||
+         Routing.challenge.test(frame.title)||frame.labels.some(r=>Routing.challenge.test(r[0])))
+      throw Error('Choose the same public browser window to continue.')
+     const hits=frame.labels.filter(r=>Engine.norm(r[0])===a.label)
+     if(hits.length>1)throw Error('Several controls match. Remaining steps stopped.')
+     if(hits.length===1){
+      if(!await checkpoint())return
+      f.pending=i+1
+      return next(i+1)
+     }
+     if(performance.now()>=until)throw Error('The requested control did not appear. Remaining steps stopped.')
+     await new Promise(done=>setTimeout(done,pause))
+     if(!await checkpoint())return
+     pause=Math.min(350,pause*2)
+     frame=await call('look','labels','planner')
+    }
+    return
+   }
    if(a.label){
     // Retry observation only. No second invocation on ambiguous outcomes.
     const until=performance.now()+2600
@@ -1077,10 +1099,10 @@ async function assist(task,id,guide){
  const active=()=>id===epoch&&page==='bar'&&$('share').checked
  const read=async(n,expected)=>{
   if(!active())return
-  const frame=await call('look','labels')
+  const frame=await call('look','labels','planner')
   if(!active())return
   if(Routing.challenge.test(frame.title)||(frame.labels||[]).some(r=>Routing.challenge.test(r[0])))throw Error('Robot check detected. Complete it yourself.')
-  const screen=Assisted.observe(frame,n)
+  const screen=Assisted.observe(frame,n,task)
   if(expected&&screen.key!==expected)throw Error('Window changed. Task stopped.')
   return {frame,screen}
  }
@@ -1113,7 +1135,7 @@ async function assist(task,id,guide){
    if(!active())return
    if(a.read){
     if(turns.at(-1)?.Call.name==='read_screen')throw Error('No further action. Try a more specific task.')
-    view={frame:current.frame,screen:Assisted.observe(current.frame,n+1)}
+    view={frame:current.frame,screen:Assisted.observe(current.frame,n+1,task)}
     turns.push({Call:c,Output:{status:'read',controls:view.screen.public}})
     continue
    }
@@ -1121,7 +1143,7 @@ async function assist(task,id,guide){
    if(JSON.stringify(view.screen.controls)!==JSON.stringify(current.screen.controls)){
     // Never reuse a stale id. Tell the model no input happened and replan at most three times.
     if(++refreshed>3)throw Error('Controls keep changing. Ask again when the page settles.')
-    view={frame:current.frame,screen:Assisted.observe(current.frame,n+1)}
+    view={frame:current.frame,screen:Assisted.observe(current.frame,n+1,task)}
     turns.push({Call:c,Output:{status:'not sent, controls changed. Replan using new ids.',controls:view.screen.public}})
     continue
    }
@@ -1140,7 +1162,7 @@ async function assist(task,id,guide){
     // Observe until the control tree settles. Never resubmit input to make it change.
     let next,prior=''
     const original=JSON.stringify(current.screen.public.map(r=>r.name))
-    for(const wait of [100,140,210,320,450]){
+    for(const wait of [50,95,175,300,600]){
      await new Promise(resolve=>setTimeout(resolve,wait))
      if(!active())return
      next=await read(n+1,expected)
@@ -1993,10 +2015,11 @@ async function apply(item){
   if(item.id!==epoch)return
   if(flight?.blocked)await flight.blocked
   if(item.id!==epoch)return
-  VoiceMetrics.dispatch()
+  const acknowledged=VoiceMetrics.dispatch()
   await call('arm')
   if(item.id!==epoch)return
   const result=item.draft?await call('writeEmptyNote',item.draft):await call('act',...item.args)
+  if(item.id===epoch)acknowledged()
   if(item.id===epoch&&item.reference)setGuide(item.reference)
   recordAction(item.args[1],result==='verifiedField'?'verified':'sent')
   if(item.id===epoch&&item.after)return await item.after(result)
@@ -2026,7 +2049,7 @@ window.signal=(name,data)=>{
  }
  if(name==='link'){linkedEvent(data).catch(()=>{disconnectLink();cancel();report('Phone link interrupted.','Phone')});return}
  if(name==='stop'||name==='locked')disconnectLink()
- VoiceMetrics.signal(name)
+ VoiceMetrics.signal(name,data)
  if((name==='heard'||name==='partial')&&mic==='on'&&safetyStop(data)&&!(name==='partial'&&!running&&!review&&/^fill form /i.test(data))){
   cancel();report(safetyStop(data),'Stopped');return
  }
@@ -2108,11 +2131,15 @@ window.signal=(name,data)=>{
   if(practice){stopMic();return feedback(data||'Input changed. Restart the phrase check.')}
   if(stream){cancel();report(data||'Input changed. Reconnect Realtime voice.','Microphone');return}
   const test=mic==='test',probe=levelTest
+  // Never execute a pending action or keep its approval after capture loss.
+  if(!test&&(running||flight||review||waitingVoice))cancel(false)
   stopMic()
-  if(name==='routeChanged'&&!device&&probe!=='playback'){inputs();if(probe==='sample')return feedback('Input changed. Start a new sample.');return listen(test,true,probe)}
+  if(name==='routeChanged'&&!device&&probe!=='playback'&&(test||handsFree)){inputs();if(probe==='sample')return feedback('Input changed. Start a new sample.');return listen(test,true,probe)}
   const message=data||'Your input changed. Check Settings.'
   if(test)return feedback(message)
-  if(device&&/unavailable|disconnected/i.test(message)&&!handsFree)return report(message+' Pick Automatic in Settings.','Microphone')
+  if(device&&/unavailable|disconnected|unplugged|no longer connected/i.test(message)){
+   cancel();return report(message+' Reconnect it and tap the mic, or pick Automatic in Settings.','Microphone')
+  }
   if(!handsFree)return report(message,'Microphone')
   if(!review&&!running)report(message+' Retrying…','Microphone')
   else $('command').placeholder='Reconnecting microphone…'

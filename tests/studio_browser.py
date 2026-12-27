@@ -31,5 +31,21 @@ with sync_playwright() as pw:
         assert page.locator('#svg').is_disabled() and not page.locator('svg').count()
         assert not calls, calls
         page.close()
+        page = browser.new_page(viewport={'width': width, 'height': 800})
+        page.set_content(asset.read_text().replace('@@INPUT@@','freehand'))
+        surface = page.locator('#preview svg').bounding_box()
+        x,y = surface['x']+15,surface['y']+15
+        page.mouse.move(x,y)
+        page.mouse.down()
+        page.mouse.move(x+85,y+85,steps=8)
+        page.mouse.move(x+160,y+40,steps=6)
+        page.mouse.up()
+        for key,find in [('svg', './/{*}polyline'), ('edit', ".//mxCell[@edge='1']")]:
+            with page.expect_download() as saved:
+                page.click('#'+key)
+            assert len(ElementTree.parse(saved.value.path()).findall(find)) == 1
+        page.get_by_text('Undo stroke').click()
+        assert page.locator('#svg').is_disabled() and not page.locator('polyline').count()
+        page.close()
     browser.close()
-print("PASS offline flowcharts, bar charts, editing, escaping and both exports")
+print("PASS freehand input, undo, offline flowcharts, bar charts, editing, escaping and both exports")

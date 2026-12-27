@@ -113,6 +113,22 @@ int main(){
  assert(feed(1700)==D::start);
  // Stop can finish early, but a connecting word holds the utterance open.
  using VoiceCapture::pauseFrames;
+ for(auto text:{"scroll down","Next tab.","zoom in"}){
+  assert(pauseFrames(text,true)==50&&pauseFrames(text,false)!=50);
+  for(int endpoint:{650,800}){
+   D detector(endpoint);
+   short samples[160]{};
+   assert(detector.feed(samples)==D::idle);
+   std::fill_n(samples,160,short(900));
+   for(int n=0;n<40;n++)detector.feed(samples);
+   std::fill_n(samples,160,short(0));
+   int n=0;
+   while(++n<100&&detector.feed(samples,pauseFrames(text,true))==D::more){}
+   assert(n==(endpoint==650?50:80));
+  }
+ }
+ for(auto text:{"scroll down then","click pay","type zoom in","next tab and","open calculator"})
+  assert(pauseFrames(text,true)!=50);
  assert(pauseFrames(" Stop.",true)==36&&pauseFrames("stop",false)==0);
  assert(pauseFrames("Open Calculator, then...",false)==95);
  assert(pauseFrames("type stop",true)==0&&pauseFrames("click Send",true)==0);

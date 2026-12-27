@@ -33,3 +33,11 @@ test('invalid tails stop the entire plan and typing stays literal',()=>{
  for(const q of ['open Chrome then search for sky then launch a rocket','search github for foo then press enter','search for red then click Buy then enter password','first tab then do not send','tab two then open terminal',Array(65).fill('first tab').join(' then ')])assert.throws(()=>B.parse(q),undefined,q)
  for(const q of ['type search for SkyGlide then click Send','open Notepad then type hello then first tab','open a new tab','close the current tab','search github for alpha','Open YouTube and search for red pandas','open Calculator then snap left'])assert.equal(B.parse(q),null,q)
 })
+test('wait for an accessible control without interpreting its name as a command',()=>{
+ const steps=B.parse('In Chrome click Filters then wait for the button Next to appear then choose the link Next')
+ assert.deepEqual(steps.map(a=>a.kind),['open','click','waitControl','click'])
+ assert.equal(steps[2].label,'next')
+ assert.equal(steps[3].label,'next')
+ assert.equal(B.parse('type wait for the link Send then click it'),null)
+ assert.equal(B.parse('wait for a train'),null)
+})

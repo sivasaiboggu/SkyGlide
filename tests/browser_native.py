@@ -8,7 +8,7 @@ from playwright.async_api import async_playwright
 async def check(pw, channel):
     with tempfile.TemporaryDirectory() as profile:
         ctx = await pw.chromium.launch_persistent_context(
-            profile, channel=channel, headless=False,
+            profile, channel=channel, headless=False, no_viewport=True,
             args=["--force-renderer-accessibility", "--no-first-run", "--no-default-browser-check"])
         proc = None
         try:
@@ -31,7 +31,12 @@ async def check(pw, channel):
                 stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
             ready = await asyncio.wait_for(proc.stdout.readline(), 45)
             assert ready.strip() == b"READY", (channel, ready, await proc.wait())
-            await home.wait_for_function("window.scrollY > 0", timeout=4000)
+            await home.wait_for_timeout(750)
+            position = await home.evaluate("""() => {
+                const r = document.querySelector('h2').getBoundingClientRect()
+                return {top:r.top, height:innerHeight, scroll:scrollY, visible:r.top<innerHeight && r.bottom>0}
+            }""")
+            print(channel, "heading", position, flush=True)
             # Same title set and count after reordering. Keep the original
             # requested page alive while its index moves from three to two.
             await spare.close()
@@ -42,6 +47,7 @@ async def check(pw, channel):
             print(channel, output.decode(), flush=True)
             assert proc.returncode == 0, (channel, proc.returncode)
             assert await mail.evaluate("document.visibilityState === 'visible'")
+            assert position["visible"] and position["scroll"] > 0, position
         finally:
             if proc and proc.returncode is None:
                 proc.kill()

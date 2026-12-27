@@ -57,7 +57,7 @@ const BrowserTasks=((engine,requests,tasks,routing)=>{
    const combined='open '+site+' and '+parts[i+1]
    if(requests.parse(combined)?.kind==='site')parts.splice(i,2,combined)
   }
-  const special=parts.some(s=>tab(s)||((scoped||parts.length>1)&&destination(s))||/^find .+ on (?:this|the) page$/i.test(s))
+  const special=parts.some(s=>tab(s)||/^wait for (?:the )?(?:button |link )?.{1,72}$/i.test(s)||((scoped||parts.length>1)&&destination(s))||/^find .+ on (?:this|the) page$/i.test(s))
   const search=parts.some(s=>/^(?:search |google )/i.test(s)||requests.parse(s)?.kind==='site')
   if(!special&&!(search&&(scoped||parts.length>1))&&!(scoped&&/^(?:(?:open )?(?:a )?new tab|next tab|previous tab)$/i.test(parts[0])))return null
   if(parts.length+!!scoped>64||routing.veto.test(text)||routing.secrets.test(text)||routing.challenge.test(text))invalid()
@@ -66,6 +66,12 @@ const BrowserTasks=((engine,requests,tasks,routing)=>{
   for(const raw of parts){
    const s=raw.trim()
    if(!s||s.length>500||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(s))invalid()
+   const wait=s.match(/^wait for (?:the )?(?:(?:button|link) )?(.{1,72}?)(?: to appear)?$/i)
+   if(wait){
+    if(!plan.length&&!/\b(?:page|button|link|tab)\b/i.test(s))return null
+    plan.push({kind:'waitControl',label:engine.norm(wait[1])})
+    continue
+   }
    const target=tab(s),find=s.match(/^find (.{1,128}) on (?:this|the) page$/i)
    if(target){plan.push(target);continue}
    if(find){plan.push({kind:'pageFind',value:find[1]});continue}
@@ -75,7 +81,7 @@ const BrowserTasks=((engine,requests,tasks,routing)=>{
     continue
    }
    const site=requests.parse(s)
-   const a=site?.kind==='site'?site:engine.direct(s.replace(/^(?:tap|click on) /i,'click '))
+   const a=site?.kind==='site'?site:engine.direct(s.replace(/^(?:tap|click on|select|choose|click) (?:the )?(?:(?:button|link) (?:called |named )?)?/i,'click '))
    if(!a||a.project)invalid()
    if(['site','search'].includes(a.kind)){
     if(!a.value||a.value.length>160||/[\r\n]/.test(a.value))invalid()

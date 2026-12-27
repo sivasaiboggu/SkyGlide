@@ -347,6 +347,7 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
   if(length!=320)return;
   short clean[160];
   if(embedded&&!meterOnly){filter.process(samples,clean);samples=clean;}
+  const int precedingQuiet=gate.quiet;
   auto event=gate.feed(samples,pending&&engine?engine->pauseHint():0);
   using D=VoiceCapture::Detector;
   if(++index%3==0||event==D::start)post("level",to_string(min(100,gate.level/15)),id);
@@ -372,7 +373,7 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
    LocalVoice::dispatchClip(engine,clip,language,true,anchor);
   }
   if(event==D::complete||event==D::reject){
-   post("soundEnd","",id);
+   post("soundEnd",event==D::complete?to_string((precedingQuiet+1)*10):"",id);
    if(event==D::reject&&gate.impulse){
     // No decode was scheduled for <120 ms of voice. A click or tap after
     // speech must not revoke the preceding final decode or noise estimate.

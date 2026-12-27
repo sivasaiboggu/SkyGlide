@@ -6,11 +6,19 @@ const Desktop=(()=>{
   'नोटपैड खोलो':'open notepad','नोटपैड खोलें':'open notepad','पेंट खोलो':'open paint',
   'नीचे स्क्रॉल करो':'scroll down','ऊपर स्क्रॉल करो':'scroll up','नीचे जाओ':'scroll down','ऊपर जाओ':'scroll up',
   'पिछला टैब':'previous tab','अगला टैब':'next tab','नया टैब खोलो':'new tab','वापस जाओ':'go back',
+  'रुको स्काईग्लाइड':'stop','ruko':'stop','aapu':'stop','aagu':'stop','ఆగు':'stop','వినడం ఆపు':'stop',
+  'new tab kholo':'new tab','naya tab kholo':'new tab','new tab open cheyi':'new tab',
+  'కొత్త ట్యాబ్ తెరువు':'new tab','తదుపరి ట్యాబ్':'next tab','మునుపటి ట్యాబ్':'previous tab',
+  'కిందకి స్క్రోల్ చేయి':'scroll down','పైకి స్క్రోల్ చేయి':'scroll up','వెనక్కి వెళ్ళు':'go back',
+  'kinda scroll cheyi':'scroll down','paiki scroll cheyi':'scroll up','neeche scroll karo':'scroll down','upar scroll karo':'scroll up',
+  'chrome kholo':'open chrome','chrome open cheyi':'open chrome','क्रोम खोलो':'open chrome','క్రోమ్ తెరువు':'open chrome',
   'ఆపు':'stop','క్యాలిక్యులేటర్ తెరువు':'open calculator','నోట్‌ప్యాడ్ తెరువు':'open notepad'
  }))
  function translate(text){
   const key=text.normalize('NFC').trim().replace(/[।.!?]+$/,'').replace(/\s+/g,' ')
-  return commands.get(key)||text
+  const local=key.toLowerCase().replace(/^(?:hey )?sky *glide[, ]+/,'')
+  if(/^(?:please )?(?:stop|stop listening|cancel)$/.test(local))return 'stop'
+  return commands.get(local)||text
  }
  function percent(q){
   const m=q.match(/^(\d{1,5})(?:\.(\d{1,3}))? *(?:%|percent|per cent) of (\d{1,9}(?:\.\d{1,5})?)$/)

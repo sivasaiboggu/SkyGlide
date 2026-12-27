@@ -48,3 +48,8 @@ test('queue accepts only complete local commands with a hard length bound',()=>{
  assert.throws(()=>D.enqueue('open paint',Array(12).fill('open paint')))
  assert.equal(D.note('Save in Notepad Trip.txt: A trip').text,'A trip')
 })
+test('localized navigation and wake-prefixed Stop require the whole command',()=>{
+ for(const [input,expected] of [['Hey SkyGlide ఆపు','stop'],['ruko','stop'],['కొత్త ట్యాబ్ తెరువు','new tab'],
+  ['New tab kholo','new tab'],['chrome open cheyi','open chrome'],['కిందకి స్క్రోల్ చేయి','scroll down']])assert.equal(D.translate(input),expected)
+ for(const draft of ['Type ruko','note skyglide stop','new tab kholo then pay'])assert.equal(D.translate(draft),draft)
+})

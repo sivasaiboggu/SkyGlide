@@ -21,6 +21,8 @@ class BrowserVoiceDeviceTest {
     }
 
     @Test fun onlyRecognizedNativeBrowserControlsQualify() {
+        assertEquals("freehand", diagramRequest("Draw freehand"))
+        assertNull(diagramRequest("Draw freehand then click Pay"))
         val chrome = "com.android.chrome"
         val plan = phoneStages("Open Chrome then open a new tab")!!.single()
         assertTrue(matchesHandoff(plan.app!!, chrome))

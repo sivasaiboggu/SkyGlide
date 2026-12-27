@@ -119,7 +119,10 @@ bool interruption(const string& transcript){
  words.erase(0,start);
  if(words.empty()||words.size()>800)return false;
  CharLowerBuffW(words.data(),DWORD(words.size()));
- for(wstring prefix:{L"stop",L"wait",L"cancel",L"hold on",L"pause now",L"ruko",L"aagu",L"रुको",L"ఆగు",L"ఆపు"}){
+ for(wstring wake:{L"hey skyglide ",L"hey sky glide ",L"skyglide ",L"sky glide "}){
+  if(words.rfind(wake,0)==0){words.erase(0,wake.size());break;}
+ }
+ for(wstring prefix:{L"please stop",L"aapu",L"వినడం ఆపు",L"रुक जाओ",L"बंद करो",L"stop",L"wait",L"cancel",L"hold on",L"pause now",L"ruko",L"aagu",L"रुको",L"ఆగు",L"ఆపు"}){
   if(words.compare(0,prefix.size(),prefix)==0&&
      (words.size()==prefix.size()||wcschr(L" ,.!?।",words[prefix.size()])))return true;
  }
@@ -561,7 +564,7 @@ bool bindShortcut(const string& name){
  }
  shortcutId=next;shortcutName=name;return true;
 }
-string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false){
+string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false,bool semantic=false){
  if(buttons)badges.clear();
  if(!ua)return "[]";
  Com<IUIAutomationElement> root;Com<IUIAutomationCondition> cond;Com<IUIAutomationElementArray> list;
@@ -582,6 +585,24 @@ string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false){
  if(FAILED(list->GetElement(i,&el.p))||!el.p||FAILED(el->get_CachedIsPassword(&secret))||secret||
  FAILED(el->get_CachedBoundingRectangle(&r))||r.right<=r.left||r.bottom<=r.top)continue;
  int x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;
+ const char* role="";
+ if(semantic){
+  // Do not export edit values or static document text as controls.
+  CONTROLTYPEID type{};BOOL enabled=FALSE;
+  if(FAILED(el->get_CachedControlType(&type))||FAILED(el->get_CachedIsEnabled(&enabled))||!enabled||
+     GetAncestor(WindowFromPoint({x,y}),GA_ROOT)!=h)continue;
+  switch(type){
+   case UIA_HyperlinkControlTypeId:role="link";break;
+   case UIA_ButtonControlTypeId:role="button";break;
+   case UIA_MenuItemControlTypeId:role="menu item";break;
+   case UIA_TabItemControlTypeId:role="tab";break;
+   case UIA_CheckBoxControlTypeId:role="checkbox";break;
+   case UIA_RadioButtonControlTypeId:role="radio";break;
+   case UIA_ListItemControlTypeId:role="list item";break;
+   case UIA_ComboBoxControlTypeId:role="combo box";break;
+   default:continue;
+  }
+ }
  if(guide){
   CONTROLTYPEID type{};BOOL enabled=FALSE;
   if(FAILED(el->get_CachedControlType(&type))||type==UIA_EditControlTypeId||
@@ -609,7 +630,7 @@ string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false){
  badges.push_back(p);
  }
  if(s.size()>1)s+=",";
- s+="["+quote(label)+","+to_string((x-area.left)*1000/(area.right-area.left))+","+to_string((y-area.top)*1000/(area.bottom-area.top))+"]";
+ s+="["+quote(label)+","+to_string((x-area.left)*1000/(area.right-area.left))+","+to_string((y-area.top)*1000/(area.bottom-area.top))+(semantic?","+quote(role):"")+"]";
  }return s+"]";
 }
 POINT xy(int x,int y){
@@ -1621,7 +1642,7 @@ void bridge(const char* id,const char* raw,void*){
  if(boundTitle.find("SkyGlide settings")!=string::npos||boundTitle.find("GlideCue settings")!=string::npos){bad("Switch away from SkyGlide settings first.");return;}
  if(arg!="layout"&&protectedFocus()){bad("Focus a non-password control in the target app.");return;}
  const bool guideLabels=arg=="labels"&&(a[3]=="watchLabel"||a[3]=="guideRepeat");
- string names=arg=="basic"||arg=="layout"||arg=="image"?"[]":controls(bound,arg=="buttons",arg=="fields",guideLabels);
+ string names=arg=="basic"||arg=="layout"||arg=="image"?"[]":controls(bound,arg=="buttons",arg=="fields",guideLabels,arg=="labels"&&a[3]=="planner"&&browserWindow(bound));
  if(guideLabels&&(names=="null"||!same()||GetForegroundWindow()!=bound||protectedFocus())){
   bad("Cannot verify this view. Try a smaller, stable window.");return;
  }

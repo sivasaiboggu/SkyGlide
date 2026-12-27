@@ -4,6 +4,7 @@ function openVoice(secret, hooks, Socket=WebSocket){
  if(!/^ek_[A-Za-z0-9._~-]{8,2048}$/.test(secret))throw Error('Enter a temporary Realtime client secret (ek_…) in Settings.')
  const socket=new Socket('wss://api.openai.com/v1/realtime?model=gpt-realtime-2.1',['realtime','openai-insecure-api-key.'+secret])
  let phase='connecting',turn=null,watch=setTimeout(()=>fail('Realtime did not start. Check your connection and use a fresh client secret.'),12000)
+ const isStop=text=>/^(?:(?:hey )?sky *glide[, ]+)?(?:stop|please stop|cancel|stop listening|रुको|रुक जाओ|बंद करो|ఆపు|ఆగు|వినడం ఆపు|ruko|aapu|aagu)[.!?।]*$/i.test(text.trim())
  function close(){
   phase='closed';turn=null;clearTimeout(watch)
   socket.onmessage=socket.onerror=socket.onclose=null
@@ -56,10 +57,16 @@ function openVoice(secret, hooks, Socket=WebSocket){
    turn.committed=true
    return send('response.create',{response:{conversation:'none',metadata:{utterance:turn.id},input:[{type:'item_reference',id:turn.id}]}})
   }
+  // A partial can revoke the current turn, never authorize an action.
+  if(e.type==='conversation.item.input_audio_transcription.delta'&&e.item_id===turn.id&&typeof e.delta==='string'){
+   turn.draft=((turn.draft||'')+e.delta).slice(0,256)
+   if(isStop(turn.draft)){turn=null;hooks.heard('stop')}
+   return
+  }
   if(e.type==='conversation.item.input_audio_transcription.failed'&&e.item_id===turn.id){turn=null;hooks.heard('');return}
   if(e.type==='conversation.item.input_audio_transcription.completed'&&e.item_id===turn.id){
    turn.words=String(e.transcript||'')
-   if(/^(?:stop|cancel|stop listening)[.!?]*$/i.test(turn.words.trim())){turn=null;hooks.heard('stop');return}
+   if(isStop(turn.words)){turn=null;hooks.heard('stop');return}
    deliver()
   }
   if(e.type==='response.done'&&turn?.committed&&e.response?.metadata?.utterance===turn.id){

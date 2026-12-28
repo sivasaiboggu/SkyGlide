@@ -156,7 +156,10 @@ async function enter(){
  step=7
  try{await save();await call('onboarding','done')}catch(e){$('notice').textContent=$('alert').textContent=error(e);return}
  view('bar');report()
- if($('geminiNext').checked){$('temporary').value='';$('command').placeholder='Mic → Review Gemini preview'}
+ if($('geminiNext').checked||$('geminiTaskNext').checked){
+  $('temporary').value=''
+  $('command').placeholder=$('geminiTaskNext').checked?'Mic → Review Gemini task':'Mic → Review Gemini preview'
+ }
  const pending=$('temporary').value.trim()
  if(pending)$('command').placeholder=pending.startsWith('auth_tokens/')?'Mic → Gemini Live':pending.startsWith('ek_')?'Mic → OpenAI Realtime':'Check voice token'
  $('command').focus()
@@ -368,10 +371,19 @@ async function listen(test=false,again=false,probe='',hold=false){
  VoiceMetrics.signal('micRequested')
  try{await call('mic',mic,hold?'hold':probe||'windows',probe==='playback'?output:device,!test&&handsFree?'continuous':'once',hold?'local:en':profile,$('commandsOnly').checked?'commands':'mixed')}catch(e){handsFree=false;stopMic();if(test)feedback(error(e));else report(error(e),'Microphone')}
 }
-$('mic').onclick=e=>{
+for(const [choice,other] of [['geminiNext','geminiTaskNext'],['geminiTaskNext','geminiNext']]){
+ $(choice).onchange=()=>{if($(choice).checked)$(other).checked=false}
+}
+function microphone(){
+ if(guideTurn)return cancel()
  if(handsFree||$('bar').classList.contains('paused')||mic)return cancel()
- if($('geminiNext').checked)return e.isTrusted&&beginGuide({mode:'live',command:''})
+ if($('geminiTaskNext').checked)return beginGuide({mode:'live',command:'',execute:true,task:true})
+ if($('geminiNext').checked)return beginGuide({mode:'live',command:''})
  return listen()
+}
+$('mic').onclick=e=>{
+ if(!e.isTrusted&&($('geminiTaskNext').checked||$('geminiNext').checked))return
+ return microphone()
 }
 $('test').onclick=$('check').onclick=()=>listen(true)
 let queued=[]
@@ -389,7 +401,7 @@ function forgetTurns(){
 // A separate, user-started guide. Model output never enters run(), apply() or speech.
 let guideTurn=null
 function clearGemini(){
- $('geminiNext').checked=false
+ $('geminiNext').checked=$('geminiTaskNext').checked=false
  if(guideTurn){
   clearTimeout(guideTurn.frameTimer)
   clearTimeout(guideTurn.voiceTimer)
@@ -408,7 +420,7 @@ async function keySettings(op){
    field.value=''
    await call('gemini','save',key)
   }
-  if(op==='forget'){field.value='';$('geminiNext').checked=false;await call('gemini','forget')}
+  if(op==='forget'){field.value='';$('geminiNext').checked=$('geminiTaskNext').checked=false;await call('gemini','forget')}
   label.textContent=await call('gemini','saved')?'Saved in Windows Credential Manager.':'No preview key saved.'
   const result=JSON.parse(await call('gemini','usage'))
   if(result.error)throw Error(result.error)
@@ -2419,6 +2431,7 @@ $('composer').onsubmit=e=>{e.preventDefault()
  if(request)return beginGuide(request)
  if(!guideTurn)run(text)}
 window.signal=(name,data)=>{
+ if((name==='dockMic'||name==='toggleMic')&&page==='bar')return microphone()
  if(guideTurn)return guideEvent(guideTurn,name,data)
  if(['heard','partial','uncertain'].includes(name)&&typeof data==='string'){
   if(Routing.secrets.test(data)||/(?:ek_|auth_tokens\/)\w+/.test(data)){
@@ -2512,7 +2525,6 @@ window.signal=(name,data)=>{
   }
   return
  }
- if(name==='toggleMic'&&page==='bar')return handsFree?cancel():listen()
  if(!mic||name.startsWith('check:')!==(mic==='test'))return
  name=name.replace(/^check:/,'')
  if(practice&&mic==='test'&&['heard','uncertain','rejected','timeout'].includes(name)){

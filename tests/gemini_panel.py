@@ -30,10 +30,12 @@ def check_gemini(browser):
           }
           if(op==='gemini'&&arg==='usage')return '{"usage":{"gemini-4-live":0}}'
           if(op==='gemini'&&(arg==='next'||args.at(-1)==='acceptTask18')){
+            if(arg==='start'&&window.voiceTask)await new Promise(resolve=>window.endVoice=resolve)
             const action=window.steps.shift()
-            return JSON.stringify({model:'Fixture',proposal:{action,transcribed_command:'Click Send',
+            return JSON.stringify({model:'Fixture',proposal:{action,transcribed_command:window.voiceTask?'zoom in':'Click Send',
               status:action.type==='none'?'done':'continue',speak_text:'Checked.',needs_confirmation:false}})
           }
+          if(op==='gemini'&&arg==='end'&&window.voiceTask)window.endVoice()
           if(op==='gemini'&&arg==='start'){
             if(args.at(-1)==='acceptAction18'){
               const q=args[2]||window.transcript
@@ -187,6 +189,41 @@ def check_gemini(browser):
     page.wait_for_timeout(150)
     assert page.evaluate("sent.some(x=>x[0]==='stop') && !sent.some(([op,a])=>['act','arm','say','ask'].includes(op)||a==='dot')")
     assert page.evaluate("sent.some(x=>x[1]==='listen')")
+    for event in ("micRetry", "geminiEnd"):
+        page.evaluate("window.voiceTask=true;window.steps=[{type:'zoom_in',text:''},{type:'none'}];sent.length=0")
+        page.click("#gear")
+        if not page.evaluate("document.getElementById('geminiSettings').open"):
+            page.click("#geminiSettings summary")
+        page.check("#geminiNext")
+        page.check("#geminiTaskNext")
+        assert not page.is_checked("#geminiNext")
+        page.click("#done")
+        page.evaluate("document.querySelector('#mic').click()")
+        assert not page.evaluate("sent.some(x=>x[1]==='start'||x.at(-1)==='geminiTask')")
+        if event == "micRetry":
+            page.evaluate("signal('dockMic','')")
+        else:
+            page.click("#mic")
+        expect(page.locator("#message")).to_contain_text("10 steps")
+        assert not page.is_checked("#geminiTaskNext")
+        assert not page.evaluate("sent.some(x=>x[1]==='start'||x[1]==='listen')")
+        page.click("#approve")
+        page.wait_for_function("sent.some(x=>x.at(-1)==='acceptTask18')")
+        page.evaluate("signal('geminiReady','')")
+        page.wait_for_function("sent.some(x=>x[1]==='listen')")
+        page.evaluate("signal('micReady','shared');signal('inputQuiet','')")
+        expect(page.locator("#message")).to_contain_text("Check mute")
+        page.evaluate("signal('inputRestored','')")
+        expect(page.locator("#message")).to_contain_text("Listening")
+        if event == "micRetry":
+            page.evaluate("signal('micRetry','Selected microphone disconnected.');window.endVoice()")
+            expect(page.locator("#message")).to_contain_text("Selected microphone disconnected.")
+            assert not page.evaluate("sent.some(x=>['stage','commit','next'].includes(x[1]))")
+        else:
+            page.evaluate("signal('geminiEnd','');signal('geminiEnd','')")
+            expect(page.locator("#message")).to_contain_text("reports done")
+            assert page.evaluate("['end','stage','commit','next'].every(op=>sent.filter(x=>x[1]===op).length===1)")
+    print("PASS one-use voice task consent, dock mic, device failure, stale reply and single action")
     assert not errors, errors
     print("PASS simulated Gemini action, named control, reclassification, trusted approval, cancellation, wake rejection, TTS and zoom")
     page.close()

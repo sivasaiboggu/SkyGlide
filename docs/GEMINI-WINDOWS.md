@@ -1,12 +1,14 @@
 # Windows Gemini guide · step 3
 
-This branch adds a one-turn, read-only guide to the existing SkyGlide bar. The RC43 downloads and the standalone Windows ZIP lack this worker. Use a source build with SkyNotes or the matching installer from the branch checks. The CI installer is an unsigned test build.
+The Windows source build adds a one-turn, read-only guide to the existing SkyGlide bar. The RC43 downloads and the standalone Windows ZIP lack this worker. Use a source build with SkyNotes or the matching installer from the matching GitHub Actions run. The CI installer is an unsigned test build.
 
 ## Try it without an account
 
 1. Open a disposable window with a public document. Keep its center clear of other windows.
 2. Enter **Gemini demo** in the bar. The bundled JSON example should mark the center without moving the mouse, clicking, sending keys, recording or contacting Google.
 3. Try selecting another window while the preview is loading. SkyGlide should discard the result.
+
+4. Try **Guide me to the Edit button** in a public window with a unique visible Edit control. The existing bar checks local Windows accessibility names first. Confirm a ring appears and the menu stays closed. Duplicate names should stop. A missing name may open a separate Gemini review if configured. Cancel it to stay local.
 
 ## Optional live test for eligible adults
 
@@ -19,7 +21,17 @@ Use your own key from [Google AI Studio](https://aistudio.google.com/apikey). Ch
 5. Press **Stop** or **Esc** while connecting, listening or waiting. The native host terminates the preview job and revokes its window grant. Verify there is no late mark, mouse movement, speech or application input. Data already sent cannot be recalled.
 6. Use **Forget key** in Settings to delete this credential. Revoke the key in AI Studio if exposed. No live account is needed for automated tests.
 
+## Review all displays separately
+
+Enable **Window previews** for this session. Close private apps and use a clean test desktop. Enter **Gemini desktop find Save** to review one screenshot across displays. The review must say **ALL displays**. Cancel and verify no request. Repeat only with public test data. Compare a known control on each display, including a monitor left of primary. The pointer should stay still, and a point outside an approved app or under a mask should be refused.
+
+Enter **Gemini desktop** without a question to review a short voice session. On a disposable desktop, approve, wait for Listening, then ask about a counter changing in a visible window. The existing “Explain changes across my desktop” route also goes to this review when no separate desktop assistant is installed. A typed question shares just the reviewed image. A voice turn samples changes during the utterance, up to 12 seconds. Only updated JPEGs are forwarded after the initial frame. The REST fallback sees just the latest frame and cannot verify motion. This is sampled observation, with no unattended or background stream.
+
+Repeat with a public window renamed or moved after review. A changed set of participating windows, title, bounds or foreground should end the turn. Also try a password field, lock, Stop and Esc. Check that a previous approval cannot be reused. Password detection depends on accessible controls. Window contents can change after review. Stop with the button or Esc during Gemini recording. A spoken word in this turn goes to the model and cannot act as a local emergency stop.
+
 ## How it works
+
+The Windows app uses its existing Win32 host for consent, capture, audio and marking. Python owns the provider protocol in the bundled worker. This keeps window identity and the Stop control in the process that owns them. Replacing the host with a second mouse controller would duplicate those checks. The separate temporary-token speech integration and optional text providers stay independent. No ChatGPT login is required.
 
 The existing native host captures a masked JPEG at quality 75 and up to 1280 pixels on the long edge. Approval expires after 30 seconds. The host checks window identity, foreground, geometry and protected controls. Voice streams 16 kHz mono PCM in 40 ms packets and at most one image per second for a single request of up to 12 seconds. A roughly 720 ms quiet pause ends the prompt. Device changes stop the turn. Automated masking is imperfect, especially on canvas applications.
 
@@ -33,18 +45,23 @@ Use a clean branch checkout, x64 Windows with WebView2, Python 3.12, Go and Node
 
 ~~~powershell
 git fetch origin
-git switch feature/local-sketch-and-voice
+git switch main
 git pull --ff-only
 python -m pip install ziglang==0.13.0 pyinstaller==6.16.0 playwright -r desktop_agent/preview-requirements.txt -r sketch_engine/requirements.txt
 python -m playwright install chromium
 python -m unittest discover -s tests -p test_gemini_preview.py -v
 node --test tests/gemini-preview.test.js
+python -m unittest discover -s tests -p test_desktop_comparison.py -v
+python tests/voice_dispatch.py
+python tests/desktop_observation.py
 python tests/glide_panel.py
 python windows/build.py
 ./desktop_agent/build.ps1
 '{"mode":"demo"}' | ./dist/Windows/SkyNotes.exe --gemini-preview
 ./dist/Windows/SkyGlide.exe
 ~~~
+
+The Gemini tests use generated media, saved replies, a local WebSocket peer and simulated provider errors. They check packet order, malformed replies, quota handling, interrupted streams and credential isolation. The browser tests run the built panel against a simulated host. They cannot establish Google access, microphone quality or actual window alignment. See [device, signing and comparison checks](DEVICE-VERIFICATION.md) for the separate gates.
 
 The host build creates a lean ZIP before the worker build. Launch the executable in the build directory with its sibling SkyNotes.exe. The package script tests the frozen worker offline. The existing CI installer job adds the other Windows components. Hardware, live key access and provider accuracy require separate checks.
 

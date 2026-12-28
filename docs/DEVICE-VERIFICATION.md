@@ -1,6 +1,6 @@
 # SkyGlide device and account checks
 
-The feature branch is for evaluation. The public RC43 installer predates these changes. Use a clean Windows 11 test account with public documents and test services. Clear notifications, close private apps and leave the microphone off until the voice test. Avoid testing on a work account. Record build hashes, anonymous machine IDs, display topology, input route and elapsed times. Keep recordings, credentials, real window titles and model output out of reports.
+The Windows source build is for evaluation. The public RC43 installer predates these changes. Use a clean Windows 11 test account with public documents and test services. Clear notifications, close private apps and leave the microphone off until the voice test. Avoid testing on a work account. Record build hashes, anonymous machine IDs, display topology, input route and elapsed times. Keep recordings, credentials, real window titles and model output out of reports.
 
 ## Prepare probes
 
@@ -20,7 +20,7 @@ python -m ziglang c++ -std=c++17 -Os -target x86_64-windows-gnu tests/calculator
 3. Open [the local timing fixture](../tools/voice-scroll.html) in the foreground with the same default mic as the assistant. It estimates speech edges using levels. Do 20 trials in each condition, including failed or slow attempts. Report first visible scroll relative to speech onset and end separately. Measure Stop from the end of the spoken word until the last input. Observe five more seconds for delayed actions. Repeat after two hours of listening.
 4. Start Microsoft Calculator in Standard mode on an empty calculation. Run `dist/MathCheck.exe` and bring Calculator forward within nine seconds. This clears the current calculation and verifies 13 and 441 via UI Automation. Missing packages are blocked. Check the assistant's own calculation and spoken readback separately.
 5. With displays at different scales, run `dist/BrowserNative.exe --display-dpi`. Exit 41 means no distinct scale pair was measured. This probe creates real window handles. Separately drag the assistant between displays including one to the left of primary. Check snap, pointer and ink at each corner, resize, disconnect a monitor during approval and check stale actions cannot proceed.
-6. On a disposable desktop, run `dist/BrowserNative.exe --local-desktop-preview` to check capture, approval binding and revocation locally. The current Windows build has no account-backed image uploads. Verify that “Share window” cannot transmit a frame, including after an upgrade with old preview preferences.
+6. On a disposable desktop, run `dist/BrowserNative.exe --local-desktop-preview` to check capture, approval binding and revocation locally. Test the [separate Gemini consent flow](GEMINI-WINDOWS.md#review-all-displays-separately) with public test windows only. Verify that “Share window” cannot transmit a frame, including after an upgrade with old preview preferences.
 7. Try the [practice page](../website/practice.html), a delayed control on a held-out site and a new test editor. Reorder tabs during review. Switch the target while waiting. Confirm wrong destinations remain unchanged. Ask for a private inbox or send, then cancel. For unsafe actions use a local fixture. Never test a real purchase or send.
 8. Verify “Draw a butterfly beside a flower”, freehand drag, clear and a custom curve. Try `Sketch path M 100 300 C 100 40 500 40 500 300 Z`. M starts a stroke, L draws a line, Q and C draw quadratic and cubic curves and Z closes the stroke. Coordinates are absolute integers within 960 by 540. No XML or scripts. “Sketch with AI” requires the selected model and sends a text prompt. Inspect the actual subject and shape separately from geometry checks.
 
@@ -28,7 +28,7 @@ Use `python tools/acceptance.py INSTALLER.exe observations.jsonl` to list missin
 
 ## Authorized text probes
 
-Windows has no ChatGPT login or subscription probe. For local upgrade tests, run `python windows/build.py --ui` followed by `python tests/account_panel.py` with Playwright Chromium installed. Test a previous model selection, a clean profile, and unavailable screen sharing.
+Windows has no ChatGPT login or subscription probe. For local upgrade tests, run `python windows/build.py --ui` followed by `python tests/account_panel.py` with Playwright Chromium installed. Test a previous model selection, a clean profile, and cleared sharing preferences. Run the Gemini checks separately with the [Windows guide](GEMINI-WINDOWS.md).
 
 The following optional API check sends one text request to the configured OpenAI API provider. It requires separate authorization and may incur charges. Use a verified helper only. Keep keys out of shell arguments.
 
@@ -53,7 +53,7 @@ The production packager also needs the Android keystore, key alias and independe
 
 ## Matched comparisons
 
-Run `python tools/compare_desktops.py` for the shared tasks and `python tools/compare_desktops.py trials.jsonl` for a report. Supply one JSON object per app and trial with exactly these keys.
+Run `python tools/compare_desktops.py` for the 20 shared tasks and `python tools/compare_desktops.py trials.jsonl` for a report. Supply one JSON object per app and trial with exactly these keys.
 
 | Field | Required observation |
 | --- | --- |

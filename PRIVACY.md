@@ -1,8 +1,8 @@
 # SkyGlide privacy
 
-## Gemini guide on the Windows feature branch
+## Gemini guide in the Windows source build
 
-The [optional preview](docs/GEMINI-WINDOWS.md) sends one reviewed window and the typed command directly to Google after adult consent. A voice request shares microphone audio and updates of that window for up to 12 seconds. A failed Live request can send the same request to Flash-Lite with one image. Free service inputs may be reviewed by people and used to improve products. Only share public test data. Password masks depend on Windows accessibility information and can miss sensitive content. Stop prevents further sharing but cannot recall data already sent.
+The [optional preview](docs/GEMINI-WINDOWS.md) sends a reviewed window or, after separate explicit approval, visible application interiors across all displays directly to Google with your command. The all-display option also requires Window previews. Each request requires adult consent. A voice request shares microphone audio and changed images of the approved scope for up to 12 seconds. New content may appear during capture. A failed Live request can send the same request to Flash-Lite with one image. Free service inputs may be reviewed by people and used to improve products. Only share public test data. Password masks depend on Windows accessibility information and can miss sensitive content. Stop prevents further sharing but cannot recall data already sent.
 
 The preview key stays in the current user's Windows Credential Manager between sessions. The host passes it to the Windows worker over an inherited pipe. The worker stores model attempt totals, day and last request time in %LOCALAPPDATA%/SkyGlide/preview-counts.db. It does not save screenshots, speech or responses there. Use **Forget key** before uninstalling.
 
@@ -46,7 +46,7 @@ The preview key stays in the current user's Windows Credential Manager between s
 
 **Local routines.** “Remember routine” saves a short name and a restricted list of navigation steps on this device. Use a generic name. Up to eight routines can persist across restarts in Windows user-protected preferences or Android app-private preferences. Routine commands run locally. Use “List routines”, “Show routine study” or “Forget routine study” to inspect or remove one. No screen, audio, search queries or drafts are part of a routine.
 
-**Assisted tasks on Windows.** This branch removes the Windows ChatGPT connector. The native app does not provide a model for remote screen assistance. Local named-control commands, OCR and pointing remain available. A saved account model or old sharing preference cannot enable uploads.
+**Assisted tasks on Windows.** The current Windows source removes the ChatGPT connector. Gemini suggestions use the separate consent flow above and cannot execute input. Local named-control commands, OCR and pointing remain available. A saved account model or old sharing preference cannot enable uploads.
 
 **Named drafts.** SkyGlide reads the requested field locally to check for existing text and compare the new value. The comparison returns a status. A local fill command does not require ChatGPT. A speech provider may process your voice according to your settings, and an app or website may react immediately to field changes. Never use private information on the practice page. It has no submission endpoint or analytics.
 

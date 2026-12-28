@@ -15,7 +15,7 @@
 The [device and account checks](docs/DEVICE-VERIFICATION.md) apply to a build of this branch. The RC43 downloads below predate these changes.
 
 - Try “Draw a butterfly beside a flower” or “Sketch path M 90 290 Q 200 50 350 220 L 560 120”. The [local sketch engine](docs/SKETCH-VERIFICATION.md) also accepts bounded cubic curves and multiple strokes.
-- **Windows branch update** — Setup no longer requires ChatGPT. Local commands, pointing, dictation, drawings and optional text providers remain available. The former account-based desktop assistant is unavailable. Existing downloads still use the earlier setup.
+- **Windows source update** — Setup no longer requires ChatGPT. Local commands, pointing, dictation, drawings and optional text providers remain available. The former account-based desktop assistant is unavailable. Existing downloads still use the earlier setup.
 - **[Gemini guide for Windows](docs/GEMINI-WINDOWS.md)** — Build with SkyNotes and try “Gemini demo” offline. “Gemini preview find Save” opens a consent review. A shared preview proposes one step and can mark a point. It never operates the control.
 
 ## What to try in RC43
@@ -190,7 +190,7 @@ Use ordinary speech mode or type these examples. **Commands only** has a smaller
 ### Watch a changing window
 
 - **Watch this window** refreshes a local preview for one minute. No model receives these frames.
-- Remote explanations and model-guided controls are unavailable while the Windows account integration is retired. Use “Circle Search” to point locally without clicking, or “Click Search” to request a named control.
+- In a source build, “Guide me to the Edit button” looks for a unique local control first. [Gemini desktop](docs/GEMINI-WINDOWS.md#review-all-displays-separately) offers a separate all-display review with a personal API key. See [device and comparison tests](docs/DEVICE-VERIFICATION.md) before evaluating performance.
 
 ### Upgrading from a previous Windows preview
 
@@ -251,7 +251,7 @@ Install [Nyx](https://github.com/Kryzern/Nyx) separately in its default Windows 
 
 The one-session field accepts an OpenAI Realtime client secret or a [Gemini Live ephemeral token](https://ai.google.dev/gemini-api/docs/ephemeral-tokens) starting with `auth_tokens/`. Since RC38 the bar identifies the destination before capture. In RC37 the initial prompt always names OpenAI even when a Gemini token selects Google. Check the provider before tapping the microphone. For either service, Stop closes the stream. Reconnect with a new token. Never paste a permanent API key. A chat subscription does not supply these tokens.
 
-**Gemini Live preview.** Use a short-lived [Gemini Live session token](https://ai.google.dev/gemini-api/docs/live-api/ephemeral-tokens) beginning with **auth_tokens/** for the next mic session. This sends 40 ms, 16 kHz mono microphone packets to Google. Only input transcripts enter the command router. Model-generated output is ignored. Provider billing, model availability and network restrictions apply. Never paste a permanent API key into this field. Live accounts and audio still need device validation.
+**Gemini Live transcription with a temporary token.** This is separate from the [Windows dry-run guide](docs/GEMINI-WINDOWS.md). Use a short-lived [Gemini Live session token](https://ai.google.dev/gemini-api/docs/live-api/ephemeral-tokens) beginning with **auth_tokens/** for the next mic session. This sends 40 ms, 16 kHz mono microphone packets to Google. Only input transcripts enter the command router. Model-generated output is ignored. Provider billing, model availability and network restrictions apply. Never paste a permanent API key into this field. Live accounts and audio still need device validation.
 
 The regular microphone works without an API key. **Realtime is a separate, billable OpenAI API preview**. It streams live audio, including pauses and background sounds, to OpenAI until stopped. It requires a temporary client secret. A ChatGPT subscription alone does not pay for this mode. The current tests simulate the connection.
 

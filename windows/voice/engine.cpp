@@ -93,19 +93,32 @@ API int sky_decode(whisper_context* ctx, const short* samples, int n, const char
         p.max_tokens = std::clamp(12 + n / 1600, 24, 162);
         p.abort_callback = cancel;
         p.abort_callback_user_data = turn;
+        int lexicalCount=0;
+        double lexicalTotal=0;
+        float noSpeech=1;
         auto decode = [&]() -> int {
+            lexicalCount=0;lexicalTotal=0;noSpeech=1;
             if (whisper_full(ctx, p, pcm.data(), n)) return -1;
             if (whisper_full_n_segments(ctx) != 1) return 0;
             const float noise = whisper_full_get_segment_no_speech_prob(ctx, 0);
             if (!std::isfinite(noise) || noise > .6f) return 0;
             const char* output = whisper_full_get_segment_text(ctx, 0);
             if (!output || !*output || strlen(output) >= size_t(capacity)) return 0;
+            noSpeech=noise;
+            const bool greeting = VoiceCapture::standaloneWake(output)!=0;
             int tokens = 0;
             double total = 0;
             for (int i = 0; i < whisper_full_n_tokens(ctx, 0); ++i) {
                 if (whisper_full_get_token_id(ctx, 0, i) >= whisper_token_eot(ctx)) continue;
                 const float prob = whisper_full_get_token_p(ctx, 0, i);
                 if (!std::isfinite(prob)) return 0;
+                if(greeting){
+                    const char* word=whisper_full_get_token_text(ctx,0,i);
+                    if(word&&strpbrk(word,"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")){
+                        lexicalTotal+=prob;
+                        ++lexicalCount;
+                    }
+                }
                 total += prob;
                 tokens++;
             }
@@ -123,9 +136,23 @@ API int sky_decode(whisper_context* ctx, const short* samples, int n, const char
         // uncertain, restore the regular encoder context for a fuller draft.
         // Never let a disagreeing retry authorize an action.
         const bool quick = p.initial_prompt && n <= 40000;
-        if (quick) p.audio_ctx = 320;
+        if (quick) p.audio_ctx = VoiceCapture::englishContext(n);
         int state = decode();
         if (cancel && cancel(turn)) { result[0] = 0; return -1; }
+        // An uncertain compact pass must be corroborated by the original
+        // context before any action. Do not queue results between turns.
+        if (quick && p.audio_ctx < 320 && state>=0 && state!=2) {
+            const std::string compact(result);
+            p.audio_ctx=320;
+            result[0]=0;
+            int normal=decode();
+            if (normal<0 || (cancel && cancel(turn))) { result[0]=0; return -1; }
+            if (!state && normal) return 1;
+            if (!normal && state) { memcpy(result,compact.c_str(),compact.size()+1); return 1; }
+            if (state && normal && normalized(compact)!=normalized(result) &&
+                !VoiceCapture::standaloneWake(result)) return 1;
+            state=normal;
+        }
         if (state < 0 || state == 2 || !p.initial_prompt || n > 96000) return state;
         if (quick) {
             const std::string fast(result);
@@ -144,7 +171,8 @@ API int sky_decode(whisper_context* ctx, const short* samples, int n, const char
             if (wake && wake == VoiceCapture::standaloneWake(result)) {
                 // Retry only an isolated wake. Never promote a command from
                 // this pass, even if the decoder appends a confident suffix.
-                if (full == 2) return 2;
+                if (full == 2 || VoiceCapture::wakeEvidence(wake,VoiceCapture::standaloneWake(result),
+                                                          lexicalTotal,lexicalCount,noSpeech)) return 2;
                 const std::string name(result);
                 p.initial_prompt = nullptr;
                 pcm.insert(pcm.begin(), 3200, 0.f);

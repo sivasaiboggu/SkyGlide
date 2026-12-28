@@ -6,6 +6,15 @@
 #include <iostream>
 using D=VoiceCapture::Detector;
 int main(){
+ assert(VoiceCapture::englishContext(28800)==192);
+ assert(VoiceCapture::englishContext(28801)==320);
+ assert(VoiceCapture::englishContext(40001)==512);
+ assert(VoiceCapture::wakeEvidence(1,1,1.65,2,.11f));
+ assert(!VoiceCapture::wakeEvidence(0,0,1.99,2,.11f));
+ assert(!VoiceCapture::wakeEvidence(1,2,1.99,2,.11f));
+ assert(!VoiceCapture::wakeEvidence(1,1,1.39,2,.11f));
+ assert(!VoiceCapture::wakeEvidence(2,2,1.99,2,.25f));
+ assert(!VoiceCapture::wakeEvidence(2,2,.99,1,.01f));
  assert(VoiceCapture::standaloneWake(" Hey Glide.")==1);
  assert(VoiceCapture::standaloneWake("Hey, SkyGlide!")==2);
  assert(VoiceCapture::standaloneWake("Hey Sky Glide")==2);

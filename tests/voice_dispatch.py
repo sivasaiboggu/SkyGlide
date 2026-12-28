@@ -54,6 +54,14 @@ with sync_playwright() as pw:
         p.evaluate("window.trace=[];if(!document.querySelector('#approve').hidden)document.querySelector('#cancel').click()")
     def reviewing():
         return p.is_visible('#approve')
+    def check_wake(event,words):
+        p.evaluate("([event,words])=>signal(event,words)",[event,words])
+        assert p.inner_text("#heard")=="Listening · what do you need?",words
+        assert not steps() and not reviewing()
+    for phrase in ("Hey Glide.","Hey Sky Glide!","Hey SkyGlide"):
+        check_wake("heard",phrase)
+        check_wake("uncertain",phrase)
+    print("PASS standalone English wake aliases give feedback only")
     for phrase in ['Sketch a cat','Draw a system architecture with client then api then database']:
         p.evaluate('window.sketchRequest=null')
         say(phrase)
@@ -234,6 +242,12 @@ with sync_playwright() as pw:
             if not p.evaluate("document.querySelector('#bar').classList.contains('listening')"):
                 p.click('#mic')
                 p.evaluate("signal('micReady','')")
+            if expected in ('hey glide','hey sky glide'):
+                assert actual.lower().strip().rstrip('!?.').replace('skyglide','sky glide')==expected
+                check_wake('heard' if confidence==2 else 'uncertain',actual)
+                totals['standalone feedback']=totals.get('standalone feedback',0)+1
+                if confidence!=2:totals['uncertain']+=1
+                continue
             if confidence!=2:
                 p.evaluate("w=>signal('uncertain',w)",actual)
                 assert not steps() and not reviewing(),expected

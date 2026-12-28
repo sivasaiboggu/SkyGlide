@@ -2136,6 +2136,15 @@ window.signal=(name,data)=>{
   if(translated==='stop'&&mic!=='test'&&(mic||running||review||handsFree))return cancel()
   if(standby&&mic==='on'&&handsFree&&!overlap&&(waitingVoice||performance.now()<echoUntil))return
   if(mic==='on'&&handsFree&&!overlap&&!waitingVoice&&performance.now()>=echoUntil){
+   // A standalone name is feedback only. Handle it before either planner
+   // or approval routing. Never give a following turn authority in standby.
+   if(name!=='partial'&&!running&&!review&&/^(?:(?:hey[, ]+)?sky *glide|hey[, ]+glide)[,.!?]*$/i.test(data.trim())){
+    prepared=null
+    previewGuide()
+    if(standby)return feedback(standbyHint)
+    report()
+    return listeningHint('Listening · what do you need?')
+   }
    if(name==='heard'){
     const wasAsleep=standby,turn=Desktop.wakeTurn(data,standby)
     standby=turn.standby
@@ -2341,9 +2350,6 @@ window.signal=(name,data)=>{
  if(mic==='test'&&name==='uncertain'&&++attempts<3){
   heardSound=true
   return feedback('Uncertain · “'+data.slice(0,72)+'”. Pause, then repeat “Open Calculator”.')
- }
- if((name==='heard'||name==='uncertain')&&mic==='on'&&handsFree&&!running&&!review&&/^(?:(?:hey[, ]+)?sky *glide|hey[, ]+glide)[,.!?]*$/i.test(data.trim())){
-  report();return listeningHint('Listening · what do you need?')
  }
  if(name==='uncertain'&&mic==='on'&&!running&&!review){
   if(/^(?:stop|cancel|stop listening)[.!?]?$/i.test(data.trim()))return cancel()

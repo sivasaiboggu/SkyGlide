@@ -1,5 +1,5 @@
 import unittest
-from tools.compare_desktops import APPS, compare
+from tools.compare_desktops import APPS, TASKS, compare
 
 
 def fixture():
@@ -21,6 +21,19 @@ def fixture():
 
 
 class ComparisonTests(unittest.TestCase):
+    def test_full_matrix_keeps_blocked_tasks_visible(self):
+        self.assertEqual(len(TASKS), 20)
+        sample = fixture()[0]
+        rows = [dict(sample, app=app, task=task, result="blocked", first_ms=None, done_ms=None)
+                for app in APPS for task in TASKS]
+        report = compare(rows)
+        self.assertEqual(report["unmeasured"], [])
+        for stats in report["tasks"].values():
+            self.assertEqual(stats["paired_successes"], 0)
+            for app in APPS:
+                self.assertEqual(stats[app]["blocked"], 1)
+                self.assertIsNone(stats[app]["first_ms"])
+
     def test_distribution(self):
         data = compare(fixture())
         self.assertIn("stop", data["unmeasured"])

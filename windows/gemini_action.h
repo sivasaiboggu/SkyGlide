@@ -7,7 +7,7 @@ struct Clipboard {
  ~Clipboard(){restore();if(previous)GlobalFree(previous);}
  bool begin(const wstring& text){
   if(!bar||!OpenClipboard(bar))return false;
-  struct Close{~Close(){CloseClipboard();}} close;
+  struct Close{bool open=true;~Close(){if(open)CloseClipboard();}} close;
   // Do not flatten files, rich text, images or private clipboard formats.
   SetLastError(ERROR_SUCCESS);
   for(UINT f=EnumClipboardFormats(0);f;f=EnumClipboardFormats(f))
@@ -41,10 +41,14 @@ struct Clipboard {
    if(previous&&SetClipboardData(CF_UNICODETEXT,previous))previous=nullptr;
    return false;
   }
+  // Closing the clipboard can synthesize additional text formats and
+  // advance its sequence. Bind to the committed version and our owner HWND.
+  if(!CloseClipboard())return false;
+  close.open=false;
   sequence=GetClipboardSequenceNumber();
-  return true;
+  return owns();
  }
- bool owns()const{return sequence&&sequence==GetClipboardSequenceNumber();}
+ bool owns()const{return sequence&&GetClipboardOwner()==bar&&sequence==GetClipboardSequenceNumber();}
  bool restore(){
   if(!owns()){sequence=0;return true;}
   if(!OpenClipboard(bar))return false;
@@ -212,12 +216,13 @@ string advance(bool begin,const string& authority){
   }
   s.began=GetTickCount64();
   if(s.kind=="type"){
-   if(!s.clip.begin(s.text)||!s.clip.owns()||!inspect(s,false)||!s.clip.owns())return {};
+   if(!s.clip.begin(s.text)||!s.clip.owns())return {};
+   if(!inspect(s,false)||!s.clip.owns())return {};
    if(s.editor){
     DWORD_PTR ignored=0;
-    bool ok=SendMessageTimeoutW(s.editor,WM_PASTE,0,0,SMTO_ABORTIFHUNG|SMTO_BLOCK,300,&ignored)!=0;
+    s.delivered=SendMessageTimeoutW(s.editor,WM_PASTE,0,0,SMTO_ABORTIFHUNG|SMTO_BLOCK,300,&ignored)!=0;
     bool restored=s.clip.restore();
-    return ok&&restored&&pasteVerified(s)?"verified":"";
+    return s.delivered&&restored&&pasteVerified(s)?"verified":"";
    }
    s.delivered=keyInput("paste");
    return s.delivered?"pending":"";

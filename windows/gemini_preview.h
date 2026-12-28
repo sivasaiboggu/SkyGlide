@@ -108,6 +108,14 @@ bool dot(const string& x,const string& y){
  for(auto& box:boxes)if(PtInRect(&box,p))return false;
  markerAllowed=false;mark(p,"circle","Preview",300);return true;
 }
+// Chromium may expose the same control through multiple renderer roots.
+// Read one visible page document first. Reject genuinely ambiguous pages.
+string pageLabels(){
+ if(!browserWindow(bound))return controls(bound,false,false,true,nullptr,&area);
+ Browser::View view;
+ if(!view.read(bound)||view.ambiguousDocument)return "null";
+ return controls(bound,false,false,true,view.document.get(),&area);
+}
 struct Result{string seq,data;int generation,view;bool usage;};
 void launch(string seq,string request,bool usage){
  auto pipe=usage?shared_ptr<BundledPlan::PreviewStream>{}:active;
@@ -209,7 +217,7 @@ void handle(const char* id,vector<string>& a){
     }
    }
    labels+="]";
-  }else labels=controls(bound,false,false,true,nullptr,&area);
+  }else labels=pageLabels();
   if(current()&&labels!="null")done(labels);else bad("Cannot verify visible controls.");
   return;
  }

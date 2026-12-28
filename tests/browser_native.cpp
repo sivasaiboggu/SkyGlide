@@ -85,15 +85,34 @@ static bool clipboardProbe(HWND edit){
  if(!region(bound,area))return false;
  bar=CreateWindowW(L"STATIC",L"SG clipboard owner",WS_POPUP,0,0,1,1,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
  if(!bar)return false;
+ // The hosted runner is disposable. Seed it with a known *plain text*
+ // clipboard and require exact preservation even after the second attempt.
+ const wchar_t sentinel[]=L"SG fixture clipboard";
+ auto seed=GlobalAlloc(GMEM_MOVEABLE,sizeof sentinel);
+ void* data=seed?GlobalLock(seed):nullptr;
+ if(!data)return false;
+ memcpy(data,sentinel,sizeof sentinel);GlobalUnlock(seed);
+ if(!OpenClipboard(bar)||!EmptyClipboard()||!SetClipboardData(CF_UNICODETEXT,seed)||!CloseClipboard())return false;
  GeminiPreview::prepare("fixture",false,true);
  GeminiPreview::markerAllowed=true;
  vector<string> a(12);a[4]="type";a[5]=a[6]="0";a[7]="SkyGlide typed fixture";
  bool staged=GetLastInputInfo(&A::consent)&&!A::stage(a).empty();
  bool okay=staged&&A::advance(true,"routine")=="verified"&&A::advance(true,"routine").empty();
- if(!okay)fprintf(stderr,"Paste probe staged=%d clipboardOwned=%d lastError=%lu\n",
-                   staged,A::pending&&A::pending->clip.owns(),GetLastError());
+ if(!okay){
+  DWORD_PTR chars=0;
+  Notepad::length(edit,chars);
+  fprintf(stderr,"Paste probe staged=%d committed=%d delivered=%d owns=%d length=%llu lastError=%lu\n",
+          staged,A::pending&&A::pending->committed,A::pending&&A::pending->delivered,
+          A::pending&&A::pending->clip.owns(),(unsigned long long)chars,GetLastError());
+ }
  GeminiPreview::stop();
- DestroyWindow(bar);bar=nullptr;
+ if(!OpenClipboard(bar))return false;
+ auto restored=GetClipboardData(CF_UNICODETEXT);
+ auto content=restored?GlobalLock(restored):nullptr;
+ bool preserved=content&&GlobalSize(restored)>=sizeof sentinel&&!memcmp(content,sentinel,sizeof sentinel);
+ if(content)GlobalUnlock(restored);
+ CloseClipboard();DestroyWindow(bar);bar=nullptr;
+ if(!preserved){fprintf(stderr,"Clipboard restore failed\n");return false;}
  DWORD_PTR result=0,length=0;
  if(!okay||!SendMessageTimeoutW(edit,WM_UNDO,0,0,SMTO_ABORTIFHUNG|SMTO_BLOCK,500,&result)||
     !Notepad::length(edit,length)||length)return false;
@@ -176,7 +195,7 @@ static bool actionProbe(){
  };
  if(!readyForTest()||!armNow())return failed(__LINE__);
  const string label="SG Action Target";
- auto labels=controls(bound,false,false,true,nullptr,&area);
+ auto labels=GeminiPreview::pageLabels();
  fprintf(stderr,"Action probe accessible labels %zu bytes\n",labels.size());
  auto at=labels.find(quote(label)+",");
  if(at==string::npos||labels.find(quote(label),at+1)!=string::npos)return failed(__LINE__);

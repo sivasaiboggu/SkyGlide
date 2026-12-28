@@ -384,3 +384,16 @@ test('ambient fragments stay off the command and model paths',()=>{
  for(const s of ['Open Chrome','Close this tab','What time is it','Write thank you on my screen'])assert.equal(E.voiceRequest(s),s)
  assert.equal(E.voiceRequest('Hey Sky Glide, plan a trip'),'plan a trip')
 })
+test('structured provider replies reject tool deltas, truncation and non-stop finish reasons',()=>{
+ const data=choice=>'data: '+JSON.stringify({choices:[choice]})+'\ndata: [DONE]\n'
+ const word='{"command":"open calculator"}'
+ for(const extra of [{refusal:'no'},{tool_calls:[{}]},{function_call:{}}])
+  assert.throws(()=>E.replyStream(false,true)(data({delta:{content:word,...extra}}),true))
+ for(const reason of ['length','content_filter','tool_calls']){
+  assert.throws(()=>E.replyStream(false,true)(data({delta:{content:word},finish_reason:reason}),true))
+  assert.throws(()=>E.replyStream(true,true)(JSON.stringify({message:{content:word},done:true,done_reason:reason}),true))
+ }
+ const full='x'.repeat(3600)
+ assert.equal(E.replyStream(false,true)(data({delta:{content:full},finish_reason:'stop'}),true),full)
+ assert.throws(()=>E.replyStream(false,true)(data({delta:{content:word.padEnd(3601)}}),true))
+})

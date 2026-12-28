@@ -522,7 +522,7 @@ function conversation(text,previous,now){
 }
 // Both transports deliver complete lines. The final response is decoded
 // independently in case the WebView missed a preview or Stop raced delivery.
-function replyStream(local){
+function replyStream(local,structured=false){
  let text='',done=false
  const invalid=()=>{throw Error('The model reply was interrupted or incomplete. Please ask again.')}
  return (body,final=false)=>{
@@ -539,12 +539,20 @@ function replyStream(local){
  try{part=JSON.parse(line)}catch{invalid()}
  if(!part||part.error)invalid()
  if(local){
- if(typeof part.done!=='boolean')invalid()
+ if(typeof part.done!=='boolean'||part.done_reason!=null&&part.done_reason!=='stop')invalid()
  done=part.done
- }else if(!Array.isArray(part.choices))invalid()
- const delta=local?part.message?.content:part.choices[0]?.delta?.content
+ }else{
+ if(!Array.isArray(part.choices)||part.choices.length>1)invalid()
+ const reason=part.choices[0]?.finish_reason
+ if(reason!=null&&reason!=='stop')invalid()
+ }
+ const message=local?part.message:part.choices[0]?.delta
+ if(message?.tool_calls?.length||message?.function_call||message?.refusal)invalid()
+ const delta=message?.content
  if(delta!=null&&typeof delta!=='string')invalid()
- if(delta&&text.length<2400)text+=delta.slice(0,2400-text.length)
+ // Never parse a truncated prefix as a complete sketch or command.
+ if(delta&&structured&&text.length+delta.length>3600)invalid()
+ if(delta)text+=delta.slice(0,(structured?3600:2400)-text.length)
  }
  if(final&&(!done||!text.trim()))invalid()
  return text.replace(/[\uD800-\uDBFF]$/,'').trim().toWellFormed()

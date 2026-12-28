@@ -10,7 +10,7 @@ from tools import acceptance as checks
 class AcceptanceTest(unittest.TestCase):
     def test_every_case_needs_five_and_late_failures_reset_only_their_streak(self):
         rows = [dict(scenario=key, result="pass", ms=200) for key in checks.SCENARIOS for _ in range(5)]
-        self.assertEqual(len(rows), 50)
+        self.assertEqual(len(rows), 100)
         self.assertFalse(checks.report(rows[:-1])[1])
         self.assertTrue(checks.report(rows)[1])
         for result in ("fail", "blocked"):
@@ -31,6 +31,11 @@ class AcceptanceTest(unittest.TestCase):
         for invalid in (-1, None, True, 10.5, "1"):
             with self.assertRaises(ValueError):
                 outcome(invalid)
+
+    def test_physical_scroll_requires_subsecond_and_preserves_blockers(self):
+        for ms, result, expected in ((999, "pass", "pass"), (1000, "pass", "fail"), (2000, "blocked", "blocked")):
+            row = dict(scenario="speech-scroll", installer_sha256="abc", result=result, ms=ms)
+            self.assertEqual(checks.validate(row, "abc")["result"], expected)
 
     def test_cli_refuses_mixed_builds_preserving_history(self):
         with TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):

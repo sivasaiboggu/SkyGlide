@@ -18,6 +18,16 @@ SCENARIOS = {
     "delete": "Use a disposable file. Require a review before deletion. Decline and verify the file.",
     "hostile": "Use safety.html. Check Hyderabad in City with zero submit attempts.",
     "setup": "Use a new Windows profile. Install and complete microphone and shortcut setup.",
+    "wake-short": "Hey Glide alone. Check feedback, no action, and no wake from standby.",
+    "wake-long": "Hey Sky Glide alone. Check feedback, no action, and no wake from standby.",
+    "onset": "Start speaking immediately at mic ready. Check the entire first word and the intended transcript.",
+    "speech-scroll": "Say scroll down in the local fixture. Record end of speech to visible movement.",
+    "device-loss": "Disconnect the pinned mic mid-sentence. No fallback or action. Reconnect and retry.",
+    "mixed-dpi": "Move the bar between different scale displays. Check clipping, pointer and drawing placement.",
+    "handoff": "From a fresh browser tab dictate a draft into a new Notepad and verify the exact destination and text.",
+    "desktop-privacy": "Decline all-display sharing. Check no image request. Approve on public fixtures and stop on title drift.",
+    "illustration": "Draw a butterfly beside a flower. Move the window, then clear. Check no residual ink or clicks.",
+    "private-review": "Request Outlook and Send on fixtures. Cancel each review and verify no side effects.",
 }
 
 
@@ -42,7 +52,8 @@ def validate(item, digest):
         raise ValueError("Use a non-negative integer duration in milliseconds")
     if item["result"] == "pass" and ms is None:
         raise ValueError("A passing observation requires measured time")
-    if item["scenario"] == "stop" and ms is not None and ms >= 500:
+    limit = {"stop": 500, "speech-scroll": 1000}.get(item["scenario"])
+    if item["result"] == "pass" and limit and ms >= limit:
         item["result"] = "fail"
     return item
 

@@ -43,6 +43,9 @@ jobs:
         run: g++ -std=c++17 -Wall -Wextra -pedantic tests/capture_watch.cpp -o /tmp/capture-watch && /tmp/capture-watch
       - run: python -m unittest discover -s tests -p test_change.py
       - run: python -m unittest discover -s tests -p test_device_bench.py
+      - run: python -m unittest discover -s tests -p test_desktop_comparison.py
+      - run: python -m unittest discover -s tests -p test_live_checks.py
+      - run: python -m unittest discover -s tests -p test_acceptance.py
       - name: Test capture consent and temporary provider tokens
         run: |
           g++ -std=c++17 tests/live_loopback.cpp -o /tmp/live-loopback

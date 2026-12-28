@@ -26,16 +26,13 @@ class AccountDeviceTest {
     }
 
     @Test fun onlyCompleteAssistantMessagesReachReview() {
-        val response = org.json.JSONObject("""{"status":"completed","output":[{"type":"reasoning"},
-            {"type":"message","status":"completed","role":"assistant",
-             "content":[{"type":"output_text","text":"{\"command\":\"Open Camera\"}"}]}]}""")
-        val raw = completedText(response, "")
-        val preview = parseProposal(raw) as PhoneResult.Preview
-        assertEquals(Destination.CAMERA, preview.target)
-        assertEquals(raw, completedText(response, raw))
-        assertTrue(runCatching { completedText(response, "different") }.isFailure)
-        response.put("status", "incomplete")
-        assertTrue(runCatching { completedText(response, raw) }.isFailure)
+        val part = org.json.JSONObject().put("text","""{"command":"Open Camera"}""")
+        val candidate = org.json.JSONObject().put("finishReason","STOP").put("content",
+            org.json.JSONObject().put("parts", org.json.JSONArray().put(part)))
+        val response = org.json.JSONObject().put("candidates",org.json.JSONArray().put(candidate))
+        assertEquals(Destination.CAMERA, (parseProposal(geminiText(response)) as PhoneResult.Preview).target)
+        candidate.put("finishReason","MAX_TOKENS")
+        assertTrue(runCatching { geminiText(response) }.isFailure)
     }
 
     @Test fun accountScreenIsPrivateAndDoesNotStartAudioOrSignIn() {
@@ -48,7 +45,7 @@ class AccountDeviceTest {
                 assertTrue(it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
             }
             ui.waitUntil(10000) {
-                ui.onAllNodesWithText("Continue with ChatGPT").fetchSemanticsNodes().isNotEmpty()
+                ui.onAllNodesWithText("Use Gemini").fetchSemanticsNodes().isNotEmpty()
             }
             ui.onNodeWithText("List available models").assertDoesNotExist()
             ui.onNodeWithText("Back to SkyGlide").performScrollTo().assertIsDisplayed()

@@ -26,7 +26,7 @@
   <activity android:name=".StudioActivity" android:exported="false" android:excludeFromRecents="true" android:configChanges="orientation|screenSize|keyboardHidden"/>
   <activity android:name=".PlayerActivity" android:exported="false" android:excludeFromRecents="true"/>
   <activity android:name=".FocusActivity" android:exported="false" android:excludeFromRecents="true"/>
-  <service android:name=".LoginSessionService" android:stopWithTask="true" android:exported="false" android:foregroundServiceType="shortService"/>
+  <service android:name=".GeminiMicrophone" android:stopWithTask="true" android:exported="false" android:foregroundServiceType="microphone"/>
   <activity android:name=".AccountActivity" android:configChanges="orientation|screenSize|keyboardHidden" android:exported="false" android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize"/>
   <activity android:name=".TalkActivity" android:exported="false" android:excludeFromRecents="true"/>
   <activity android:name=".CompanionActivity" android:exported="false" android:excludeFromRecents="true"/>

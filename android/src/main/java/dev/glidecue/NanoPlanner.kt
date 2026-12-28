@@ -28,7 +28,7 @@ internal suspend fun nanoStatus(download: Boolean): Int {
 
 internal suspend fun Context.askSelected(model: String, goal: String): PhoneResult {
     require(model.isNotEmpty() && model == activeModel())
-    if (model != nanoName) return ChatAccount(applicationContext).propose(model, goal)
+    if (model != nanoName) return GeminiClient(applicationContext).phone(model, goal)
     if (goal.length !in 1..300 || privateText(goal) || goal.any { it.isISOControl() })
         return PhoneResult.Answer("Use one short request without private details.")
     val unavailable = PhoneResult.Answer("Gemini Nano is unavailable. Try a phone command or check your model.")

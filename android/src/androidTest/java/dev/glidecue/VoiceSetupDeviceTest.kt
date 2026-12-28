@@ -24,7 +24,7 @@ class VoiceSetupDeviceTest {
         val before = app.checkSelfPermission(Manifest.permission.RECORD_AUDIO)
         ActivityScenario.launch(TalkActivity::class.java).use {
             ui.onNodeWithText("Voice setup").assertExists()
-            ui.onNodeWithText("Check local speech without ChatGPT or Accessibility.", substring = true).assertExists()
+            ui.onNodeWithText("Check local speech without Gemini or Accessibility.", substring = true).assertExists()
         }
         assertEquals(before, app.checkSelfPermission(Manifest.permission.RECORD_AUDIO))
         assertEquals(PackageManager.PERMISSION_GRANTED, app.checkSelfPermission(Manifest.permission.INTERNET))

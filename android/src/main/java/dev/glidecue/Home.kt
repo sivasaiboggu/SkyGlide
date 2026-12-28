@@ -352,7 +352,7 @@ internal fun Home(host: Main) {
         }
         val ticket = generation
         val goal = command
-        feedback = "Asking ${if (model == nanoName) nanoName else "ChatGPT"}…"
+        feedback = "Asking ${if (model == nanoName) nanoName else "Gemini"}…"
         inFlight = scope.launch {
             try {
                 val proposal = withContext(Dispatchers.IO) {
@@ -367,7 +367,7 @@ internal fun Home(host: Main) {
                 throw e
             } catch (e: Exception) {
                 if (ticket == generation) feedback = (e as? AccountFailure)?.notice
-                    ?: if (chosen == nanoName) "Check Gemini Nano in Models." else "Check your connection or reconnect ChatGPT."
+                    ?: if (chosen == nanoName) "Check Gemini Nano in Models." else "Check your connection or reconnect Gemini."
             } finally { if (ticket == generation) inFlight = null }
         }
     }

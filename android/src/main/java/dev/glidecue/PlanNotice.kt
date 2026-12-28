@@ -20,7 +20,7 @@ internal fun planLimited(message: String) = message.startsWith("Usage limit reac
 @Composable internal fun PlanNotice() {
     val reveal = remember { Animatable(0f) }
     LaunchedEffect(Unit) { reveal.animateTo(1f, tween(340)) }
-    Text("ChatGPT limit reached\nTry again later. You can still use phone shortcuts.",
+    Text("Gemini limit reached\nTry again later. You can still use phone shortcuts.",
         Modifier.padding(14.dp).semantics { liveRegion = LiveRegionMode.Polite }.graphicsLayer {
             alpha = reveal.value
             translationY = 12.dp.toPx() * (1f - reveal.value)

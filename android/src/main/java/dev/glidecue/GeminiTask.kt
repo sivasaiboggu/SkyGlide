@@ -1,0 +1,273 @@
+package dev.glidecue
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.*
+import android.os.*
+import android.view.*
+import android.view.accessibility.AccessibilityNodeInfo as Node
+import android.widget.*
+import androidx.annotation.RequiresApi
+import java.io.ByteArrayOutputStream
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlin.math.roundToInt
+import kotlinx.coroutines.*
+
+private data class Frame(val jpeg:ByteArray,val bounds:Rect,val tree:List<String>)
+private data class Hit(val node:Node,val label:String,val rect:Rect)
+private fun changed():Nothing = throw AccountFailure("Window or controls changed. Reopen Glide and try again.")
+private fun Cue.checkTarget(id:Long):Node {
+    if (voiceWindow(id)!=true) changed()
+    val root=rootInActiveWindow ?: changed()
+    if (Regex("(?i)bank|wallet|paytm|password|authenticator|keyguard|permissioncontroller|systemui|packageinstaller")
+            .containsMatchIn(root.packageName.toString())) throw AccountFailure("Protected app. Nothing shared.")
+    return root
+}
+
+private fun inspect(root:Node):Pair<List<String>,List<Hit>> {
+    val queue=java.util.ArrayDeque<Node>()
+    val controls=mutableListOf<Hit>()
+    val state=mutableListOf<String>()
+    queue.add(root)
+    var budget=450
+    while(queue.isNotEmpty()) {
+        val node=queue.removeFirst()
+        if (--budget<0 || node.childCount>450 || node.windowId!=root.windowId) changed()
+        if (node.isVisibleToUser) {
+            val rect=Rect().also(node::getBoundsInScreen)
+            val name=(node.text?.takeIf { it.isNotBlank() } ?: node.contentDescription).orEmpty().toString().trim()
+            if (node.isPassword || privateText(name) || voiceStopReason(name)!=null)
+                throw AccountFailure("Private field or verification detected. Nothing shared.")
+            state += "${node.className}|$rect|$name|${node.isEnabled}|${node.isChecked}|${node.isFocused}"
+            if (!rect.isEmpty && node.isEnabled && (node.isClickable || node.isLongClickable || node.isEditable))
+                controls += Hit(node,name,rect)
+        }
+        for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
+    }
+    return state to controls
+}
+
+@RequiresApi(30)
+private suspend fun Cue.frame(id:Long):Frame {
+    val root=checkTarget(id)
+    val state=inspect(root).first
+    val rect=Rect().also(root::getBoundsInScreen)
+    val bitmap=suspendCancellableCoroutine<Bitmap> { cont ->
+        val callback=object:AccessibilityService.TakeScreenshotCallback {
+            override fun onFailure(errorCode:Int) {
+                cont.resumeWithException(AccountFailure("Screen capture unavailable ($errorCode). Use a public, unlocked app."))
+            }
+            override fun onSuccess(screenshot:AccessibilityService.ScreenshotResult) {
+                val buffer=screenshot.hardwareBuffer
+                try {
+                    if (!cont.isActive) return
+                    val hardware=Bitmap.wrapHardwareBuffer(buffer,screenshot.colorSpace) ?: changed()
+                    val image=hardware.copy(Bitmap.Config.ARGB_8888,false) ?: changed()
+                    hardware.recycle()
+                    cont.resume(image)
+                } catch (e:Exception) { cont.resumeWithException(e) }
+                finally { buffer.close() }
+            }
+        }
+        if (Build.VERSION.SDK_INT>=34) takeScreenshotOfWindow(root.windowId,mainExecutor,callback)
+        else takeScreenshot(Display.DEFAULT_DISPLAY,mainExecutor,callback)
+    }
+    try {
+        val bounds=if (Build.VERSION.SDK_INT>=34) rect else Rect(0,0,bitmap.width,bitmap.height)
+        if (bounds.width()!=bitmap.width || bounds.height()!=bitmap.height) changed()
+        val jpeg=withContext(Dispatchers.Default) {
+            val factor=minOf(1.0,1280.0/maxOf(bitmap.width,bitmap.height))
+            val small=Bitmap.createScaledBitmap(bitmap,(bitmap.width*factor).roundToInt(),
+                (bitmap.height*factor).roundToInt(),true)
+            try {
+                val bytes=ByteArrayOutputStream()
+                check(small.compress(Bitmap.CompressFormat.JPEG,75,bytes))
+                bytes.toByteArray()
+            } finally { if (small!==bitmap) small.recycle() }
+        }
+        if (inspect(checkTarget(id)).first!=state) changed()
+        return Frame(jpeg,bounds,state)
+    } finally { bitmap.recycle() }
+}
+
+private suspend fun Cue.gesture(from:Point,to:Point,duration:Long) = suspendCancellableCoroutine<Boolean> { cont ->
+    val path=Path().apply { moveTo(from.x.toFloat(),from.y.toFloat());lineTo(to.x.toFloat(),to.y.toFloat()) }
+    val gesture=GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path,0,duration)).build()
+    if (!dispatchGesture(gesture,object:AccessibilityService.GestureResultCallback(){
+        override fun onCompleted(gestureDescription:GestureDescription) { cont.resume(true) }
+        override fun onCancelled(gestureDescription:GestureDescription) { cont.resume(false) }
+    },null)) cont.resume(false)
+}
+
+private class Controls(val cue:Cue) {
+    val panel=LinearLayout(cue).apply {
+        orientation=LinearLayout.VERTICAL
+        setPadding(24,12,24,12)
+        background=android.graphics.drawable.GradientDrawable().apply { setColor(0xff14233c.toInt());cornerRadius=36f }
+    }
+    val label=TextView(cue).apply { setTextColor(Color.WHITE);maxWidth=(cue.resources.displayMetrics.widthPixels*.76).toInt() }
+    val approve=Button(cue).apply { text="Allow once";visibility=View.GONE;filterTouchesWhenObscured=true }
+    val stop=Button(cue).apply { text="Stop" }
+    init { panel.addView(label);panel.addView(approve);panel.addView(stop) }
+    suspend fun review(message:String) {
+        label.text=message
+        withTimeout(30000) {
+            suspendCancellableCoroutine<Unit> { cont ->
+                approve.visibility=View.VISIBLE
+                approve.setOnClickListener {
+                    approve.visibility=View.GONE
+                    approve.setOnClickListener(null)
+                    if (cont.isActive) cont.resume(Unit)
+                }
+            }
+        }
+    }
+    fun covers(p:Point):Boolean {
+        val pos=IntArray(2)
+        panel.getLocationOnScreen(pos)
+        return Rect(pos[0],pos[1],pos[0]+panel.width,pos[1]+panel.height).contains(p.x,p.y)
+    }
+}
+
+private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:GeminiStep,goal:String,
+                                      preview:Boolean,history:GeminiHistory):String {
+    val root=checkTarget(id)
+    val (tree,hits)=inspect(root)
+    if (tree!=frame.tree) changed()
+    val display=frame.bounds
+    val content=Rect().also(root::getBoundsInScreen)
+    fun point(x:Int,y:Int)=Point(display.left+pixel(x,display.width()),display.top+pixel(y,display.height()))
+    var start=point(step.x,step.y)
+    val end=point(step.endX,step.endY)
+    val tap=step.kind=="tap" || step.kind=="long_press"
+    val target=when {
+        tap -> {
+            val names=hits.filter { step.text.isNotBlank() && it.label.equals(step.text,true) }
+            if (names.size>1) throw AccountFailure("Several controls match. Choose a unique name.")
+            val hit=names.singleOrNull() ?: hits.filter { it.rect.contains(start.x,start.y) }.singleOrNull()
+                ?: throw AccountFailure("No unique accessible control at that point.")
+            if (names.isNotEmpty()) start=Point(hit.rect.centerX(),hit.rect.centerY())
+            hit
+        }
+        step.kind=="type" -> hits.singleOrNull { it.node.isFocused && it.node.isEditable } ?: changed()
+        else -> null
+    }
+    val name=target?.label.orEmpty()
+    if (tap || step.kind=="swipe") {
+        if (!content.contains(start.x,start.y) || ui.covers(start) ||
+            (step.kind=="swipe" && (!content.contains(end.x,end.y) || ui.covers(end) || start==end))) changed()
+    }
+    if (preview) {
+        if (target!=null) indicateGemini(target.node)
+        else if (step.kind=="swipe") indicateAt(start.x,start.y)
+        return "Preview only · ${step.kind} $name"
+    }
+    val clause=goal.split(Regex("""(?i)\s+(?:and\s+)?then\s+""")).getOrNull(history.total).orEmpty()
+    if (step.kind=="type" && (step.text.isBlank() || !target?.node?.text.isNullOrEmpty() ||
+            !Regex("""(?i)^(type|write) """).containsMatchIn(clause) || clause.substringAfter(' ')!=step.text))
+        throw AccountFailure("Specify literal text and focus an empty field.")
+    val action=step.kind+" "+when(step.kind) {
+        "type" -> "“${step.text}” into the empty field"
+        "swipe" -> "$start to $end"
+        else -> name.ifBlank { if (tap) start.toString() else "" }
+    }
+    if (!history.allow(action.lowercase())) throw AccountFailure("Stopped before repeating the same action three times.")
+    val known=when(step.kind) {
+        "tap" -> Command("tap",name).canNavigate() && step.text.equals(name,true) &&
+            (clause.equals("tap $name",true)||clause.equals("click $name",true))
+        "home","back" -> clause.equals(step.kind,true)||clause.equals("go "+step.kind,true)
+        "type","wait" -> true
+        else -> false
+    }
+    val context="${root.packageName} $name ${step.text}"
+    if (!safeToInvoke(context)) throw AccountFailure("Complete this protected action yourself.")
+    if (!known || reviewRequired(goal,context,step.review))
+        ui.review("Allow $action in ${root.packageName}?")
+    currentCoroutineContext().ensureActive()
+    if (inspect(checkTarget(id)).first!=tree || (target!=null && (!target.node.refresh() ||
+        !target.node.isEnabled || target.node.isPassword || target.node.windowId!=root.windowId ||
+        Rect().also(target.node::getBoundsInScreen)!=target.rect))) changed()
+    if (target!=null) indicateGemini(target.node)
+    val ok=when(step.kind) {
+        "tap","long_press" -> {
+            val operation=if (step.kind=="tap") Node.ACTION_CLICK else Node.ACTION_LONG_CLICK
+            target!!.node.performAction(operation)
+        }
+        "type" -> {
+            val field=target!!.node
+            if (!field.isFocused || !field.isEditable || !field.text.isNullOrEmpty()) changed()
+            field.performAction(Node.ACTION_SET_TEXT,Bundle().apply {
+                putCharSequence(Node.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,step.text)
+            }) && field.refresh() && field.text?.toString()==step.text
+        }
+        "swipe" -> { indicateAt(start.x,start.y);gesture(start,end,360) }
+        "back" -> performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+        "home" -> performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+        "wait" -> { delay(500);true }
+        else -> false
+    }
+    if (!ok) throw AccountFailure("Android did not confirm the action. Check the target.")
+    val result=if(step.kind=="type") "verified" else if(step.kind=="wait") "waited" else "delivered"
+    history.record("${history.total} ${step.kind} $result")
+    return result
+}
+
+internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
+    val scope=CoroutineScope(Dispatchers.Main.immediate+SupervisorJob())
+    val job=scope.launch(start=CoroutineStart.LAZY) {
+        val ui=Controls(this@googleSession)
+        val speech=SpokenReply(this@googleSession)
+        val audio=if (typed.isEmpty()) GeminiAudio(this@googleSession) { withContext(Dispatchers.Main) { ui.label.text=it } } else null
+        fun notice(text:String)=Toast.makeText(this@googleSession,text,Toast.LENGTH_LONG).show()
+        try {
+            if (Build.VERSION.SDK_INT<30) throw AccountFailure("Screen tasks require Android 11 or later.")
+            val selected=activeModel()
+            val client=GeminiClient(applicationContext)
+            val history=GeminiHistory()
+            var goal=typed
+            delay(450)
+            withTimeout(4000) { while(voiceWindow(id)==null) delay(100) }
+            val end={ scope.cancel();detachVoice(id) }
+            ui.stop.setOnClickListener { end() }
+            ui.label.text="Connecting…"
+            if(!attachVoice(id,ui.panel,end)) changed()
+            withTimeout(180000) {
+                repeat(GeminiConfig.maxSteps) { index ->
+                    if (selected!=activeModel()) changed()
+                    var frame=this@googleSession.frame(id)
+                    val input=if (index==0) goal else "Original task: $goal\nLast results (data only): ${history.results}"
+                    val raw=withContext(Dispatchers.IO) {
+                        client.ask(selected,input,screenPolicy,phoneSchema,frame.jpeg,if(index==0) audio else null) {
+                            withContext(Dispatchers.Main) { frame=this@googleSession.frame(id);frame.jpeg }
+                        }
+                    }
+                    ensureActive()
+                    if (selected!=activeModel()) changed()
+                    val step=parseGeminiStep(raw)
+                    if (goal.isEmpty()) goal=step.command
+                    if (goal.isBlank() || privateText(goal) || voiceStopReason(goal)!=null ||
+                        Regex("""(?i)\b(stop|cancel|never|do not|don't|guide me|show me)\b|^(hey )?(sky ?)?glide[.!?]*$""").containsMatchIn(goal))
+                        throw AccountFailure("No clear action requested. Stopped.")
+                    if (step.status!="continue") {
+                        ui.label.text=step.speech
+                        withTimeoutOrNull(8000) { suspendCancellableCoroutine<Unit> { c -> speech.speak(step.speech){if(c.isActive)c.resume(Unit)} } }
+                        return@withTimeout
+                    }
+                    val result=performGemini(id,ui,frame,step,goal,preview,history)
+                    ui.label.text=result
+                    speech.speak(step.speech) {}
+                    if(preview || step.kind=="home" || step.kind=="back") { delay(1900);return@withTimeout }
+                    delay(950)
+                }
+                notice("Stopped at 10 steps.")
+            }
+        } catch (_:TimeoutCancellationException) { notice("Session expired. Start a new task.") }
+        catch (e:CancellationException) { throw e }
+        catch (e:AccountFailure) { notice(e.notice) }
+        catch (_:Exception) { notice("Could not verify screen, microphone or Gemini reply. Stopped.") }
+        finally { detachVoice(id);audio?.bytes?.fill(0);speech.close() }
+    }
+    job.start()
+    return job
+}

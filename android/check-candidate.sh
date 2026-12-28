@@ -10,7 +10,7 @@ sleep 2
 adb shell pidof dev.glidecue
 adb shell dumpsys package dev.glidecue > package.txt
 grep -q 'versionName=0.12.0' package.txt
-# The optional ChatGPT client needs Internet. Reject sensitive unrelated grants.
+# The optional Gemini client needs Internet. Reject sensitive unrelated grants.
 grep -q "android.permission.INTERNET" package.txt
 if grep -Eq 'android.permission.(READ_CONTACTS|READ_SMS|CAMERA|ACCESS_FINE_LOCATION|MANAGE_EXTERNAL_STORAGE)' package.txt; then
   echo "Unexpected permission in the preview"

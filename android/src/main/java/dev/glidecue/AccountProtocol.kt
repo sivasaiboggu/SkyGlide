@@ -1,61 +1,50 @@
 package dev.glidecue
 
-import java.io.BufferedReader
 import java.io.IOException
-
-internal fun hasPlanAccess(scope: String, access: String) =
-    access.isNotBlank() && "chatgpt.tokens.use.direct" in scope.split(' ')
-
-internal fun BufferedReader.readBounded(limit: Int): String {
-    val result = StringBuilder()
-    val buffer = CharArray(8192)
-    while (true) {
-        val size = read(buffer)
-        if (size == -1) return result.toString()
-        if (result.length + size > limit) throw IOException("Response too large")
-        result.append(buffer, 0, size)
-    }
-}
-
-internal fun BufferedReader.boundedLine(limit: Int): String? {
-    val result = StringBuilder()
-    while (result.length <= limit) {
-        when (val c = read()) {
-            -1 -> return null
-            10 -> return result.toString().removeSuffix("\r")
-            else -> result.append(c.toChar())
-        }
-    }
-    throw IOException("Line too long")
-}
-
-// Only accept a browser return for this listener. Ignore unrelated connections.
-internal fun callbackTarget(reader: BufferedReader, host: String): String? {
-    val parts = reader.boundedLine(16384)?.split(' ') ?: return null
-    if (parts.size != 3 || parts[0] != "GET" || !parts[1].startsWith("/auth/callback?") ||
-        '#' in parts[1] || parts[2] !in listOf("HTTP/1.0", "HTTP/1.1")) return null
-    var matched = false
-    var remaining = 16384
-    while (remaining > 0) {
-        val line = reader.boundedLine(remaining) ?: return null
-        remaining -= line.length + 1
-        if (line.isEmpty()) return parts[1].takeIf { matched }
-        if (line.substringBefore(':').trim().equals("Host", ignoreCase = true)) {
-            if (matched || line.substringAfter(':').trim() != host) return null
-            matched = true
-        }
-    }
-    return null
-}
+import kotlin.math.roundToInt
 
 internal class AccountFailure(val notice: String) : IOException(notice)
 
-// Map statuses to fixed messages. Never display callback URLs, tokens or server bodies.
-internal fun accountNotice(status: Int) = when (status) {
-    400 -> "That request was rejected. Start sign-in again or choose another available model."
-    401 -> "Session expired. Reconnect your account."
-    403 -> "This account, workspace or region does not allow that request."
-    429 -> "Usage limit reached. Try again later."
-    in 500..599 -> "The service is unavailable. Try again later."
-    else -> "Connection failed. Check your network and try again."
+internal object GeminiConfig {
+    const val live = "gemini-4-live"
+    const val flash = "gemini-3.5-flash-lite"
+    const val backup = "gemini-3.1-flash-lite"
+    const val manual = "gemini-helium"
+    const val thinking = "MINIMAL"
+    const val spacing = 4000L
+    const val maxSteps = 10
+    const val maxBytes = 131072L
+    val models = listOf(live,flash,backup,manual)
+    fun route(model: String, screen: Boolean) = when(model) {
+        manual, backup -> listOf(model)
+        flash -> listOf(flash,backup)
+        live -> if (screen) listOf(live,flash,backup) else listOf(flash,backup)
+        else -> throw AccountFailure("Choose a Gemini model.")
+    }
+}
+
+internal fun pixel(value: Int, size: Int): Int {
+    require(value in 0..1000 && size > 0)
+    return (value / 1000.0 * (size-1)).roundToInt()
+}
+
+internal class GeminiHistory {
+    private val previous = mutableListOf<String>()
+    val total get() = previous.size
+    val results = mutableListOf<String>()
+    fun allow(signature: String): Boolean {
+        if (previous.size >= GeminiConfig.maxSteps || previous.count { it == signature } >= 2) return false
+        previous += signature
+        return true
+    }
+    fun record(value: String) {
+        if (results.size >= 5) results.removeAt(0)
+        results += value
+    }
+}
+
+internal fun reviewRequired(command: String, target: String, model: Boolean): Boolean {
+    val context = "$command $target"
+    return model || Risk.entries.any { it.matches(context) } ||
+        Regex("""(?i)\b(confirm|approve|allow|accept|agree|change|reset|log out|apply|continue|ok|book|unsubscribe|cancel order)\b""").containsMatchIn(context)
 }

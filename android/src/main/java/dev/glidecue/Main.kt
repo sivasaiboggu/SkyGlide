@@ -57,6 +57,7 @@ class Main : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         window.decorView.filterTouchesWhenObscured = true
+        retireLogin()
         setContent { Home(this) }
     }
     override fun onStop() {

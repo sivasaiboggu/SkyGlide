@@ -302,8 +302,10 @@ class Cue : AccessibilityService() {
         cursor = null
     }
 
-    private fun indicate(target: Node) {
-        val bounds = Rect().also(target::getBoundsInScreen)
+    internal fun indicateGemini(target: Node) = indicate(target)
+    internal fun indicateAt(x: Int,y: Int) = indicateRect(Rect(x-1,y-1,x+1,y+1))
+    private fun indicate(target: Node) = indicateRect(Rect().also(target::getBoundsInScreen))
+    private fun indicateRect(bounds: Rect) {
         if (bounds.isEmpty || locked()) return
         removeCursor()
         val size = (34 * resources.displayMetrics.density).toInt()

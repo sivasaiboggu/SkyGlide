@@ -57,7 +57,7 @@ class GalleryDeviceTest {
             ui.onNodeWithText("Use built-in commands only").assertExists()
             ui.onNodeWithText("Check and use Gemini Nano").assertExists()
             ui.waitUntil(10000) {
-                ui.onAllNodesWithText("Continue with ChatGPT").fetchSemanticsNodes().isNotEmpty()
+                ui.onAllNodesWithText("Use Gemini").fetchSemanticsNodes().isNotEmpty()
             }
             picture("models")
         }

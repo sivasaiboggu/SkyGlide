@@ -89,7 +89,7 @@ class GuideDeviceTest {
         val app = ApplicationProvider.getApplicationContext<Context>()
         val before = app.checkSelfPermission(Manifest.permission.RECORD_AUDIO)
         ActivityScenario.launch(AccountActivity::class.java).use {
-            ui.onNodeWithText("Continue with ChatGPT").assertIsEnabled()
+            ui.onNodeWithText("Use Gemini").assertIsEnabled()
             ui.onNodeWithText("List available models").assertDoesNotExist()
             ui.onNodeWithText("Back to SkyGlide").assertIsEnabled()
         }

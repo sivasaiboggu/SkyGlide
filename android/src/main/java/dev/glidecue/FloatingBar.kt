@@ -197,7 +197,40 @@ class Request : ComponentActivity() {
         }
     }
 
+    private fun geminiConsent(goal: String, preview: Boolean) {
+        reset()
+        options = false
+        if (android.os.Build.VERSION.SDK_INT < 30) { hint="Screen tasks need Android 11 or newer.";return }
+        if (model !in GeminiConfig.models || activeModel()!=model) { hint="Choose Google Gemini and save a key first.";return }
+        if (goal.isNotEmpty() && (privateText(goal) || goal.any { it.isISOControl() })) {
+            hint="Use a short public command without private details.";return
+        }
+        if (goal.isEmpty() && checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) {
+            permission.launch(Manifest.permission.RECORD_AUDIO)
+            hint="After allowing the microphone, tap again to review sharing."
+            return
+        }
+        val scope=if (android.os.Build.VERSION.SDK_INT>=34) "this app window" else "your full display, including notifications"
+        val mode=if (preview) "Mark only. No input." else "Run up to 10 steps in this app. Sensitive actions need review."
+        val media=if (goal.isEmpty()) "your microphone for up to 12 seconds" else "your request"
+        val expiry=SystemClock.elapsedRealtime()+30000
+        val chosen=model
+        review="I am 18+. Send $media, images of $scope and recent results to Google ($model)? People may review data to improve products. Public content only. Charges may apply. $mode"
+        accept={
+            val service=Cue.active
+            if (!resumed || !hasWindowFocus() || SystemClock.elapsedRealtime()>=expiry ||
+                activeModel()!=chosen || service==null || !service.currentPanel(ticket)) hint="Reopen Glide and try again."
+            else try {
+                if (goal.isEmpty()) startForegroundService(Intent(this,GeminiMicrophone::class.java)
+                    .setAction("microphone").putExtra("session",ticket).putExtra("preview",preview))
+                else service.googleSession(ticket,goal,preview)
+                finish()
+            } catch (_:RuntimeException) { hint="Cannot start. Check microphone and Accessibility permissions." }
+        }
+    }
+
     private fun speak() {
+        if (useModel && model in GeminiConfig.models) { geminiConsent("",false);return }
         val system = GuideSpeech.SYSTEM.available(this)
         val source = speechRoute(prefs.getBoolean("phoneSpeech", false), GuideSpeech.LOCAL.available(this), system)
         when {
@@ -263,6 +296,11 @@ class Request : ComponentActivity() {
     }
 
     private fun submit(raw: String, source: GuideSpeech? = null) {
+        val screenRequest=Regex("""(?i)gemini (task|preview)(?:\s+(.+))?""").matchEntire(raw.trim())
+        if (screenRequest!=null && source==null) {
+            geminiConsent(screenRequest.groupValues[2].trim(),screenRequest.groupValues[1].equals("preview",true))
+            return
+        }
         voiceStopReason(raw)?.let { reset(); hint = it; return }
         if (source == null) reset() else {
             generation++
@@ -366,7 +404,7 @@ class Request : ComponentActivity() {
                     phone(result)
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
-                if (generation == id) hint = (e as? AccountFailure)?.notice ?: if (chosen == nanoName) "Check Gemini Nano in Models." else "Check ChatGPT in Settings."
+                if (generation == id) hint = (e as? AccountFailure)?.notice ?: if (chosen == nanoName) "Check Gemini Nano in Models." else "Check Gemini in Settings."
             } finally { if (generation == id) waiting = false }
         }
     }
@@ -393,7 +431,7 @@ class Request : ComponentActivity() {
                 .verticalScroll(rememberScrollState(), reverseScrolling = true),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val info = when {
-                    waiting -> "Asking ${if (model == nanoName) nanoName else "ChatGPT"}…"
+                    waiting -> "Asking ${if (model == nanoName) nanoName else "Gemini"}…"
                     review.isNotBlank() -> review
                     hint.isNotBlank() -> hint
                     !voice.running -> voice.caption
@@ -437,7 +475,7 @@ class Request : ComponentActivity() {
                                         useModel = it
                                         prefs.edit { putString("floatingChoice", if (it) model else "") }
                                     }
-                                    Text(if (model == nanoName) "Unmatched requests stay on this phone." else "Unmatched requests go to ChatGPT when enabled. Screen contents stay here.", fontSize = 13.sp)
+                                    Text(if (model == nanoName) "Unmatched requests stay on this phone." else "When enabled, the mic offers a Gemini screen task. Type “Gemini preview” for guidance or “Gemini task” followed by a command. Other unmatched requests send text only.", fontSize = 13.sp)
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                                     TextButton({ startActivity(Intent(this@Request, AccountActivity::class.java)) }) {

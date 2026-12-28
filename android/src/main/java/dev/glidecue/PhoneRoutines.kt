@@ -3,7 +3,7 @@ package dev.glidecue
 import android.content.Context
 
 // Only first-party user commands reach here. Store canonical navigation
-// clauses, never a search query, draft, observation or ChatGPT reply.
+// clauses, never a search query, draft, observation or Gemini reply.
 private val routineName = Regex("[a-z][a-z ]{1,27}")
 private val launchStep = Regex("open (?:settings|clock|calculator|chrome|youtube|maps|photos|calendar)")
 private val moveStep = Regex("scroll (?:down|up)|tap (?:search|home|library|menu|photos|view|filter|help)")

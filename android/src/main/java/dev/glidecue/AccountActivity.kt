@@ -1,7 +1,6 @@
 package dev.glidecue
 
-import android.content.Intent
-import android.net.Uri
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -18,12 +17,7 @@ import kotlinx.coroutines.*
 import com.google.mlkit.genai.common.FeatureStatus
 
 class AccountActivity : ComponentActivity() {
-    private val account by lazy { ChatAccount(applicationContext) }
-    override fun onDestroy() {
-        account.close()
-        stopService(Intent(this, LoginSessionService::class.java))
-        super.onDestroy()
-    }
+    private val keyStore by lazy { GeminiKey(applicationContext) }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -38,16 +32,13 @@ class AccountActivity : ComponentActivity() {
 
     @Composable private fun Account() {
         val scope = rememberCoroutineScope()
-        var identity by remember { mutableStateOf(ChatAccount.Identity()) }
-        val label = identity.label
-        var authorizing by remember { mutableStateOf(false) }
-        var checking by remember { mutableStateOf(true) }
-        var models by remember { mutableStateOf(emptyList<Pair<String,String>>()) }
-        var current by remember { mutableStateOf<Pair<String,String>?>(null) }
-        var filter by remember { mutableStateOf("") }
+        var secret by remember { mutableStateOf("") }
+        var saved by remember { mutableStateOf(keyStore.saved()) }
+        var accepted by remember { mutableStateOf(false) }
+        var selected by remember { mutableStateOf(planModel().ifBlank { GeminiConfig.live }) }
         var status by remember { mutableStateOf("") }
         var busy by remember { mutableStateOf(false) }
-        var broken by remember { mutableStateOf(false) }
+
         fun runTask(progress: String, task: suspend () -> String) {
             if (busy) return
             busy = true
@@ -60,7 +51,7 @@ class AccountActivity : ComponentActivity() {
                 catch (_: java.net.SocketException) { status = "Connection closed. Please retry." }
                 catch (_: java.io.IOException) { status = "Check your connection and try again." }
                 catch (_: Exception) {
-                    status = "Couldn’t verify the session. Check your phone’s clock and selected account."
+                    status = "Couldn’t access Android Keystore. Unlock the phone and try again."
                 } finally { busy = false }
             }
         }
@@ -84,48 +75,6 @@ class AccountActivity : ComponentActivity() {
                 catch (_: Exception) { "Couldn’t start Gemini Nano. Check device support and free storage." }
             }
         }
-        fun signIn(renew: Boolean) {
-            runTask("Finish in your browser, then return here.") {
-                authorizing = true
-                val service = Intent(this@AccountActivity, LoginSessionService::class.java)
-                val browserFailed = java.util.concurrent.atomic.AtomicBoolean(false)
-                try {
-                    startForegroundService(service)
-                    withContext(Dispatchers.IO) {
-                        account.connect(renew) { uri -> runOnUiThread {
-                            if (!isFinishing && !isDestroyed) runCatching {
-                                startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
-                            }.onFailure { browserFailed.set(true); account.cancel() }
-                        } }
-                    }
-                    identity = withContext(Dispatchers.IO) { account.identity() }
-                    choosePlanModel(null); filter = ""; models = emptyList(); current = null
-                    if (identity.sharing) "Choose a model to get started." else ""
-                } catch (e: java.net.SocketException) {
-                    if (browserFailed.get()) throw AccountFailure("No browser opened. Set a default browser and try again.")
-                    throw e
-                } finally {
-                    authorizing = false
-                    stopService(service)
-                }
-            }
-        }
-        LaunchedEffect(identity, authorizing) {
-            if (authorizing || !identity.sharing) return@LaunchedEffect
-            try {
-                models = withContext(Dispatchers.IO) { account.models() }
-                current = models.firstOrNull { it.first == planModel() }
-                status = if (models.isEmpty()) "No eligible models. Check your plan." else ""
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                status = (e as? AccountFailure)?.notice ?: "Could not load models. Try again."
-            }
-        }
-        LaunchedEffect(Unit) {
-            try { identity = withContext(Dispatchers.IO) { account.identity() } }
-            catch (_: Exception) { broken = true; status = "Clear this unreadable session to reconnect." }
-            finally { checking = false }
-        }
         Column(Modifier.safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(15.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -142,72 +91,47 @@ class AccountActivity : ComponentActivity() {
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (planLimited(status)) PlanNotice() else if (status.isNotEmpty()) Text(status)
-            Text("ChatGPT", style = MaterialTheme.typography.titleLarge)
-            Text("Choosing a ChatGPT model sends unmatched Home requests and speech transcripts to ChatGPT. Phone tools stay on this device.")
-            Text("Your plan limits apply. Sensitive actions require review.", style = MaterialTheme.typography.bodyMedium)
-            if (checking) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            } else if (label.isEmpty() && !broken) {
-                Button({ signIn(false) }, Modifier.fillMaxWidth().heightIn(min=54.dp), enabled = !busy) { Text("Continue with ChatGPT") }
-                if (account.registered()) TextButton({
-                    runTask("Switching…") { withContext(Dispatchers.IO) { account.forget() }; "Choose a new account when signing in." }
-                },enabled = !busy) { Text("Use another ChatGPT account") }
-                OutlinedButton({ finish() }, Modifier.fillMaxWidth()) { Text("Back to SkyGlide") }
-            } else {
-                Text(label, style = MaterialTheme.typography.titleMedium)
-                if (!broken && !identity.sharing) {
-                    Text("Plan access is off. You can request access or go back.")
+            Text("Google Gemini", style = MaterialTheme.typography.titleLarge)
+            Text("Use your own Google AI Studio key. Unmatched requests send text to Google. Screen tasks require separate consent in the floating bar. Use public content only. Usage limits and charges may apply.")
+            OutlinedTextField(secret, { secret = it.take(200) }, singleLine=true,
+                modifier=Modifier.fillMaxWidth(), visualTransformation=PasswordVisualTransformation(),
+                label={ Text(if (saved) "Replace API key" else "Gemini API key") })
+            val counts = attemptCounts()
+            GeminiConfig.models.forEach { model ->
+                Row(Modifier.fillMaxWidth().clickable { selected=model },verticalAlignment=Alignment.CenterVertically) {
+                    RadioButton(model==selected,{ selected=model })
+                    Text("$model · ${counts[model]} today")
                 }
-                if (!broken && identity.sharing) {
-                    Text("Using ChatGPT plan")
-                    Button({
-                        runTask("Checking available models…") {
-                            models = withContext(Dispatchers.IO) { account.models() }
-                            current = models.firstOrNull { it.first == planModel() }
-                            if (models.isEmpty()) "No eligible models. Check your plan." else ""
-                        }
-                    }, Modifier.fillMaxWidth(),enabled = !busy) { Text("List available models") }
-                    if (models.isNotEmpty()) {
-                        Text("Tap a model to use it on Home. This saves your choice immediately.")
-                        fun selectModel(item: Pair<String, String>) {
-                            choosePlanModel(item.first)
-                            current = item
-                        }
-                        OutlinedTextField(filter, { filter=it }, label={ Text("Filter models") }, singleLine=true)
-                        Column(Modifier.heightIn(max=178.dp).verticalScroll(rememberScrollState())) {
-                            models.filter { it.second.contains(filter,true) }.forEach { item ->
-                                Row(Modifier.fillMaxWidth().clickable(enabled = !busy) { selectModel(item) },
-                                    verticalAlignment=Alignment.CenterVertically) {
-                                    RadioButton(current == item, { selectModel(item) },enabled = !busy)
-                                    Text(item.second)
-                                }
-                            }
-                        }
-                        val active = current
-                        val recommended = models.first()
-                        Button({
-                            selectModel(active ?: recommended)
-                            finish()
-                        }, Modifier.fillMaxWidth(), enabled = !busy) {
-                            Text(if (active == null) "Use " + recommended.second + " on Home" else "Back to Home")
-                        }
-                    }
-                }
-                if (!broken) OutlinedButton({ signIn(true) }, enabled=!busy) {
-                    Text(if (identity.sharing) "Reconnect" else "Request plan access")
-                }
-                OutlinedButton({
-                    runTask("Signing out…") {
-                        val revoked = withContext(Dispatchers.IO) { account.disconnect() }
-                        broken=false; choosePlanModel(null); filter=""; identity=ChatAccount.Identity(); current=null; models=emptyList()
-                        if (revoked) "Signed out." else "Cleared locally. Check the connection in ChatGPT Settings."
-                    }
-                },enabled=!busy) { Text("Sign out") }
             }
-            if (authorizing) TextButton({ account.cancel() }) { Text("Cancel sign-in") }
-            TextButton({ runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://chatgpt.com/settings/usage"))) } }) {
-                Text("Manage usage in ChatGPT ↗")
+            Text("Local attempts since midnight Pacific. Live uses Flash-Lite for text-only questions and fallback. Helium is manual only.")
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Checkbox(accepted,{accepted=it})
+                Text("I am 18+ and agree to share my requests with Google. People may review them to improve Google products.")
             }
+            Button({
+                if (!accepted) status="Read and accept the sharing terms first."
+                else if (secret.isBlank() && !saved) status="Enter your Gemini API key."
+                else runTask("Saving…") {
+                    val copy = secret.trim()
+                    secret = ""
+                    withContext(Dispatchers.IO) {
+                        if (copy.isNotEmpty()) keyStore.save(copy)
+                        keyStore.read()
+                    }
+                    saved=true
+                    choosePlanModel(selected)
+                    finish()
+                    "Saved."
+                }
+            }, Modifier.fillMaxWidth(),enabled=!busy) { Text("Use Gemini") }
+            if (saved) OutlinedButton({
+                runTask("Removing…") {
+                    withContext(Dispatchers.IO) { keyStore.forget() }
+                    secret=""; saved=false; accepted=false
+                    "Gemini key removed from this phone."
+                }
+            },enabled=!busy){ Text("Forget key") }
+            OutlinedButton({ finish() },Modifier.fillMaxWidth()){ Text("Back to SkyGlide") }
         }
     }
 }

@@ -14,7 +14,7 @@ out=root/'dist'/'Windows'
 out.mkdir(exist_ok=True,parents=True)
 (out/'panel.html').write_text(doc,encoding='utf-8')
 if '--ui' in sys.argv: sys.exit()
-# The optional account helper has no external Go dependencies.
+# The phone and update helper has no external Go dependencies.
 subprocess.run(['go','build','-trimpath','-buildvcs=false','-ldflags=-s -w','-o',str(out/'SkyAccount.exe'),'.'],
                cwd=root/'windows'/'account',env=dict(os.environ, GOOS='windows',GOARCH='amd64',CGO_ENABLED='0'),check=True)
 shutil.copy(pathlib.Path(subprocess.check_output(['go','env','GOROOT'],text=True).strip())/'LICENSE',out/'Go-LICENSE.txt')

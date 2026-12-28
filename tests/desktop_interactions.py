@@ -12,22 +12,22 @@ with sync_playwright() as pw:
       const [,op,...args]=raw.split('|').map(decodeURIComponent)
       log.push([op,...args])
       if(op==='shortcut')return args[0]!=='shiftG'
-      if(op==='personal')return JSON.stringify({glide:{ready:true,model:'alpha',barStyle:'inline',speak:true}})
+      if(op==='personal')return JSON.stringify({glide:{ready:true,barStyle:'inline',speak:true}})
       if(op==='onboarding')return false
       if(op==='look')return {id:7,windowId:'9',pid:32,title:'Editor',labels:targets,pointer:{x:750,y:400}}
       if(op==='launched')return window.hold?false:'9:32'
-      if(op==='account'){
-       const q=JSON.parse(args[0])
-       if(q.Action==='ask'&&q.Instructions?.startsWith('Sketch the subject')){
+      return true
+    }
+    window.hostBridge.assistant={name:'Fixture',request:async q=>{
+       log.push(['assistant',q])
+       if(q.Instructions?.startsWith('Sketch the subject')){
         window.drawing=q
         if(window.defer)await new Promise(r=>window.release=r)
-        return JSON.stringify({Answer:JSON.stringify(window.scene)})
+        return {Answer:JSON.stringify(window.scene)}
        }
-       if(q.Action==='ask')window.request=JSON.parse(q.Text)
-       return JSON.stringify({Sharing:true,Label:'Test',Models:[{Slug:'alpha'}],Answer:window.reply||'Blue sky.'})
-      }
-      return true
-    }""")
+       window.request=JSON.parse(q.Text)
+       return {Answer:window.reply||'Blue sky.'}
+    }}""")
     p.goto(Path('dist/Windows/panel.html').resolve().as_uri())
     p.wait_for_function("()=>document.querySelector('#bar.inline.pill:not([hidden])')")
     def check_fit():
@@ -104,7 +104,7 @@ with sync_playwright() as pw:
     p.fill('#command','Follow up repeat that')
     p.press('#command','Enter')
     expect(p.locator('#message')).to_contain_text('Start a conversation')
-    assert p.evaluate("log.filter(r=>r[0]==='account'&&JSON.parse(r[1]).Action==='ask').length===2")
+    assert p.evaluate("log.filter(r=>r[0]==='assistant').length===2")
     print('PASS explicit text turns, speech dispatch, untrusted model text, Stop clears history')
     p.evaluate("signal('stop','');window.hold=true;log.length=0")
     p.click('#mic')

@@ -1,6 +1,6 @@
 package main
 
-// Local stdio only. No listener, shell, ChatGPT profile or arbitrary commands.
+// Local stdio only. No listener, shell, user profile or arbitrary commands.
 // Each device call is a new, cancelable Windows consent prompt.
 import (
 	"bufio"

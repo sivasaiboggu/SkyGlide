@@ -1,4 +1,4 @@
-"""Real panel and canvas encoder with synthetic frames and a fake account."""
+"""Real panel and canvas encoder with synthetic frames and a simulated desktop assistant."""
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -11,7 +11,7 @@ with sync_playwright() as pw:
     window.hostBridge=async raw=>{
       const [,op,arg,key]=raw.split('|').map(decodeURIComponent)
       calls.push(op)
-      if(op==='personal')return JSON.stringify({glide:{ready:true,model:'alpha'}})
+      if(op==='personal')return JSON.stringify({glide:{ready:true}})
       if(op==='onboarding')return false
       if(op==='desktopFrames'){
         if(arg!=='preview'&&key!=='123')throw Error('No scope')
@@ -22,14 +22,12 @@ with sync_playwright() as pw:
         return {key:window.mismatch?'124':'123',titles:[window.private?'Inbox':'Sketch','Editor'],
          image:c.toDataURL('image/jpeg').split(',')[1]}
       }
-      if(op==='account'){
-        const req=JSON.parse(arg)
-        if(req.Action==='ask')sends.push(req)
-        return JSON.stringify({Sharing:true,Label:'Test',Models:[{Slug:'alpha'}],
-          Answer:'Open Camera',Call:window.tool?{name:'open'}:undefined})
-      }
       return true
-    }""")
+    }
+    window.hostBridge.assistant={name:'Fixture',request:async req=>{
+        sends.push(req)
+        return {Answer:'Open Camera',Call:window.tool?{name:'open'}:undefined}
+    }}""")
     p.goto(Path("dist/Windows/panel.html").resolve().as_uri())
     p.wait_for_selector("#command")
     p.evaluate("document.querySelector('#images').checked=true")

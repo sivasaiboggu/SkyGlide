@@ -268,7 +268,7 @@ body{background:#0e1117}
  #shell #mic.live svg,#shell #miniMic.live svg{animation:appear .18s ease-out}
 }
 /* A short first-run demo, with no microphone or window access. */
-#arrival,#accountPane{margin:14px 0 0;border-radius:18px;background:#fffaf3;color:#121d37;overflow:auto;max-height:505px}
+#arrival{margin:14px 0 0;border-radius:18px;background:#fffaf3;color:#121d37;overflow:auto;max-height:505px}
 #arrival{text-align:center}
 #flight{position:relative;display:grid;place-content:center;height:212px;overflow:hidden;background:radial-gradient(ellipse at 84% 145%,#ffc49d 9%,transparent 53%),linear-gradient(160deg,#0b1a4c,#245ab2 52%,#a6bdff)}
 #flight::before,#flight::after{content:"";position:absolute;width:185%;height:190%;border:1px solid #fffb;border-radius:50%;left:-92%;top:-132%;transform:rotate(-17deg);opacity:.46}
@@ -277,20 +277,15 @@ body{background:#0e1117}
 #flightIcon svg{width:74px;height:74px;filter:drop-shadow(0 9px 17px #0d225494);stroke:none}
 #flightSample{z-index:1;display:flex;gap:9px;align-items:center;border-radius:60px;background:white;margin:14px auto 0;padding:10px 18px;font-size:15px;font-weight:600;box-shadow:0 6px 26px #0f265455}
 #flightSample i{display:block;background:#2659c9;border-radius:50%;height:10px;width:10px}
-#arrival .copy,#accountPane{padding:20px}
-#arrival h2,#accountPane h2{font-size:23px;font-weight:600;letter-spacing:-.85px;margin:0 0 8px}
-#arrival p,#accountPane p{font-size:14px;color:#465269;margin:0 auto 16px;line-height:1.46;max-width:310px}
-#arrival button,#accountPane button{min-height:40px;border-radius:24px;color:#1847ac}
-#arrival button:hover,#accountPane button:hover{background:#dbe8ff}
-#arrival .go,#accountPane .go{background:#12234b;color:white;width:100%}
-#arrival .go:hover,#accountPane .go:hover{background:#224cba}
-#accountPane button:disabled{opacity:.55;cursor:wait}
-#accountPane input,#accountPane select{background:#fff;color:#15274b;border:1px solid #bbc9de;padding:10px;width:100%;margin:5px 0 10px;border-radius:12px}
-#accountPane input::placeholder{color:#687284}
-#accountPane output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;max-height:160px;overflow:auto;margin-top:10px}
-#accountPane .row,#arrival .row{justify-content:space-between;flex-wrap:wrap}
-#accountPane #identity{font-size:13px;overflow-wrap:anywhere;margin-bottom:12px;color:#274a92}
-#shell #accountOpen{font-size:12px;white-space:nowrap;padding:6px 8px}
+#arrival .copy{padding:20px}
+#arrival h2{font-size:23px;font-weight:600;letter-spacing:-.85px;margin:0 0 8px}
+#arrival p{font-size:14px;color:#465269;margin:0 auto 16px;line-height:1.46;max-width:310px}
+#arrival button{min-height:40px;border-radius:24px;color:#1847ac}
+#arrival button:hover{background:#dbe8ff}
+#arrival .go{background:#12234b;color:white;width:100%}
+#arrival .go:hover{background:#224cba}
+#arrival .row{justify-content:space-between;flex-wrap:wrap}
+#shell #modelsOpen{font-size:12px;white-space:nowrap;padding:6px 8px}
 #shell footer .row{min-width:0;overflow:hidden}
 #shell #text{flex:1}
 @media(prefers-reduced-motion:no-preference){
@@ -331,25 +326,7 @@ body{background:#0e1117}
 <div class="copy"><h2 id="arrivalTitle">Welcome to SkyGlide</h2>
 <p id="arrivalNote">Speak or type to arrange windows, find a control or point out a detail. Start with your microphone off.</p>
 <button class="go" id="arrivalNext">Get started</button>
-<div class="row"><button id="useLocal">Use local mode</button><button id="linkChat">ChatGPT</button></div></div>
-</section>
-<section id="accountPane" hidden>
-<div class="row"><h2>ChatGPT</h2><button id="backLocal">Back to local</button></div>
-<div id="identity"></div>
-<p>Use an eligible ChatGPT plan for text answers. Only questions you send here go to OpenAI. Your plan limits or credits apply.</p>
-<button class="go" id="connectPlan">Continue with ChatGPT</button>
-<button id="switchPlan" hidden>Use another account</button>
-<div id="planControls" hidden>
-<p id="planGrant"></p>
-<button id="renewPlan">Request plan access</button>
-<button id="managePlan">Manage usage in ChatGPT ↗</button><button id="listPlan" class="go">List available models</button>
-<form id="planQuestion" hidden>
-<select id="choicePlan" aria-label="ChatGPT model"></select>
-<input id="planText" autocomplete="off" placeholder="Ask a question…" maxlength="550" aria-label="Question for ChatGPT">
-<button id="sendPlan" class="go">Send to ChatGPT</button>
-</form>
-<button id="logoutPlan">Sign out</button></div>
-<output id="accountReply" aria-live="polite"></output>
+<div class="row"><button id="useLocal">Use local mode</button><button id="modelsArrival">Models</button></div></div>
 </section>
 <div id="main">
 <button id="endCloudVoice" class="chip" hidden>End Live voice</button>
@@ -374,7 +351,7 @@ body{background:#0e1117}
 <blockquote id="dictation" dir="auto" hidden aria-label="Exact text for Notepad"></blockquote>
 <div class="row" id="review" hidden><button id="cancel" class="chip">Cancel</button><button id="phoneReview" class="chip" hidden>Review on phone</button><button id="allow" class="primary">Allow once</button></div>
 <form id="composer"><button type="button" title="Start or stop listening" id="mic"></button><input id="text" autocomplete="off" maxlength="800" placeholder="Control your computer…" aria-label="Request"><button id="send" title="Run"></button></form>
-<footer><button id="sessionBtn" title="Microphone, observation and saved routines">Tools</button><button id="accountOpen">ChatGPT</button><div class="row"><span id="monitor"></span><span id="connection">Windows</span><span id="app">Active window</span></div></footer>
+<footer><button id="sessionBtn" title="Microphone, observation and saved routines">Tools</button><button id="modelsOpen">Models</button><div class="row"><span id="monitor"></span><span id="connection">Windows</span><span id="app">Active window</span></div></footer>
 <button id="fixMic" class="chip" hidden>Check input and language</button>
 <div class="small" id="permissions">Voice runs simple navigation. Clicks and typing need approval.</div>
 </div>

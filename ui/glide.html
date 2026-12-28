@@ -216,7 +216,7 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 #bar[data-state=review] #message{color:inherit}
 .night{color-scheme:dark;--blue:#2460cc;--stroke:#354a6b;color:#eff6ff;background:#10192d}
 .night :is(.sheet,.sheet header,#settings,#setup,#bar:not(.listening),#bar:not([data-state=review]) #details){background:#101e36;color:#f7faff;border-color:#445e86}
-.night :is(.tile,.advanced,#account,.sheet button:not(.primary),.sheet input,.sheet select,.sheet textarea,#bar:not([data-state=review]) #cancel){background:#1c304c;color:#f3f7ff;border-color:#41597e}
+.night :is(.tile,.advanced,#modelCard,.sheet button:not(.primary),.sheet input,.sheet select,.sheet textarea,#bar:not([data-state=review]) #cancel){background:#1c304c;color:#f3f7ff;border-color:#41597e}
 .night :is(.sheet small,.sheet output,.sheet p,#bar #gear,#bar #command,#bar:not([data-state=review]) #label){color:#c2d8f8}
 .night #bar #command{background:transparent;color:white}
 .night #bar #command::placeholder{color:#bbd1ee}
@@ -227,7 +227,7 @@ kbd{display:inline-block;padding:11px 19px;border-radius:12px;box-shadow:0 5px 0
 #apiPrices small,#dayTotal,#costNow{font-size:13px;line-height:1.45}
 #dayTotal,#costNow{display:block;font-variant-numeric:tabular-nums;color:inherit}
 #costNow{margin:0 0 7px}
-body>#account{display:none}
+body>#modelCard{display:none}
 /* The single-row surface uses the native window's work area and clip. */
 body:has(#bar.inline:not([hidden])){padding-top:0}
 #bar.inline:not([hidden]){animation:none}
@@ -287,22 +287,22 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
 <p id="result" role="status">Windows recognizes speech. You can also continue with typing.</p></div>
 </div>
 <div class="pad" id="sharing" hidden>
-<div class="example"><img src="LOGO" alt=""><span>Try “Share window — explain this chart” to preview a single image.</span></div>
-<label class="tile"><div><strong>Share control names</strong><small>Include up to 60 visible names with ChatGPT requests. Names may contain private text.</small></div><input id="grant" type="checkbox"></label>
+<div class="example"><img src="LOGO" alt=""><span>Try “Read this window” to read visible text on this PC.</span></div>
+<label class="tile"><div><strong>Share control names</strong><small>Sharing requires a supported desktop assistant. Names may contain private text.</small></div><input id="grant" type="checkbox"></label>
 <label class="tile"><div><strong>Allow window previews</strong><small>Review one image or approve up to six changes in one minute. Check for private information.</small></div><input id="pictures" type="checkbox"></label></div>
 <div id="alert" role="alert"></div>
 <footer><button id="prev">Back</button><span class="dots" id="progress">1 of 6</span><button class="primary" id="next">Get started</button><button class="grip" aria-label="Drag to resize">◢</button></footer>
 </section>
 <section id="bar" class="pill" hidden>
 <form id="composer"><div id="handle" title="Drag SkyGlide"><img draggable="false" src="LOGO" alt="SkyGlide"></div><div id="listeningState"><span class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span><span id="heard" role="status"></span></div><input id="command" autocomplete="off" maxlength="500" placeholder="Control computer" aria-label="Control computer"><button id="send" class="icon" type="submit" aria-label="Send request"><svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button><button type="button" id="mute" class="icon" aria-label="Mute microphone" aria-pressed="false" title="Mute microphone"><svg viewBox="0 0 24 24"><path d="M4 4l16 16M9 5a3 3 0 0 1 6 0v6M9 9v3a3 3 0 0 0 4 3M5 11a7 7 0 0 0 11 6M12 18v3"/></svg></button><button type="button" id="mic" class="icon" aria-label="Microphone"></button><button class="icon" type="button" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.7 2.7 2 .9 2.5-1.2 2.2 3.8-2 1.9v3.8l2 1.9-2.2 3.8-2.5-1.2-2 .9L14 22h-4l-.7-2.7-2-.9-2.5 1.2-2.2-3.8 2-1.9V10L2.6 8.2l2.2-3.8 2.5 1.2 2-.9z"/><circle cx="12" cy="12" r="3.4"/></svg></button></form>
-<div id="details" hidden><img id="preview" hidden alt="Window image to send to ChatGPT"><p id="message" role="status"></p><output hidden id="costNow"></output><div id="choices"></div><div class="row"><span id="label"></span><button id="cancel">Dismiss</button><button class="primary" id="approve" hidden>Approve</button></div></div></section>
+<div id="details" hidden><img id="preview" hidden alt="Window image for review"><p id="message" role="status"></p><output hidden id="costNow"></output><div id="choices"></div><div class="row"><span id="label"></span><button id="cancel">Dismiss</button><button class="primary" id="approve" hidden>Approve</button></div></div></section>
 <section id="settings" hidden class="sheet"><header id="settingsDrag"><div class="row" id="drag"><img src="LOGO" alt="">SkyGlide</div><button class="icon" id="back" aria-label="Close settings">✕</button></header>
-<div class="pad"><div class="row"><h1>Settings</h1><button id="replay">Replay setup</button></div><output id="performance"></output><div id="accountSlot"></div>
+<div class="pad"><div class="row"><h1>Settings</h1><button id="replay">Replay setup</button></div><output id="performance"></output><div id="modelSlot"></div>
 <div class="tile inputCard"><strong>Model connection</strong>
 <small id="providerStatus" role="status">Local commands work without an account.</small>
 <details id="apiPrices" hidden>
 <summary>Daily text budget</summary>
-<small>Enter this model’s highest published prices in USD. The budget applies to hosted text here. Voice, account plans and external apps have separate billing. Use provider limits for a hard cap.</small>
+<small>Enter this model’s highest published prices in USD. The budget applies to hosted text here. Voice and external apps have separate billing. Use provider limits for a hard cap.</small>
 <label>Daily limit ($) <input id="dailyLimit" inputmode="decimal" maxlength="12" value="0"></label>
 <label>Input ($ per million tokens) <input id="inputRate" inputmode="decimal" maxlength="12"></label>
 <label>Output ($ per million tokens) <input id="outputRate" inputmode="decimal" maxlength="12"></label>
@@ -310,7 +310,7 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
 </details><output hidden id="dayTotal" aria-live="polite"></output>
 <button id="providers">Manage models ↗</button>
 <label id="providerRow" hidden><input type="checkbox" id="useProvider"> <span id="providerName"></span></label>
-<small>Optional for this session. Send unmatched requests as text to this model instead of ChatGPT. No screenshots or labels. Hosted providers may charge. Local commands stay on this PC.</small></div>
+<small>Optional for this session. Send unmatched requests as text to this model. No screenshots or labels. Hosted providers may charge. Local commands stay on this PC.</small></div>
 <div class="tile inputCard"><div><strong>Microphone</strong><small id="meter" role="status">Select an input and say a few words.</small></div><progress id="level" max="100" value="0" aria-label="Input level"></progress><select id="devices" aria-label="Recording device"><option value="">Automatic · Windows input</option></select><select id="recognizer" aria-label="Windows speech language"></select><div class="row"><button id="test">Test</button><button id="inputs">Input</button><button id="privacy">Access</button><button id="speechSettings">Speech</button></div>
 <button id="autoSpeech" hidden>Retry with automatic speech</button>
 <label>Output for replay, replies and system audio<select id="outputs" aria-label="Playback capture device"><option value="">Automatic · Windows output</option></select></label>
@@ -337,7 +337,7 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
 <details class="tile advanced"><summary>Action speed &amp; instructions</summary>
 <label>Action speed<select id="pace"><option>Deliberate</option><option selected>Balanced</option><option>Fast</option></select></label>
 <label>Custom instructions<textarea rows="3" id="guidance" maxlength="420" placeholder="For example, keep answers short."></textarea></label>
-<small>Saved on this PC and shared with ChatGPT for planning. Leave out personal information and secrets.</small></details>
+<small>Saved on this PC for planning. Leave out personal information and secrets.</small></details>
 <details class="tile advanced"><summary>Realtime voice · optional API preview</summary>
 <small>Separate API charges apply. Use an OpenAI Realtime secret (ek_…) or Gemini Live token (auth_tokens/…) to stream the next mic session to that provider. Tap the mic to start. Stop ends the connection. Never enter an API key.</small>
 <label>One-session client secret<input id="temporary" type="password" maxlength="2048" autocomplete="off" placeholder="ek_… or auth_tokens/…"></label></details>
@@ -345,8 +345,8 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
 <div class="tile inputCard"><strong>Phone link</strong><small id="linkState">Use the same private Wi-Fi. Scan once, compare the codes and approve on the receiving device. Expires in 15 minutes.</small><button id="linkButton">Pair phone</button></div>
 <details class="tile advanced"><summary>Navigation examples</summary><small>Try “Queue open Calculator”, then “Queue snap left”. Say “Show queue”, “Undo queue”, “Run queue” or “Clear queue”. Stop discards pending navigation.</small><div><small>Try “When I say study mode, open Notepad then snap left” and “Preview study mode”. Say “Watch for Downloads” to circle a label without clicking. Chain up to eight steps with “then”. Sensitive actions pause for review. Press Esc twice to stop.</small></div></details>
 <label class="tile"><div><strong>Continuous listening</strong><small>Say a command or question. Start other requests with “Hey SkyGlide”. Say “Stop” to finish.</small></div><input type="checkbox" id="continuous"></label>
-<label class="tile"><div><strong>Control names</strong><small>Share up to 60 control names with ChatGPT. “Assist me” checks again after each approved step. “Guide me” only points or explains.</small></div><input type="checkbox" id="share"></label>
-<label class="tile"><div><strong>Window previews</strong><small>“Read this window” uses local Windows OCR. “Share window” sends one approved image. “Explain changes in this window” asks before sharing up to six.</small></div><input type="checkbox" id="images"></label>
+<label class="tile"><div><strong>Control names</strong><small>Share up to 60 names with a supported desktop assistant. “Assist me” checks again after each approved step. “Guide me” only points or explains.</small></div><input type="checkbox" id="share"></label>
+<label class="tile"><div><strong>Window previews</strong><small>“Read this window” uses local Windows OCR. Sharing requires a supported desktop assistant and your approval.</small></div><input type="checkbox" id="images"></label>
 <label class="tile"><div><strong>Duplex voice · Windows</strong><small>Turns on continuous listening and spoken replies. Uses speaker playback locally to reduce echo. Live providers receive mic audio during replies. Interrupt with “Hey SkyGlide, open Calculator”.</small></div><input type="checkbox" id="duplex"></label>
 <label class="tile"><div><strong>Interrupt replies · headset</strong><small>Keep the local microphone on while speaking. Interrupt and repeat after the voice stops. Hold Ctrl + F8 for one local English request.</small></div><input type="checkbox" id="interrupt"></label>
 <label class="tile"><div><strong>Read replies aloud</strong><small>Use your Windows voice. Say “Ask” to start a conversation. “Follow up” sends up to three earlier turns from the last five minutes to that model. Stop clears context.</small></div><input type="checkbox" id="speak"></label>
@@ -376,8 +376,6 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
 <div class="row"><button id="checkUpdate">Check now</button><button id="releases">Releases ↗</button><button id="folder" hidden>Show download</button></div></div>
 <small>Ctrl + Shift + Space opens SkyGlide. Ctrl + Shift + D toggles the mic. Press Esc twice to stop.</small></div>
 <footer><button id="quit">Quit</button><button id="hide">Hide to tray</button><button id="done" class="primary">Done</button><button class="grip" aria-label="Drag to resize">◢</button></footer></section>
-<div id="account">
-<div class="tile"><div><strong id="identity">ChatGPT</strong><small id="notice" role="status"></small></div><button class="primary" id="login">Connect ChatGPT</button></div>
-<div class="tile" id="picker" hidden><div><strong>Model</strong><small>From your plan</small></div><select id="model" aria-label="ChatGPT model"></select><button id="refresh">Refresh</button></div>
-<div id="manage" class="row" hidden><button id="usage">Plan usage ↗</button><button id="logout">Sign out</button></div></div>
+<div id="modelCard">
+<div class="tile"><div><strong>SkyGlide</strong><small id="notice" role="status">Local commands are ready.</small></div><button class="primary" id="modelSettings">Manage models ↗</button></div></div>
 <script>/*ENGINE*/</script><script>/*GLIDE*/</script></html>

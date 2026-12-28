@@ -1,4 +1,4 @@
-"""Exercise the packaged WebView with simulated native events and plan responses."""
+"""Exercise the packaged WebView with simulated native events and desktop assistant responses."""
 import os
 from pathlib import Path
 import subprocess
@@ -9,6 +9,8 @@ root = Path(__file__).resolve().parents[1]
 subprocess.run([sys.executable, "windows/build.py", "--ui"], cwd=root, check=True)
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROME"))
+    from account_panel import check_local_upgrade
+    check_local_upgrade(browser)
     page = browser.new_page(viewport={"width": 668, "height": 578}, reduced_motion="reduce")
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -18,9 +20,9 @@ with sync_playwright() as pw:
       // not share a stable storage partition across Chrome releases.
       window.calls=[];
       window.pendingSetup=location.search==='?reinstall';
-      window.link=location.search==='?returning';
+      window.returning=location.search==='?returning';
       window.prefs=window.pendingSetup ? JSON.stringify({glide:{ready:true,localMode:true,commandsOnly:true}})
-          : window.link ? JSON.stringify({glide:{ready:true,model:'first'}}) : '';
+          : window.returning ? JSON.stringify({glide:{ready:true,model:'first'}}) : '';
       window.answer={command:'open calculator'};
       window.hostBridge=async msg=>{
         const [,op,arg,...rest]=msg.split('|').map(decodeURIComponent)
@@ -54,19 +56,16 @@ with sync_playwright() as pw:
         if(op==='look'&&arg==='ocr')return 'Open Calculator'
         if(op==='look'&&window.noFocus)throw Error('Select a window first.')
         if(op==='look')return {id:5,windowId:window.changed?'11':'9',pid:42,image:arg==='image'?(window.fixturePicture||'/9j/2Q=='):'',labels:window.targets||[['Edit',500,350]],title:'Draft'}
-        if(op==='account'){
-          const q=JSON.parse(arg)
-          if(q.Action==='connect')link=true
-          if(q.Action==='logout')link=false
-          if(q.Action==='ask'){
-            window.last=q; if(window.limited)return JSON.stringify({Notice:'Usage limit reached. Try again later.'})
-            if(window.hold)await new Promise(resolve=>window.finish=resolve)
-          }
-          return JSON.stringify({Sharing:link,Label:link?'Test account':'',
-              Models:[{Slug:'first'},{Slug:'second',display_name:'Example model'}], Answer:JSON.stringify(answer)})
+        if(op==='assistant'){
+          window.last=JSON.parse(arg)
+          if(window.limited)return JSON.stringify({Notice:'Usage limit reached. Try again later.'})
+          if(window.hold)await new Promise(resolve=>window.finish=resolve)
+          return JSON.stringify({Answer:JSON.stringify(answer)})
         }
         return true
       }
+      window.hostBridge.assistant={name:'Fixture',request:async q=>
+        JSON.parse(await window.hostBridge('test|assistant|'+encodeURIComponent(JSON.stringify(q))))}
     """)
     page.goto((root / "dist/Windows/panel.html").as_uri())
     def el(name):
@@ -89,10 +88,11 @@ with sync_playwright() as pw:
     expect(el("title")).to_have_text("Welcome to SkyGlide")
     shot("welcome")
     el("next").click()
-    expect(el("next")).to_be_disabled()
+    expect(el("next")).to_be_enabled()
     shot("account")
-    el("login").click()
-    el("model").select_option("second")
+    assert not page.locator("#login,#logout,#picker").count()
+    el("modelSettings").click()
+    assert page.evaluate("calls.some(c=>c[0]==='preferences')")
     el("next").click()
     shot("access")
     el("setupAccess").click()
@@ -233,15 +233,15 @@ with sync_playwright() as pw:
     expect(el("preview")).to_be_hidden()
     submit("Share window explain this chart")
     el("approve").click()
-    expect(el("label")).to_have_text("ChatGPT")
+    expect(el("label")).to_have_text("Fixture")
     assert page.evaluate("last.Image==='/9j/2Q==' && last.Text==='explain this chart'")
     assert act_count()==1
     # An explicit session shares the reviewed image only after consent.
-    previous=page.evaluate("calls.filter(c=>c[0]==='account').length")
+    previous=page.evaluate("calls.filter(c=>c[0]==='assistant').length")
     submit("Explain changes in this window")
     expect(el("approve")).to_have_text("Share for 1 min")
     el("cancel").click()
-    assert page.evaluate("calls.filter(c=>c[0]==='account').length")==previous
+    assert page.evaluate("calls.filter(c=>c[0]==='assistant').length")==previous
     submit("Explain changes in this window")
     el("approve").click()
     expect(el("label")).to_have_text("Sharing · 1/6")
@@ -262,7 +262,7 @@ with sync_playwright() as pw:
         const out=await savedBridge(raw)
         return out?.image?{...out,image:sourceImage}:out
       }
-      window.shareCount=()=>calls.filter(c=>c[0]==='account'&&JSON.parse(c[1]).Image).length
+      window.shareCount=()=>calls.filter(c=>c[0]==='assistant'&&JSON.parse(c[1]).Image).length
     }""")
     before=page.evaluate("shareCount()")
     submit("Explain changes in this window")
@@ -292,7 +292,7 @@ with sync_playwright() as pw:
     assert act_count()==2
     submit("Help me calculate")
     expect(el("approve")).to_be_hidden()
-    assert page.evaluate("last.Model==='second' && !JSON.parse(last.Text).labels.length")
+    assert page.evaluate("last.Model==='Fixture' && !JSON.parse(last.Text).labels.length")
     assert act_count() == 3
     submit("Type my message")
     expect(el("approve")).to_be_visible()
@@ -310,7 +310,7 @@ with sync_playwright() as pw:
     assert act_count() == 3
     page.set_viewport_size(dict(width=552,height=695))
     el("gear").click()
-    expect(el("notice")).to_have_text("Connected to ChatGPT")
+    expect(el("notice")).to_have_text("Local commands are ready.")
     # Capture the complete scrollable sheet, including its footer.
     if "--gallery" in sys.argv:
         height = el("settings").evaluate("s=>s.scrollHeight")
@@ -407,8 +407,9 @@ with sync_playwright() as pw:
     el("checkUpdate").click()
     expect(el("folder")).to_be_visible()
     expect(el("updateState")).to_contain_text("checksum verified")
-    el("logout").click()
-    expect(el("next")).to_be_disabled()
+    el("replay").click()
+    el("next").click()
+    expect(el("next")).to_be_enabled()
     el("local").click()
     for _ in range(5):
         el("next").click()
@@ -467,7 +468,7 @@ with sync_playwright() as pw:
     expect(el("details")).to_be_hidden()
     page.evaluate("window.limited=true")
     submit("Explain this panel")
-    expect(el("label")).to_have_text("Plan limit")
+    expect(el("label")).to_have_text("API limit")
     submit("Open Calculator")
     expect(el("approve")).to_be_hidden()
     expect(el("performance")).to_contain_text("median")
@@ -569,7 +570,7 @@ with sync_playwright() as pw:
     expect(el("message")).to_contain_text("Choose one visible")
     assert act_count()==before+1
     page.evaluate("window.targets=null")
-    baseline=page.evaluate("calls.filter(c=>['act','account'].includes(c[0])).length")
+    baseline=page.evaluate("calls.filter(c=>['act','assistant'].includes(c[0])).length")
     submit("Remember my project is Maple")
     expect(el("message")).to_contain_text("Remembered on this PC")
     submit("Recall project")
@@ -580,7 +581,7 @@ with sync_playwright() as pw:
     submit("Finish task open Calculator")
     submit("Next task")
     expect(el("message")).to_have_text("No open tasks.")
-    assert page.evaluate("calls.filter(c=>['act','account'].includes(c[0])).length")==baseline
+    assert page.evaluate("calls.filter(c=>['act','assistant'].includes(c[0])).length")==baseline
     page.evaluate("window.targets=[['First name',180,250],['City',180,340]]")
     submit("Fill form first name Ada, city London, don't submit")
     expect(el("message")).to_have_text("Verified 2 fields. Nothing submitted.")
@@ -738,22 +739,12 @@ with sync_playwright() as pw:
     expect(el("bar")).to_be_visible()
     expect(el("details")).to_be_hidden()
     el("gear").click()
-    expect(el("notice")).to_have_text("Connected to ChatGPT")
-    page.evaluate("""() => {
-      const beforeStatus=hostBridge
-      window.hostBridge=async msg=>{
-        if(msg.split('|')[1]==='account'&&!window.resumeStatus)await new Promise(resolve=>window.resumeStatus=resolve)
-        return beforeStatus(msg)
-      }
-    }""")
-    el("refresh").click()
-    page.wait_for_function("() => !!window.resumeStatus")
+    expect(el("notice")).to_have_text("Local commands are ready.")
+    assert page.evaluate("!calls.some(c=>['account','planUsage','assistant'].includes(c[0]))")
     el("sample").click()
     assert page.evaluate("calls.at(-1)[2]==='sample'")
     page.evaluate("signal('check:sample','')")
     expect(el("sample")).to_have_text("Record & replay 3s")
-    page.evaluate("resumeStatus()")
-    page.wait_for_function("() => !document.getElementById('refresh').disabled", timeout=1500)
     el("practice").click()
     for phrase in ["Open Calculator","Open Notepad","Scroll down","Scroll up","Show grid","Snap left","Snap right","New tab","Zoom in","Stop listening"]:
         expect(el("score")).to_contain_text(phrase)
@@ -766,7 +757,7 @@ with sync_playwright() as pw:
       const orig=hostBridge
       window.hostBridge=async raw=>{
         const [,op,arg]=raw.split('|').map(decodeURIComponent)
-        if(op==='account' && JSON.parse(arg).Desktop){
+        if(op==='assistant' && JSON.parse(arg).Desktop){
           const q=window.last=JSON.parse(arg)
           if(window.waitPlan)await new Promise(resolve=>window.continueTask=resolve)
           const n=q.History.length
@@ -837,7 +828,7 @@ with sync_playwright() as pw:
       window.targets=[['Search',300,210]]
       window.hostBridge=async raw=>{
         const [,op,arg]=raw.split('|').map(decodeURIComponent)
-        if(op!=='account'||!JSON.parse(arg).Desktop)return orig(raw)
+        if(op!=='assistant'||!JSON.parse(arg).Desktop)return orig(raw)
         const q=window.replan=JSON.parse(arg)
         const n=q.History.length
         if(n===2)return JSON.stringify({Answer:'Checked the new target'})
@@ -1069,4 +1060,4 @@ with sync_playwright() as pw:
     print("PASS paired approvals, cancellation, stale grants, verified PC and phone receipts")
     assert not errors, errors
     browser.close()
-    print("PASS onboarding, speech profiles, multi-step plans, target checks, approval, cancellation, stale replies, labels, logout")
+    print("PASS onboarding, speech profiles, multi-step plans, target checks, approval, cancellation, stale replies, labels, local mode")

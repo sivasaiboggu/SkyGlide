@@ -804,9 +804,8 @@ function show(state,msg,hint=''){
  if(!(compact&&dockEnabled)&&!quietMotion&&!matchMedia('(prefers-reduced-motion: reduce)').matches)$(compact?'miniText':'message').animate([{opacity:.15,transform:'translateY(3px)'},{opacity:1,transform:'translateY(0)'}],{duration:210,easing:'ease-out'})
 }
 function view(id){
- if(id!=='accountPane'&&!$('accountPane').hidden)leaveAccount()
  if(id!=='session')endCheck()
- for(const name of ['main','settings','archive','commands','session','whiteboard','arrival','accountPane'])$(name).hidden=name!==id
+ for(const name of ['main','settings','archive','commands','session','whiteboard','arrival'])$(name).hidden=name!==id
  $('mini').hidden=!compact;$('full').hidden=compact
  draw()
 }
@@ -1953,71 +1952,7 @@ function chooseLocal(){
 }
 $('arrivalNext').onclick=()=>arrivalIndex===steps.length-1?chooseLocal():arrival(arrivalIndex+1)
 $('useLocal').onclick=chooseLocal
-let accountEpoch=0, planSharing=false, accountBusy=false
-const planButtons=['connectPlan','renewPlan','listPlan','sendPlan','logoutPlan','switchPlan']
-function leaveAccount(){
- planSharing=false;accountBusy=false
- $('planGrant').textContent=''
- $('listPlan').hidden=true
- accountEpoch++
- $('planText').value='';$('identity').textContent='';$('accountReply').textContent=''
- $('choicePlan').replaceChildren();$('planQuestion').hidden=true
- $('planControls').hidden=$('switchPlan').hidden=true
- $('connectPlan').hidden=false
-}
-async function accountTask(Action){
- if($('accountPane').hidden||accountBusy)return
- if((Action==='ask'||Action==='models')&&!planSharing)return
- const ticket=++accountEpoch
- const payload={Action}
- if(Action==='ask'){
-  payload.Model=$('choicePlan').value
-  payload.Text=$('planText').value.trim()
-  if(!payload.Model||!payload.Text)return
- }
- accountBusy=true
- planButtons.forEach(id=>$(id).disabled=true)
- $('accountReply').textContent=['connect','renew'].includes(Action)?'Finish in your browser, then return to SkyGlide.':'Checking…'
- try{
-  const data=JSON.parse(await call('account',JSON.stringify(payload)))
-  if(ticket!==accountEpoch)return
-  if(typeof data.Label==='string'){
-   planSharing=!!data.Label && data.Sharing===true
-   $('identity').textContent=data.Label
-   $('listPlan').hidden=!planSharing
-   $('renewPlan').textContent=planSharing?'Reconnect':'Request plan access'
-   if(Action==='renew'){ $('planText').value='';$('planQuestion').hidden=true;$('choicePlan').replaceChildren() }
-   $('planGrant').textContent=!data.Label?'':planSharing?'Using ChatGPT plan':'Plan access is off. Request access or keep using local mode.'
-   if(!planSharing){$('planText').value='';$('planQuestion').hidden=true;$('choicePlan').replaceChildren()}
-   $('connectPlan').hidden=!!data.Label
-   $('planControls').hidden=!data.Label
-   $('switchPlan').hidden=!!data.Label||!data.Registered
-  }
-  if(Action==='models'&&planSharing&&Array.isArray(data.Models)){
-   $('choicePlan').replaceChildren(...(data.Models||[]).map(m=>new Option(m.display_name,m.Slug)))
-   $('planQuestion').hidden=!$('choicePlan').options.length
-  }
-  $('accountReply').textContent=data.Answer||data.Notice||''
- }catch{
-  if(ticket===accountEpoch)$('accountReply').textContent='Couldn’t finish. Check your connection and the SkyAccount installation.'
- }finally{
-  if(ticket===accountEpoch){accountBusy=false;planButtons.forEach(id=>$(id).disabled=false)}
- }
-}
-$('backLocal').onclick=()=>{leaveAccount();stop(true);compact=false;view('main')}
-$('linkChat').onclick=$('accountOpen').onclick=async()=>{
- if(busy||pending||sharing||listening||watching||talk||live||!$('endCloudVoice').hidden){
-  show('Finish your task','Stop voice and screen sharing before opening ChatGPT.');return
- }
- endTour();leaveAccount();compact=false;view('accountPane');accountTask('status')
-}
-$('managePlan').onclick=()=>call('planUsage').catch(()=>{$('accountReply').textContent='Open ChatGPT Settings to check usage.'})
-$('renewPlan').onclick=()=>accountTask('renew')
-$('connectPlan').onclick=()=>accountTask('connect')
-$('listPlan').onclick=()=>accountTask('models')
-$('logoutPlan').onclick=()=>accountTask('logout')
-$('switchPlan').onclick=()=>accountTask('forget')
-$('planQuestion').onsubmit=e=>{e.preventDefault();accountTask('ask')}
+$('modelsArrival').onclick=$('modelsOpen').onclick=()=>{endTour();$('prefs').click()}
 const initialGeneration=gen
 const loadedPersonal=call('personal').catch(()=>null)
 Promise.all([call('init'),call('config'),loadedPersonal,call('embeddedSpeech').catch(()=>false),call('speechSmallAvailable').catch(()=>false),call('bundledPlanner').catch(()=>false)]).then(([title,c,data,available,small,planner])=>{

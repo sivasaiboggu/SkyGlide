@@ -1,66 +1,62 @@
-"""Exercise first run, local mode and account isolation with a fake Windows bridge."""
-import os
+"""Exercise the shipping Windows panel without a desktop assistant or credentials."""
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+import os
+from playwright.sync_api import expect, sync_playwright
 
-panel = Path(__file__).resolve().parents[1] / "dist/Windows/panel.html"
-with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=os.getenv("CHROME"), args=["--no-sandbox"])
-    for width in (360,410):
-        page = browser.new_page(viewport={"width":width,"height":680},reduced_motion="reduce")
+
+def check_local_upgrade(browser):
+    panel = Path(__file__).resolve().parents[1] / "dist/Windows/panel.html"
+    for width, returning in [(360, False), (410, True)]:
+        page = browser.new_page(viewport={"width": width, "height": 680}, reduced_motion="reduce")
+        errors = []
+        page.on("pageerror", lambda exc: errors.append(str(exc)))
         page.set_default_timeout(6000)
         page.add_init_script("""window.sent=[]; window.hostBridge=async value=>{
-          const [_,op,arg]=value.split('|').map(decodeURIComponent)
-          if(op==='config') return {flags:'000000',provider:'basic'}
-          if(op==='tour')return 'new'
-          if(op==='init')return 'Private title'
-          if(op==='account'){
-            const data=JSON.parse(arg)
-            window.sent.push(data)
-            if(data.Action==='status'||data.Action==='logout')return JSON.stringify({Label:''})
-            return JSON.stringify({Label:'Example', Sharing: !window.identityOnly, Models:[{Slug:'test',display_name:'Sample model'}],
-              Answer:data.Action==='ask'?'Open Camera':''})
-          }
-          if(['mic','act','watch','chat','ask'].includes(op))window.sent.push(op)
+          const [,op,arg]=value.split('|').map(decodeURIComponent)
+          sent.push([op,arg])
+          if(op==='personal')return location.search ? JSON.stringify({glide:{
+            ready:true,model:'obsolete',localMode:false,images:true,share:true,theme:'night',
+            device:'1:USB mic',continuous:false}}) : ''
+          if(op==='config')return {provider:'local',model:'text-only'}
+          if(op==='onboarding')return false
+          if(op==='recordingInputs')return [[1,'USB mic']]
+          if(['recordingOutputs','speechProfiles'].includes(op))return []
+          if(op==='maintenance')return {}
+          if(op==='savePersonal')window.saved=JSON.parse(arg)
+          if(op==='look')return {id:1,windowId:'7',pid:12,title:'Fixture',labels:[]}
+          return true
         }""")
-        page.goto(panel.as_uri())
-        page.wait_for_selector("#arrival")
-        if os.getenv("CAPTURE"):
-            page.locator("#shell").screenshot(path="/tmp/welcome"+str(width)+".png")
-        page.click("#arrivalNext")
-        page.click("#arrivalNext")
-        assert "Space" in page.inner_text("#flightSample")
-        page.click("#useLocal")
-        assert not page.evaluate("window.sent")
-        page.click("#accountOpen")
-        page.evaluate("window.identityOnly=true")
-        page.click("#connectPlan")
-        page.get_by_text("Plan access is off",exact=False).wait_for()
-        assert not page.locator("#listPlan").is_visible()
-        assert not page.locator("#planQuestion").is_visible()
-        assert page.locator("#logoutPlan").is_visible()
-        page.evaluate("document.querySelector('#listPlan').click()")
-        assert page.evaluate("window.sent.map(x=>x.Action)") == ["status","connect"]
-        page.evaluate("window.identityOnly=false")
-        page.click("#renewPlan")
-        page.get_by_text("Using ChatGPT plan",exact=True).wait_for()
-        assert page.evaluate("window.sent.at(-1).Action") == "renew"
-        assert page.locator("#listPlan").is_visible()
-        page.click("#logoutPlan")
-        page.evaluate("window.sent=[]")
-        page.click("#connectPlan")
-        page.get_by_text("Using ChatGPT plan",exact=True).wait_for()
-        page.click("#listPlan")
-        page.fill("#planText","Explain a shortcut")
-        page.click("#sendPlan")
-        page.get_by_text("Open Camera",exact=True).wait_for()
-        assert page.evaluate("window.sent")==[{"Action":"connect"},{"Action":"models"},
-            {"Action":"ask","Model":"test","Text":"Explain a shortcut"}]
-        page.click("#logoutPlan")
-        assert not page.input_value("#planText")
-        page.click("#backLocal")
-        assert page.locator("#composer").is_visible()
-        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.goto(panel.as_uri() + ("?upgrading" if returning else ""))
+        if not returning:
+            page.click("#next")
+            expect(page.locator("#next")).to_be_enabled()
+            page.click("#local")
+            for _ in range(5):
+                page.click("#next")
+        expect(page.locator("#bar")).to_be_visible()
+        assert not page.locator("#login,#logout,#picker,#planQuestion").count()
+        page.click("#gear")
+        for control in ("share", "images"):
+            expect(page.locator("#" + control)).to_be_disabled()
+            expect(page.locator("#" + control)).not_to_be_checked()
+        expect(page.locator("#useProvider")).not_to_be_checked()
+        if returning:
+            expect(page.locator("#continuous")).not_to_be_checked()
+        page.click("#done")
+        expect(page.locator("#command")).to_be_visible()
+        assert page.evaluate("saved.glide.ready && !('model' in saved.glide) && !('share' in saved.glide) && !('images' in saved.glide)")
+        page.fill("#command", "Share window")
+        page.press("#command", "Enter")
+        expect(page.locator("#message")).to_contain_text("unavailable")
+        assert page.evaluate("""!sent.some(([op,arg])=>['account','planUsage','chat','preferences','desktopFrames','act'].includes(op)
+                                  || (op==='look'&&arg==='image'))""")
+        assert not errors, errors
         page.close()
-    browser.close()
-print("PASS account pane, local startup, sign out and text-only bridge")
+    print("PASS local onboarding and upgrade without login, inherited sharing or provider calls")
+
+
+if __name__ == "__main__":
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=os.getenv("CHROME"))
+        check_local_upgrade(browser)
+        browser.close()

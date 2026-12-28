@@ -15,7 +15,7 @@
 The [device and account checks](docs/DEVICE-VERIFICATION.md) apply to a build of this branch. The RC43 downloads below predate these changes.
 
 - Try “Draw a butterfly beside a flower” or “Sketch path M 90 290 Q 200 50 350 220 L 560 120”. The [local sketch engine](docs/SKETCH-VERIFICATION.md) also accepts bounded cubic curves and multiple strokes.
-- “Explain changes across my desktop” requests a separate, temporary ChatGPT review across displays. It requires Window previews, a connected model and approval of the first image. Review the [sharing limits](PRIVACY.md) before use.
+- **Windows branch update** — Setup no longer requires ChatGPT. Local commands, pointing, dictation, drawings and optional text providers remain available. The former account-based desktop assistant and image uploads are unavailable in this build. Existing downloads still use the earlier setup.
 
 ## What to try in RC43
 
@@ -111,7 +111,7 @@ flowchart TD
 
 - **Windows** — Choose **Settings → Manage models** to connect Ollama or LM Studio on this PC. For Ollama, request a RAM-based suggestion and choose whether to download it. For optional text requests, select OpenAI, Claude, Gemini, DeepSeek, OpenRouter or a compatible server. Enter a model ID from your provider and enable it for the session. Saved provider keys use Windows Credential Manager. Cloud usage may incur fees.
 - **Android** — Open **Choose a model** to use built-in commands, check Gemini Nano availability or connect a ChatGPT plan. Model suggestions require review.
-- **Optional services** — ChatGPT plan access depends on account eligibility. API usage, Realtime and external Nyx sessions may cost money. [Local calls and integration setup](docs/RC36.md#optional-windows-integrations).
+- **Optional services** — API usage, Realtime and external Nyx sessions may cost money. [Local calls and integration setup](docs/RC36.md#optional-windows-integrations).
 
 [Model selection and provider documentation](docs/PROVIDERS.md)
 
@@ -164,7 +164,7 @@ The local fill command supports City, Title, First name, Last name, Company, Cou
 | “In Photos tap Library then tap Search” | On Android, look for each control in turn. The app must expose both controls and remain in the same window. |
 | “Open Settings then scroll down then open Clock” | Android checks both app identities before starting. A scroll event in Settings must arrive before the handoff. |
 | “Show grid” followed by “Drag from cell 32 to cell 39” | On a blank Windows Paint canvas, use the current tool between two visible grid cells. |
-| “Explain changes in this window” | Windows shows a preview. Approving one minute lets ChatGPT describe up to six images. |
+| “Watch this window” | Inspect a local window preview without sending it to a model. |
 | “Scroll down until you see Downloads” | In a supported window, look for an exact label and point at it. SkyGlide stops after six scrolls or when it cannot verify progress. On Android open the floating bar over the target app. |
 | “Remember routine study as open Notepad then snap left” | Save a Windows layout without running it. |
 | “Remember routine reading as open Settings then scroll down” | Save an Android shortcut. Running it requires Quick navigation and Accessibility. |
@@ -181,31 +181,19 @@ Use ordinary speech mode or type these examples. **Commands only** has a smaller
 [![SkyGlide command bar](website/windows/bar.png)](docs/RC37.md)
 
 1. Run the installer and open SkyGlide. The seven setup screens also appear after an interactive reinstall. Use **Settings → Replay setup** to start again.
-2. Sign in through your browser and choose an available ChatGPT model, or choose **Continue with local commands**. Your plan and workspace determine which models are available.
+2. Choose **Continue with local commands**. For optional text-only requests, open **Manage models** and opt in for the current session. No model is selected by upgrading.
 3. In **Check your microphone**, leave the input on Automatic or pick your headset. Select **Allow & test mic** and say “Open Calculator”. Setup displays what it heard without executing it. If Windows blocks recording, use **Access** to allow microphone access for desktop apps. You can skip voice and type instead.
-4. In **Screen sharing**, decide whether to share control names or allow previews. Leave both off for private windows. “Share window, explain this chart” shows you the image first. Choose **Share once** to send that image or **Cancel** to discard it.
+4. In **Screen sharing**, continue with sharing off. “Read this window” uses local OCR.
 5. Open the bar with **Ctrl + Space** or **Ctrl + Shift + Space**. Tap the microphone once to keep listening across commands. Say “Stop” or tap the square to end the session.
 
 ### Watch a changing window
 
 - **Watch this window** refreshes a local preview for one minute. No model receives these frames.
-- **Explain changes in this window** requires Window previews and a connected ChatGPT model. Check the first image carefully. **Share for 1 min** sends it and up to five further changed images of the same window, sampled at least five seconds apart. Each request can consume plan usage. New content may be private.
-- Image replies are read-only. The session ends on Stop, takeover, a detected change of window or title, six submissions, or one minute. Stop cannot retract a sent image.
+- Remote explanations and model-guided controls are unavailable while the Windows account integration is retired. Use “Circle Search” to point locally without clicking, or “Click Search” to request a named control.
 
-### Guide me or Assist me
+### Upgrading from a previous Windows preview
 
-[Try the interactive example](https://skyglide.pages.dev/#assisted) without granting access. For a real task, select a ChatGPT model, turn on **Settings → Control names**, and focus a non-private window with accessible controls.
-
-| Request | What to expect |
-| --- | --- |
-| “Guide me to Search” | The assistant can highlight a visible control or explain. It cannot click, type, scroll or open an app in this mode. |
-| “Assist me, click Search” | An explicitly named, unique Search control can run directly. SkyGlide reads the controls again afterward. |
-| “Assist me, open Notepad then type Pick up milk” | A named launch and the exact dictated draft can run directly when SkyGlide verifies a blank destination. If the app cannot be verified or the field is protected, the task stops. |
-| “Circle Search” | Local highlighting by name also works without an account or control sharing. |
-
-Each assisted task can use up to 40 ChatGPT turns, including the final answer. It may consume more plan usage than a direct command. The app sends control names again after each input. It checks the window and current controls before offering the next step. An explicit launch can change the active app. If a target changes unexpectedly, check the app and start again. **Cancel** discards the remaining task. **Settings → Recent actions** shows the last 50 input categories and times for this session. Use **Clear history** to empty it.
-
-The Windows tool loop uses [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations), streamed Responses requests and a desktop tool namespace. The client accepts a single completed call at a time, pairs it with a result and trims earlier control lists. The model receives a fresh list of control names after each step. Check the actual destination to confirm success. Browser support uses Windows accessibility controls. Private pages, frames, custom canvas controls, file upload, drag gestures and arbitrary coordinate clicks are outside the assisted tool set. Never use it for passwords or financial tasks.
+The bar ignores saved ChatGPT model selections and resets screen-sharing choices. It does not open, erase or revoke an earlier account connection. To disconnect an older installation, sign out there before upgrading and review the connected apps in your account. The installed SkyAccount.exe helper still handles local phone pairing, MCP and update checks.
 
 ### Choose an app or site
 
@@ -231,7 +219,7 @@ Direct searches support YouTube, GitHub, Google, Google Maps, Wikipedia, Reddit,
 
 **Browser control.** Try “List browser tabs”, “Switch to the GitHub tab”, “Find Releases on this page” or “In Chrome, open a new tab then search GitHub for SkyGlide then scroll down”. A correction like “Wait, switch to the first tab” can replace a pending tab choice. Use ordinary speech mode for names and searches. SkyGlide stops if it cannot verify the browser control. See [voice and browser checks](docs/VOICE-BROWSER-VERIFICATION.md) for supported cases and remaining device tests.
 
-**Take over at any time.** Click Stop, press F12, press Esc twice, or press Ctrl + Shift + Space during the task. Manual mouse and keyboard activity cancels queued Windows actions. Completed actions cannot be undone by Stop. The gear beside the microphone opens **Action speed & instructions**. Deliberate pauses before actions, Balanced spaces out successive steps and Fast skips the added delay. Custom instructions accompany ChatGPT planning requests. Keep personal information and secrets out of them.
+**Take over at any time.** Click Stop, press F12, press Esc twice, or press Ctrl + Shift + Space during the task. Manual mouse and keyboard activity cancels queued Windows actions. Completed actions cannot be undone by Stop. The gear beside the microphone opens **Action speed & instructions**. Deliberate pauses before actions, Balanced spaces out successive steps and Fast skips the added delay. Custom instructions remain stored on this PC. Keep personal information and secrets out of them.
 
 **Review matters.** Routine navigation runs immediately. Sending messages, payments, deletion, permissions, ambiguous controls and some typing require review or are blocked. A changed target cancels the step. Never enter passwords, card details or verification codes in the bar. Always check the destination before approving.
 
@@ -248,7 +236,7 @@ For a headset check, choose **Settings → Microphone → Record & replay 3s**. 
 - **Windows speech pack error** — Select **Test** in Microphone settings. If a saved profile fails, choose **Retry with automatic speech**. This keeps the selected input and resets the speech language to Automatic. Select **On device · English** for English shortcuts if your Windows language is different. During setup you can also turn off a previously saved **Commands only** preference.
 - **No signal** — Check hardware mute and Windows input volume. In Settings choose **Test input level** and speak. **Test system audio** only measures speaker playback.
 - **Signal but wrong words** — Try **On device · English**, Hindi or Telugu if available. Check the language and reconnect a missing headset. Switch off **Commands only** for dictation.
-- **Recognition works but no task runs** — Say “Open Calculator” as a single command. A matching low-risk final shortcut can run immediately. Repeat unclear speech or a request interrupted by a focus change. To type instead, tap the square Stop button. Partial results never start actions. For a click, name a visible control or try “Show grid”. For a question, check ChatGPT sign-in, model and usage. A new foreground window can invalidate a pending action.
+- **Recognition works but no task runs** — Say “Open Calculator” as a single command. A matching low-risk final shortcut can run immediately. Repeat unclear speech or a request interrupted by a focus change. To type instead, tap the square Stop button. Partial results never start actions. For a click, name a visible control or try “Show grid”. For a question, check the selected text provider and session opt-in. A new foreground window can invalidate a pending action.
 - **Unexpected stops** — RC40 filters stationary mouse reports and tiny pointer jitter. A real key press, wheel input, button press or pointer movement during a task still stops it. Say the command again after returning to the intended window.
 - **Shortcuts** — Ctrl + Shift + D toggles the mic, Ctrl + Shift + comma opens Settings, and Ctrl + Shift + period stops a task.
 

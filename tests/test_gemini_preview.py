@@ -282,6 +282,21 @@ class BoundaryTests(unittest.TestCase):
             p["action"].update(type=zoom)
             self.assertEqual(g.validate(p),p)
 
+    def test_single_action_policy_never_imports_clipboard_contents(self):
+        for keys, review in [(["ctrl","f"],False),(["ctrl","w"],True),(["enter"],True)]:
+            item=fixture()
+            item["action"].update(type="hotkey", keys=keys)
+            self.assertEqual(g.validate(item)["needs_confirmation"], review)
+        item=fixture()
+        item["action"].update(type="hotkey",keys=["ctrl","v"])
+        with self.assertRaises(g.PreviewError):
+            g.validate(item)
+        item=fixture()
+        item["action"].update(type="type",text="Hyderabad")
+        self.assertFalse(g.validate(item)["needs_confirmation"])
+        item["needs_confirmation"]=True
+        self.assertTrue(g.validate(item)["needs_confirmation"])
+
     def test_duplicate_or_sensitive_fields(self):
         with self.assertRaises(g.PreviewError):
             g.decode_json('{"action":{}, "action":null}')

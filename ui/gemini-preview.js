@@ -1,6 +1,8 @@
-// Pure helpers for the one-turn Windows preview. No action bridge.
+// Pure planning helpers. Only the native host can deliver input.
 const GeminiGuide=(()=>{
  function parse(text){
+  const act=/^gemini act(?:\s+(flash|helium))?(?:\s+(.+))?$/i.exec(text.trim())
+  if(act)return {mode:act[1]?.toLowerCase()||'live',execute:true,command:(act[2]||'').trim()}
   const m=/^gemini (demo|preview|flash|helium|desktop)(?:\s+(.+))?$/i.exec(text.trim())
   if(!m)return null
   const mode=m[1].toLowerCase()
@@ -25,6 +27,63 @@ const GeminiGuide=(()=>{
   if(![x,y].every(n=>Number.isInteger(n)&&n>=0&&n<=1000))throw Error('Invalid target.')
   return [x,y]
  }
+ // The screen, model rationale and speak_text never supply permission.
+ const chords=new Map([
+  ['ctrl f','find'],['ctrl a','select all'],['ctrl c','copy'],['ctrl z','undo'],
+  ['ctrl t','new tab'],['ctrl w','close tab'],['ctrl l','address bar'],
+  ['ctrl plus','zoom in'],['ctrl +','zoom in'],['ctrl minus','zoom out'],['ctrl -','zoom out'],
+  ['ctrl 0','reset zoom'],['tab','tab'],['shift tab','shift tab'],['enter','enter'],
+  ['esc','escape'],['space','space'],['alt left','go back'],['alt right','go forward']
+ ])
+ const pointer=t=>['click','right_click','double_click','scroll'].includes(t)
+ const normal=s=>s.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ').replace(/[.!?]+$/,'')
+ const forbidden=/\b(?:cancel|stop|never|avoid|without|do not|don['’]t|unless|instead|then|guide me|point to|show me|where is)\b|^(?:hey )?(?:sky ?)?glide$/i
+ function plan(proposal,typed,labels,policy){
+  const a=proposal.action,command=(typed||proposal.transcribed_command).trim(),q=normal(command)
+  if(proposal.status!=='continue'||!q||policy.noise(command)||forbidden.test(q)||
+     policy.challenge.test(command)||policy.secrets.test(a.text)||policy.challenge.test(a.text)||
+     /(?:AIza|AQ\.)[\w.-]{12,}/.test(command+' '+a.text))throw Error('Use one clear, public action. Nothing sent.')
+  let value='',point=null,routine=false
+  const kind=a.type
+  if(pointer(kind)){
+   if(kind==='scroll'){
+    if(!['up','down','left','right'].includes(a.scroll_direction))throw Error('Unknown scroll direction.')
+    value=a.scroll_direction
+    routine=q==='scroll '+value
+   }else{
+    const verb=kind.replace('_',' ')
+    const name=normal(a.text)
+    routine=!!name&&!!matchLabel(name,labels)&&q.startsWith(verb+' ')&&
+     normal(label(q.slice(verb.length+1)))===name&&policy.neutral.test(name)
+   }
+   point=target(a,labels)
+  }else if(kind==='type'){
+   value=a.text
+   if(!value||value.length>240||/[\r\n\t]/.test(value))throw Error('Use one short line.')
+   // A webpage must never supply the text to paste.
+   if(command.replace(/^(?:type|write|enter)\s+/i,'')!==value||!/^(?:type|write|enter)\s+/i.test(command))
+    throw Error('Ask to type the exact text. Nothing pasted.')
+   routine=true
+  }else if(kind==='hotkey'||kind==='zoom_in'||kind==='zoom_out'){
+   value=kind==='hotkey'?chords.get(a.keys.map(s=>s.toLowerCase()).join(' ')):kind.replace('_',' ')
+   if(!value)throw Error('Unsupported shortcut. Nothing sent.')
+   routine=['zoom in','zoom out','reset zoom','find','tab','shift tab','new tab','address bar','go back','go forward'].includes(value)&&
+    [value,'press '+value].includes(q)
+  }else if(kind!=='wait')throw Error('Unknown action. Nothing sent.')
+  return {kind,value,point,command,routine,review:proposal.needs_confirmation===true,expected:a.text}
+ }
+ function assess(step,actual,title,policy){
+  if(!actual||typeof actual.label!=='string'||typeof actual.review!=='boolean')throw Error('Cannot verify the target.')
+  const name=actual.label,context=[title,name,step.command,step.expected,step.value].join(' ')
+  if(policy.secrets.test(context)||policy.challenge.test(context)||policy.privateView.test(name))
+   throw Error('Protected control. Complete this step yourself.')
+  const risks=policy.risks({kind:'click',value:context},title)
+  if(step.kind==='hotkey'&&step.value==='enter'&&!risks.includes('send'))risks.push('send')
+  const mismatch=pointer(step.kind)&&step.kind!=='scroll'&&(!name||normal(name)!==normal(step.expected))
+  const review=actual.review||step.review||!step.routine||mismatch||!!risks.length||
+   policy.sensitive.test(context)||policy.privateView.test(context)||/\b(settings|preferences|confirm|submit|allow|install)\b/i.test(context)
+  return {review,risks}
+ }
  function endpoint(){
   let packets=0,loud=0,quiet=0
   return data=>{
@@ -42,6 +101,6 @@ const GeminiGuide=(()=>{
    return 'more'
   }
  }
- return {parse,label,matchLabel,target,endpoint}
+ return {parse,label,matchLabel,target,endpoint,plan,assess,pointer}
 })()
 if(typeof module!=='undefined')module.exports=GeminiGuide

@@ -13,8 +13,8 @@ class RecoveryTest {
         assertEquals(550L, recovery.retryDelay())
     }
     @Test fun accountMessagesDistinguishTheRecoveryOptions() {
-        assertTrue(accountNotice(401).contains("Reconnect"))
-        assertTrue(accountNotice(403).contains("workspace"))
+        assertTrue(accountNotice(401).contains("API key"))
+        assertTrue(accountNotice(403).contains("region"))
         assertTrue(accountNotice(429).contains("limit"))
     }
 }

@@ -48,3 +48,12 @@ internal fun reviewRequired(command: String, target: String, model: Boolean): Bo
     return model || Risk.entries.any { it.matches(context) } ||
         Regex("""(?i)\b(confirm|approve|allow|accept|agree|change|reset|log out|apply|continue|ok|book|unsubscribe|cancel order)\b""").containsMatchIn(context)
 }
+
+// Do not echo URLs, provider response bodies, request text or keys.
+internal fun accountNotice(status:Int) = when(status) {
+    400 -> "Check your Gemini API key, model and request."
+    401 -> "Invalid Gemini API key. Replace it in Choose a model."
+    403 -> "Google denied access. Check key permissions, model and region."
+    429 -> "Usage limit reached. Wait before retrying."
+    else -> "Google refused this request."
+}

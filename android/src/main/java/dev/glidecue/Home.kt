@@ -1027,7 +1027,7 @@ private fun HomeDialog(sheet: Sheet, host: Main, last: String?, command: String,
                         Text("In Glide over an app, try “Watch for Downloads”. A circle marks the label when it appears. Tap Glide to stop.")
                         Text("Enable SkyGlide voice controls in Android Accessibility to use Glide over apps. Glide reads labels locally to navigate. It asks before inserting text or tapping unfamiliar controls.")
                         if (android.os.Build.VERSION.SDK_INT >= 33) {
-                            Text("Android may restrict Accessibility for downloaded apps. If access is blocked, you can stay in Home. Only change permissions for software you trust. Managed devices may prevent changes.")
+                            Text("For a trusted sideloaded build only, open App info → ⋮ → Allow restricted settings and authenticate. If your phone blocks this, keep using Home. A managed device may require its administrator.")
                             TextButton({ host.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", host.packageName, null))) }) { Text("App info") }
                         }
                         Text("In another app, tap the glider to speak or type. Drag to move it. Use the sliders to hide it or draw on screen.")

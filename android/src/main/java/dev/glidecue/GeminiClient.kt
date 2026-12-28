@@ -98,11 +98,11 @@ internal class GeminiClient(private val app: Context) {
                 } catch (e: AccountFailure) { throw e }
                 catch (e: Refused) {
                     when(e.code) {
-                        400,401,403 -> throw AccountFailure("Google rejected the request. Check key, model and region.")
+                        400,401,403 -> throw AccountFailure(accountNotice(e.code))
                         429 -> {
                             if (e.daily) break
                             val wait = e.seconds ?: 5
-                            if (retry>0 || wait !in 0..15) throw AccountFailure("Usage limit reached. Wait before retrying.")
+                            if (retry>0 || wait !in 0..15) throw AccountFailure(accountNotice(e.code))
                             delay(wait*1000L)
                             if (model==GeminiConfig.live && voice?.started==true) break
                         }

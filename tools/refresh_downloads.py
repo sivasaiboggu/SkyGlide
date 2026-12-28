@@ -38,6 +38,17 @@ def render(home, readme, tag, run_id):
     return home, readme
 
 
+def routes(home):
+    """Keep Pages shortcuts on the same release as the direct buttons."""
+    versions = set(re.findall(DOWNLOAD, home))
+    if len(versions) != 1:
+        raise ValueError("Expected a single download version")
+    base = REPO + "releases/download/v0.12.0-rc." + versions.pop() + "/"
+    files = {"windows": "SkyGlide-Setup-x64-development-signed.exe", "android": "SkyGlide-rc.apk"}
+    return "".join(f"/download/{platform} {base}{name}?download=1 302\n"
+                   for platform, name in files.items())
+
+
 def check_tags(home, tags):
     linked = {int(n) for n in re.findall(DOWNLOAD, home)}
     candidates = {int(m[1]) for tag in tags if (m := re.fullmatch(TAG, tag))}
@@ -60,3 +71,7 @@ if __name__ == "__main__":
     result = render(*(f.read_text(encoding="utf-8") for f in files), args.tag, args.run_id)
     for file, text in zip(files, result):
         file.write_text(text, encoding="utf-8")
+    redirects = ROOT / "website/_redirects"
+    other = [line for line in redirects.read_text().splitlines()
+             if line.split()[:1] not in (["/download/windows"], ["/download/android"])]
+    redirects.write_text("\n".join(other) + "\n" + routes(result[0]), encoding="utf-8")

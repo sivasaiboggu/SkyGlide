@@ -44,6 +44,12 @@ with sync_playwright() as pw:
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), width
         links = page.locator('a[href*="/releases/"]').evaluate_all("a=>a.map(l=>l.href)")
         assert set(links) == downloads | {release + "tag/" + tag}, links
+        # Exercise hit testing even at narrow widths without fetching installers.
+        for platform, suffix in (("windows", "-development-signed.exe"), ("android", ".apk")):
+            for area in (".hero-ctas", ".platforms"):
+                page.locator(f'{area} a[href$="{suffix}"]').click(trial=True)
+            page.locator(f'a[href="https://skyglide.pages.dev/download/{platform}"]').click(trial=True)
+        page.locator(f'.hero a[href="{release}tag/{tag}"]').click(trial=True)
         page.locator("#bar-demo").click()
         assert "Snap left" in page.locator("#bar-words").inner_text()
         assert page.locator(".voice-stage").get_attribute("data-phase") == "ready"

@@ -44,6 +44,8 @@ Choose **Settings → Appearance and shortcuts → Floating bar → Single row**
 
 [SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.44/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.44)
 
+**Download didn’t start?** Try the [Windows link](https://skyglide.pages.dev/download/windows) or [Android link](https://skyglide.pages.dev/download/android). In an in-app browser, open [GitHub Assets](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.44) in your regular browser and select `SkyGlide-Setup-x64-development-signed.exe` or `SkyGlide-rc.apk`. Keep browser security checks enabled.
+
 **For testing only.** The Windows test certificate is self-signed, so Windows may warn about an unknown publisher. Never add it to your trusted roots. Check the SHA-256 hash and GitHub build attestation before installing. [Read the verification steps and test report](docs/RC44.md).
 
 A temporary Android signing key can prevent an in-place upgrade. Use a separate test device or profile to avoid losing existing app data.

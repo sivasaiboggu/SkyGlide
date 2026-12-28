@@ -32,3 +32,13 @@ for tags in ([], [tag], ["unknown"]):
         continue
     raise AssertionError(tags)
 print("PASS preview links, provenance URLs, idempotency and downgrade refusal")
+
+from refresh_downloads import routes
+shortcuts = (root / "website/_redirects").read_text().splitlines()
+for line in routes(home).splitlines():
+    path, target, status = line.split()
+    assert [s for s in shortcuts if s.startswith(path + " ")] == [line]
+    assert status == "302" and target.split("?")[0] in home
+    assert all("https://skyglide.pages.dev" + path in doc for doc in (home, readme))
+assert routes(new_home).count("/" + tag + "/") == 2
+print("PASS both Pages redirects and next release promotion")

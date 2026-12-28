@@ -10,7 +10,7 @@ Open a public test window, for example the [practice page](https://skyglide.page
 
 1. Check [Google's terms](https://ai.google.dev/gemini-api/terms), [pricing](https://ai.google.dev/gemini-api/docs/pricing) and [project limits](https://aistudio.google.com/rate-limit). Use an eligible developer project without billing if you need zero cost. Free access depends on model, project and location. Do not attach billing to complete a test. Google restricts the service to adults and imposes additional regional and use restrictions. Never use private, sensitive or confidential content. People may review unpaid requests and Google may use them to improve products.
 2. Create your own restricted [AI Studio key](https://aistudio.google.com/apikey) on your device. Do not send it to another person or put it in source code, a build script, a terminal, a recording or an issue.
-3. **Windows** — Open Settings → Set up Gemini on main or Gemini · screen tasks and voice in RC45. The separate text provider page cannot configure screen tasks. Save the key in Windows Credential Manager. See the [worker and installer instructions](GEMINI-WINDOWS.md). Legacy sign-in and the separate real-time token field are unnecessary.
+3. **Windows** — Open Settings → Set up Gemini from RC46 or Gemini · screen tasks and voice in RC45. The separate text provider page cannot configure screen tasks. Save the key in Windows Credential Manager. See the [worker and installer instructions](GEMINI-WINDOWS.md). Legacy sign-in and the separate real-time token field are unnecessary.
 4. **Android** — Choose a model → Google Gemini. Enter your key, select the model, read the consent and choose Use Gemini. Android Keystore protects the encryption key. Choosing a cloud model allows unmatched Home requests, including completed speech transcripts, to go to Google as text. The separate screen path uses the floating bar. Gemini Nano and built-in commands work independently.
 5. Verify the attempts counter before and after a test. It counts local attempts by model since Pacific midnight, including failed attempts. Other devices can use the same project quota. At the December 28, 2026 review, Google listed 65,000 tokens per minute for [Gemini 4 Live on the free tier](https://ai.google.dev/gemini-api/docs/rate-limits#gemini-4-live). Its table did not specify a daily or per-minute request count. Check the dashboard before testing.
 
@@ -23,9 +23,15 @@ Open a public test window, for example the [practice page](https://skyglide.page
 | Gemini task click Edit then type Hyderabad | Same window, blank field only | Same app window, focused blank field only |
 | Gemini task flash zoom in then zoom out | Direct Flash-Lite route | Choose Flash-Lite in Models instead |
 
-The user must start each session. **Preview** can mark but cannot dispatch input. **Task** starts a bounded sequence with separate consent. Only speak when Listening appears. On main choose Task or Guide on the floating bar before typing or tapping the mic. The choice lasts one request. Android screen controls appear after Gemini setup on Android 11+. In RC45 use the original next-mic controls or type the explicit command. For read-only voice guidance, type **Gemini preview** with no other words.
+The user must start each session. **Preview** can mark but cannot dispatch input. **Task** starts a bounded sequence with separate consent. Only speak when Listening appears. From RC46 choose Task or Guide on the floating bar before typing or tapping the mic. The choice lasts one request. Android screen controls appear after Gemini setup on Android 11+. In RC45 use the original next-mic controls or type the explicit command. For read-only voice guidance, type **Gemini preview** with no other words.
 
 **Stop** cancels remaining work. Esc also stops a Windows session. Android has a Stop overlay, and a voice session has a notification. A completed click, text already pasted or a request already transmitted cannot be recalled. Check the actual app before retrying.
+
+### Correct a request
+
+With the local mic in the floating bar, say “Gemini, click Search” on Windows or “Gemini, tap Search” on Android. The review shows the recognized words before sharing. Decline if the text is wrong. During a Windows Task, type a replacement command when the text field is available. The previous turn stops as soon as you edit. A new screen request needs fresh consent. Already delivered input cannot be undone by Stop.
+
+Android now obtains the current image after a Live connection is ready or after recording for Flash-Lite. Each retry rechecks the target. The local text route has no image callback.
 
 ## Test Android fallback
 

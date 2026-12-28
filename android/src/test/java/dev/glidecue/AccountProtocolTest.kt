@@ -4,6 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AccountProtocolTest {
+    @Test fun spokenRequestsNeedAnAddressAndACompleteGoal() {
+        assertEquals("tap Search" to false,spokenScreenRequest("Hey Sky Glide, Gemini, tap Search."))
+        assertEquals("show me Edit" to true,spokenScreenRequest("Gemini task show me Edit"))
+        for (text in listOf("Hey SkyGlide","tap Search","Gemini task","Gemini task stop","Gemini task do not submit","Quote Gemini task tap Search"))
+            assertNull(spokenScreenRequest(text))
+    }
     @Test fun invalidKeyStopsInsteadOfChangingModels() {
         assertEquals(401, Refused(400,"API_KEY_INVALID").code)
         assertEquals(400, Refused(400,"INVALID_ARGUMENT").code)

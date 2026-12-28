@@ -228,7 +228,7 @@ class Request : ComponentActivity() {
         }
         val scope=if (android.os.Build.VERSION.SDK_INT>=34) "this app window" else "your full display, including notifications"
         val mode=if (preview) "Mark only. No input." else "Run up to 10 steps in this app. Sensitive actions need review."
-        val media=if (goal.isEmpty()) "your microphone for up to 12 seconds" else "your request"
+        val media=if (goal.isEmpty()) "your microphone for up to 12 seconds" else "“$goal”"
         val expiry=SystemClock.elapsedRealtime()+30000
         val chosen=model
         review="I am 18+. Send $media, images of $scope and recent results to Google ($model)? People may review data to improve products. Public content only. Charges may apply. $mode"
@@ -319,8 +319,8 @@ class Request : ComponentActivity() {
             else hint="Tap the floating logo over an unlocked public app."
             return
         }
-        val screenRequest=if(source==null) screenRoute(raw,route) else null
-        if (screenRequest!=null && source==null) {
+        val screenRequest=if(source==null) screenRoute(raw,route) else spokenScreenRequest(raw)
+        if (screenRequest!=null) {
             if (screenRequest.first.isNotBlank() && !validGeminiGoal(screenRequest.first,screenRequest.second)) {
                 reset()
                 route="Local"

@@ -492,7 +492,7 @@ async function beginGuide(request){
   running=false
   review={gemini:turn,id:epoch,picture:frame.image,expires:performance.now()+30000}
   const scope=turn.desktop?'visible apps across ALL displays':'this window'
-  const media=turn.command?scope+' and your typed request':'your mic and '+scope+' (up to 1 image/s for 12 s)'
+  const media=turn.command?scope+' and “'+turn.command+'”':'your mic and '+scope+' (up to 1 image/s for 12 s)'
   const provider={live:'Gemini Live with Flash-Lite fallback',flash:'Flash-Lite with backup',helium:'Gemini Helium'}[turn.mode]
   report('Send '+media+' to Google for '+provider+'? People may review it to improve products. No personal, sensitive or confidential data. Charges may apply. '+(turn.task?'Run up to 10 steps. Share a new image of this window and the last five action results after each step. Sensitive actions need approval.':turn.execute?'Run one action in this window. Sensitive actions need separate approval.':'Preview only.'),'Guide')
   $('approve').textContent='I’m 18+ · Share'

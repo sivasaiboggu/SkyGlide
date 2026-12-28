@@ -91,3 +91,12 @@ internal fun screenRoute(raw:String, route:String):Pair<String,Boolean>? {
         Regex("""(?i)\b(guide me|show me|point to|where is)\b""").containsMatchIn(goal)
     return goal to guide
 }
+
+// HomeVoice calls this only with a final accepted transcript. A second tap is
+// required to share the displayed text. Never open another recorder from speech.
+internal fun spokenScreenRequest(words:String):Pair<String,Boolean>? {
+    val text=words.trim().replace(Regex("""(?i)^(?:hey[, ]+)?sky *glide[ ,:.!]+"""),"")
+        .trimEnd('.','!','?')
+    val request=screenRoute(text,"Local") ?: return null
+    return request.takeIf { validGeminiGoal(it.first,it.second) && voiceStopReason(it.first)==null }
+}

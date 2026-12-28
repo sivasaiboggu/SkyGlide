@@ -89,6 +89,7 @@ def check_gemini(browser):
     page.evaluate("signal('partial','Gemini task click Search')")
     assert not page.evaluate("sent.some(x=>x[1]==='start')")
     page.evaluate("signal('heard','Gemini, click Search.')")
+    expect(page.locator("#message")).to_contain_text("click Search")
     expect(page.locator("#message")).to_contain_text("10 steps")
     assert not page.evaluate("sent.some(x=>x[1]==='start'||x[1]==='commit')")
     page.click("#cancel")

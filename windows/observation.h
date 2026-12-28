@@ -263,7 +263,7 @@ void observe(){
 }
 // Redact UIA password bounds before encoding. Refuse an incomplete privacy
 // scan and any overlapping foreign top-level windows, including pop-ups.
-bool masksFor(HWND h,RECT frame,vector<RECT>& masks){
+bool passwordMasks(HWND h,vector<RECT>& masks){
  if(!ua)return false;
  Com<IUIAutomationElement> root;Com<IUIAutomationCondition> cond;Com<IUIAutomationElementArray> fields;
  VARIANT v{};v.vt=VT_BOOL;v.boolVal=VARIANT_TRUE;
@@ -278,6 +278,10 @@ bool masksFor(HWND h,RECT frame,vector<RECT>& masks){
   if(FAILED(field->get_CurrentBoundingRectangle(&r))||IsRectEmpty(&r))return false;
   InflateRect(&r,8,8);masks.push_back(r);
  }
+ return true;
+}
+bool masksFor(HWND h,RECT frame,vector<RECT>& masks){
+ if(!passwordMasks(h,masks))return false;
  for(HWND other=GetWindow(h,GW_HWNDPREV);other;other=GetWindow(other,GW_HWNDPREV)){
   if(!IsWindowVisible(other)||IsIconic(other)||processId(other)==GetCurrentProcessId())continue;
   DWORD hidden=0;RECT covered{},overlap{};

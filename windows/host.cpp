@@ -530,7 +530,7 @@ bool protectedFocus(){
  return FAILED(el->get_CurrentIsPassword(&pw))||pw;
 }
 #include "frame.h"
-string capture(RECT r,const vector<RECT>& masks){
+string capture(RECT r,const vector<RECT>& masks,const vector<RECT>* allowed=nullptr){
  using namespace Gdiplus;
  int w=r.right-r.left,h=r.bottom-r.top;
  double scale=min(1.,1440./max(w,h));int x=max(1,int(w*scale)),y=max(1,int(h*scale));
@@ -543,6 +543,16 @@ string capture(RECT r,const vector<RECT>& masks){
  ReleaseDC(0,src);g.ReleaseHDC(dest);if(!ok)return "";
  }
  SolidBrush privacy(Color(21,29,41));
+ if(allowed){
+  Region outside(Rect(0,0,x,y));
+  if(outside.GetLastStatus()!=Ok)return "";
+  for(auto a:*allowed){
+   int left=int((a.left-r.left)*scale)+3,top=int((a.top-r.top)*scale)+3;
+   int width=int((a.right-a.left)*scale)-6,height=int((a.bottom-a.top)*scale)-6;
+   if(width>0&&height>0&&outside.Exclude(Rect(left,top,width,height))!=Ok)return "";
+  }
+  if(g.FillRegion(&privacy,&outside)!=Ok)return "";
+ }
  for(auto m:masks){
  RECT clipped{};
  if(!IntersectRect(&clipped,&m,&r))continue;
@@ -1053,7 +1063,9 @@ bool emptyField(IUIAutomationElement* field,Com<IUIAutomationValuePattern>& patt
 string speakingTurn;
 #include "player.h"
 #include "tools.h"
+#include "desktop_frames.h"
 void halt(){
+ DesktopFrames::clear();
  Speech::renderSession=-1;
  Player::stop();
  guardTask(false);stroke={};
@@ -1067,7 +1079,7 @@ void bridge(const char* id,const char* raw,void*){
  auto done=[&](string result){reply(web,id,0,result.c_str());};
  auto bad=[&](string reason){reply(web,id,1,quote(reason).c_str());};
  string op=a[1];string arg=a[2];
- if(op!="sketch"&&op!="freehand"&&op!="notes"&&op!="shortcut"&&op!="preview"&&op!="moveBar"&&op!="ink"&&op!="savedNote"&&op!="workspace"&&op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="speechSmallAvailable"&&op!="embeddedSpeech"&&op!="destination"&&op!="browserTabs"&&op!="browserResults"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
+ if(op!="desktopFrames"&&op!="sketch"&&op!="freehand"&&op!="notes"&&op!="shortcut"&&op!="preview"&&op!="moveBar"&&op!="ink"&&op!="savedNote"&&op!="workspace"&&op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="speechSmallAvailable"&&op!="embeddedSpeech"&&op!="destination"&&op!="browserTabs"&&op!="browserResults"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="planUsage"&&op!="account"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
   bad("Unavailable in this edition.");return;
  }
  if(locked&&op!="stop"&&op!="dock"&&op!="size"&&op!="quit"&&op!="config"&&op!="init"&&!(op=="mic"&&arg=="off")){
@@ -1741,6 +1753,12 @@ void bridge(const char* id,const char* raw,void*){
   pointer="{\"x\":"+to_string((cursor.x-area.left)*1000/(area.right-area.left))+
           ",\"y\":"+to_string((cursor.y-area.top)*1000/(area.bottom-area.top))+"}";
  done(string("{\"browser\":")+(browserWindow(bound)?"true":"false")+",\"pid\":"+to_string(boundPid)+",\"pointer\":"+pointer+",\"windowId\":"+quote(to_string((uintptr_t)bound))+",\"id\":"+to_string(ticket)+",\"title\":"+quote(boundTitle)+",\"labels\":"+names+",\"image\":"+quote(image)+"}");return;
+ }
+ if(op=="desktopFrames"){
+  auto result=DesktopFrames::read(arg,a[3]);
+  if(result.empty()){DesktopFrames::clear();bad("Desktop changed or unavailable. Sharing stopped.");}
+  else done(result);
+  return;
  }
  if(op=="sketch"){
   auto request=a[3];

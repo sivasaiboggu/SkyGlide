@@ -54,6 +54,7 @@ jobs:
       - run: python tests/voice_handoff.py --controller
       - run: python tests/continuous_voice.py --seconds 15
       - run: python tests/window_watch.py
+      - run: python tests/desktop_observation.py
       - run: python tests/voice_scroll.py
       - run: python tests/desktop_interactions.py
       - run: python tests/interaction_bench.py

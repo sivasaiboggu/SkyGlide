@@ -92,6 +92,7 @@ class Request : ComponentActivity() {
     private var drawing by mutableStateOf(false)
     private var quick by mutableStateOf(true)
     private var model by mutableStateOf("")
+    private var route by mutableStateOf("Local")
     private var useModel by mutableStateOf(false)
     private var denied by mutableStateOf(false)
     private var confirmPhone by mutableStateOf(false)
@@ -132,13 +133,14 @@ class Request : ComponentActivity() {
         Cue.active?.panelVisible(ticket, true)
         quick = prefs.getBoolean("direct", true)
         model = activeModel()
-        useModel = model.isNotBlank() && prefs.getString("floatingChoice", "") == model
+        useModel = model !in GeminiConfig.models && model.isNotBlank() && prefs.getString("floatingChoice", "") == model
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) denied = false
         beginWhenReady()
     }
 
     override fun onPause() {
         resumed = false
+        route = "Local"
         reset()
         drawing = false
         super.onPause()
@@ -211,6 +213,7 @@ class Request : ComponentActivity() {
     }
 
     private fun geminiConsent(goal: String, preview: Boolean) {
+        route="Local"
         reset()
         options = false
         if (android.os.Build.VERSION.SDK_INT < 30) { hint="Screen tasks need Android 11 or newer.";return }
@@ -243,7 +246,7 @@ class Request : ComponentActivity() {
     }
 
     private fun speak() {
-        if (useModel && model in GeminiConfig.models) { geminiConsent("",false);return }
+        if (route!="Local") { geminiConsent("",route=="Guide");return }
         val system = GuideSpeech.SYSTEM.available(this)
         val source = speechRoute(prefs.getBoolean("phoneSpeech", false), GuideSpeech.LOCAL.available(this), system)
         when {
@@ -316,7 +319,7 @@ class Request : ComponentActivity() {
             else hint="Tap the floating logo over an unlocked public app."
             return
         }
-        val screenRequest=geminiBarRequest(raw)
+        val screenRequest=if(source==null) screenRoute(raw,route) else null
         if (screenRequest!=null && source==null) {
             geminiConsent(screenRequest.first,screenRequest.second)
             return
@@ -490,7 +493,7 @@ class Request : ComponentActivity() {
                                     quick = it
                                     prefs.edit { putBoolean("direct", it) }
                                 }
-                                if (model.isNotBlank()) {
+                                if (model.isNotBlank() && model !in GeminiConfig.models) {
                                     Option("Use $model", useModel) {
                                         useModel = it
                                         prefs.edit { putString("floatingChoice", if (it) model else "") }
@@ -510,6 +513,20 @@ class Request : ComponentActivity() {
                     }
                 }
                 val busy = voice.running || speaking || waiting
+                if (!busy && review.isBlank() && !options && model in GeminiConfig.models && android.os.Build.VERSION.SDK_INT>=30) {
+                    Row(Modifier.fillMaxWidth().background(Color(0xff101e34),RoundedCornerShape(26.dp)).padding(4.dp),
+                        horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                        for (item in listOf("Local","Task","Guide")) {
+                            val selected=route==item
+                            TextButton(onClick={ route=item },modifier=Modifier.weight(1f),
+                                colors=ButtonDefaults.textButtonColors(
+                                    containerColor=if (selected) Color(0xff61e5d5) else Color.Transparent,
+                                    contentColor=if (selected) Color(0xff101e34) else Color.White)) {
+                                Text(item)
+                            }
+                        }
+                    }
+                }
                 Surface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(34.dp),
                     color = Color(0xff101e34), contentColor = Color.White,
                     border = BorderStroke(1.dp, if (busy) Color(0xff61e5d5) else Color(0xff47658a)),

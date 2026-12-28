@@ -24,7 +24,7 @@ const error=e=>String(e?.message||e||'Please try again.')
 const compact=()=>$('barStyle').value==='inline'
 const layout=()=>call('size',page==='bar'?(compact()?0:76)+($('details').hidden?66:Math.min(440,($('preview').hidden?92:$('preview').alt==='One-time phone code'?318:266)+$('message').scrollHeight+$('choices').scrollHeight+56)):page==='setup'?578:695,page==='bar'?(mic==='on'&&$('details').hidden?326:406):page==='setup'?668:552,page==='bar'?'bar':'sheet',page,compact()?'inline':'orb',$('reduce').checked?'still':'animate')
 function view(id){
- if(id!=="settings")$('geminiKey').value=''
+ if(id!=="settings"){$('geminiKey').value='';$('geminiSettings').open=false}
  page=id
  for(const name of ['setup','bar','settings'])$(name).hidden=name!==id
  if(id!=='bar')$(id==='setup'?'connect':'modelSlot').prepend($('modelCard'))
@@ -111,12 +111,13 @@ function save(){
 function wizard(n){
  step=n;if(page!=='setup'||n===0)view('setup')
  $('title').textContent=['Welcome to SkyGlide','Choose how to work','Check your microphone','Screen sharing','Bring up SkyGlide anywhere','Stopping SkyGlide','SkyGlide is ready'][n]
- $('copy').textContent=['Speak or type a request. Everyday shortcuts run immediately. You review sensitive actions.','Speak or type local commands right away. You can set up a text model in Settings at any time.','Allow SkyGlide to use your microphone? Test it here or continue with typing. The test stays on this PC.','Read visible text locally. Sharing stays off without a supported desktop assistant.','Press Ctrl + Shift + Space to bring up the bar. Press it again during a task to stop.','Click Stop, press F12 or press Esc twice to end listening, clear labels and cancel a pending request.','Try “Write Thank you on my screen” or “Open Calculator”. Tap the mic to start.'][n]
+ $('copy').textContent=['Speak or type a request. Everyday shortcuts run immediately. You review sensitive actions.','Local commands need no key. Set up Gemini for screen tasks now or later in Settings.','Allow SkyGlide to use your microphone? Test it here or continue with typing. The test stays on this PC.','Read visible text locally. Sharing stays off without a supported desktop assistant.','Press Ctrl + Shift + Space to bring up the bar. Press it again during a task to stop.','Click Stop, press F12 or press Esc twice to end listening, clear labels and cancel a pending request.','Try “Write Thank you on my screen” or “Open Calculator”. Tap the mic to start.'][n]
  $('setup').dataset.step=n
  if(n===2){$('setupCommands').checked=$('commandsOnly').checked;$('setupRestricted').hidden=!$('setupCommands').checked;inputs();$('result').textContent='Select Allow & test mic to start a private 30-second check. Use Access if Windows blocks it.'}
  $('scene').hidden=n===1||n===2||n===3
  $('stopping').hidden=n!==5;$('landing').hidden=n!==6; $('setup').scrollTop=0
  $('keys').hidden=n!==4;$('sharing').hidden=n!==3;$('example').hidden=n!==0
+ if(n!==1){$('geminiKey').value='';$('geminiSettings').open=false}
  $('connect').hidden=n!==1;$('permissions').hidden=n!==2
  $('alert').textContent='';$('prev').hidden=n===0
  $('progress').setAttribute('aria-label','Step '+(n+1)+' of 7')
@@ -377,7 +378,15 @@ async function listen(test=false,again=false,probe='',hold=false){
  try{await call('mic',mic,hold?'hold':probe||'windows',probe==='playback'?output:device,!test&&handsFree?'continuous':'once',hold?'local:en':profile,$('commandsOnly').checked?'commands':'mixed')}catch(e){handsFree=false;stopMic();if(test)feedback(error(e));else report(error(e),'Microphone')}
 }
 for(const [choice,other] of [['geminiNext','geminiTaskNext'],['geminiTaskNext','geminiNext']]){
- $(choice).onchange=()=>{if($(choice).checked)$(other).checked=false}
+ $(choice).onchange=()=>{if($(choice).checked)$(other).checked=false
+  $('route').value=$('geminiNext').checked?'guide':$('geminiTaskNext').checked?'task':'local'
+ }
+}
+$('route').onchange=()=>{
+ $('geminiNext').checked=$('route').value==='guide'
+ $('geminiTaskNext').checked=$('route').value==='task'
+ $('command').focus()
+
 }
 function microphone(){
  if(guideTurn)return cancel()
@@ -416,7 +425,7 @@ function showGeminiMic(turn,on){
  }
 }
 function clearGemini(){
- $('geminiNext').checked=$('geminiTaskNext').checked=false
+ $('route').value='local';$('geminiNext').checked=$('geminiTaskNext').checked=false
  if(guideTurn){
   if(guideTurn.listening)showGeminiMic(guideTurn,false)
   clearTimeout(guideTurn.frameTimer)
@@ -434,13 +443,16 @@ async function keySettings(op){
   if(op==='save'){
    const key=field.value.trim()
    field.value=''
+   if(/^gemini-/i.test(key)||!/^[A-Za-z0-9._-]{20,200}$/.test(key))throw Error('Paste the full Google AI Studio API key, not a model ID or Live token.')
    await call('gemini','save',key)
   }
-  if(op==='forget'){field.value='';$('geminiNext').checked=$('geminiTaskNext').checked=false;await call('gemini','forget')}
-  label.textContent=await call('gemini','saved')?'Saved in Windows Credential Manager.':'No preview key saved.'
-  const result=JSON.parse(await call('gemini','usage'))
-  if(result.error)throw Error(result.error)
-  showUsage(result.usage)
+  if(op==='forget'){field.value='';$('route').value='local';$('geminiNext').checked=$('geminiTaskNext').checked=false;await call('gemini','forget')}
+  label.textContent=await call('gemini','saved')?'Key stored locally. Access is checked on your first approved Gemini task.':'No screen-task key saved.'
+  try{
+   const result=JSON.parse(await call('gemini','usage'))
+   if(!result.usage)throw Error()
+   showUsage(result.usage)
+  }catch{$('geminiCounts').textContent='Usage unavailable. Check the SkyGlide installation.'}
  }catch(e){label.textContent=error(e)}
 }
 $('geminiSettings').ontoggle=()=>{if($('geminiSettings').open)keySettings('status');else $('geminiKey').value=''}
@@ -464,7 +476,7 @@ async function beginGuide(request){
    if(turn.command.length>500||Routing.privateView.test(turn.command)||Routing.secrets.test(turn.command)||/(?:AIza|AQ\.)[\w.-]{15,}/.test(turn.command))throw Error('Leave keys and private data out of the command.')
    const saved=await call('gemini','saved')
    if(guideTurn!==turn)return
-   if(!saved)throw Error('Save a Gemini preview key in Settings first.')
+   if(!saved)throw Error('Open Settings → Set up Gemini and save your AI Studio key. Text providers use a separate key.')
   }
   const frame=turn.desktop?await call('look','basic','geminiDesktop'):
    await call('look',demo?'basic':'image',turn.task?'geminiTask':turn.execute?'geminiAct':'gemini')
@@ -747,7 +759,13 @@ function providerConfig(c){
  $('providerName').textContent=provider?'Use '+provider.name+' for this session':''
  $('providerStatus').textContent=provider?provider.name+' · '+provider.model:'Local commands work without an account.'
 }
-$('modelSettings').onclick=$('providers').onclick=async()=>{
+// The task key never goes through the optional text-provider web form.
+$('modelCard').append($('geminiSettings'))
+$('modelSettings').onclick=()=>{
+ $('geminiSettings').open=true
+ $('geminiKey').focus()
+}
+$('providers').onclick=async()=>{
  cancel()
  try{if(!await call('preferences'))throw Error('Could not open your browser.')}
  catch(e){$('notice').textContent=$('providerStatus').textContent=error(e)}
@@ -2211,7 +2229,7 @@ async function run(text,spoken=false){
   const quick=cell||direct&&!direct.project&&['scroll','window','open','media','grid','list','switch','key','type','search'].includes(direct.kind)
   if(direct?.project)throw Error('Open VS Code first, then choose your project folder.')
   const chosen=$('useProvider').checked?provider:null
-  if(!quick&&!named&&!chosen&&!model)throw Error('Choose a text model in Settings for this request. Local commands still work.')
+  if(!quick&&!named&&!chosen&&!model)throw Error('For screen actions choose Gemini · Task above, or use Settings → Set up Gemini.')
   const global=['open','search','media','switch','list'].includes(direct?.kind)||desktopAction(direct)
   let frame={id:0,labels:[]},focusError=''
   if(!global){
@@ -2455,6 +2473,14 @@ $('command').oninput=()=>{
 }
 $('composer').onsubmit=e=>{e.preventDefault()
  const text=$('command').value,request=GeminiGuide.parse(text)
+ const route=$('route').value
+ if(route!=='local'&&!guideTurn&&request?.mode!=='demo'&&!request?.desktop){
+  const command=(request?.command??text).trim()
+  if(!command||/^(?:(?:hey|ok|okay) )?(?:(?:sky ?)?glide|stop|cancel)[.!?]*$/i.test(command))return cancel()
+  const preview=route==='guide'||(request&&!request.execute)||/\b(guide me|where is|show me|point to)\b/i.test(command)
+  if(preview)return beginGuide({mode:request?.mode||'live',command})
+  return beginGuide(request||{mode:'live',command,execute:true,task:true})
+ }
  if(request)return beginGuide(request)
  if(!guideTurn)run(text)}
 window.signal=(name,data)=>{

@@ -81,3 +81,13 @@ internal fun validGeminiGoal(goal:String, preview:Boolean):Boolean {
             (preview || !Regex("""\b(guide me|show me|point to|where is)\b""").containsMatchIn(words))
     }
 }
+
+// Explicit preview wording and Guide always narrow authority, even with a Task prefix.
+internal fun screenRoute(raw:String, route:String):Pair<String,Boolean>? {
+    val parsed=geminiBarRequest(raw)
+    if (parsed==null && route=="Local") return null
+    val goal=parsed?.first ?: raw.trim()
+    val guide=route=="Guide" || parsed?.second==true ||
+        Regex("""(?i)\b(guide me|show me|point to|where is)\b""").containsMatchIn(goal)
+    return goal to guide
+}

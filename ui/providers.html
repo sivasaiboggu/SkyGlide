@@ -4,11 +4,11 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(#c7e6ff,#edf4ff 60%,#fff6ed);min-height:100vh;color:#122344;font:16px/1.55 "Segoe UI",sans-serif;padding:6vh 16px}main{max-width:560px;margin:auto;padding:clamp(22px,5vw,42px);background:#fff;border-radius:28px;box-shadow:0 20px 80px #213f7521}h1{font-size:30px;letter-spacing:-.04em;margin:6px 0}strong{color:#1457bf}p,small{color:#445579}label{font-weight:600;display:block;margin:18px 0 8px}input,select,button{color:inherit;background:#f0f5ff;font:inherit;padding:12px;border-radius:14px;border:1px solid #bfcee7}input:not([type=checkbox]),select{width:100%}button{cursor:pointer;font-weight:600;margin:14px 4px 0 0}button:disabled{opacity:.55;cursor:wait}#save{background:#194fce;color:white}output{display:block;color:#104ba1;padding-top:16px}input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #1862f7;outline-offset:2px}
 </style>
-<main><strong>SkyGlide</strong><h1>Connect a model</h1>
-<p>Local commands always work. To use this model, save it and select it in the floating bar’s settings. Other requests go to the model as text only.</p>
+<main><strong>SkyGlide</strong><h1>Optional text providers</h1>
+<p>For screen tasks or voice, return to SkyGlide Settings → Set up Gemini. This page only connects a text model. After saving, enable it for this session and set a text budget for hosted requests.</p>
 <fieldset id="fields" disabled style="border:0;margin:0;padding:0;min-width:0">
 <label for="provider">Provider</label><select id="provider">
-<option value="basic">Local commands only</option><option value="local">Ollama · this PC</option><option value="studio">LM Studio · this PC</option><option value="cloud">OpenAI</option><option value="gemini">Gemini</option><option value="claude">Claude</option><option value="deepseek">DeepSeek</option><option value="router">OpenRouter</option><option value="custom">OpenAI-compatible server</option></select>
+<option value="basic">Local commands only</option><option value="gemini">Gemini · text only</option><optgroup label="Other text providers"><option value="local">Ollama · this PC</option><option value="studio">LM Studio · this PC</option><option value="cloud">OpenAI</option><option value="claude">Claude</option><option value="deepseek">DeepSeek</option><option value="router">OpenRouter</option><option value="custom">OpenAI-compatible server</option></optgroup></select>
 <div id="serverBox" hidden><label for="server">API base URL</label><input type="url" id="server" maxlength="200" autocomplete="off" spellcheck="false" placeholder="https://example.org/v1"><small>Use an HTTPS host with a base path or http://127.0.0.1:PORT/v1. Use only a server you trust. No keys are sent over HTTP.</small></div>
 <div id="modelBox" hidden><label for="model">Model ID</label><input id="model" maxlength="100" autocomplete="off" spellcheck="false"><small id="help"></small></div>
 <div id="ollama" hidden>
@@ -57,11 +57,11 @@ function options(){
  $('pull').hidden=true
  $('credentials').hidden=['local','studio','basic'].includes(p)||p==='custom'&&destination().startsWith('http://127.0.0.1:')
  $('modelBox').hidden=p==='basic'
- $('model').value=same?saved.model:''
+ $('model').value=same&&saved.model?saved.model:p==='gemini'?'gemini-3.5-flash-lite':''
  $('key').value=''
  $('key').placeholder=same&&saved.hasKey?'Leave blank to keep your key':''
  $('remember').checked=!!(same&&saved.flags?.endsWith('1'))
- $('help').textContent=({router:'Use the model ID including its publisher. OpenRouter may route text to third parties.',deepseek:'Use an ID from your DeepSeek model list.',local:'Start Ollama on port 11434. Use the exact installed model name.',studio:'Start the local server on port 1234 and use its loaded model ID.'})[p]||'Use a chat model available to your account.'
+ $('help').textContent=({gemini:'Use Flash-Lite for text. Live voice models do not work here.',router:'Use the model ID including its publisher. OpenRouter may route text to third parties.',deepseek:'Use an ID from your DeepSeek model list.',local:'Start Ollama on port 11434. Use the exact installed model name.',studio:'Start the local server on port 1234 and use its loaded model ID.'})[p]||'Use a chat model available to your account.'
 }
 async function action(op){
  clearTimeout(poll)
@@ -73,6 +73,13 @@ async function action(op){
   if(op!=='read'&&$('provider').value==='custom'&&!/^https?:\/\//.test(p)){
    $('fields').disabled=false
    $('status').textContent='Enter a base URL including the protocol and path.'
+   return
+  }
+  const model=$('model').value.trim()
+  if(op!=='read' && p!=='basic' && (!model || (p==='gemini' && (!model.startsWith('gemini-') || /live|audio/i.test(model))))){
+   $('fields').disabled=false
+   $('status').textContent=p==='gemini'?'Enter a Gemini text model ID. For Live, use Set up Gemini in the floating bar.':'Enter a model ID.'
+   $('model').focus()
    return
   }
   const body=op==='read'?op:[op,p,$('model').value.trim(),'00000'+Number(!$('credentials').hidden&&$('remember').checked),$('key').value.trim(),'keep'].map(encodeURIComponent).join('|')

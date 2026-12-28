@@ -281,11 +281,12 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
  html #bar.inline:not([hidden]) #composer{padding-left:12px}
  #bar #composer #command{height:30px;align-self:flex-end;margin-bottom:6px;padding:0 6px;
   color:var(--ink);background:transparent;font-size:15px;font-weight:500;letter-spacing:.01em}
- #bar:not(.listening) #composer:before,#bar.paused #composer:before{
-  content:"SkyGlide";position:absolute;left:26px;top:10px;font:650 13px/16px "Segoe UI",sans-serif;
-  color:var(--tint);pointer-events:none;letter-spacing:.01em
- }
- #bar.inline:not(.listening) #composer:before,#bar.inline.paused #composer:before{left:58px}
+ #composer #route{position:absolute;left:24px;top:4px;width:144px;max-width:45%;height:23px;
+  border:0;border-radius:12px;padding:0 5px;font:650 12px "Segoe UI",sans-serif;
+  background:#78bcff1a;color:var(--tint);cursor:pointer}
+ #route option{background:#101e34;color:white}
+ #bar.inline #composer #route{left:56px}
+ #bar.listening #composer #route,#bar[data-state=review] #composer #route{display:none}
  html #bar:not([hidden]) #composer #command::placeholder{color:var(--muted);opacity:1}
  #bar #composer :is(#gear,#mute){color:var(--muted);background:transparent;width:34px;height:36px}
  #bar #composer :is(#gear,#mute):hover{background:#77a4eb35;color:var(--ink)}
@@ -335,11 +336,11 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
 <footer><button id="prev">Back</button><span class="dots" id="progress">1 of 6</span><button class="primary" id="next">Get started</button><button class="grip" aria-label="Drag to resize">◢</button></footer>
 </section>
 <section id="bar" class="pill" hidden>
-<form id="composer"><div id="handle" title="Drag SkyGlide"><img draggable="false" src="LOGO" alt="SkyGlide"></div><div id="listeningState"><span class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span><span id="heard" role="status"></span></div><input id="command" autocomplete="off" maxlength="500" placeholder="Control computer" aria-label="Control computer"><button id="send" class="icon" type="submit" aria-label="Send request"><svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button><button type="button" id="mute" class="icon" aria-label="Mute microphone" aria-pressed="false" title="Mute microphone"><svg viewBox="0 0 24 24"><path d="M4 4l16 16M9 5a3 3 0 0 1 6 0v6M9 9v3a3 3 0 0 0 4 3M5 11a7 7 0 0 0 11 6M12 18v3"/></svg></button><button type="button" id="mic" class="icon" aria-label="Microphone"></button><button class="icon" type="button" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.7 2.7 2 .9 2.5-1.2 2.2 3.8-2 1.9v3.8l2 1.9-2.2 3.8-2.5-1.2-2 .9L14 22h-4l-.7-2.7-2-.9-2.5 1.2-2.2-3.8 2-1.9V10L2.6 8.2l2.2-3.8 2.5 1.2 2-.9z"/><circle cx="12" cy="12" r="3.4"/></svg></button></form>
+<form id="composer"><select id="route" aria-label="Next request" title="Choose how to handle your next request"><option value="local">SkyGlide · Local</option><option value="task">Gemini · Task</option><option value="guide">Gemini · Guide</option></select><div id="handle" title="Drag SkyGlide"><img draggable="false" src="LOGO" alt="SkyGlide"></div><div id="listeningState"><span class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span><span id="heard" role="status"></span></div><input id="command" autocomplete="off" maxlength="500" placeholder="Control computer" aria-label="Control computer"><button id="send" class="icon" type="submit" aria-label="Send request"><svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button><button type="button" id="mute" class="icon" aria-label="Mute microphone" aria-pressed="false" title="Mute microphone"><svg viewBox="0 0 24 24"><path d="M4 4l16 16M9 5a3 3 0 0 1 6 0v6M9 9v3a3 3 0 0 0 4 3M5 11a7 7 0 0 0 11 6M12 18v3"/></svg></button><button type="button" id="mic" class="icon" aria-label="Microphone"></button><button class="icon" type="button" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.7 2.7 2 .9 2.5-1.2 2.2 3.8-2 1.9v3.8l2 1.9-2.2 3.8-2.5-1.2-2 .9L14 22h-4l-.7-2.7-2-.9-2.5 1.2-2.2-3.8 2-1.9V10L2.6 8.2l2.2-3.8 2.5 1.2 2-.9z"/><circle cx="12" cy="12" r="3.4"/></svg></button></form>
 <div id="details" hidden><img id="preview" hidden alt="Window image for review"><p id="message" role="status"></p><output hidden id="costNow"></output><div id="choices"></div><div class="row"><span id="label"></span><button id="cancel">Dismiss</button><button class="primary" id="approve" hidden>Approve</button></div></div></section>
 <section id="settings" hidden class="sheet"><header id="settingsDrag"><div class="row" id="drag"><img src="LOGO" alt="">SkyGlide</div><button class="icon" id="back" aria-label="Close settings">✕</button></header>
 <div class="pad"><div class="row"><h1>Settings</h1><button id="replay">Replay setup</button></div><output id="performance"></output><div id="modelSlot"></div>
-<div class="tile inputCard"><strong>Model connection</strong>
+<div class="tile inputCard"><strong>Other models · optional text only</strong>
 <small id="providerStatus" role="status">Local commands work without an account.</small>
 <details id="apiPrices" hidden>
 <summary>Daily text budget</summary>
@@ -349,7 +350,7 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
 <label>Output ($ per million tokens) <input id="outputRate" inputmode="decimal" maxlength="12"></label>
 <small>Missing prices or a zero limit block hosted text. Interrupted replies keep the estimate reserved until midnight UTC.</small>
 </details><output hidden id="dayTotal" aria-live="polite"></output>
-<button id="providers">Manage models ↗</button>
+<button id="providers">Text providers ↗</button>
 <label id="providerRow" hidden><input type="checkbox" id="useProvider"> <span id="providerName"></span></label>
 <small>Optional for this session. Send unmatched requests as text to this model. No screenshots or labels. Hosted providers may charge. Local commands stay on this PC.</small></div>
 <div class="tile inputCard"><div><strong>Microphone</strong><small id="meter" role="status">Select an input and say a few words.</small></div><progress id="level" max="100" value="0" aria-label="Input level"></progress><select id="devices" aria-label="Recording device"><option value="">Automatic · Windows input</option></select><select id="recognizer" aria-label="Windows speech language"></select><div class="row"><button id="test">Test</button><button id="inputs">Input</button><button id="privacy">Access</button><button id="speechSettings">Speech</button></div>
@@ -379,14 +380,14 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
 <label>Action speed<select id="pace"><option>Deliberate</option><option selected>Balanced</option><option>Fast</option></select></label>
 <label>Custom instructions<textarea rows="3" id="guidance" maxlength="420" placeholder="For example, keep answers short."></textarea></label>
 <small>Saved on this PC for planning. Leave out personal information and secrets.</small></details>
-<details class="tile advanced" id="geminiSettings"><summary>Gemini preview · API key</summary>
-<small>Use your own Google AI Studio key. Windows protects it for this account. Only share public test windows. Google may use inputs to improve its products and people may review them. Adults 18+ only.</small>
-<label>Gemini API key<input id="geminiKey" type="password" maxlength="200" autocomplete="off" spellcheck="false"></label>
+<details class="tile advanced" id="geminiSettings"><summary>Gemini · screen tasks and voice</summary>
+<small>Use one Google AI Studio key. SkyGlide tries Live first and falls back to Flash-Lite. No model ID needed. Windows protects it for this account. Only share public test windows. Google may use inputs to improve its products and people may review them. Adults 18+ only.</small>
+<label>Gemini API key<input id="geminiKey" type="password" maxlength="201" autocomplete="off" spellcheck="false"></label>
 <div class="row"><button id="geminiSave" class="primary">Save key</button><button id="geminiForget">Forget key</button></div>
 <small role="status" id="geminiKeyStatus"></small><small id="geminiCounts"></small>
 <label><input type="checkbox" id="geminiNext">Review Gemini sharing on my next mic tap</label>
 <label><input type="checkbox" id="geminiTaskNext">Review a Gemini voice task on my next mic tap (up to 10 actions)</label>
-<small>In the bar, type “Gemini preview find Save” or just “Gemini preview” for voice. “Gemini task” offers up to ten steps with separate consent. “Gemini demo” works offline. Stop or Esc cancels.</small></details>
+<small>For actions, type “Gemini task click Search” or “Gemini task” for voice. “Gemini preview find Save” only points. “Gemini task” offers up to ten steps with separate consent. “Gemini demo” works offline. Stop or Esc cancels.</small></details>
 <details class="tile advanced"><summary>Realtime voice · optional API preview</summary>
 <small>Separate API charges apply. Use an OpenAI Realtime secret (ek_…) or Gemini Live token (auth_tokens/…) to stream the next mic session to that provider. Tap the mic to start. Stop ends the connection. Never enter an API key.</small>
 <label>One-session client secret<input id="temporary" type="password" maxlength="2048" autocomplete="off" placeholder="ek_… or auth_tokens/…"></label></details>
@@ -426,5 +427,5 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
 <small>Ctrl + Shift + Space opens SkyGlide. Ctrl + Shift + D toggles the mic. Press Esc twice to stop.</small></div>
 <footer><button id="quit">Quit</button><button id="hide">Hide to tray</button><button id="done" class="primary">Done</button><button class="grip" aria-label="Drag to resize">◢</button></footer></section>
 <div id="modelCard">
-<div class="tile"><div><strong>SkyGlide</strong><small id="notice" role="status">Local commands are ready.</small></div><button class="primary" id="modelSettings">Manage models ↗</button></div></div>
+<div class="tile"><div><strong>SkyGlide</strong><small id="notice" role="status">Local commands are ready.</small></div><button class="primary" id="modelSettings">Set up Gemini</button></div></div>
 <script>/*ENGINE*/</script><script>/*GLIDE*/</script></html>

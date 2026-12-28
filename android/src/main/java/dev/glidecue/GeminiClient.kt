@@ -171,7 +171,20 @@ internal class GeminiClient(private val app: Context) {
             if (!socket.send(JSONObject().put(kind,payload).toString())) throw IOException()
         }
         fun emit(kind:String,payload:Any) = send("realtimeInput",JSONObject().put(kind,payload))
-        suspend fun receive() = JSONObject(withTimeoutOrNull(14000){ inbox.receive() } ?: throw IOException())
+        suspend fun receive(): JSONObject {
+            val msg=JSONObject(withTimeoutOrNull(14000){ inbox.receive() } ?: throw IOException())
+            // Setup errors must obey the same key and quota policy as later packets.
+            if (msg.optJSONObject("serverContent")?.optBoolean("interrupted")==true)
+                throw AccountFailure("Voice interrupted. Nothing else will run.")
+            if (msg.has("toolCallCancellation"))
+                throw AccountFailure("Google cancelled or rejected this turn.")
+            if (msg.has("error")) {
+                val error=msg.getJSONObject("error")
+                throw Refused(error.optInt("code",400),error.toString())
+            }
+            if (msg.has("goAway")) throw IOException()
+            return msg
+        }
         try {
             val fn = JSONObject().put("name","phone_step").put("description","Return one phone proposal")
                 .put("behavior","BLOCKING").put("parametersJsonSchema",schema)
@@ -203,15 +216,6 @@ internal class GeminiClient(private val app: Context) {
             }
             repeat(256) {
                 val msg=receive()
-                if (msg.optJSONObject("serverContent")?.optBoolean("interrupted")==true)
-                    throw AccountFailure("Voice interrupted. Nothing else will run.")
-                if (msg.has("toolCallCancellation"))
-                    throw AccountFailure("Google cancelled or rejected this turn.")
-                if (msg.has("error")) {
-                    val error=msg.getJSONObject("error")
-                    throw Refused(error.optInt("code",400),error.toString())
-                }
-                if (msg.has("goAway")) throw IOException()
                 if (msg.has("toolCall")) {
                     val calls=msg.getJSONObject("toolCall").getJSONArray("functionCalls")
                     require(!msg.has("serverContent") && calls.length()==1)

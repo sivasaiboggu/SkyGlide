@@ -25,7 +25,7 @@ internal class GeminiKey(private val context: Context) {
 
     fun saved() = prefs.contains("googleV1")
     fun save(value: String) {
-        if (!value.matches(Regex("[A-Za-z0-9._-]{20,200}")))
+        if (value.startsWith("gemini-",true) || !value.matches(Regex("[A-Za-z0-9._-]{20,200}")))
             throw AccountFailure("Check the key you copied from Google AI Studio.")
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())

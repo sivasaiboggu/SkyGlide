@@ -83,3 +83,26 @@ class AccountDeviceTest {
         assertEquals(before, context.checkSelfPermission(Manifest.permission.RECORD_AUDIO))
     }
 }
+
+class OfflineScreenScenarios {
+    @Test fun localSearch() = assertNull(screenRoute("search for maps","Local"))
+    @Test fun taskSearch() = assertEquals("search for maps" to false,screenRoute("search for maps","Task"))
+    @Test fun showSearch() = assertEquals("show me Search" to true,screenRoute("show me Search","Task"))
+    @Test fun guideCannotExecute() = assertEquals("tap Save" to true,screenRoute("Gemini task tap Save","Guide"))
+    @Test fun previewWins() = assertEquals("Settings" to true,screenRoute("Gemini preview Settings","Task"))
+    @Test fun scroll() = assertEquals("scroll down" to false,screenRoute("Gemini please scroll down","Local"))
+    @Test fun back() = assertEquals("go back" to false,screenRoute("Gemini go back","Local"))
+    @Test fun home() = assertEquals("go home" to false,screenRoute("Gemini go home","Local"))
+    @Test fun taskMic() = assertEquals("" to false,screenRoute("Gemini task","Local"))
+    @Test fun rejectWake() = assertFalse(validGeminiGoal("Hey SkyGlide",false))
+    @Test fun rejectStop() = assertFalse(validGeminiGoal("scroll then stop",false))
+    @Test fun rejectNegation() = assertFalse(validGeminiGoal("do not tap",false))
+    @Test fun rejectLongPlan() = assertFalse(validGeminiGoal(List(11){"scroll"}.joinToString(" then "),false))
+    @Test fun guideOnly() = assertFalse(validGeminiGoal("where is Search",false))
+    @Test fun allowGuide() = assertTrue(validGeminiGoal("where is Search",true))
+    @Test fun reviewSend() = assertTrue(reviewRequired("tap","Send",false))
+    @Test fun reviewPayment() = assertTrue(reviewRequired("tap","Pay",false))
+    @Test fun reviewDelete() = assertTrue(reviewRequired("delete draft","Trash",false))
+    @Test fun reviewOverride() = assertTrue(reviewRequired("tap","Search",true))
+    @Test fun savedResponse() = assertEquals("tap",parseGeminiStep(offlineReply).kind)
+}

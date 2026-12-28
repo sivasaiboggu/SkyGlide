@@ -36,6 +36,7 @@ class AccountActivity : ComponentActivity() {
         var saved by remember { mutableStateOf(keyStore.saved()) }
         var accepted by remember { mutableStateOf(false) }
         var selected by remember { mutableStateOf(planModel().ifBlank { GeminiConfig.live }) }
+        var advanced by remember { mutableStateOf(selected != GeminiConfig.live) }
         var status by remember { mutableStateOf("") }
         var busy by remember { mutableStateOf(false) }
 
@@ -93,17 +94,23 @@ class AccountActivity : ComponentActivity() {
             if (planLimited(status)) PlanNotice() else if (status.isNotEmpty()) Text(status)
             Text("Google Gemini", style = MaterialTheme.typography.titleLarge)
             Text("Use your own Google AI Studio key. Unmatched requests send text to Google. Screen tasks require separate consent in the floating bar. Use public content only. Usage limits and charges may apply.")
-            OutlinedTextField(secret, { secret = it.take(200) }, singleLine=true,
+            OutlinedTextField(secret, { secret = it.take(201) }, singleLine=true,
                 modifier=Modifier.fillMaxWidth(), visualTransformation=PasswordVisualTransformation(),
                 label={ Text(if (saved) "Replace API key" else "Gemini API key") })
             val counts = attemptCounts()
+            Text(if (selected==GeminiConfig.live) "Automatic · Live for screen tasks, Flash-Lite for text and fallback" else "Manual · $selected")
+            OutlinedButton({ advanced=!advanced }, enabled=!busy) {
+                Text(if (advanced) "Hide model choices" else "Model choices and usage")
+            }
+            if (advanced) {
             GeminiConfig.models.forEach { model ->
-                Row(Modifier.fillMaxWidth().clickable { selected=model },verticalAlignment=Alignment.CenterVertically) {
-                    RadioButton(model==selected,{ selected=model })
+                Row(Modifier.fillMaxWidth().clickable(enabled=!busy) { selected=model },verticalAlignment=Alignment.CenterVertically) {
+                    RadioButton(model==selected,{ selected=model },enabled=!busy)
                     Text("$model · ${counts[model]} today")
                 }
             }
             Text("Local attempts since midnight Pacific. Live uses Flash-Lite for text-only questions and fallback. Helium is manual only.")
+            }
             Row(verticalAlignment=Alignment.CenterVertically) {
                 Checkbox(accepted,{accepted=it})
                 Text("I am 18+ and agree to share my requests with Google. People may review them to improve Google products.")
@@ -113,13 +120,14 @@ class AccountActivity : ComponentActivity() {
                 else if (secret.isBlank() && !saved) status="Enter your Gemini API key."
                 else runTask("Saving…") {
                     val copy = secret.trim()
+                    val choice = selected
                     secret = ""
                     withContext(Dispatchers.IO) {
                         if (copy.isNotEmpty()) keyStore.save(copy)
                         keyStore.read()
                     }
                     saved=true
-                    choosePlanModel(selected)
+                    choosePlanModel(choice)
                     finish()
                     "Saved."
                 }

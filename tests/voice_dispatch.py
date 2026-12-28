@@ -234,6 +234,9 @@ with sync_playwright() as pw:
     print('PASS scoped search, tab identity, find, ambiguity, private targets, changed browser and no cloud calls')
     # Optional replay of CI's synthesized English speech. No user recordings.
     if len(sys.argv)==2:
+        from gemini_panel import check_gemini
+        check_gemini(b)
+        p.bring_to_front()
         import json
         cases=json.loads(Path(sys.argv[1]).read_text(encoding='utf-8'))
         totals={'exact action':0,'review':0,'point':0,'uncertain':0,'other':0}

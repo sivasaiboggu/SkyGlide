@@ -54,29 +54,26 @@ internal class GeminiAudio(private val cue: Cue,private val show: suspend (Strin
         val buffer=AudioRecord.getMinBufferSize(16000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT)
         if (buffer<=0) throw AccountFailure("This microphone cannot record mono 16 kHz audio.")
         val mic=AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,16000,
-            AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,maxOf(buffer,16384))
+            AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,maxOf(buffer,32000))
         try {
             mic.startRecording()
             if (mic.recordingState!=AudioRecord.RECORDSTATE_RECORDING) throw AccountFailure("Microphone busy. Close other recorders.")
             started=true
             show("Listening…")
-            var speech=0
-            var quiet=0
+            val boundary=SpeechBoundary()
             while (size+1280<=bytes.size) {
                 currentCoroutineContext().ensureActive()
                 val count=mic.read(bytes,size,1280,AudioRecord.READ_BLOCKING)
                 if (count<=0 || count%2!=0) throw AccountFailure("Microphone disconnected.")
-                var energy=0L
-                for (i in size until size+count step 2) {
-                    val sample=(bytes[i].toInt() and 255) or (bytes[i+1].toInt() shl 8)
-                    energy+=sample*sample
-                }
+                val state=boundary.feed(bytes,size,count)
+                if (state==SpeechBoundary.State.CLIPPED)
+                    throw AccountFailure("Audio clipped. Move the microphone farther away and retry.")
+                currentCoroutineContext().ensureActive()
                 emit(bytes.copyOfRange(size,size+count))
                 size+=count
-                if (energy>count/2*180L*180L) { speech+=count;quiet=0 } else quiet+=count
-                if (speech>=5120 && quiet>=23040) { finished=true;break }
+                if (state==SpeechBoundary.State.COMPLETE) { finished=true;break }
             }
-            if (!finished) throw AccountFailure(if (speech<5120) "No clear speech. Check your microphone." else "Pause after a shorter request.")
+            if (!finished) throw AccountFailure(if (!boundary.hasSpeech()) "No clear speech. Check your microphone." else "Pause after a shorter request.")
         } finally {
             runCatching { mic.stop() }
             mic.release()

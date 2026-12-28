@@ -3,6 +3,7 @@ Needs g++, NumPy and an FFmpeg build with libflite. Run on Linux.
 """
 from pathlib import Path
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 
 import numpy as np
@@ -50,6 +51,9 @@ def check(binary, clip, sigma, rng, lead=16000):
     speech = clip[first:last + 1]
     audio = np.pad(speech, (lead, 32000)).astype(float)
     signal = np.clip(audio + rng.normal(0, sigma, size=len(audio)), -32768, 32767).astype('<i2')
+    if isinstance(binary, list):
+        end = int(subprocess.check_output(binary, input=signal.tobytes()))
+        return 'bounded' if end * 160 >= len(speech) + lead else 'Android endpoint'
     events = subprocess.check_output([binary], input=signal.tobytes()).decode().splitlines()
     ends = [int(e.split()[1]) for e in events if e.startswith('gemini ')]
     if len(ends) != 1 or ends[0]*160 < len(speech)+lead or ends[0]%4:
@@ -73,6 +77,11 @@ def main():
         binary = Path(temp)/"detector"
         subprocess.run(["g++","-std=c++17","-O2","-I",str(root),"-x","c++","-","-o",str(binary)],
                        input=driver.encode(), check=True)
+        if "--android" in sys.argv:
+            subprocess.run(["java", "-m", "jdk.compiler/com.sun.tools.javac.Main", "-d", temp,
+                            str(root/"android/src/main/java/dev/glidecue/SpeechBoundary.java"),
+                            str(root/"tests/AndroidBoundaryReplay.java")], check=True)
+            binary = ["java", "-cp", temp, "dev.glidecue.AndroidBoundaryReplay"]
         for voice in voices:
             for words in commands:
                 data = subprocess.check_output(["ffmpeg", "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i",

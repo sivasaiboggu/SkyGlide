@@ -4,6 +4,7 @@ import org.junit.Test
 import org.junit.Assert.*
 
 class RecoveryTest {
+    @Test fun rawGeminiAudio() { BoundaryChecks.main(emptyArray()) }
     @Test fun repeatedFailuresBackOffThenRequireUserAction() {
         val recovery = SpeechRecovery()
         assertEquals(550L, recovery.retryDelay())

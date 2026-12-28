@@ -101,6 +101,7 @@ class Request : ComponentActivity() {
     private var job: Job? = null
     private var generation = 0
     private var requested: GuideSpeech? = null
+    private var pendingGeminiPreview: Boolean? = null
     private var grantedRoute: GuideSpeech? = null
     private var resumed = false
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -110,7 +111,10 @@ class Request : ComponentActivity() {
         if (granted) {
             grantedRoute = source
             beginWhenReady()
-        } else hint = "Microphone off. Allow it in App info or type a request."
+        } else {
+            pendingGeminiPreview = null
+            hint = "Microphone off. Allow it in App info or type a request."
+        }
     }
 
     override fun onCreate(state: Bundle?) {
@@ -175,6 +179,15 @@ class Request : ComponentActivity() {
 
     private fun beginWhenReady() {
         if (!resumed || isFinishing) return
+        // A system permission result may arrive before onResume. It may
+        // restore the review, never start recording or approve sharing.
+        pendingGeminiPreview?.let { preview ->
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED) {
+                pendingGeminiPreview = null
+                geminiConsent("",preview)
+            }
+            return
+        }
         val source = grantedRoute ?: return
         grantedRoute = null
         if (source == GuideSpeech.CONTINUOUS) {
@@ -206,8 +219,8 @@ class Request : ComponentActivity() {
             hint="Use a short public command without private details.";return
         }
         if (goal.isEmpty() && checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) {
+            pendingGeminiPreview=preview
             permission.launch(Manifest.permission.RECORD_AUDIO)
-            hint="After allowing the microphone, tap again to review sharing."
             return
         }
         val scope=if (android.os.Build.VERSION.SDK_INT>=34) "this app window" else "your full display, including notifications"
@@ -496,15 +509,16 @@ class Request : ComponentActivity() {
                         }
                     }
                 }
-                Surface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(30.dp),
-                    color = plum, contentColor = cream, border = BorderStroke(1.dp, if (voice.running || speaking) tint else Color(0xff55749b)), shadowElevation = 6.dp) {
+                val busy = voice.running || speaking || waiting
+                Surface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(34.dp),
+                    color = Color(0xff101e34), contentColor = Color.White,
+                    border = BorderStroke(1.dp, if (busy) Color(0xff61e5d5) else Color(0xff47658a)),
+                    shadowElevation = 8.dp) {
                     Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton({ focus.clearFocus(); reset(); options = !options }) {
-                            Icon(painterResource(R.drawable.sg_tune), "Glide settings")
-                        }
-                        if (voice.running || speaking || waiting) {
+                        Image(painterResource(R.drawable.icon), "SkyGlide",
+                            Modifier.padding(start = 6.dp, end = 4.dp).size(34.dp))
+                        if (busy) {
                             if (voice.running) {
-                                Image(painterResource(R.drawable.icon), null, Modifier.size(30.dp))
                                 AndroidView({ voice.meter }, Modifier.size(32.dp, 26.dp))
                             }
                             Text(if (speaking) "Speaking…" else if (waiting) "Working…" else voice.caption, Modifier.weight(1f).padding(horizontal = 8.dp),
@@ -523,12 +537,14 @@ class Request : ComponentActivity() {
                                 Icon(painterResource(R.drawable.sg_send), "Run")
                             }
                         }
-                        val busy = voice.running || speaking || waiting
+                        IconButton({ focus.clearFocus(); reset(); options = !options }) {
+                            Icon(painterResource(R.drawable.sg_tune), "Glide settings", tint = Color(0xffb6cce6))
+                        }
                         FilledIconButton({
                             focus.clearFocus()
                             if (busy) reset() else speak()
                         }, Modifier.size(48.dp), colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = cream, contentColor = plum)) {
+                            containerColor = if (busy) Color(0xffc12a48) else Color(0xff2464df), contentColor = Color.White)) {
                             Icon(painterResource(if (busy) R.drawable.sg_stop else R.drawable.sg_mic),
                                 if (busy) "Stop" else "Microphone")
                         }

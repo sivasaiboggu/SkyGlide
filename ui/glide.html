@@ -265,6 +265,45 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
 #bar.listening.paused #command:not(:disabled):not(:placeholder-shown)+#send{display:grid}
 #bar.paused #composer{gap:4px}
 #bar.paused #mute[aria-pressed=true]{color:#0b436b;background:#cbf2ff}
+/* The floating composer stays inside the native drag and hit-test bounds. */
+@media not (forced-colors:active){
+ html #bar:not([hidden]) #composer{
+  --ink:#132f56;--muted:#516888;--rim:#ffffffda;--tint:#2b63dd;
+  --surface:linear-gradient(112deg,#e7f4ff,#f9fcff 56%,#e0edff);
+  position:relative;isolation:isolate;height:64px;gap:6px;padding:0 12px 0 20px;
+  background:var(--surface);box-shadow:inset 0 1px var(--rim);color:var(--ink)
+ }
+ html.night #bar:not([hidden]) #composer,html #bar.listening:not([hidden]) #composer{
+  --ink:#f2f8ff;--muted:#bdd3ef;--rim:#98caff42;--tint:#81c5ff;
+  --surface:linear-gradient(110deg,#152e50,#101e34 64%,#162a46)
+ }
+ html #bar.listening:not([hidden]) #composer{--tint:#59efcf}
+ html #bar.inline:not([hidden]) #composer{padding-left:12px}
+ #bar #composer #command{height:30px;align-self:flex-end;margin-bottom:6px;padding:0 6px;
+  color:var(--ink);background:transparent;font-size:15px;font-weight:500;letter-spacing:.01em}
+ #bar:not(.listening) #composer:before,#bar.paused #composer:before{
+  content:"SkyGlide";position:absolute;left:26px;top:10px;font:650 13px/16px "Segoe UI",sans-serif;
+  color:var(--tint);pointer-events:none;letter-spacing:.01em
+ }
+ #bar.inline:not(.listening) #composer:before,#bar.inline.paused #composer:before{left:58px}
+ html #bar:not([hidden]) #composer #command::placeholder{color:var(--muted);opacity:1}
+ #bar #composer :is(#gear,#mute){color:var(--muted);background:transparent;width:34px;height:36px}
+ #bar #composer :is(#gear,#mute):hover{background:#77a4eb35;color:var(--ink)}
+ #bar #composer #mute[aria-pressed=true]{background:#c5efff;color:#094368}
+ #bar #composer :is(#mic,#send){width:41px;height:41px;background:linear-gradient(140deg,#298aff,#204dcc);
+  color:white;box-shadow:inset 0 1px 1px #fff6,0 3px 9px #183ead38;order:3}
+ #bar #composer #send{width:34px;height:34px;order:0}
+ #bar #composer #gear{order:2}
+ #bar.listening #composer #mic{background:#c12a48;box-shadow:0 0 0 4px #ff829e22}
+ #bar #composer :is(#mic,#send):hover{filter:brightness(1.1)}
+ #bar #composer :is(#mic,#send):active{transform:scale(.94)}
+ #bar #composer #heard{color:var(--ink);font-size:14px;font-weight:550}
+ #bar #composer .wave b{background:var(--tint);border-radius:5px}
+ #bar:not(.inline) #composer #handle img{width:57px;height:57px}
+ #bar:not(.inline) #composer #handle{background:linear-gradient(155deg,#c7f9ff,#4076e9 55%,#122e67)}
+ #bar.inline #composer #handle img{width:34px;height:34px}
+ #bar.inline #composer #handle{box-shadow:0 2px 6px #154b9933}
+}
 </style>
 <section id="setup" class="sheet">
 <header id="setupDrag"><span class="row"><img src="LOGO" alt="">SkyGlide</span><span class="row"><button id="minimize" aria-label="Hide setup to tray">—</button><button class="icon" id="exit" aria-label="Quit SkyGlide">✕</button></span></header>

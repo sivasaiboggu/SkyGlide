@@ -67,3 +67,20 @@ The cross-compiled EXE alone lacks the packaged worker. Use the matching Windows
 4. Run at least 20 matched trials per device and mode. Record recognition, wrong targets, completed tasks, unwanted input, end-of-speech to first verified effect and Stop to last effect, including failures and p50/p95. Compare with the same tasks and machine. Separately test extended listening, native Calculator readback, unfamiliar sites, browser-to-editor transfers, disconnected displays and a pinned signed update as described in the RC reports. No parity or trusted-release claim is made.
 
 To undo, revert this change series newest first on a clean branch and rerun the same checks. Do not reset unrelated work.
+
+## Phone follow-up and floating bar
+
+The Android floating mic uses the selected cloud model only when enabled for the bar. Open the bubble on a public screen, choose a saved Gemini model and enable it in the bar options. Android 11+ and active Accessibility are required for screen tasks. If Android blocks restricted settings, check the app's system App info and your device policy. Do not bypass an administrator restriction. With no grant, use the local controls instead. On Android 11–13 consent includes the full display, so hide notifications. On Android 14+ only the selected application window is requested.
+
+The old microphone permission result had no pending route for Gemini. The new flow returns to review only. Deny once, then grant on a new attempt, verify review appears before capture and cancel it. Repeat with explicit consent. Wait for “Listening…” before speaking. Try a public test screen with a named button, then repeat in preview mode, where no tap should be sent. Check that Stop, locking, permission revocation, leaving the app or a private field interrupt the task. Verify the local route separately. Real microphones, manufacturer policies and Google access still need device checks.
+
+The bar keeps the existing icon, uses the same colors for mic and Stop across both platforms, and keeps both Windows layout preferences. On Android the logo stays visible while typing. The Windows composer and Android floating row are the only redesigned surfaces.
+
+The Android detector now reads 10 ms frames across arbitrary even-sized reads and rejects clipping and isolated bursts. Local JVM checks passed six synthetic cases, plus the same 153 generated speech samples used for Windows. These tests do not exercise Android AudioRecord, Accessibility, Gemini or the operating system permission dialog.
+
+~~~sh
+java -m jdk.compiler/com.sun.tools.javac.Main -d /tmp/ad android/src/main/java/dev/glidecue/SpeechBoundary.java android/src/test/java/dev/glidecue/BoundaryChecks.java
+java -cp /tmp/ad dev.glidecue.BoundaryChecks
+python tests/voice_endpoints.py --android
+python tests/voice_endpoints.py
+~~~

@@ -1,6 +1,6 @@
-# Windows Gemini guide · step 3
+# Gemini on Windows · Step 4
 
-The Windows source build adds a one-turn, read-only guide to the existing SkyGlide bar. The RC43 downloads and the standalone Windows ZIP lack this worker. Use a source build with SkyNotes or the matching installer from the matching GitHub Actions run. The CI installer is an unsigned test build.
+The Windows source build adds a read-only guide and an opt-in single action to the existing SkyGlide bar. The RC43 downloads and the standalone Windows ZIP lack this worker. Use a source build with SkyNotes or the matching installer from the matching GitHub Actions run. The CI installer is an unsigned test build.
 
 ## Try it without an account
 
@@ -21,6 +21,33 @@ Use your own key from [Google AI Studio](https://aistudio.google.com/apikey). Ch
 5. Press **Stop** or **Esc** while connecting, listening or waiting. The native host terminates the preview job and revokes its window grant. Verify there is no late mark, mouse movement, speech or application input. Data already sent cannot be recalled.
 6. Use **Forget key** in Settings to delete this credential. Revoke the key in AI Studio if exposed. No live account is needed for automated tests.
 
+## Run one Windows action
+
+Use a disposable public window. Follow the account and consent instructions above. The existing **Gemini preview** commands, **Gemini desktop**, **Guide me** and the one-shot preview checkbox remain read-only. The separate **Gemini act** command requests one action in the foreground window. It never grants input on all displays.
+
+1. Open a public test page. Type **Gemini act zoom in**, check the window image and the one-action consent text, and approve. Check the browser zoom changes once. Use **Gemini act zoom out** to restore it. For an offline zoom command, just say **Zoom in**.
+2. Type **Gemini act** alone, or say it in a local listening session. Review the window, approve microphone and image sharing, wait for Listening, then say **Scroll down**. Pause. The bar should report input delivery and stop. To hear the short reply through the selected Windows output, enable the existing read-aloud setting. No model audio is played. During capture use the Stop button or Esc immediately. Spoken cancellation can only be recognized after transcription.
+3. Try **Gemini act click Search** on a uniquely named public button. The marker highlights the target as the system cursor travels for about 300 ms. Reduced motion skips the travel. A recognizable routine request can proceed after sharing consent. A sensitive, uncertain or coordinate-only click needs a separate **Allow once**. If the displayed target is wrong, cancel. Some protected contexts are refused entirely.
+4. Use a local test button labelled Send with no real recipient or submission. Request **Gemini act click Send**. Cancel. Verify the counter stays at zero. Try again and switch windows while waiting. There must be no delayed input. A model reply, spoken approval or synthetic page click cannot approve a pending action.
+5. On an empty Notepad document or an empty, recognized writable field such as City, request **Gemini act type Hyderabad**. The text must match the literal command. Confirm exactly one paste and readback. Test a populated field, rich clipboard data and a password box separately. Each should refuse. Use public text only. The clipboard is shared with other apps. Avoid using it during this test.
+6. Check **Gemini act flash scroll down** for explicit Flash-Lite selection. **Gemini act helium zoom in** selects Helium manually. Account access, rate limits and fees apply.
+
+The action vocabulary includes click, double click, right click, four-way scroll, short literal typing, wait, no input, zoom and a restricted shortcut list. Keyboard shortcuts include Find, browser navigation, Tab, Escape and reviewed Enter. Arbitrary shortcuts, shell commands and pasting whatever happens to be on the clipboard are unavailable. [Local intent checks](../ui/gemini-preview.js) and the [native one-use dispatcher](../windows/gemini_action.h) apply before input. The host compares window, control identity, bounds, focus, manual activity and protected fields again. It uses the reviewed coordinates only inside the bound app. No model loop follows an action. A status of **Input sent** means Windows accepted the input. Check the actual result before repeating it.
+
+### Offline and hosted checks
+
+The packaged panel test simulates proposals, native input and speech callbacks. The Windows browser fixture uses the compiled bridge, local HTML, a visible system cursor and a disposable editor. Run that fixture only on an isolated Windows desktop with no personal windows or clipboard contents. See [the build commands](DEVICE-VERIFICATION.md#prepare-probes). The GitHub Actions job also enables a host-only Notepad paste probe. These tests use no Google account.
+
+~~~powershell
+python windows/build.py --ui
+node --test tests/gemini-preview.test.js
+python -m unittest discover -s tests -p test_gemini_preview.py -v
+python tests/glide_panel.py
+$env:SKYGLIDE_DISPOSABLE_CAPTURE = '1'
+python tests/browser_native.py
+Remove-Item Env:SKYGLIDE_DISPOSABLE_CAPTURE
+~~~
+
 ## Review all displays separately
 
 Enable **Window previews** for this session. Close private apps and use a clean test desktop. Enter **Gemini desktop find Save** to review one screenshot across displays. The review must say **ALL displays**. Cancel and verify no request. Repeat only with public test data. Compare a known control on each display, including a monitor left of primary. The pointer should stay still, and a point outside an approved app or under a mask should be refused.
@@ -35,9 +62,9 @@ The Windows app uses its existing Win32 host for consent, capture, audio and mar
 
 The existing native host captures a masked JPEG at quality 75 and up to 1280 pixels on the long edge. Approval expires after 30 seconds. The host checks window identity, foreground, geometry and protected controls. Voice streams 16 kHz mono PCM in 40 ms packets and at most one image per second for a single request of up to 12 seconds. A roughly 720 ms quiet pause ends the prompt. Device changes stop the turn. Automated masking is imperfect, especially on canvas applications.
 
-The [Python worker](../desktop_agent/gemini_preview.py) connects directly to [Gemini Live](https://ai.google.dev/gemini-api/docs/live) over TLS. It accepts one blocking preview function, validates the fields, ignores model audio and cannot dispatch input. Only the existing native marker renders. Local UI Automation names stay in the app. For fallback the worker sends one JPEG plus the typed prompt or a WAV of the same utterance in one structured request. There is no separate speech recognition call.
+The [Python worker](../desktop_agent/gemini_preview.py) connects directly to [Gemini Live](https://ai.google.dev/gemini-api/docs/live) over TLS. It accepts one blocking preview function, validates the fields, ignores model audio and cannot dispatch input. The native host alone can mark or operate a target. Local UI Automation names stay in the app. For fallback the worker sends one JPEG plus the typed prompt or a WAV of the same utterance in one structured request. There is no separate speech recognition call.
 
-[Model policy](../desktop_agent/gemini_config.py) selects Gemini 4 Live, then 3.5 Flash-Lite and 3.1 Flash-Lite. Estimates are hints, not guaranteed free allowances. A four-second cooldown after each response covers retries, fallback and new worker launches. The initial reservation also limits rapid restarts after Stop. An unavailable model, exhausted day or service failure can trigger fallback. A short rate limit allows one bounded retry. Access errors, interrupted responses and invalid proposals stop the guide. A schema-valid proposal can still be mistaken. No action loop, automated click, synthetic keystroke or spoken model response is enabled in this guide.
+[Model policy](../desktop_agent/gemini_config.py) selects Gemini 4 Live, then 3.5 Flash-Lite and 3.1 Flash-Lite. Estimates are hints, not guaranteed free allowances. A four-second cooldown after each response covers retries, fallback and new worker launches. The initial reservation also limits rapid restarts after Stop. An unavailable model, exhausted day or service failure can trigger fallback. A short rate limit allows one bounded retry. Access errors, interrupted responses and invalid proposals stop the guide. A schema-valid proposal can still be mistaken. Preview commands never deliver input. Only Gemini act can request a single action and optional spoken output.
 
 ## Build and test in PowerShell
 
@@ -71,13 +98,14 @@ The host build creates a lean ZIP before the worker build. Launch the executable
 - **Rejected access or input** — Check key permissions, region and the model enabled for your project. Re-enter the key in the preview section. Do not paste it into the temporary token field.
 - **No clear speech** — Check Windows microphone access for desktop apps, use the existing mic test and wait for Listening. Try a short phrase in a quiet room.
 - **Target unavailable** — Move the bar away from the control and review again. Keep the target window visible, unchanged and unlocked. Avoid password fields.
+- **Input refused** — Focus a public app and release modifier keys. Try an empty field with a plain-text clipboard. Check whether anything was already entered before retrying.
 - **Quota or short-term limit** — Wait for the project limit to reset. Do not repeatedly submit a failed request.
 
-To undo locally, forget the preview key, quit SkyGlide and build the step 2 version in a separate clean worktree. This leaves unrelated changes intact.
+To undo Step 4 locally, quit SkyGlide and build the read-only Step 3 version in a separate clean worktree. This leaves unrelated changes intact.
 
 ~~~powershell
-git worktree add --detach ../SkyGlide-step2 65009aa65cf57724dbc365a3f8bf4f451929c7a9
-Set-Location ../SkyGlide-step2
+git worktree add --detach ../SkyGlide-step3 29f7a94809e9bbc2bdc59daa3667fd421e5175ee
+Set-Location ../SkyGlide-step3
 python windows/build.py
 ./desktop_agent/build.ps1
 ./dist/Windows/SkyGlide.exe

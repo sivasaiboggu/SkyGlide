@@ -166,6 +166,7 @@ The local fill command supports City, Title, First name, Last name, Company, Cou
 | “In Photos tap Library then tap Search” | On Android, look for each control in turn. The app must expose both controls and remain in the same window. |
 | “Open Settings then scroll down then open Clock” | Android checks both app identities before starting. A scroll event in Settings must arrive before the handoff. |
 | “Show grid” followed by “Drag from cell 32 to cell 39” | On a blank Windows Paint canvas, use the current tool between two visible grid cells. |
+| “Explain changes in this window” | Earlier Windows builds with a connected screen model offered up to six changed images in one minute. In the Gemini build, use “Gemini preview” for one read-only request. |
 | “Watch this window” | Inspect a local window preview without sending it to a model. |
 | “Scroll down until you see Downloads” | In a supported window, look for an exact label and point at it. SkyGlide stops after six scrolls or when it cannot verify progress. On Android open the floating bar over the target app. |
 | “Remember routine study as open Notepad then snap left” | Save a Windows layout without running it. |

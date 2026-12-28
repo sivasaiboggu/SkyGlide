@@ -12,7 +12,7 @@ Open a public test window, for example the [practice page](https://skyglide.page
 2. Create your own restricted [AI Studio key](https://aistudio.google.com/apikey) on your device. Do not send it to another person or put it in source code, a build script, a terminal, a recording or an issue.
 3. **Windows** — Open Settings → Gemini preview · API key. Save the key in Windows Credential Manager. See the [worker and installer instructions](GEMINI-WINDOWS.md). Legacy sign-in and the separate real-time token field are unnecessary.
 4. **Android** — Choose a model → Google Gemini. Enter your key, select the model, read the consent and choose Use Gemini. Android Keystore protects the encryption key. Choosing a cloud model allows unmatched Home requests, including completed speech transcripts, to go to Google as text. The separate screen path uses the floating bar. Gemini Nano and built-in commands work independently.
-5. Verify the attempts counter before and after a test. It counts local attempts by model since Pacific midnight, including failed attempts. Other devices can use the same project quota.
+5. Verify the attempts counter before and after a test. It counts local attempts by model since Pacific midnight, including failed attempts. Other devices can use the same project quota. At the December 28, 2026 review, Google listed 65,000 tokens per minute for [Gemini 4 Live on the free tier](https://ai.google.dev/gemini-api/docs/rate-limits#gemini-4-live). Its table did not specify a daily or per-minute request count. Check the dashboard before testing.
 
 | Command | Windows | Android floating bar |
 |---|---|---|

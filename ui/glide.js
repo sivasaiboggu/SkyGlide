@@ -439,10 +439,11 @@ async function beginGuide(request){
    if(!saved)throw Error('Save a Gemini preview key in Settings first.')
   }
   const frame=turn.desktop?await call('look','basic','geminiDesktop'):
-   await call('look',demo?'basic':'image','gemini')
+   await call('look',demo?'basic':'image',turn.execute?'geminiAct':'gemini')
   if(guideTurn!==turn)return
   if(turn.desktop&&(!frame.key||!publicTitles(frame.titles)))throw Error('Desktop unavailable or private. Sharing stopped.')
   turn.view=String(turn.desktop?frame.key:frame.id)
+  turn.title=frame.title
   if(demo)return submitGuide(turn)
   if(!frame.image||(!turn.desktop&&!publicTitles([frame.title])))throw Error('Use a public window without private information.')
   running=false
@@ -450,7 +451,7 @@ async function beginGuide(request){
   const scope=turn.desktop?'visible apps across ALL displays':'this window'
   const media=turn.command?scope+' and your typed request':'your mic and '+scope+' (up to 1 image/s for 12 s)'
   const provider={live:'Gemini Live with Flash-Lite fallback',flash:'Flash-Lite with backup',helium:'Gemini Helium'}[turn.mode]
-  report('Send '+media+' to Google for '+provider+'? People may review it to improve products. No personal, sensitive or confidential data. Charges may apply. Preview only.','Guide')
+  report('Send '+media+' to Google for '+provider+'? People may review it to improve products. No personal, sensitive or confidential data. Charges may apply. '+(turn.execute?'Run one action in this window. Sensitive actions need separate approval.':'Preview only.'),'Guide')
   $('approve').textContent='I’m 18+ · Share'
   deadline=setTimeout(()=>guideFail(turn,'Consent expired. Image discarded.'),30000)
  }catch(e){guideFail(turn,e)}
@@ -462,12 +463,13 @@ async function submitGuide(turn){
  clearTimeout(deadline);review=null;running=true
  report(turn.mode==='demo'?'Loading offline example…':'Connecting to Google…','Guide')
  try{
-  const output=await call('gemini','start',turn.view,turn.mode,turn.command,turn.mode==='demo'?'':turn.desktop?'acceptAll18':'accept18')
+  const output=await call('gemini','start',turn.view,turn.mode,turn.command,turn.mode==='demo'?'':turn.desktop?'acceptAll18':turn.execute?'acceptAction18':'accept18')
   if(turn!==guideTurn)return
   const result=JSON.parse(output)
   showUsage(result.usage)
   if(result.error)throw Error(result.error)
   const p=result.proposal,a=p.action
+  if(turn.execute)return await stageAction(turn,p)
   let point=null
   if(p.status==='continue'){
    const labels=a.text&&['click','double_click','right_click','scroll'].includes(a.type)?await call('gemini','labels',turn.view):[]
@@ -483,6 +485,60 @@ async function submitGuide(turn){
    /\b(settings|preferences)\b/i.test(turn.command+' '+p.transcribed_command)
   const description=p.status==='continue'?'Proposed '+a.type.replaceAll('_',' ')+(point?' · marked':''):'No action'
   report(result.model+' · '+description+' · nothing executed'+(sensitive?' · confirmation required':'')+'\n'+p.speak_text,'Guide')
+ }catch(e){guideFail(turn,e)}
+}
+async function finishAction(turn,p,status){
+ if(guideTurn!==turn)return
+ await call('gemini','finish',turn.view)
+ if(guideTurn!==turn)return
+ clearGemini();running=false
+ // Do not turn screen-derived speech into command history or authorization.
+ const sentence=p.speak_text
+ report(status+'\n'+sentence,'SkyGlide')
+ if($('speak').checked&&!Routing.secrets.test(sentence)){
+  waitingVoice=true;$('bar').classList.add('talking');$('cancel').textContent='Stop reading'
+  readTimer=setTimeout(()=>{if(turn.id===epoch&&waitingVoice){call('say','');window.signal('quiet','')}},90000)
+  try{await call('say',sentence,output,'gemini')}
+  catch(e){if(turn.id===epoch){window.signal('quiet','');report(status+' · '+error(e),'Speech output')}}
+ }
+}
+async function stageAction(turn,p){
+ if(p.status!=='continue')return finishAction(turn,p,p.status==='done'?'No input requested':'No action taken')
+ const a=p.action
+ const labels=a.text&&GeminiGuide.pointer(a.type)?await call('gemini','labels',turn.view):[]
+ if(guideTurn!==turn)return
+ const step=GeminiGuide.plan(p,turn.command,labels,Routing)
+ const [x,y]=step.point||[0,0]
+ const actual=await call('gemini','stage',turn.view,step.kind,x,y,step.value)
+ if(guideTurn!==turn)return
+ const decision=GeminiGuide.assess(step,actual,turn.title,Routing)
+ if(policyFor(decision.risks)==='Never')throw Error('Blocked by Action approvals.')
+ turn.step=step;turn.proposal=p
+ if(!decision.review)return executeAction(turn,false)
+ running=false
+ review={gemini:turn,action:true,id:epoch,expires:performance.now()+30000,risks:decision.risks}
+ deadline=setTimeout(()=>guideFail(turn,'Approval expired. Nothing sent.'),30000)
+ const where=actual.label|| (step.point?'marked point '+x+', '+y:'focused control')
+ const value=step.kind==='type'?'“'+step.value+'”':step.value
+ report('Allow '+step.kind.replace('_',' ')+' '+value+' in '+turn.title+'?\nTarget · '+where,'Review')
+ $('approve').textContent='Allow once'
+}
+async function executeAction(turn,approved){
+ if(guideTurn!==turn||turn.dispatching)return
+ if(approved&&(review?.gemini!==turn||!review.action||performance.now()>=review.expires||policyFor(review.risks)==='Never'))return cancel()
+ turn.dispatching=true;running=true;review=null;clearTimeout(deadline)
+ report('Checking the target…','Working')
+ try{
+  let result=await call('gemini','commit',turn.view,approved?'once':'routine')
+  while(guideTurn===turn&&result==='pending'){
+   await new Promise(resolve=>setTimeout(resolve,16))
+   if(guideTurn!==turn)return
+   result=await call('gemini','tick',turn.view)
+  }
+  if(guideTurn!==turn)return
+  if(!['sent','verified','waited'].includes(result))throw Error('Input not confirmed. Check the window.')
+  const status=result==='verified'?'Text verified':result==='waited'?'Wait complete':'Input sent · '+turn.step.kind.replace('_',' ')
+  await finishAction(turn,turn.proposal,status)
  }catch(e){guideFail(turn,e)}
 }
 async function guideVoice(turn){
@@ -1700,6 +1756,7 @@ async function run(text,spoken=false){
  if(Routing.secrets.test(text)||/(?:AIza|AQ\.)[\w.-]{15,}/.test(text)||/(?:ek_|auth_tokens\/)\w+/.test(text)){running=false;report('Complete this sensitive step yourself in the app.','Stopped');return}
  report(text,'Thinking')
  try{
+  if(spoken&&/^gemini act[.!?]*$/i.test(text.trim()))return await beginGuide(GeminiGuide.parse('Gemini act'))
   const guideOnly=text.match(/^guide me[ ,:]+(.+)$/i)
   if(guideOnly&&!model)return await localGuide(guideOnly[1],id)
   if(chatRequest.test(commandText(text)))return await chatTurn(commandText(text),id)
@@ -2333,7 +2390,7 @@ async function apply(item){
  }catch(e){if(item.id===epoch){flight=null;running=false;report(error(e),'Stopped')}}
  finally{if(item.id===epoch)resume()}
 }
-$('approve').onclick=e=>review?.gemini?(e.isTrusted&&submitGuide(review.gemini)):apply(review)
+$('approve').onclick=e=>review?.gemini?(e.isTrusted&&(review.action?executeAction(review.gemini,true):submitGuide(review.gemini))):apply(review)
 $('command').oninput=()=>{
  if(running&&flight&&!review){pausePlan();return}
  if(review||running)cancel()

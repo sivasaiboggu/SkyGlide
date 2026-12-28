@@ -1,4 +1,4 @@
-// UI thread owns the grant. This path never arms the action dispatcher.
+// UI thread owns each grant. Only an explicit, single-window action turn may stage input.
 namespace GeminiPreview {
 wchar_t credential[]=L"SkyGlide/GeminiPreview";
 int viewId=-1;
@@ -34,7 +34,9 @@ bool unchanged(DesktopFrames::View& view){
  return !DesktopFrames::session.key.empty()&&DesktopFrames::inspect(view)&&
         view.windows==DesktopFrames::session.windows;
 }
+namespace Action {void reset();extern bool enabled;}
 void stop(){
+ Action::reset();
  if(viewId>=0&&viewId==ticket)++ticket;
  if(allDisplays)DesktopFrames::clear();
  allDisplays=false;
@@ -43,8 +45,8 @@ void stop(){
  if(voice){++micEpoch;listening=false;meter={};}
  voice=false;viewId=-1;expires=0;markerAllowed=false;image.clear();
 }
-void prepare(const string& jpeg,bool desktop=false){
- stop();allDisplays=desktop;viewId=ticket;expires=GetTickCount64()+30000;image=jpeg;
+void prepare(const string& jpeg,bool desktop=false,bool execute=false){
+ stop();allDisplays=desktop;Action::enabled=execute&&!desktop&&!jpeg.empty();viewId=ticket;expires=GetTickCount64()+30000;image=jpeg;
 }
 bool current(){
  return viewId==ticket&&bound&&bound==GetForegroundWindow()&&!locked&&
@@ -81,8 +83,9 @@ bool frame(){
 bool coordinate(const string& s){
  return !s.empty()&&s.size()<=4&&s.find_first_not_of("0123456789")==string::npos&&atoi(s.c_str())<=1000;
 }
+#include "gemini_action.h"
 bool dot(const string& x,const string& y){
- if(!markerAllowed||!coordinate(x)||!coordinate(y)||!current())return false;
+ if(Action::enabled||!markerAllowed||!coordinate(x)||!coordinate(y)||!current())return false;
  if(allDisplays){
   DesktopFrames::View v;
   if(!unchanged(v))return false;
@@ -149,16 +152,19 @@ void handle(const char* id,vector<string>& a){
   SecureZeroMemory(key.data(),key.size());
   done(saved?"true":"false");return;
  }
+ if(op=="finish"&&!active&&viewId>=0&&a[3]==to_string(viewId)){
+  stop();done("true");return;
+ }
  if(sheet||a[3]!=to_string(viewId)||viewId!=ticket||!bound||!same()||
-    (op=="start"&&!focus())||!current()){
+    ((op=="start"||op=="commit")&&!focus())||!current()){
   bad("Window changed or consent expired. Try again.");return;
  }
- if(op=="start"&&!active&&!markerAllowed&&!listening&&!dockTalk){
+ if(op=="start"&&!active&&!markerAllowed&&!listening&&!dockTalk&&!Action::spent&&!Action::pending){
   auto mode=a[4];
   string request;
   if(mode=="demo"&&image.empty())request="{\"mode\":\"demo\"}";
   else{
-   if(image.empty()||a[6]!=(allDisplays?"acceptAll18":"accept18")||a[5].size()>2000||
+   if(image.empty()||a[6]!=(allDisplays?"acceptAll18":Action::enabled?"acceptAction18":"accept18")||a[5].size()>2000||
       (mode!="live"&&mode!="flash"&&mode!="helium")){
     bad("Review this window and consent first.");return;
    }
@@ -168,6 +174,7 @@ void handle(const char* id,vector<string>& a){
      bad("Desktop changed. Review again.");return;
     }
    }
+   if(Action::enabled&&!GetLastInputInfo(&Action::consent)){bad("Cannot monitor manual input.");return;}
    auto key=readKey();
    if(key.empty()){bad("Save your Gemini preview key in Settings.");return;}
    request="{\"mode\":"+quote(mode)+",\"key\":"+quote(key)+",\"approved18\":true,\"command\":"+
@@ -179,7 +186,14 @@ void handle(const char* id,vector<string>& a){
   active=make_shared<BundledPlan::PreviewStream>();
   launch(id,std::move(request),false);return;
  }
- if(op=="finish"&&!active){stop();return done("true");}
+ if(Action::enabled&&!active&&(op=="stage"||op=="commit"||op=="tick")){
+  auto result=op=="stage"?Action::stage(a):Action::advance(op=="commit",a[4]);
+  if(result.empty()){
+   stop();bad("Target or input changed, or the action is unsupported. Check the window before retrying.");return;
+  }
+  if(op!="stage"&&result!="pending")Action::pending.reset();
+  done(op=="stage"?result:quote(result));return;
+ }
  if(op=="labels"&&markerAllowed){
   string labels;
   if(allDisplays){

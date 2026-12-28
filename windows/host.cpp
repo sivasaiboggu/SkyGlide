@@ -641,6 +641,7 @@ string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false,IUI
  if(guide){
   CONTROLTYPEID type{};BOOL enabled=FALSE;
   if(FAILED(el->get_CachedControlType(&type))||type==UIA_EditControlTypeId||
+     (desktop&&type==UIA_TextControlTypeId)||
      FAILED(el->get_CachedIsEnabled(&enabled))||!enabled||GetAncestor(WindowFromPoint({x,y}),GA_ROOT)!=h)continue;
  }
  if(fields){
@@ -1074,6 +1075,7 @@ bool emptyField(IUIAutomationElement* field,Com<IUIAutomationValuePattern>& patt
  bool empty=SysStringLen(value)==0;SysFreeString(value);return empty;
 }
 string speakingTurn;
+bool speakingGemini=false;
 #include "player.h"
 #include "tools.h"
 #include "desktop_frames.h"
@@ -1089,7 +1091,7 @@ void halt(){
  Player::stop();
  guardTask(false);stroke={};
  revokeLiveVoice();
- speakingTurn.clear();Background::pending={};Notepad::clear();
+ speakingGemini=false;speakingTurn.clear();Background::pending={};Notepad::clear();
  armed=false;visionTicket=-1;liveTicket=0;releaseField();
  ++Playback::generation;++epoch;PlaySoundW(nullptr,nullptr,0);bound=nullptr;ticket++;unmark();if(voice)voice->Speak(nullptr,SPF_PURGEBEFORESPEAK|SPF_ASYNC,nullptr);
 }
@@ -1540,6 +1542,7 @@ void bridge(const char* id,const char* raw,void*){
  if(op=="say"&&!arg.empty()&&!Playback::route(a[3])){bad("Speech output unavailable. Select a connected output in Settings.");return;}
  if(op=="say"&&arg.empty())PlaySoundW(nullptr,nullptr,0);
  if(op=="say"){
+  speakingGemini=false;
   Speech::renderSession=-1;
   if(listening&&voice&&!arg.empty()&&a[4]=="duplex"){
    lock_guard<mutex> guard(Speech::renderLock);
@@ -1548,7 +1551,7 @@ void bridge(const char* id,const char* raw,void*){
   if(!voice||FAILED(voice->Speak(wide(arg).c_str(),SPF_ASYNC|SPF_PURGEBEFORESPEAK|SPF_IS_NOT_XML,nullptr))){
    Speech::renderSession=-1;
    if(!arg.empty()){bad("Speech output failed. Check your speakers.");return;}
-  }
+  }else speakingGemini=!arg.empty()&&a[4]=="gemini";
  }
  if(op=="appNames"){done(appNames());return;}
  if(op=="taskGuard"){
@@ -1649,7 +1652,8 @@ void bridge(const char* id,const char* raw,void*){
  }
  const bool reading=arg=="ocr";
  if(reading)arg="image";
- const bool preview=!reading&&a[3]=="gemini"&&(arg=="image"||arg=="basic");
+ const bool actionTurn=!reading&&a[3]=="geminiAct"&&arg=="image";
+ const bool preview=actionTurn||(!reading&&a[3]=="gemini"&&(arg=="image"||arg=="basic"));
  const bool watching=!reading&&arg=="image"&&(a[3]=="local"||preview);
  // The user may click the consent button on our own bar. Only return
  // focus to the original bound window, never an unrelated foreground app.
@@ -1770,7 +1774,7 @@ void bridge(const char* id,const char* raw,void*){
  }
  if(preview){
   armed=false;visionTicket=-1;releaseField();pixels.clear();
-  GeminiPreview::prepare(image);
+  GeminiPreview::prepare(image,false,actionTurn);
  }
  if(watching||preview)visionTicket=-1;
  else if(arg=="image"){visionTicket=ticket;visionExpiry=GetTickCount64()+30000;}
@@ -2207,7 +2211,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
  }
  f12=interrupt;
  bool down=GetAsyncKeyState(VK_ESCAPE)<0;
- if(down&&!esc){DWORD now=GetTickCount();if(GeminiPreview::viewId>=0||(lastEsc&&now-lastEsc<800)){BundledPlan::disconnect();++micEpoch;listening=false;Captions::clear();halt();event("stop");}lastEsc=now;}esc=down;
+ if(down&&!esc){DWORD now=GetTickCount();if(speakingGemini||GeminiPreview::viewId>=0||(lastEsc&&now-lastEsc<800)){BundledPlan::disconnect();++micEpoch;listening=false;Captions::clear();halt();event("stop");}lastEsc=now;}esc=down;
  HWND current=GetForegroundWindow();
  static HWND lastVoiceFocus=nullptr;
  if(lastVoiceFocus!=current){
@@ -2224,7 +2228,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
   if(guarding&&taskMotion.moved(p.x,p.y)){takenOver=true;halt();event("takeover",guardId);}
  }
  if(voice){SPVOICESTATUS st{};if(SUCCEEDED(voice->GetStatus(&st,nullptr))){
- bool speaking=st.dwRunningState==SPRS_IS_SPEAKING;if(spoken&&!speaking){Speech::renderSession=-1;event("quiet");}spoken=speaking;}}
+ bool speaking=st.dwRunningState==SPRS_IS_SPEAKING;if(spoken&&!speaking){speakingGemini=false;Speech::renderSession=-1;event("quiet");}spoken=speaking;}}
  return 0;}
  if(msg==WM_MOVING){
  RECT& r=*reinterpret_cast<RECT*>(l);

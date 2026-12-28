@@ -1,3 +1,4 @@
+#include "calculator_identity.h"
 // Local launches never interpret a transcript as a path, URL or command line.
 DWORD processId(HWND h){
  DWORD pid=0;
@@ -26,17 +27,7 @@ bool appMatches(HWND h,const string& app){
  auto it=names.find(app);
  if(it==names.end())return false;
  auto path=executable(h);
- if(app=="calculator"&&!path.empty()){
-  auto base=path.substr(path.find_last_of(L'\\')+1);
-  if(!_wcsicmp(base.c_str(),L"calc.exe")||!_wcsicmp(base.c_str(),L"Calculator.exe"))return true;
-  // UWP on Windows 10 may use a frame owned by another process.
-  if(!_wcsicmp(base.c_str(),L"ApplicationFrameHost.exe")){
-   for(HWND child=GetWindow(h,GW_CHILD);child;child=GetWindow(child,GW_HWNDNEXT)){
-    auto file=executable(child);
-    if(!_wcsicmp(file.substr(file.find_last_of(L'\\')+1).c_str(),L"CalculatorApp.exe"))return true;
-   }
-  }
- }
+ if(app=="calculator")return Calculator::official(h);
  return !path.empty()&&!_wcsicmp(path.substr(path.find_last_of(L'\\')+1).c_str(),it->second.c_str());
 }
 bool openTool(const string& name,const wstring& parameters=L""){

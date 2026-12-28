@@ -415,6 +415,11 @@ with sync_playwright() as pw:
     submit("in calculator add 7+6")
     expect(el("message")).to_contain_text("Verified in Calculator")
     assert page.evaluate("calls.filter(c=>c[2]==='calcKey').map(c=>c[3]).join('')")== "C7+6="
+    page.evaluate("window.product=441")
+    submit("In Calculator calculate eighteen percent of two thousand four hundred and fifty")
+    expect(el("message")).to_contain_text("Verified in Calculator")
+    assert page.evaluate("calls.filter(c=>c[2]==='calcKey').slice(-11).map(c=>c[3]).join('')")=="C0.18*2450="
+    page.evaluate("window.product=null")
     submit("Open Microsoft Edge")
     assert page.evaluate("calls.filter(c=>c[0]==='act').at(-1)[3]==='edge'")
     before = act_count()

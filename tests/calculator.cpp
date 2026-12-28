@@ -16,17 +16,7 @@ template<class T> struct Com{
  ~Com(){if(p)p->Release();}
 };
 #include "../windows/calculator.h"
-bool calculator(HWND w){
- DWORD pid=0;GetWindowThreadProcessId(w,&pid);
- HANDLE h=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
- if(!h)return false;
- wchar_t path[2048];DWORD n=2048;
- bool ok=QueryFullProcessImageNameW(h,0,path,&n);
- CloseHandle(h);
- if(!ok)return false;
- wstring file(path,n);file=file.substr(file.find_last_of(L'\\')+1);
- return !_wcsicmp(file.c_str(),L"CalculatorApp.exe")||!_wcsicmp(file.c_str(),L"Calculator.exe");
-}
+#include "../windows/calculator_identity.h"
 int main(){
  if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)))return 1;
  Com<IUIAutomation> api;
@@ -34,20 +24,26 @@ int main(){
  for(int i=0;i<60;i++){
   Sleep(150);
   HWND w=GetForegroundWindow();
-  if(!calculator(w)||Calculator::display(api.p,w).empty())continue;
-  for(char c:string("C7+6=")){
-   if(!Calculator::press(api.p,w,c,[&](){return w==GetForegroundWindow()&&calculator(w);}))return 3;
-   Sleep(100);
+  if(!Calculator::official(w)||Calculator::display(api.p,w).empty())continue;
+  auto current=[&](){return w==GetForegroundWindow()&&Calculator::official(w);};
+  auto waitDisplay=[&](wstring expected){
+   auto end=GetTickCount64()+2400;
+   do{
+    if(!current())return false;
+    auto value=Calculator::display(api.p,w);
+    if(value==expected||(value.size()>expected.size()&&value.substr(value.size()-expected.size()-1)==L" "+expected))return true;
+    Sleep(30);
+   }while(GetTickCount64()<end);
+   return false;
+  };
+  for(auto trial:{pair<string,wstring>{"7+6=",L"13"},{"0.18*2450=",L"441"}}){
+   if(!Calculator::press(api.p,w,'C',current)||!waitDisplay(L"0"))return 3;
+   for(auto key:trial.first)if(!Calculator::press(api.p,w,key,current))return 4;
+   if(!waitDisplay(trial.second))return 5;
   }
-  for(int j=0;j<30;j++){
-   auto result=Calculator::display(api.p,w);
-   if(result==L"13"||(result.size()>=3&&result.substr(result.size()-3)==L" 13")){
-    puts("PASS Windows Calculator display verified 7+6 = 13");return 0;
-   }
-   Sleep(100);
-  }
-  return 4;
+  puts("PASS native Calculator UI Automation verified 7 + 6 = 13 and 18 percent of 2450 = 441");
+  return 0;
  }
- puts("::notice::Modern Calculator is unavailable on this Windows image. Native arithmetic check skipped.");
- return 0;
+ puts("No verified modern Calculator display in the foreground.");
+ return 6;
 }

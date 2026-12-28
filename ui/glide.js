@@ -1032,11 +1032,11 @@ async function calculate(expression,id){
   await call('arm')
   if(active()){await call('act',target,kind,key);recordAction(kind,'sent')}
  }
- const matches=display=>{
+ const matches=(display,wanted=expected)=>{
   // Windows prefixes the localized result with a phrase like “Display is”.
   const digits=String(display).replace(/\u2212/g,'-').replace(/[\s\u200e\u200f]/g,'').match(/-?\d[\d.,]*$/)?.[0]
   if(!digits)return false
-  const n=Number(expected)
+  const n=Number(wanted)
   const formats=[]
   if(/^(?:-?\d+|-?\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(digits))formats.push(digits.replace(/,/g,''))
   if(/^(?:-?\d+|-?\d{1,3}(?:\.\d{3})+)(?:,\d+)?$/.test(digits))formats.push(digits.replace(/\./g,'').replace(',','.'))
@@ -1052,7 +1052,10 @@ async function calculate(expression,id){
   await read(display,3000)
   if(!active())return
   report(answer+' · Entering expression…','Working')
-  for(const key of 'C'+expression+'='){
+  // A result left from an earlier operation is not proof of a new one.
+  await act(target,'calcKey','C')
+  await read(async()=>matches(await display(),'0'),1800)
+  for(const key of expression+'='){
    if(!active())return
    await act(target,'calcKey',key)
   }

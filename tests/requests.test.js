@@ -9,6 +9,11 @@ test('spoken and typed calculator expressions stay numeric',()=>{
   assert.equal(value,'7+6')
   assert.match(Engine.direct(value).note,/= 13$/)
  }
+ for(const text of ['In Calculator calculate eighteen percent of two thousand four hundred and fifty','In Calculator 18% of 2,450']){
+  assert.equal(R.math(text).value,'0.18*2450')
+  assert.match(Engine.direct(R.math(text).value).note,/= 441$/)
+ }
+ assert.equal(R.math('in calculator 18 percent of two thousand then pay'),null)
  assert.equal(R.parse('in calculator subtract 4 from 9').value,'9-4')
  for(const q of ['in calculator add 7+6 then pay','in calculator multiply 5+6','in calculator add 7;alert(1)'])assert.equal(R.parse(q),null)
 })

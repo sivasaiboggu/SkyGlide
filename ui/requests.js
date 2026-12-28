@@ -12,6 +12,11 @@ const Requests=(()=>{
   const match=q.match(first)||q.match(last)
   if(!match)return null
   q=number(match[1].replace(/^(?:please )?(?:what is |calculate |compute |do |evaluate )/,''))
+  // Speech commonly spells out both parts of a percentage. Restrict
+  // place values to complete groups so arbitrary words cannot become keys.
+  q=q.replace(/\b([1-9]) hundred(?: (?:and )?([1-9]\d?))?\b/g,(_,a,b)=>String(+a*100+Number(b||0)))
+     .replace(/\b([1-9]\d{0,2}) thousand(?: (?:and )?([1-9]\d{0,2}))?\b/g,(_,a,b)=>String(+a*1000+Number(b||0)))
+     .replace(/\b(\d{1,3}),(\d{3})\b/g,'$1$2')
   const percent=(typeof module==='undefined'?Desktop:require('./desktop')).percent(q)
   if(percent)return {kind:'math',value:percent}
   const verbs={add:'+',subtract:'-',multiply:'*',divide:'/'}

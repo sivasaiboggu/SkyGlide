@@ -77,6 +77,27 @@ static bool armNow(){
  armedAt=info.dwTime;
  return Browser::unchanged();
 }
+// Run only on the hosted disposable runner. The file has already been checked
+// for the exact launcher PID, test name, editor, empty document and caret.
+static bool clipboardProbe(HWND edit){
+ namespace A=GeminiPreview::Action;
+ boundPid=processId(bound);boundTitle=title(bound);
+ if(!region(bound,area))return false;
+ bar=CreateWindowW(L"STATIC",L"SG clipboard owner",WS_POPUP,0,0,1,1,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+ if(!bar)return false;
+ GeminiPreview::prepare("fixture",false,true);
+ GeminiPreview::markerAllowed=true;
+ vector<string> a(12);a[4]="type";a[5]=a[6]="0";a[7]="SkyGlide typed fixture";
+ bool okay=GetLastInputInfo(&A::consent)&&!A::stage(a).empty()&&
+           A::advance(true,"routine")=="verified"&&A::advance(true,"routine").empty();
+ GeminiPreview::stop();
+ DestroyWindow(bar);bar=nullptr;
+ DWORD_PTR result=0,length=0;
+ if(!okay||!SendMessageTimeoutW(edit,WM_UNDO,0,0,SMTO_ABORTIFHUNG|SMTO_BLOCK,500,&result)||
+    !Notepad::length(edit,length)||length)return false;
+ puts("PASS native clipboard paste and exact readback on a disposable blank Notepad");
+ return true;
+}
 // Require the exact disposable Notepad launched by the test. A user's
 // existing document can never satisfy both the process and file checks.
 static int blankEditor(DWORD process,const string& text="Review issues. Then, close tab.",const string& preview=""){
@@ -100,6 +121,12 @@ static int blankEditor(DWORD process,const string& text="Review issues. Then, cl
   if(!grant)continue;
   HWND edit=Notepad::draft->editor;
   if(Notepad::draft->chars||Notepad::draft->caret)return 22;
+  if(getenv("GITHUB_ACTIONS")&&getenv("SKYGLIDE_DISPOSABLE_CAPTURE")){
+   Notepad::clear();
+   if(!clipboardProbe(edit))return 46;
+   grant=Notepad::review(text);
+   if(!grant||Notepad::draft->chars||Notepad::draft->caret)return 47;
+  }
   LASTINPUTINFO info{sizeof info};
   if(!GetLastInputInfo(&info))return 23;
   armed=true;armedAt=info.dwTime;
@@ -136,6 +163,39 @@ static int desktopProbe(){
 }
 // Only the disposable browser fixture. No credential or provider access.
 // Drive the same window guard, capture encoder and marker as Gemini preview.
+// Only the isolated, three-tab browser process launched by browser_native.py.
+// The Python harness verifies the **page effect**, including the exact click count.
+static bool actionProbe(){
+ namespace A=GeminiPreview::Action;
+ if(!readyForTest()||!armNow())return false;
+ const string label="SG Action Target";
+ auto labels=controls(bound,false,false,true,nullptr,&area);
+ auto at=labels.find(quote(label)+",");
+ if(at==string::npos||labels.find(quote(label),at+1)!=string::npos)return false;
+ int x=0,y=0;
+ if(sscanf(labels.c_str()+at+quote(label).size(),",%d,%d",&x,&y)!=2)return false;
+ vector<string> a(12);a[4]="click";a[5]=to_string(x);a[6]=to_string(y);
+ auto prepare=[&](){
+  GeminiPreview::prepare("fixture",false,true);
+  GeminiPreview::markerAllowed=true;
+  return GetLastInputInfo(&A::consent)&&!A::stage(a).empty()&&A::pending->label==label;
+ };
+ if(A::allowed("hotkey","paste")||A::allowed("zoom_in","close tab")||
+    !A::allowed("scroll","left")||!A::allowed("right_click","")||!A::allowed("double_click",""))return false;
+ if(!prepare())return false;
+ GeminiPreview::stop();
+ unmark();DwmFlush();
+ if(!A::advance(true,"once").empty()||!prepare())return false;
+ reduced=false;
+ auto status=A::advance(true,"once");
+ for(int frames=0;frames<80&&status=="pending";++frames){
+  Sleep(16);status=A::advance(false,"");
+ }
+ bool ok=status=="sent"&&A::advance(true,"once").empty();
+ GeminiPreview::stop();unmark();
+ if(ok)fprintf(stderr,"PASS native one-action click, cancelled and spent grants rejected\n");
+ return ok;
+}
 static bool guideProbe(){
  Gdiplus::GdiplusStartupInput input;ULONG_PTR gd{};
  if(Gdiplus::GdiplusStartup(&gd,&input,nullptr)!=Gdiplus::Ok)return false;
@@ -163,6 +223,8 @@ static bool guideProbe(){
     GetCursorPos(&after)&&before.x==after.x&&before.y==after.y&&GetForegroundWindow()==bound;
  GeminiPreview::stop();
  ok=ok&&!GeminiPreview::current();
+ unmark();DwmFlush();
+ if(ok)ok=actionProbe();
  DestroyWindow(marker);marker=nullptr;reduced=false;
  Gdiplus::GdiplusShutdown(gd);
  if(ok)fprintf(stderr,"PASS Gemini window JPEG, Win32 preview marker, stationary pointer and spent grant\n");
@@ -224,7 +286,7 @@ int main(int argc,char** argv){
   Sleep(200);
  }
  if(getenv("SKYGLIDE_DISPOSABLE_CAPTURE")&&desktopProbe())return 39;
- if(getenv("SKYGLIDE_DISPOSABLE_CAPTURE")&&!guideProbe())return 44;
+ if(getenv("SKYGLIDE_DISPOSABLE_CAPTURE")&&(!guideProbe()||!readyForTest()))return 44;
  int index=indexOfFixture("SG-Fixture-Outlook");
  auto label=Browser::snapshot[index-1].name;
  if(!armNow())return 3;

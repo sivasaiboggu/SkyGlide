@@ -21,9 +21,21 @@ def check_gemini(browser):
             return {key:'41',titles:[window.privateApp?'Inbox':'Sample'],image:'/9j/2Q=='}
           if(op==='look'&&arg==='labels')return {id:42,title:'Sample',labels:[['Edit',310,410]]}
           if(op==='look')return {id:31,title:'Sample',image:arg==='image'?'/9j/2Q==':''}
-          if(op==='gemini'&&arg==='labels')return [['Save',234,432]]
+          if(op==='gemini'&&arg==='labels')return [['Save',234,432],['Search',310,410],['Send',340,550]]
+          if(op==='gemini'&&arg==='stage')return {label:window.actualLabel||'Search',review:false}
+          if(op==='gemini'&&['commit','tick'].includes(arg)){
+            if(arg==='tick')document.body.dataset.ticked='true'
+            if(window.stale)throw Error('Target changed')
+            return window.inFlight?'pending':'sent'
+          }
           if(op==='gemini'&&arg==='usage')return '{"usage":{"gemini-4-live":0}}'
           if(op==='gemini'&&arg==='start'){
+            if(args.at(-1)==='acceptAction18'){
+              const q=args[2]||window.transcript
+              const action=q==='zoom in'?{type:'zoom_in',text:''}:{type:'click',text:q==='click Send'?'Send':'Search',x:0,y:0}
+              return JSON.stringify({model:'Fixture',proposal:{action,transcribed_command:q,
+                status:'continue',speak_text:'The target is Search.',needs_confirmation:false}})
+            }
             if(window.hold)await new Promise(resolve=>window.release=resolve)
             return JSON.stringify({model:'Fixture',proposal:{action:{type:'click',x:2,y:3,text:'Save'},
                status:'continue',speak_text:'<b>untrusted</b>',needs_confirmation:true}})
@@ -76,6 +88,60 @@ def check_gemini(browser):
     expect(page.locator("#message")).to_contain_text("nothing executed")
     assert not page.locator("#message b").count()
     assert page.evaluate("sent.some(x=>x.join('|')==='gemini|dot|31|234|432')")
+    # Execution is a separate, single-window opt-in. All native effects are simulated.
+    page.evaluate("sent.length=0;document.querySelector('#speak').checked=true")
+    submit("Gemini act click Search")
+    expect(page.locator("#message")).to_contain_text("Run one action")
+    assert page.evaluate("sent.some(x=>x.join('|')==='look|image|geminiAct')&&!sent.some(x=>x[1]==='stage')")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("Input sent")
+    page.wait_for_function("sent.some(x=>x[0]==='say'&&x[1]==='The target is Search.')")
+    assert page.evaluate("""sent.some(x=>x.at(-1)==='acceptAction18')&&
+       sent.some(x=>x.join('|')==='gemini|stage|31|click|310|410|')&&
+       sent.filter(x=>x[1]==='commit'&&x[3]==='routine').length===1&&
+       !sent.some(([op])=>['act','arm'].includes(op))""")
+    page.evaluate("signal('quiet','');sent.length=0")
+    # The real target is Send, despite a low-risk proposal.
+    page.evaluate("window.actualLabel='Send'")
+    submit("Gemini act click Search")
+    page.click("#approve")
+    expect(page.locator("#approve")).to_have_text("Allow once")
+    expect(page.locator("#message")).to_contain_text("Send")
+    page.evaluate("document.getElementById('approve').click();signal('heard','approve')")
+    assert page.evaluate("!sent.some(x=>x[1]==='commit')")
+    page.click("#cancel")
+    assert page.evaluate("!sent.some(x=>x[1]==='commit')")
+    page.evaluate("sent.length=0")
+    submit("Gemini act click Send")
+    page.click("#approve")
+    expect(page.locator("#approve")).to_have_text("Allow once")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("Input sent")
+    assert page.evaluate("sent.filter(x=>x[1]==='commit'&&x[3]==='once').length===1")
+    page.evaluate("signal('quiet','');window.actualLabel='Search';sent.length=0;window.inFlight=true")
+    submit("Gemini act click Search")
+    page.click("#approve")
+    expect(page.locator("body")).to_have_attribute("data-ticked","true")
+    page.click("#cancel")
+    page.wait_for_timeout(80)
+    assert page.evaluate("""sent.some(x=>x[0]==='stop')&&!sent.some(x=>x[1]==='finish'||x[0]==='say')
+      && !sent.slice(sent.findLastIndex(x=>x[0]==='stop')+1).some(x=>x[1]==='tick')""")
+    page.evaluate("sent.length=0;window.inFlight=false;window.stale=true")
+    submit("Gemini act click Search")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("changed")
+    assert page.evaluate("!sent.some(x=>x[0]==='say'||x[1]==='finish')")
+    page.evaluate("sent.length=0;window.stale=false;window.transcript='Hey Sky Glide'")
+    submit("Gemini act")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("Nothing sent")
+    assert page.evaluate("!sent.some(x=>x[1]==='stage'||x[1]==='commit')")
+    page.evaluate("sent.length=0;window.transcript='zoom in'")
+    submit("Gemini act")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("Input sent")
+    assert page.evaluate("sent.some(x=>x.join('|')==='gemini|stage|31|zoom_in|0|0|zoom in')")
+    page.evaluate("signal('quiet','');sent.length=0;document.querySelector('#speak').checked=false")
     page.evaluate("window.hold=true;sent.length=0")
     page.click("#gear")
     if not page.evaluate("document.getElementById('geminiSettings').open"):
@@ -102,4 +168,5 @@ def check_gemini(browser):
     assert page.evaluate("sent.some(x=>x[0]==='stop') && !sent.some(([op,a])=>['act','arm','say','ask'].includes(op)||a==='dot')")
     assert page.evaluate("sent.some(x=>x[1]==='listen')")
     assert not errors, errors
+    print("PASS simulated Gemini action, named control, reclassification, trusted approval, cancellation, wake rejection, TTS and zoom")
     page.close()

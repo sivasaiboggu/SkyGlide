@@ -1,6 +1,7 @@
 """Only run on an isolated Windows desktop. The three documents are local fixtures."""
 import asyncio
 import ctypes
+import os
 import tempfile
 from pathlib import Path
 from playwright.async_api import async_playwright
@@ -20,6 +21,7 @@ async def check(pw, channel):
                 file.write_text(f"""<title>SG-Fixture-{name}</title>
                     <div role="tablist"><button role="tab">SG-Fixture-Outlook</button></div>
                     <button onclick="document.body.dataset.checked='yes'">SG Fixture Preview</button>
+                    <button onclick="document.body.dataset.actions=1+Number(document.body.dataset.actions||0)">SG Action Target</button>
                     <h2 style="margin-top:2500px">Fixture heading</h2>""", encoding="utf-8")
                 await page.goto(file.as_uri())
                 return page
@@ -61,6 +63,8 @@ async def check(pw, channel):
             assert proc.returncode == 0, (channel, proc.returncode)
             assert await mail.evaluate("document.visibilityState === 'visible'")
             assert await home.get_attribute("body", "data-checked") == "yes"
+            if os.getenv("SKYGLIDE_DISPOSABLE_CAPTURE"):
+                assert await home.get_attribute("body","data-actions") == "1", channel
             assert position["visible"] and position["scroll"] > 0, position
         finally:
             if proc and proc.returncode is None:

@@ -103,8 +103,11 @@ async def main():
                 await check(pw, channel)
             except Exception as exc:
                 failures.append((channel, repr(exc)))
+        try:
+            await blank_editor()
+        except Exception as exc:
+            failures.append(("Notepad", repr(exc)))
         assert not failures, failures
-        await blank_editor()
 
 
 if __name__ == "__main__":

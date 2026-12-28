@@ -7,7 +7,7 @@ struct Clipboard {
  ~Clipboard(){restore();if(previous)GlobalFree(previous);}
  bool begin(const wstring& text){
   if(!bar||!OpenClipboard(bar))return false;
-  struct Close{~Close(){CloseClipboard();}} close;
+  struct Close{bool open=true;~Close(){if(open)CloseClipboard();}} close;
   // Do not flatten files, rich text, images or private clipboard formats.
   SetLastError(ERROR_SUCCESS);
   for(UINT f=EnumClipboardFormats(0);f;f=EnumClipboardFormats(f))
@@ -41,10 +41,14 @@ struct Clipboard {
    if(previous&&SetClipboardData(CF_UNICODETEXT,previous))previous=nullptr;
    return false;
   }
+  // Windows may finish synthesizing text formats when the writer closes.
+  // Only claim the resulting sequence if we still own this clipboard.
+  if(!CloseClipboard())return false;
+  close.open=false;
   sequence=GetClipboardSequenceNumber();
-  return true;
+  return owns();
  }
- bool owns()const{return sequence&&sequence==GetClipboardSequenceNumber();}
+ bool owns()const{return sequence&&sequence==GetClipboardSequenceNumber()&&GetClipboardOwner()==bar;}
  bool restore(){
   if(!owns()){sequence=0;return true;}
   if(!OpenClipboard(bar))return false;
@@ -229,7 +233,7 @@ string advance(bool begin,const string& authority){
   if(!s.delivered)return {};
   bool verified=pasteVerified(s);
   if(!verified&&ms<1200)return "pending";
-  if(!s.clip.restore()&&ms<1600)return "pending";
+  if(!s.clip.restore())return ms<1600?"pending":"";
   return verified?"verified":"";
  }
  if(!idle()||ms>2000||s.delivered)return {};

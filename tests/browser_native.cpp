@@ -85,11 +85,39 @@ static bool clipboardProbe(HWND edit){
  if(!region(bound,area))return false;
  bar=CreateWindowW(L"STATIC",L"SG clipboard owner",WS_POPUP,0,0,1,1,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
  if(!bar)return false;
+ // Seed and read back a plain-text sentinel independently of the paste.
+ auto write=[](const wstring& value){
+  if(!OpenClipboard(bar))return false;
+  auto bytes=(value.size()+1)*sizeof(wchar_t);
+  auto data=GlobalAlloc(GMEM_MOVEABLE,bytes);
+  auto ptr=data?GlobalLock(data):nullptr;
+  if(ptr){memcpy(ptr,value.c_str(),bytes);GlobalUnlock(data);}
+  bool ok=ptr&&EmptyClipboard()&&SetClipboardData(CF_UNICODETEXT,data);
+  if(!ok&&data)GlobalFree(data);
+  CloseClipboard();return ok;
+ };
+ auto matches=[](const wstring& expected){
+  if(!OpenClipboard(bar))return false;
+  auto data=GetClipboardData(CF_UNICODETEXT);
+  auto ptr=data?(const wchar_t*)GlobalLock(data):nullptr;
+  bool ok=ptr&&expected==ptr;
+  if(ptr)GlobalUnlock(data);
+  CloseClipboard();return ok;
+ };
+ A::Clipboard scratch;
+ if(!write(L"first")||!scratch.begin(L"scratch")||!scratch.owns()||!matches(L"scratch")||
+    !scratch.restore()||!matches(L"first")){fprintf(stderr,"Clipboard round trip failed\n");return false;}
+ if(!scratch.begin(L"scratch")||!write(L"new copy")||scratch.owns()||!scratch.restore()||
+    !matches(L"new copy")){fprintf(stderr,"Clipboard replacement failed\n");return false;}
+ fprintf(stderr,"PASS clipboard restore and newer copy preserved\n");
  GeminiPreview::prepare("fixture",false,true);
  GeminiPreview::markerAllowed=true;
  vector<string> a(12);a[4]="type";a[5]=a[6]="0";a[7]="SkyGlide typed fixture";
- bool okay=GetLastInputInfo(&A::consent)&&!A::stage(a).empty()&&
-           A::advance(true,"routine")=="verified"&&A::advance(true,"routine").empty();
+ bool staged=GetLastInputInfo(&A::consent)&&!A::stage(a).empty();
+ bool verified=staged&&A::advance(true,"routine")=="verified";
+ bool okay=verified&&A::advance(true,"routine").empty()&&matches(L"new copy");
+ fprintf(stderr,"Notepad staged=%d current=%d committed=%d verified=%d restored=%d\n",int(staged),
+   int(GeminiPreview::current()),int(A::spent),int(verified),int(matches(L"new copy")));
  GeminiPreview::stop();
  DestroyWindow(bar);bar=nullptr;
  DWORD_PTR result=0,length=0;
@@ -169,9 +197,9 @@ static bool actionProbe(){
  namespace A=GeminiPreview::Action;
  if(!readyForTest()||!armNow())return false;
  const string label="SG Action Target";
- auto labels=controls(bound,false,false,true,nullptr,&area);
+ auto labels=GeminiPreview::visibleLabels();
  auto at=labels.find(quote(label)+",");
- if(at==string::npos||labels.find(quote(label),at+1)!=string::npos)return false;
+ if(at==string::npos||labels.find(quote(label),at+1)!=string::npos){fprintf(stderr,"Action label missing=%d bytes=%zu\n",int(at==string::npos),labels.size());return false;}
  int x=0,y=0;
  if(sscanf(labels.c_str()+at+quote(label).size(),",%d,%d",&x,&y)!=2)return false;
  vector<string> a(12);a[4]="click";a[5]=to_string(x);a[6]=to_string(y);
@@ -182,7 +210,7 @@ static bool actionProbe(){
  };
  if(A::allowed("hotkey","paste")||A::allowed("zoom_in","close tab")||
     !A::allowed("scroll","left")||!A::allowed("right_click","")||!A::allowed("double_click",""))return false;
- if(!prepare())return false;
+ if(!prepare()){fprintf(stderr,"Action stage failed, staged=%d current=%d\n",int(!!A::pending),int(GeminiPreview::current()));return false;}
  GeminiPreview::stop();
  unmark();DwmFlush();
  if(!A::advance(true,"once").empty()||!prepare())return false;
@@ -191,6 +219,7 @@ static bool actionProbe(){
  for(int frames=0;frames<80&&status=="pending";++frames){
   Sleep(16);status=A::advance(false,"");
  }
+ fprintf(stderr,"Action result sent=%d delivered=%d\n",int(status=="sent"),int(A::pending&&A::pending->delivered));
  bool ok=status=="sent"&&A::advance(true,"once").empty();
  GeminiPreview::stop();unmark();
  if(ok)fprintf(stderr,"PASS native one-action click, cancelled and spent grants rejected\n");

@@ -131,6 +131,15 @@ void launch(string seq,string request,bool usage){
   },new Result{seq,std::move(output),gen,view,usage});
  }).detach();
 }
+string visibleLabels(){
+ if(!browserWindow(bound))return controls(bound,false,false,true,nullptr,&area);
+ Browser::View view;
+ view.chromeArea=&area;
+ if(!view.read(bound)||!view.document||view.ambiguousDocument)return "null";
+ string list=controls(bound,false,false,true,view.document.get(),&area);
+ if(list=="null"||view.chromeLabels.empty())return list;
+ return list.substr(0,list.size()-1)+(list.size()>2?",":"")+view.chromeLabels+"]";
+}
 void handle(const char* id,vector<string>& a){
  auto done=[&](string result){reply(web,id,0,result.c_str());};
  auto bad=[&](string reason){reply(web,id,1,quote(reason).c_str());};
@@ -209,7 +218,7 @@ void handle(const char* id,vector<string>& a){
     }
    }
    labels+="]";
-  }else labels=controls(bound,false,false,true,nullptr,&area);
+  }else labels=visibleLabels();
   if(current()&&labels!="null")done(labels);else bad("Cannot verify visible controls.");
   return;
  }

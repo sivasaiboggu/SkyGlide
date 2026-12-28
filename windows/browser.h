@@ -10,6 +10,24 @@ struct View {
  vector<Tab> tabs;
  shared_ptr<IUIAutomationElement> document;
  bool ambiguousDocument=false;
+ const RECT* chromeArea=nullptr;
+ string chromeLabels;
+ // Only called outside document subtrees. Never include address field values.
+ void toolbarLabel(IUIAutomationElement* el,CONTROLTYPEID type){
+  if(!chromeArea||(type!=UIA_ButtonControlTypeId&&type!=UIA_TabItemControlTypeId&&
+      type!=UIA_MenuItemControlTypeId))return;
+  BOOL flag=TRUE;RECT r{};BSTR raw=nullptr;
+  if(FAILED(el->get_CurrentIsPassword(&flag))||flag||FAILED(el->get_CurrentIsOffscreen(&flag))||flag||
+     FAILED(el->get_CurrentIsEnabled(&flag))||!flag||FAILED(el->get_CurrentBoundingRectangle(&r))||IsRectEmpty(&r))return;
+  POINT pt{(r.left+r.right)/2,(r.top+r.bottom)/2};
+  if(!PtInRect(chromeArea,pt)||GetAncestor(WindowFromPoint(pt),GA_ROOT)!=bound||
+     FAILED(el->get_CurrentName(&raw))||!raw)return;
+  string name=utf(wstring(raw,SysStringLen(raw)));SysFreeString(raw);
+  if(name.empty()||name.size()>100)return;
+  if(!chromeLabels.empty())chromeLabels+=",";
+  chromeLabels+="["+quote(name)+","+to_string(MulDiv(pt.x-chromeArea->left,1000,chromeArea->right-chromeArea->left-1))+","+
+     to_string(MulDiv(pt.y-chromeArea->top,1000,chromeArea->bottom-chromeArea->top-1))+"]";
+ }
  int budget=360;
  ULONGLONG deadline=GetTickCount64()+900;
  bool scan(IUIAutomationTreeWalker* walker,IUIAutomationElement* root,int depth=0){
@@ -19,6 +37,7 @@ struct View {
    if(--budget<0||GetTickCount64()>deadline)return false;
    CONTROLTYPEID type{};
    if(FAILED(child->get_CurrentControlType(&type)))return false;
+   if(chromeArea)toolbarLabel(child.p,type);
    if(type==UIA_DocumentControlTypeId){
     BOOL hidden=TRUE;
     // Chromium can expose additional top-level renderer HWND documents

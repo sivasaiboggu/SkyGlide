@@ -4,6 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AccountProtocolTest {
+    @Test fun invalidKeyStopsInsteadOfChangingModels() {
+        assertEquals(401, Refused(400,"API_KEY_INVALID").code)
+        assertEquals(400, Refused(400,"INVALID_ARGUMENT").code)
+        assertEquals(403, Refused(403).code)
+    }
     @Test fun explicitAddressOnlyOpensReview() {
         assertEquals("tap Search" to false,geminiBarRequest("Gemini, could you please tap Search"))
         assertEquals("to Search" to true,geminiBarRequest("Gemini guide me to Search"))

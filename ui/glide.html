@@ -286,7 +286,7 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
   background:#78bcff1a;color:var(--tint);cursor:pointer}
  #route option{background:#101e34;color:white}
  #bar.inline #composer #route{left:56px}
- #bar.listening #composer #route,#bar[data-state=review] #composer #route{display:none}
+ #bar.listening #composer #route,#bar #composer #route:disabled{display:none}
  html #bar:not([hidden]) #composer #command::placeholder{color:var(--muted);opacity:1}
  #bar #composer :is(#gear,#mute){color:var(--muted);background:transparent;width:34px;height:36px}
  #bar #composer :is(#gear,#mute):hover{background:#77a4eb35;color:var(--ink)}

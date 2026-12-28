@@ -41,7 +41,8 @@ internal fun geminiText(root: JSONObject): String {
     return (part.get("text") as String).also { require(it.isNotBlank() && it.length<=60000) }
 }
 
-internal class Refused(val code: Int,body: String="",header: String?=null) : IOException() {
+internal class Refused(code: Int,body: String="",header: String?=null) : IOException() {
+    val code = if (code==400 && "API_KEY_INVALID" in body) 401 else code
     val daily = Regex("(?i)per.?day|daily|requests/day|rpd").containsMatchIn(body)
     val seconds = (header?.toDoubleOrNull()
         ?: Regex(""""retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"""").find(body)?.groupValues?.get(1)?.toDoubleOrNull())

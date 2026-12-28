@@ -59,6 +59,7 @@ function report(text='',label=''){
  $('approve').hidden=!review
  $('bar').classList.toggle('busy',running)
  $('command').disabled=running&&!flight
+ $('route').disabled=running||!!review||!!guideTurn
  const sharingVoice=!!guideTurn?.listening&&!guideTurn.ended
  $('mic').disabled=!sharingVoice&&!handsFree&&(running||!!review)
  if(sharingVoice){
@@ -385,8 +386,8 @@ for(const [choice,other] of [['geminiNext','geminiTaskNext'],['geminiTaskNext','
 $('route').onchange=()=>{
  $('geminiNext').checked=$('route').value==='guide'
  $('geminiTaskNext').checked=$('route').value==='task'
+ $('command').placeholder=$('route').value==='local'?'Control computer':$('route').value==='task'?'What should I do?':'What should I point to?'
  $('command').focus()
-
 }
 function microphone(){
  if(guideTurn)return cancel()

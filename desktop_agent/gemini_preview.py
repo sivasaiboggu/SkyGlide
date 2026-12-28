@@ -376,7 +376,7 @@ def run(request, meter, source):
     if mode not in ("live", "flash", "helium") or request.get("approved18") is not True:
         raise PreviewError("Review the window and consent first.")
     key = request["key"]
-    if not isinstance(key,str) or not re.fullmatch(r"[A-Za-z0-9._-]{20,200}", key):
+    if not isinstance(key,str) or key.lower().startswith("gemini-") or not re.fullmatch(r"[A-Za-z0-9._-]{20,200}", key):
         raise PreviewError("Check your Gemini API key in Settings.")
     turn = Turn(request, source)
     models = {"live": [cfg.LIVE, cfg.FLASH, cfg.BACKUP],
@@ -398,8 +398,12 @@ def run(request, meter, source):
                 return {"model": model, "proposal": result}
             except Failure as failure:
                 code = failure.code
-                if code in (400, 401, 403):
-                    raise PreviewError("Google rejected access or input. Check key, region and model permissions.")
+                if code == 401:
+                    raise PreviewError("Google rejected the API key. Replace it in Settings → Set up Gemini.")
+                if code == 403:
+                    raise PreviewError("Google denied access. Check the project, API permissions and region.")
+                if code == 400:
+                    raise PreviewError("Google rejected the request format or model. Try Gemini flash on a public window.")
                 if code == 429 and not failure.daily:
                     if attempt or not 0 <= failure.delay <= cfg.MAX_RETRY_WAIT:
                         raise PreviewError("Short-term Google limit. Wait before trying again.")

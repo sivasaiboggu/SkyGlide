@@ -133,7 +133,7 @@ class Request : ComponentActivity() {
         Cue.active?.panelVisible(ticket, true)
         quick = prefs.getBoolean("direct", true)
         model = activeModel()
-        useModel = model !in GeminiConfig.models && model.isNotBlank() && prefs.getString("floatingChoice", "") == model
+        useModel = (model !in GeminiConfig.models || android.os.Build.VERSION.SDK_INT<30) && model.isNotBlank() && prefs.getString("floatingChoice", "") == model
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) denied = false
         beginWhenReady()
     }
@@ -321,6 +321,12 @@ class Request : ComponentActivity() {
         }
         val screenRequest=if(source==null) screenRoute(raw,route) else null
         if (screenRequest!=null && source==null) {
+            if (screenRequest.first.isNotBlank() && !validGeminiGoal(screenRequest.first,screenRequest.second)) {
+                reset()
+                route="Local"
+                hint="No clear action requested. Nothing shared."
+                return
+            }
             geminiConsent(screenRequest.first,screenRequest.second)
             return
         }
@@ -493,12 +499,12 @@ class Request : ComponentActivity() {
                                     quick = it
                                     prefs.edit { putBoolean("direct", it) }
                                 }
-                                if (model.isNotBlank() && model !in GeminiConfig.models) {
+                                if (model.isNotBlank() && (model !in GeminiConfig.models || android.os.Build.VERSION.SDK_INT<30)) {
                                     Option("Use $model", useModel) {
                                         useModel = it
                                         prefs.edit { putString("floatingChoice", if (it) model else "") }
                                     }
-                                    Text(if (model == nanoName) "Unmatched requests stay on this phone." else "When enabled, the mic offers a Gemini screen task. Type “Gemini preview” for guidance or “Gemini task” followed by a command. Other unmatched requests send text only.", fontSize = 13.sp)
+                                    Text(if (model == nanoName) "Unmatched requests stay on this phone." else "When enabled, unmatched requests send text to Gemini. Screen tasks require Android 11 or later.", fontSize = 13.sp)
                                 }
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                                     TextButton({ startActivity(Intent(this@Request, AccountActivity::class.java)) }) {

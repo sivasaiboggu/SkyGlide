@@ -1,6 +1,6 @@
 # Windows voice recovery after RC44
 
-This change is source-only. RC44 downloads predate these fixes. Start with a blank public test window. Leave private tabs, credentials and notifications out of view.
+RC45 includes the Windows endpoint changes. The direct route selector and Android queue described below came later. Start with a blank public test window. Leave private tabs, credentials and notifications out of view.
 
 ## First reproduction and fix
 
@@ -84,3 +84,20 @@ java -cp /tmp/ad dev.glidecue.BoundaryChecks
 python tests/voice_endpoints.py --android
 python tests/voice_endpoints.py
 ~~~
+
+## After RC45
+
+The floating bars expose routing before capture. Task requests actions, Guide marks a target, and Local keeps the usual shortcuts. Explicit preview words take priority over Task. A new Gemini turn still requires adult sharing consent. The Windows text-provider page cannot authorize capture. A key saved there does not become a screen-task key.
+
+On Android, a bounded queue keeps PCM capture separate from screenshot latency. At 40 ms per packet the queue holds one second of audio. If it fills, or if a known route changes mid-command, the turn fails instead of dropping samples. A failed Live setup now checks key and quota errors before fallback. Windows reports a failed microphone handoff instead of silently closing the turn.
+
+### Reproduce without a Google key
+
+Run the local checks above. With the Android SDK installed and a disposable emulator booted, run `gradle -p android testDebugUnitTest testReleaseUnitTest assembleRelease connectedDebugAndroidTest`. The 20 named cases in OfflineScreenScenarios exercise routing, consent policy and response parsing. The 20 Windows panel scenarios use a fake native bridge. These checks do not count as live tasks. For live testing use the [device trial sheet](GEMINI-TASKS.md#twenty-trials-per-physical-platform). Measure from the last spoken word to a verified change. Count missed, wrong and unverified actions separately.
+
+### Troubleshooting
+
+* A text reply without a click usually means the wrong route. Try Gemini demo first. Choose Task and approve sharing only over a public target.
+* If the microphone goes quiet, wait for Listening, test the selected input locally and retry a short command. If the headset changes, start a fresh turn.
+* If Google rejects the key, replace it in screen-task settings. If access is denied, verify project access and region. Never post keys or private screenshots.
+* To stop sharing, click Stop and forget the key in settings. To return to the released source without losing edits, use a separate worktree with git worktree add --detach ../skyglide-rc45 v0.12.0-rc.45.

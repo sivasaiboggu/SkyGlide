@@ -95,6 +95,12 @@ class PreviewTests(unittest.TestCase):
             self.ask()
         self.assertEqual(self.rest.call_count, 2)
 
+    def test_model_is_not_a_credential(self):
+        with self.assertRaisesRegex(g.PreviewError, "API key"):
+            g.run(request(key=c.FLASH), Mock(),iter(()))
+        self.live.assert_not_called()
+        self.rest.assert_not_called()
+
     def test_invalid_results(self):
         for change in [{"x": True}, {"x": -1}, {"y": 1001}, {"end_x": 1.5}, {"type": "shell"},
                        {"keys": ["Alt"]}, {"text": "\x00"}, {"new": 42}]:
@@ -314,6 +320,7 @@ class BoundaryTests(unittest.TestCase):
         with patch.object(g,"live",side_effect=error),patch.object(g,"rest") as rest:
             with self.assertRaises(g.PreviewError) as ex:
                 g.run(request(),Mock(),iter(()))
+            self.assertIn("Replace it",str(ex.exception))
             self.assertNotIn(request()["key"],str(ex.exception))
             rest.assert_not_called()
 

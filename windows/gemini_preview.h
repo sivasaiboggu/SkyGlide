@@ -8,7 +8,7 @@ bool voice=false,markerAllowed=false,allDisplays=false;
 shared_ptr<BundledPlan::PreviewStream> active;
 
 bool validKey(const string& key){
- return key.size()>=20&&key.size()<=200&&all_of(key.begin(),key.end(),[](unsigned char c){
+ return key.size()>=20&&key.size()<=200&&_strnicmp(key.c_str(),"gemini-",7)!=0&&all_of(key.begin(),key.end(),[](unsigned char c){
   return isalnum(c)||c=='_'||c=='-'||c=='.';
  });
 }

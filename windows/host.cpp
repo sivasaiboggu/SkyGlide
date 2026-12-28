@@ -139,7 +139,10 @@ void post(string name,string payload,int id,VoiceAnchor anchor={}){
   unique_ptr<Msg> m((Msg*)x);
   if(m->generation!=micEpoch||locked)return;
   if(m->a=="geminiPCM"){
-   if(!previewPacket(m->b)){halt();event("stop");}
+   if(!previewPacket(m->b)){
+    halt();
+    event("micError","Voice interrupted. Keep the target window active and repeat the full request.");
+   }
    SecureZeroMemory(m->b.data(),m->b.size());
    return;
   }

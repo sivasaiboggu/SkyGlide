@@ -1,0 +1,376 @@
+SkyGlide local checks • 2026-12-27
+Commands are relative to the repository root. Output groups are from separate runs.
+The rollback fixture deliberately runs a failing child and restores the file. See the Python suite result.
+Trailing whitespace removed. The gallery check ran in a disposable copy.
+
+$ export CHROME=/tmp/chromium
+
+$ node --test tests/*.test.js
+✔ guided clicks only point and the model sees no geometry or private fields (2.772618ms)
+✔ hostile controls, changed ids, duplicated labels and secret typing cannot direct actions (2.134796ms)
+✔ compact prior observations without breaking call/result pairing (0.552026ms)
+✔ guide examples handle dictated tens, Notes and Wikipedia (5.232514ms)
+✔ only automatic steps grounded in the same user request can skip review (8.644724ms)
+✔ local routines have a closed vocabulary and revalidate at recall (1.579505ms)
+✔ drag syntax requires two explicit, distinct grid cells (0.83895ms)
+✔ a shared view requires a named non-private window and stable identity (0.619176ms)
+✔ Nyx requires explicit routing, separate live intent and safe tasks (1.084834ms)
+✔ unavailable Nyx may resolve simple local navigation only (1.283096ms)
+✔ busy browser pages prioritize relevant controls while preserving ambiguity beyond the budget (1.947599ms)
+✔ a proposal retains its role and never treats a switch like a navigation link (0.223891ms)
+✔ grouped navigation stays in the named browser and preserves literal query conjunctions (19.549868ms)
+✔ open known sites in a specific tab without handing the URL to another app (1.26497ms)
+✔ bind numbered, last, spoken and named tabs to the actual title (2.568867ms)
+✔ invalid tails stop the entire plan and typing stays literal (3.436729ms)
+✔ wait for an accessible control without interpreting its name as a command (0.781686ms)
+✔ only an immediately preceding typed role can supply a click reference (0.617142ms)
+✔ a spoken wait is not Stop, and literal role names keep their ordinal (0.99456ms)
+✔ role waits reach the sequence parser while the watcher stays read-only (2.403342ms)
+✔ wait on unfamiliar sites only accepts one unambiguous option named by the user (0.754465ms)
+✔ English speech punctuation and browser handoff preserve the entire literal note (4.068184ms)
+✔ percentage requests drive the real Calculator route (6.112986ms)
+✔ localized phrases must match the whole request (0.390918ms)
+✔ a settled control tree cannot verify an agent success claim (0.801434ms)
+✔ workspace commands preserve literal content and never parse paths or trailing actions (0.523543ms)
+✔ notebook search covers facts and tasks and reset requires review (1.135128ms)
+✔ queue accepts only complete local commands with a hard length bound (2.876392ms)
+✔ localized navigation and wake-prefixed Stop require the whole command (0.163031ms)
+✔ standby needs a fresh wake phrase on every final until explicit wake up (0.636411ms)
+✔ the model cannot attest to actions or extend a local verification (0.267776ms)
+✔ only allowlisted apps and keys (8.484892ms)
+✔ guide never sends input (0.355155ms)
+✔ coordinates validated (0.242648ms)
+✔ dictation keeps case and rejects control characters (1.831017ms)
+✔ label disambiguation (1.086927ms)
+✔ provider schemas separate the image from instructions (1.907409ms)
+✔ spoken navigation can chain up to four bounded steps (2.639542ms)
+✔ desktop controls validate every mode (0.713915ms)
+✔ grid cell centers map to ten columns and six rows (2.331156ms)
+✔ spoken cell numbers support English dictation and numeric output (0.772883ms)
+✔ numbered buttons are distinct from grid cells and require fresh Windows labels (0.505638ms)
+✔ vision payload excludes unrelated windows, accessibility labels and past requests (0.405188ms)
+✔ window placement accepts conversational phrases and stays bounded (0.27748ms)
+✔ interrupts work through wake gating, replacements respect the wake phrase (0.830117ms)
+✔ search refinements expire and stay local until approved (0.265042ms)
+✔ local commands handle mixed languages without changing dictation (2.420679ms)
+✔ routines cannot store arbitrary commands, credentials or hidden control characters (1.000198ms)
+✔ teaching commands are strictly read-only even with actionable labels (0.247146ms)
+✔ project directories reject network paths, option injection and alternate data streams (0.583442ms)
+✔ text context is deliberate, time limited and separate from desktop history (0.577684ms)
+✔ follow-ups expire independently and keep only complete recent exchanges (0.653295ms)
+✔ streaming parses only visible text and requires a complete reply (0.823748ms)
+✔ routine library upgrades old choices and rejects ambiguous or unsafe shortcuts (3.023099ms)
+✔ screen ink resolves grid cells, pointer and unique controls locally (2.46271ms)
+✔ model annotations have bounded positions and no executable fields (1.489662ms)
+✔ Claude and LM Studio receive only the reviewed image and task (0.194547ms)
+✔ mixed-language control and context stay explicit (0.25682ms)
+✔ shared routines load as navigation data only (0.676811ms)
+✔ offline navigation requires a wake phrase and a single low-risk command (0.262528ms)
+✔ side notes can never become commands, even when they include action names (0.859711ms)
+✔ only fixed grid guidance is eligible for tentative speech feedback (0.611334ms)
+✔ activation needs one exact button name (0.419811ms)
+✔ only a local watch can preview an exact spoken label (3.177427ms)
+✔ background moves are explicit local window placements only (0.626376ms)
+✔ natural speech resolves local goals without changing dictation or literal notes (2.81395ms)
+✔ only reversible navigation and a recent local label can be referred to (1.444185ms)
+✔ punctuated speech, orientation and pointing follow-ups (0.173506ms)
+✔ voice shortcuts cover spoken variants but preserve literal and unsupported requests (0.300964ms)
+✔ standalone wake words also work across Whisper sentence boundaries (0.24325ms)
+✔ reviewed plans use a short local vocabulary and validate the entire request first (2.975348ms)
+✔ screen writing is a single center annotation with literal text (0.36522ms)
+✔ Notepad dictation cannot become ordinary navigation or generic typing (0.395394ms)
+✔ browser commands distinguish tabs from windows and questions (0.248948ms)
+✔ ambient fragments stay off the command and model paths (15.617225ms)
+✔ Gemini Live rejects permanent keys and isolates final mic transcripts (2.752829ms)
+✔ watch is a local, exact, non-clicking command (4.071568ms)
+✔ never guess across windows, hidden labels, duplicate names or private titles (0.559818ms)
+✔ follow-ups resolve coordinates again, expire, and never replay clicks or text (5.626527ms)
+✔ only explicit, validated local shortcuts respond to their bare phrase (2.512223ms)
+✔ desktop ink preserves literal boundaries and resolves a batch against one view (4.53894ms)
+✔ explicit click-it request rebinds safely and only the caller can request approval (0.472829ms)
+✔ side notes and pinned replies are literal and preserve Unicode (2.164889ms)
+✔ bundled parser recognizes held-out navigation without guessing a different action (0.935123ms)
+✔ unsupported or ambiguous requests cannot become commands in either planner (0.096813ms)
+✔ literal screen writing uses a separate deterministic, bounded grammar (0.221347ms)
+✔ held-out everyday phrasing yields only local reviewed navigation labels (28.426528ms)
+✔ unsupported, conflicting or conditional input does not become a command (0.306813ms)
+✔ structured model reply cannot select unrelated steps, arguments, tools or keys (0.678072ms)
+✔ local answers need no screen, key or model (7.620355ms)
+✔ reject extra operands, unsupported syntax and chained actions (3.769181ms)
+✔ a natural browser launch still resolves to the fixed default-browser operation (7.543551ms)
+✔ typed and spoken low-price guides never broaden to a purchase or a navigation (1.545184ms)
+✔ live audio starts after negotiation, stops on overload and never retries (1.8265ms)
+✔ require a matching transcript and completed command in either event order (1.402773ms)
+✔ new speech, foreground change, and stop invalidate older results (0.300695ms)
+✔ reject permanent keys and keep server error data private (0.546668ms)
+✔ a streaming Stop cancels without waiting for a tool, other partials never dispatch (0.478658ms)
+✔ spoken and typed calculator expressions stay numeric (8.390762ms)
+✔ fixed sites, never URLs supplied by a transcript (1.469342ms)
+✔ requests bind the app, preserve literal tails and reject unsafe plans (7.521989ms)
+✔ literal form drafts can follow navigation but no other capability (1.69764ms)
+✔ named drafts preserve values and reject duplicate and private targets (0.991866ms)
+✔ first name is a literal field even beside a Name field (0.365711ms)
+✔ playback requests keep one literal public search or a fixed board (0.42607ms)
+✔ diagrams stay literal even with navigation language (0.165715ms)
+✔ the notebook is local data with exact keys, bounded storage and no executable output (3.079332ms)
+✔ natural field order stays a single literal in the target app (0.400773ms)
+✔ times and units stay local and bounded (3.092371ms)
+✔ common speech artifacts and secret prompts never prepare actions (1.626865ms)
+✔ corrections are narrow and cannot insert unrelated work (0.442173ms)
+✔ sensitive targets do not qualify for automatic control clicks (1.660755ms)
+✔ explicit chains can be long, invented loops and typed text are refused (5.849807ms)
+✔ looping recognizer output must not become repeated actions (2.224889ms)
+✔ reserve before dispatch, settle only with complete usage and round up (1.196689ms)
+✔ decline absent prices, model changes, stale clock, bad usage and excess reservations (0.538836ms)
+✔ named tools and browser commands survive ordinary variants (7.730077ms)
+✔ chains keep literal text and validate every action (3.194241ms)
+✔ plans fail closed before dispatch (0.829766ms)
+✔ speech formatting, close app names and curated web destinations (5.496145ms)
+✔ only unique navigation targets allow typo correction (0.779322ms)
+✔ stop for vetoes even when embedded in a longer instruction (1.141267ms)
+✔ stop robot challenges in requests, titles and control names (0.382355ms)
+✔ classify named controls independently of model recommendations (1.40646ms)
+✔ short navigation names stay local (3.93774ms)
+✔ localized controls and private browser titles are reviewed even without English labels (0.852561ms)
+ℹ tests 126
+ℹ suites 0
+ℹ pass 126
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 282.089399
+
+$ python -m unittest discover -s tests
+.....Test run failed. Restored the edited file.
+........................s....
+----------------------------------------------------------------------
+Ran 34 tests in 0.933s
+
+OK (skipped=1)
+
+$ python -m unittest discover -s tests -p test_sketch_engine.py -v
+test_untrusted (test_sketch_engine.PreviewTests.test_untrusted) ... ok
+test_worker (test_sketch_engine.PreviewTests.test_worker) ... ok
+test_architecture (test_sketch_engine.SketchTests.test_architecture) ... ok
+test_cli_and_tool_envelope (test_sketch_engine.SketchTests.test_cli_and_tool_envelope) ... ok
+test_geometry_and_untrusted_labels (test_sketch_engine.SketchTests.test_geometry_and_untrusted_labels) ... ok
+test_identity_style_delete_and_stroke_patch (test_sketch_engine.SketchTests.test_identity_style_delete_and_stroke_patch) ... ok
+test_line_art (test_sketch_engine.SketchTests.test_line_art) ... ok
+test_preflight_and_repair (test_sketch_engine.SketchTests.test_preflight_and_repair) ... ok
+test_raster_plugin_and_forged_success (test_sketch_engine.SketchTests.test_raster_plugin_and_forged_success) ... ok
+test_relative_placement (test_sketch_engine.SketchTests.test_relative_placement) ... ok
+test_repair_overlap_and_reject_missing_labels (test_sketch_engine.SketchTests.test_repair_overlap_and_reject_missing_labels) ... ok
+test_unsatisfiable_aspect_ratio (test_sketch_engine.SketchTests.test_unsatisfiable_aspect_ratio) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.899s
+
+OK
+
+$ g++ -std=c++17 -O2 tests/audio_frames.cpp -o /tmp/sky-audio
+
+
+$ /tmp/sky-audio
+PASS shared shortcut vocabulary, rejection of free text and 64-step limit
+PASS native PCM, three-second samples, dead stereo channel and 30 minutes of silence after speech
+PASS adaptive pauses, early stop and decay
+PASS 720000 frames and 1200 endpoints in accelerated playback
+PASS PCM silence, impulses, pauses, clipping, bounds and 300 utterances
+
+$ python tests/voice_endpoints.py
+Noise standard deviation in PCM units 0 {'bounded': 24}
+Noise standard deviation in PCM units 52 {'bounded': 24}
+Noise standard deviation in PCM units 120 {'bounded': 24}
+Noise standard deviation in PCM units 200 {'bounded': 24}
+Noise standard deviation in PCM units 300 {'bounded': 24}
+Low gain {'bounded': 9}
+Speech at the first sample {'bounded': 24}
+
+$ python windows/build.py --ui
+
+
+$ python tests/voice_dispatch.py
+PASS English sentence breaks, browser to blank Notepad, changed-window and occupied-note refusals
+Final event to completion with fake host, scroll median ms 0.7
+Two navigation steps with fake host, ms 1.1
+PASS isolated Outlook, system permission and payment cancellation
+PASS scoped search, tab identity, find, ambiguity, private targets, changed browser and no cloud calls
+Controller Stop to bridge ms (includes Playwright round trip), median / p95 / max 1.0 7.7 18.3
+PASS 20 delayed launches interrupted by Stop without a later snap
+PASS 24 single voice routes, changed partial, typed steering, target review and stop
+{'mark': True, 'private': True, 'send': True, 'long chain': True, 'steer': True}
+
+$ python tests/browser_tasks.py
+PASS Chromium tabs, local results, real DOM click and scroll, Send cancellation and private tab review
+
+$ python tests/desktop_interactions.py
+PASS single-row geometry, live previews, literal and anchored marks, palette, fresh click approval
+PASS explicit text turns, speech dispatch, untrusted model text, Stop clears history
+PASS spoken correction removes the final pending step
+PASS mute-to-typing with context, shortcut conflict recovery and persistence
+PASS typed sketch, no desktop data shared, extra command rejected and late answer ignored
+
+$ python tests/voice_handoff.py --controller
+PASS controller / Chromium / textarea ['chrome', 'github', 'notepad', 'readback'] final to readback ms 389
+
+$ python tests/glide_panel.py
+PASS one-use file review and spoken self-approval rejection
+PASS local change summaries, focus loss, read-only labels and temporary drawing mode
+PASS OCR as text, preview retention off by default and memory clearing on lock
+PASS opt-in observation, deduplication, six-image cap, target change and read-only replies
+PASS automatic speech retry on the same headset and visible reinstall preferences
+PASS exact voice shortcut, stale focus, rejected speech and manual fallback
+PASS drag dispatch and interrupted preview on the simulated bridge
+PASS stale observation recovery, unchanged screen and interrupted search
+PASS local routine save/run/forget and scroll to label
+PASS five simulated dispatches each for Calculator, Notepad and Wikipedia
+PASS ten diagnostic phrases, assisted review, guide, call history, target change and log privacy
+PASS duplex interruption, echo rejection and verified launch reply
+PASS hold / release and no automatic execution of playback overlap
+PASS one-shot repeat, stop, finish and no repeat dispatch
+PASS live guides, fresh coordinates, cancellation and voice modes
+PASS provider selection, text-only request and session reset
+PASS custom endpoint and provider key isolation
+PASS local model recommendation, explicit download and credential clearing
+PASS paired approvals, cancellation, stale grants, verified PC and phone receipts
+PASS onboarding, speech profiles, multi-step plans, target checks, approval, cancellation, stale replies, labels, logout
+
+$ python tests/voice_scroll.py
+PASS timing fixture, synthetic signal, wheel, misses and capture cleanup
+
+$ python tests/window_watch.py
+PASS simulated local watch 114 frames in 62.52 s
+PASS password control stops local watch
+PASS Stop, focus change and no cloud or action calls
+
+$ python tests/interaction_bench.py
+Chromium 133.0.6943.0 · ms · simulated bridge · 51 samples after 5 warmups
+typed panel.html median 0.40 p95 0.60
+partial panel.html median 0.00 p95 0.10
+voice panel.html median 0.50 p95 0.70
+
+$ python tests/refresh_downloads.py
+PASS preview links, provenance URLs, idempotency and downgrade refusal
+
+$ (cd windows/account && /tmp/gotool/go/bin/go test ./...)
+ok  	skyglide/account	0.098s
+
+$ python tests/continuous_voice.py --seconds 180
+PASS simulated continuous controller {'opens': 69, 'acts': 838, 'closed': 69, 'errors': 0, 'recovered': 21, 'seconds': 180.92}
+
+$ python tests/voice_responsiveness.py --runs 100
+{
+  "scope": "synthetic final transcript -> panel DOM or revocation request; native host mocked",
+  "not_measured": [
+    "microphone",
+    "speech recognition",
+    "OS cancellation",
+    "display scanout",
+    "hardware latency"
+  ],
+  "platform": "Linux x86_64",
+  "browser": "133.0.6943.0",
+  "warmups": 1,
+  "runs": 100,
+  "metrics": {
+    "final_to_review_dom_ms": {
+      "p50": 1.7,
+      "p95": 2.7,
+      "max": 13
+    },
+    "stop_final_to_revoke_request_ms": {
+      "p50": 0.2,
+      "p95": 0.4,
+      "max": 0.8
+    }
+  }
+}
+
+$ python tests/interaction_bench.py /tmp/before.html /tmp/after.html
+Chromium 133.0.6943.0 · ms · simulated bridge · 51 samples after 5 warmups
+typed before.html median 0.40 p95 0.50
+typed after.html median 0.40 p95 0.60
+partial before.html median 0.10 p95 0.20
+partial after.html median 0.10 p95 0.20
+voice before.html median 0.60 p95 0.90
+voice after.html median 0.60 p95 0.80
+
+$ (cd /tmp/sgafter && python tests/glide_panel.py --gallery && python tests/site_tour.py)
+PASS one-use file review and spoken self-approval rejection
+PASS local change summaries, focus loss, read-only labels and temporary drawing mode
+PASS OCR as text, preview retention off by default and memory clearing on lock
+PASS opt-in observation, deduplication, six-image cap, target change and read-only replies
+PASS automatic speech retry on the same headset and visible reinstall preferences
+PASS exact voice shortcut, stale focus, rejected speech and manual fallback
+PASS drag dispatch and interrupted preview on the simulated bridge
+PASS stale observation recovery, unchanged screen and interrupted search
+PASS local routine save/run/forget and scroll to label
+PASS five simulated dispatches each for Calculator, Notepad and Wikipedia
+PASS ten diagnostic phrases, assisted review, guide, call history, target change and log privacy
+PASS duplex interruption, echo rejection and verified launch reply
+PASS hold / release and no automatic execution of playback overlap
+PASS one-shot repeat, stop, finish and no repeat dispatch
+PASS live guides, fresh coordinates, cancellation and voice modes
+PASS provider selection, text-only request and session reset
+PASS custom endpoint and provider key isolation
+PASS local model recommendation, explicit download and credential clearing
+PASS paired approvals, cancellation, stale grants, verified PC and phone receipts
+PASS onboarding, speech profiles, multi-step plans, target checks, approval, cancellation, stale replies, labels, logout
+PASS 360
+PASS 390
+PASS 430
+PASS 768
+PASS 1024
+PASS 1440
+PASS 1920
+PASS chapter jumps without range responses
+
+$ python -m ziglang c++ -std=c++17 -target x86_64-windows-gnu -Os -s -Wl,--subsystem,windows -o /tmp/SkyGlide.exe windows/host.cpp -lgdiplus -lole32 -loleaut32 -luuid -lwinhttp -lcrypt32 -luser32 -lgdi32 -lshell32 -ldwmapi -lwinmm -lws2_32 -ladvapi32 -lwtsapi32
+$ file /tmp/SkyGlide.exe
+/tmp/SkyGlide.exe: PE32+ executable for MS Windows 6.00 (GUI), x86-64, 6 sections
+
+$ python -m sketch_engine "Draw a system architecture: Browser -> API -> Queue -> Worker" --out /tmp/sg-result --excalidraw-cli /tmp/tools-ex/node_modules/.bin/mcp-excalidraw-server
+{"verified": true, "mode": "diagram", "iterations": 0, "history": [{"iteration": 0, "score": 1.0, "violations": []}], "gaps": [], "sha256": {"scene.png": "96d3a78a927240186bd1305949eb5a3547c67e9b0d0c4686d8061c65dd687450", "scene.svg": "7457275bbeb248b9b8f581baafcf70a8d96f954a943c94b97f8893efcf97965e", "program.json": "93100907b2e7191af03322db4a33ffe1ba821c20396d7cedcae45c99d49ce96a", "scene.excalidraw": "b1866a6a517456d0d80479034bafa0c3bdab0296913fe31ed85c29ce81f06949", "scene.mcp.json": "b900d834c20f1f63186a4db9c2e631cb5564d5f2d5f4dd7f38d8eb93b18c86ea", "excalidraw.png": "e1f7c86dd9401b68cd757e9214d3857f0a45b28287b03bf0f370a569853d2e99"}}
+
+$ python -m sketch_engine "Sketch a cat beside a rocket" --out /tmp/sg-free
+{"verified": true, "mode": "raster_sketch", "iterations": 0, "history": [{"iteration": 0, "score": 1.0, "violations": []}], "gaps": [], "sha256": {"scene.png": "10ad10c4eea852dd5777dec99aa964cd0f046d869d931bfdfcac82479cce6120", "scene.svg": "cca662bf82a5e62fa7a3e5e14dc325d68c86d1098ce77c7154b783fb504f0edc", "program.json": "dd9e156bf3ae5ceb1342ae5654b5a12807587e2ffcc3e2c093ab35f98d20aa56"}}
+
+$ python -m sketch_engine "vector layout: circle Sun, diamond Lens, rectangle Sensor" --out /tmp/sg-vector
+{"verified": true, "mode": "vector_scene", "iterations": 0, "history": [{"iteration": 0, "score": 1.0, "violations": []}], "gaps": [], "sha256": {"scene.png": "dbcc756149215e022cabe6f9db298b8566620c0e35d9fda899ca4328cbd53361", "scene.svg": "22d2ee6294b6d7e01fa6407e0b4469f113605214d5ea9dbc9f40d01b0287ae82", "program.json": "32886a45b49c677de9ae406edd55970e37412c8f6643d1d470895c66bf8feaec"}}
+
+Selected Windows output from run 52137953330, job 161222128424, timestamps removed.
+Commands are in .github/workflows/build.yml and windows/voice/build.ps1 at 25631e76.
+Voice check synthetic hey glide, scroll down 2 b' Hey glide, scroll down.' 1.625
+Voice check synthetic hey glide 1 b' Hey Glide.' 1.422
+Voice check synthetic hey sky glide, scroll down 2 b' Hey SkyGlide, scroll down.' 0.844
+Voice check synthetic hey sky glide 1 b' Hey Sky Glide.' 1.5
+Normalized transcript matches including review-only drafts 32 of 32
+Exact confident matches on synthetic clips 29 of 32
+English turn open a new tab then zoom in 2 'open a new tab then zoom in'
+English turn open calculator then open paint 2 'open calculator then open paint'
+English turn open chrome then open notepad 2 'open chrome then open notepad'
+English turn open settings then scroll down 2 'open settings then scroll down'
+English turn please open notepad then snap left 2 'please open notepad then snap left'
+English turn wait for the link next then click it 2 'wait for the link next then click it'
+Controller replay of synthetic Windows speech {'exact action': 23, 'review': 2, 'point': 1, 'uncertain': 2, 'other': 4}
+Synthetic end-to-scroll ms median / p95 / max / under 1 second 805.0 845 847 20 of 20
+PASS worker PNG displayed on verified Notepad window and cleared
+PASS native Notepad literal readback and spent ticket rejection
+Synthetic handoff decode 2 'Open Chrome then go to GitHub then Open Notepad then Type Review Issues.'
+PASS synthetic DLL / Chrome fixture / native Notepad ['chrome', 'github', 'notepad', 'readback'] final to readback ms 676
+
+December 28 controller replay. The JSON input contains the 32 synthetic
+[expected, confidence, returned text] rows from the Windows job above.
+$ CHROME=/tmp/chromium python tests/voice_dispatch.py /tmp/english.json
+PASS standalone English wake aliases give feedback only
+PASS English sentence breaks, browser to blank Notepad, changed-window and occupied-note refusals
+Final event to completion with fake host, scroll median ms 0.9
+Two navigation steps with fake host, ms 1.7
+PASS isolated Outlook, system permission and payment cancellation
+PASS scoped search, tab identity, find, ambiguity, private targets, changed browser and no cloud calls
+Controller replay of synthetic Windows speech {'exact action': 23, 'review': 2, 'point': 1, 'uncertain': 2, 'other': 4, 'standalone feedback': 2}
+Controller Stop to bridge ms (includes Playwright round trip), median / p95 / max 0.9 1.3 1.3
+PASS 20 delayed launches interrupted by Stop without a later snap
+PASS 24 single voice routes, changed partial, typed steering, target review and stop
+{'mark': True, 'private': True, 'send': True, 'long chain': True, 'steer': True}

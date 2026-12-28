@@ -57,3 +57,16 @@ internal fun accountNotice(status:Int) = when(status) {
     429 -> "Usage limit reached. Wait before retrying."
     else -> "Google refused this request."
 }
+
+// The user can ask for a guide in preview mode. A question or wake word
+// cannot authorize an action, even as a later clause in a longer task.
+internal fun validGeminiGoal(goal:String, preview:Boolean):Boolean {
+    if (goal.isBlank() || goal.length>500) return false
+    val clauses=goal.split(Regex("""(?i)\s+(?:and\s+)?then\s+"""))
+    return clauses.size<=GeminiConfig.maxSteps && clauses.all { part ->
+        val words=part.trim().lowercase().replace(Regex("""[^\p{L}\p{N}]+""")," ").trim()
+        words.isNotEmpty() && !Regex("""(?:hey |ok |okay )?(?:sky ?)?glide""").matches(words) &&
+            !Regex("""\b(stop|cancel|never|without|do not|don t|dont|avoid)\b""").containsMatchIn(words) &&
+            (preview || !Regex("""\b(guide me|show me|point to|where is)\b""").containsMatchIn(words))
+    }
+}

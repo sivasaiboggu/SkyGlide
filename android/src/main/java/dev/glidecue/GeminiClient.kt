@@ -41,12 +41,21 @@ internal fun geminiText(root: JSONObject): String {
     return (part.get("text") as String).also { require(it.isNotBlank() && it.length<=60000) }
 }
 
-private class Refused(val code: Int,body: String="",header: String?=null) : IOException() {
+internal class Refused(val code: Int,body: String="",header: String?=null) : IOException() {
     val daily = Regex("(?i)per.?day|daily|requests/day|rpd").containsMatchIn(body)
-    val seconds = header?.toIntOrNull() ?: Regex(""""retryDelay"\s*:\s*"(\d+)s"""").find(body)?.groupValues?.get(1)?.toIntOrNull()
+    val seconds = (header?.toDoubleOrNull()
+        ?: Regex(""""retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"""").find(body)?.groupValues?.get(1)?.toDoubleOrNull())
+        ?.let { kotlin.math.ceil(it).toInt() }
 }
 internal fun encoded(bytes: ByteArray): String = Base64.encodeToString(bytes,Base64.NO_WRAP)
 internal fun media(type: String, bytes: ByteArray) = JSONObject().put("mimeType",type).put("data",encoded(bytes))
+
+internal suspend fun restImage(frame:ByteArray?, afterVoice:Boolean, retry:Boolean,
+                               fresh:(suspend ()->ByteArray)?):ByteArray? {
+    if (frame==null || (!afterVoice && !retry)) return frame
+    currentCoroutineContext().ensureActive()
+    return fresh?.invoke() ?: throw AccountFailure("Window cannot be verified. Ask again.")
+}
 
 internal class GeminiClient(private val app: Context) {
     private suspend fun <T> attempt(model: String, block: suspend (String)->T): T = meter.withLock {
@@ -81,9 +90,14 @@ internal class GeminiClient(private val app: Context) {
                             live(key,goal,policy,requireNotNull(schema),requireNotNull(frame),voice,fresh)
                         else {
                             val parts = JSONArray()
-                            if (frame!=null) parts.put(JSONObject().put("inlineData",media("image/jpeg",frame)))
+                            // Finish the same utterance before collecting the REST image.
+                            // The callback updates the accessibility snapshot used at dispatch.
+                            voice?.collect { }
+                            val image = restImage(frame,voice!=null,retry>0 || model!=selected,fresh)
+                            currentCoroutineContext().ensureActive()
+                            if (app.activeModel()!=selected) throw AccountFailure("Model changed. Ask again.")
+                            if (image!=null) parts.put(JSONObject().put("inlineData",media("image/jpeg",image)))
                             if (voice!=null) {
-                                voice.collect { }
                                 parts.put(JSONObject().put("inlineData",media("audio/wav",voice.wav())))
                             } else parts.put(JSONObject().put("text",goal))
                             val config = JSONObject().put("responseMimeType","application/json")
@@ -147,7 +161,7 @@ internal class GeminiClient(private val app: Context) {
             }
             override fun onMessage(webSocket:WebSocket,bytes:ByteString) { onMessage(webSocket,bytes.utf8()) }
             override fun onFailure(webSocket:WebSocket,t:Throwable,response:Response?) {
-                inbox.close(Refused(response?.code ?: 503)); response?.close()
+                inbox.close(Refused(response?.code ?: 503,header=response?.header("Retry-After"))); response?.close()
             }
             override fun onClosing(webSocket:WebSocket,code:Int,reason:String) {
                 inbox.close(Refused(when(code) { 1008 -> 403; 1007 -> 400; 1013 -> 429; else -> 503 }))
@@ -160,7 +174,7 @@ internal class GeminiClient(private val app: Context) {
         suspend fun receive() = JSONObject(withTimeoutOrNull(14000){ inbox.receive() } ?: throw IOException())
         try {
             val fn = JSONObject().put("name","phone_step").put("description","Return one phone proposal")
-                .put("parametersJsonSchema",schema)
+                .put("behavior","BLOCKING").put("parametersJsonSchema",schema)
             val config = JSONObject().put("responseModalities",JSONArray().put("AUDIO"))
                 .put("thinkingConfig",JSONObject().put("thinkingLevel",GeminiConfig.thinking))
             send("setup",JSONObject().put("model","models/"+GeminiConfig.live).put("generationConfig",config)
@@ -172,21 +186,32 @@ internal class GeminiClient(private val app: Context) {
             emit("video",media("image/jpeg",frame))
             if (voice==null) emit("text",goal) else {
                 var last=android.os.SystemClock.elapsedRealtime()
+                var disconnected=false
                 voice.collect { bytes ->
-                    emit("audio",media("audio/pcm;rate=16000",bytes))
+                    if (disconnected) return@collect
+                    try { emit("audio",media("audio/pcm;rate=16000",bytes)) }
+                    catch (_:IOException) { disconnected=true;return@collect }
                     if (fresh!=null && android.os.SystemClock.elapsedRealtime()-last>=1000) {
-                        emit("video",media("image/jpeg",fresh()))
+                        val latest=fresh()
+                        try { emit("video",media("image/jpeg",latest)) }
+                        catch (_:IOException) { disconnected=true }
                         last=android.os.SystemClock.elapsedRealtime()
                     }
                 }
+                if (disconnected) throw IOException()
                 emit("activityEnd",JSONObject())
             }
             repeat(256) {
                 val msg=receive()
                 if (msg.optJSONObject("serverContent")?.optBoolean("interrupted")==true)
                     throw AccountFailure("Voice interrupted. Nothing else will run.")
-                if (msg.has("toolCallCancellation") || msg.has("error"))
+                if (msg.has("toolCallCancellation"))
                     throw AccountFailure("Google cancelled or rejected this turn.")
+                if (msg.has("error")) {
+                    val error=msg.getJSONObject("error")
+                    throw Refused(error.optInt("code",400),error.toString())
+                }
+                if (msg.has("goAway")) throw IOException()
                 if (msg.has("toolCall")) {
                     val calls=msg.getJSONObject("toolCall").getJSONArray("functionCalls")
                     require(!msg.has("serverContent") && calls.length()==1)

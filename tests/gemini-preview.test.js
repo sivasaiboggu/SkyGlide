@@ -106,3 +106,12 @@ test('twenty scripted public commands map to exactly the intended operation',()=
   if(step.kind==='click')assert.deepEqual(step.point,[50,90])
  }
 })
+
+test('coordinate jitter and unused text cannot authorize a third scroll',()=>{
+ const turn=guide.parse('Gemini task scroll down then scroll down then scroll down')
+ const scroll=(x,text)=>guide.taskPlan(turn,proposal('scroll',text,{x,scroll_direction:'down'}),[],policy)
+ const first=scroll(200,'')
+ turn.completed.push(first.signature)
+ turn.completed.push(scroll(201,'alternate').signature)
+ assert.throws(()=>scroll(202,'elsewhere'),/third/)
+})

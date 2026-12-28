@@ -37,4 +37,30 @@ class AccountProtocolTest {
             assertTrue(reviewRequired("tap",target,true))
         }
     }
+    @Test fun guideAndWakeNeverAuthorizeInput() {
+        for (phrase in listOf("Hey, Sky Glide!", "okay skyglide", "tap Edit then hey Glide", "don't click Save", "stop"))
+            assertFalse(validGeminiGoal(phrase,false))
+        assertTrue(validGeminiGoal("guide me to Edit",true))
+        assertFalse(validGeminiGoal("guide me to Edit",false))
+        assertTrue(validGeminiGoal("tap Edit then type Hyderabad",false))
+        assertFalse(validGeminiGoal(List(11){"tap Edit"}.joinToString(" then "),false))
+    }
+    @Test fun providerRetryAdvice() {
+        assertEquals(8,Refused(429,"""{"retryDelay":"7.5s"}""").seconds)
+        assertEquals(10,Refused(429,"""{"retryDelay":"1s"}""","10").seconds)
+        assertTrue(Refused(429,"RequestsPerDay").daily)
+        assertFalse(Refused(429,"RequestsPerMinute").daily)
+    }
+    @Test fun fallbackUsesTheFrameCheckedAtDispatch() {
+        kotlinx.coroutines.runBlocking {
+            val original=byteArrayOf(1)
+            val latest=byteArrayOf(2)
+            assertSame(original,restImage(original,false,false) { error("extra capture") })
+            assertSame(latest,restImage(original,true,false) { latest })
+            assertSame(latest,restImage(original,false,true) { latest })
+            assertNull(restImage(null,false,true) { error("unexpected screen capture") })
+            assertTrue(runCatching { restImage(original,true,true,null) }.exceptionOrNull() is AccountFailure)
+            assertTrue(runCatching { restImage(original,true,false) { throw AccountFailure("revoked") } }.isFailure)
+        }
+    }
 }

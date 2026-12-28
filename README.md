@@ -12,7 +12,7 @@
 
 ## Gemini in the source build
 
-The [device and account checks](docs/DEVICE-VERIFICATION.md) apply to a build of main. The RC43 downloads below predate these changes.
+The [device and account checks](docs/DEVICE-VERIFICATION.md) apply to a build of main. The RC43 downloads below predate these changes. Check the [latest builds on main](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml?query=branch%3Amain) for test artifacts. Use the full Windows installer for Gemini.
 
 - Try “Draw a butterfly beside a flower” or “Sketch path M 90 290 Q 200 50 350 220 L 560 120”. The [local sketch engine](docs/SKETCH-VERIFICATION.md) also accepts bounded cubic curves and multiple strokes.
 - **Windows source update** — Setup no longer requires ChatGPT. Local commands, pointing, dictation, drawings and optional text providers remain available. The former account-based desktop assistant is unavailable. Existing downloads still use the earlier setup.

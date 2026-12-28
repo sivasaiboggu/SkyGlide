@@ -27,6 +27,12 @@ The user must start each session. **Preview** can mark but cannot dispatch input
 
 **Stop** cancels remaining work. Esc also stops a Windows session. Android has a Stop overlay, and a voice session has a notification. A completed click, text already pasted or a request already transmitted cannot be recalled. Check the actual app before retrying.
 
+## Test Android fallback
+
+Use a public fixture. With a key and consent, choose Flash-Lite and speak a request while the fixture changes. The still image is captured after speech. A retry or switch from Live also refreshes the image. A changed window, ambiguous label or differently named control must stop input. Use Stop while waiting and verify no late tap. Do not send private data or deliberately exhaust quota.
+
+For an offline regression check, run `gradle -p android testDebugUnitTest --tests dev.glidecue.AccountProtocolTest` and `node --test tests/gemini-preview.test.js` from the repository root. These check the frame selection policy, revoked capture, wake-only input and the repeat limit with fake data. Use `git revert` on the corresponding change to undo it and rebuild. If the window cannot be verified, return to the public fixture and start a new session.
+
 ## Android installation
 
 Use a test phone and verify the APK signature and checksum from the matching build. The development key is temporary. Android rejects updates signed by a different key. Removing an older app erases its data, so preserve anything important first. No Play Store is needed.

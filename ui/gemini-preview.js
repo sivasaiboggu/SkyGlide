@@ -106,8 +106,12 @@ const GeminiGuide=(()=>{
   const step=plan(p,part,labels,policy)
   // A broader goal is not a reusable grant for an unrequested click.
   if(n>=turn.parts.length)step.routine=false
-  step.signature=JSON.stringify([step.kind,normal(step.value),normal(step.expected),
-   step.expected?null:step.point])
+  // Scroll, wait and shortcuts have no target label. Never let unused model
+  // fields or minor coordinate drift reset the repetition counter.
+  const click=pointer(step.kind)&&step.kind!=='scroll'
+  const name=click?normal(step.expected):''
+  const region=click&&!name?step.point.map(n=>Math.round(n/50)):null
+  step.signature=JSON.stringify([step.kind,normal(step.value),name,region])
   if(turn.completed.filter(x=>x===step.signature).length>=2)
    throw Error('Stopped before repeating the same action a third time.')
   return step

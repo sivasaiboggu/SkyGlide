@@ -147,6 +147,8 @@ private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:Gemin
             if (names.size>1) throw AccountFailure("Several controls match. Choose a unique name.")
             val hit=names.singleOrNull() ?: hits.filter { it.rect.contains(start.x,start.y) }.singleOrNull()
                 ?: throw AccountFailure("No unique accessible control at that point.")
+            if (step.text.isNotBlank() && hit.label.isNotBlank() && names.isEmpty())
+                throw AccountFailure("The control at that point has a different name. Ask again.")
             if (names.isNotEmpty()) start=Point(hit.rect.centerX(),hit.rect.centerY())
             hit
         }
@@ -194,8 +196,11 @@ private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:Gemin
     if (target!=null) indicateGemini(target.node)
     val ok=when(step.kind) {
         "tap","long_press" -> {
+            val node=target!!.node
+            val current=(node.text?.takeIf { it.isNotBlank() } ?: node.contentDescription)?.toString().orEmpty().trim()
+            if (current!=name || !node.isVisibleToUser || ui.covers(start)) changed()
             val operation=if (step.kind=="tap") Node.ACTION_CLICK else Node.ACTION_LONG_CLICK
-            target!!.node.performAction(operation)
+            node.performAction(operation)
         }
         "type" -> {
             val field=target!!.node
@@ -226,6 +231,8 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
         try {
             if (Build.VERSION.SDK_INT<30) throw AccountFailure("Screen tasks require Android 11 or later.")
             val selected=activeModel()
+            if (typed.isNotEmpty() && (!validGeminiGoal(typed,preview) || privateText(typed) || voiceStopReason(typed)!=null))
+                throw AccountFailure("No clear public request. Nothing shared.")
             val client=GeminiClient(applicationContext)
             val history=GeminiHistory()
             var goal=typed
@@ -249,8 +256,7 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                     if (selected!=activeModel()) changed()
                     val step=parseGeminiStep(raw)
                     if (goal.isEmpty()) goal=step.command
-                    if (goal.isBlank() || privateText(goal) || voiceStopReason(goal)!=null ||
-                        Regex("""(?i)\b(stop|cancel|never|do not|don't|guide me|show me)\b|^(hey )?(sky ?)?glide[.!?]*$""").containsMatchIn(goal))
+                    if (!validGeminiGoal(goal,preview) || privateText(goal) || voiceStopReason(goal)!=null)
                         throw AccountFailure("No clear action requested. Stopped.")
                     checkTarget(id)
                     if (step.status!="continue") {

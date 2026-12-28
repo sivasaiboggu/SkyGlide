@@ -20,6 +20,30 @@ class SketchTests(unittest.TestCase):
         self.addCleanup(d.cleanup)
         self.out = Path(d.name) / "out"
 
+    def test_bezier_and_composed_art(self):
+        from sketch_engine.worker import overlay
+
+        for subject in (
+            "butterfly next to a flower",
+            "spiral",
+            "heart beside a star",
+            "sunflower",
+            "rose",
+        ):
+            with self.subTest(subject=subject):
+                self.assertNotIn(
+                    "gap", overlay(json.dumps({"goal": "draw a " + subject}).encode())
+                )
+        goal = "draw path M 23,45 Q 150,50 300,300 C 350 320 404 104 490 40 Z M 100 100 L 110 40"
+        strokes = route(goal).nodes
+        self.assertEqual(len(strokes), 2)
+        self.assertEqual(strokes[0].points[24], [300, 300])
+        self.assertEqual(strokes[0].points[-1], [23, 45])
+        self.assertTrue(run(goal, self.out)["verified"])
+        for invalid in ("M0 0 C1 2", "M0 0 L 1000 2", "M5 5 Z", "M1 2 L3 4 <script>"):
+            with self.assertRaises(ValueError):
+                route("draw path " + invalid)
+
     def test_architecture(self):
         prompt = "System architecture: Browser -> API -> Queue -> Worker"
         result = run(prompt, self.out)

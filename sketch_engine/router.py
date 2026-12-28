@@ -5,6 +5,7 @@ import random
 import re
 from typing import Protocol
 
+from .curves import paths
 from .models import Edge, Mode, Node, SketchProgram
 
 
@@ -52,6 +53,51 @@ def line_art(goal: str, seed: int) -> list[Node]:
         stroke(*[(round(x + a * math.cos(i)), round(y + b * math.sin(i))) for i in t])
 
     q = goal.lower()
+    curve = re.search(r"\b(?:path|curve)\s+(m\s*\d.*)$", q)
+    if curve:
+        return [
+            Node(id=f"curve{i}", kind="path", x=0, y=0, width=960, height=540, points=p)
+            for i, p in enumerate(paths(curve[1]))
+        ]
+    if re.search(r"\b(?:butterfly|butterflies)\b", q):
+        for sign in (-1, 1):
+            for path in paths(
+                "M490 250 C810 0 900 260 562 280 C799 268 627 522 488 310 Z M485 231 Q520 141 554 166"
+            ):
+                stroke(*[(480 + sign * (x - 480), y) for x, y in path])
+            for x, y, a, b in (
+                (170, 205, 45, 28),
+                (100, 325, 24, 26),
+                (75, 230, 13, 12),
+            ):
+                arc(480 + sign * x, y, a, b)
+        arc(480, 278, 13, 74)
+        arc(480, 200, 15, 14)
+        return strokes
+    if re.search(r"\bheart\b", q):
+        for path in paths("M480 458 C30 177 360 9 480 176 C600 9 930 177 480 458 Z"):
+            stroke(*path)
+        return strokes
+    motif = re.search(r"\b(star|spiral|flower|sunflower|rose)\b", q)
+    if motif:
+        shape = motif[1]
+        steps = 10 if shape == "star" else 288
+        pts = []
+        for i in range(steps + 1):
+            t = math.tau * i / steps
+            r = 165 - 95 * (i % 2)
+            if shape == "spiral":
+                r = 8 + 190 * i / steps
+                t *= 5
+            elif shape != "star":
+                r = 104 + 54 * math.cos((12 if shape == "sunflower" else 7) * t)
+            pts.append((round(480 + r * math.sin(t)), round(240 - r * math.cos(t))))
+        stroke(*pts)
+        if shape not in ("star", "spiral"):
+            arc(480, 240, 49, 49)
+            stroke((480, 397), (480, 491))
+            stroke((480, 460), (511, 429), (557, 418), (522, 456), (480, 460))
+        return strokes
     match = re.search(r"\b(?:path|stroke|polyline)\s+(.+)$", q)
     if match:
         coord = r"\(?(-?\d{1,5})\s*,\s*(-?\d{1,5})\)?"

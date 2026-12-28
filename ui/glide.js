@@ -1491,7 +1491,7 @@ async function chatTurn(q,id){
 const moveBar=/^(?:(?:move|send) (?:the |my )?(?:skyglide )?bar to (?:the )?)?(?:next|previous) (?:monitor|display|screen)[.!?]*$/i
 // Direct requests only. A model can supply point arrays, never actions,
 // tool names, filenames or a success flag. The native host owns the view.
-const sketchRequest=/^(?:sketch .+|draw (?:an? |the )?(?:system architecture|architecture|diagram|wireframe|ui |pipeline|vector|svg|stroke|polyline|cat|kitten|mountains?|landscape|sunset|sunrise|lake|forest|trees?|house|rocket|spaceship)\b)/i
+const sketchRequest=/^(?:sketch .+|draw (?:an? |the )?(?:system architecture|architecture|diagram|wireframe|ui |pipeline|vector|svg|path|curve|stroke|polyline|butterfly|heart|star|spiral|flower|sunflower|rose|cat|kitten|mountains?|landscape|sunset|sunrise|lake|forest|trees?|house|rocket|spaceship)\b)/i
 async function sketch(q,id){
  if(q.length>500||Routing.secrets.test(q))throw Error('Choose a short public description.')
  const frame=await call('look','basic')

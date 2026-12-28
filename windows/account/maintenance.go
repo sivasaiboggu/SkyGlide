@@ -15,7 +15,7 @@ import (
 )
 
 // Public downloads never receive the user's account credentials.
-const installedTag = "v0.12.0-rc.43"
+var installedTag = "v0.12.0-rc.43"
 const repo = "sivasaiboggu/SkyGlide"
 const developmentName = "SkyGlide-Setup-x64-development-signed.exe"
 const previewName = "SkyGlide-Setup-x64-unsigned.exe"
@@ -37,6 +37,7 @@ type releaseAsset struct {Name,Digest,State string}
 type publishedRelease struct {
  Tag string `json:"tag_name"`
  Draft bool
+ Prerelease bool
  Assets []releaseAsset
 }
 type updateResult struct {Tag, Notice string; Ready bool}
@@ -55,6 +56,7 @@ func latest(entries []publishedRelease)(string,releaseAsset){
   }
   if ambiguous{continue}
   for _,a:=range r.Assets{
+   if !eligible(r.Tag,r.Prerelease,a){continue}
    rank:=map[string]int{previewName:1,developmentName:2,"SkyGlide-Setup-x64.exe":3}[a.Name]
    if a.State=="uploaded"&&rank>priority{
     best,asset,priority=r.Tag,a,rank
@@ -112,7 +114,7 @@ func maintain(action string)updateResult{
  result:=updateResult{Tag:tag}
  if tag!=""&&action=="stageUpdate"{
   url:="https://github.com/"+repo+"/releases/download/"+tag+"/"+a.Name
-  result.Ready=strings.HasPrefix(a.Digest,"sha256:")&&download(url,"Updates",tag+"-"+a.Name,strings.TrimPrefix(a.Digest,"sha256:"),100<<20)==nil
+  result.Ready=strings.HasPrefix(a.Digest,"sha256:")&&download(url,"Updates",tag+"-"+a.Name,strings.TrimPrefix(a.Digest,"sha256:"),100<<20)==nil&&trustedStage(tag,a)
   if !result.Ready{result.Notice="Download failed verification. See the release on GitHub."}
  }
  return result

@@ -26,6 +26,12 @@ function Set-SkyGlideSignature([string]$Path) {
 if ($UnsignedPreview) {
     & $compiler /Qp "$PSScriptRoot\setup.iss"
 } else {
+    # Rebuild with the independent release identity and stable version.
+    Push-Location "$PSScriptRoot\account"
+    try {
+        go build -trimpath -buildvcs=false -ldflags "-s -w -X main.productionPin=$Thumbprint -X main.installedTag=v0.12.0" -o "$dist\Windows\SkyAccount.exe" .
+        if ($LASTEXITCODE) { throw 'Could not embed the production update policy.' }
+    } finally { Pop-Location }
     Set-SkyGlideSignature "$dist\Windows\SkyNotes.exe"
     Set-SkyGlideSignature "$dist\Windows\SkyVoice.dll"
     Set-SkyGlideSignature "$dist\Windows\SkyGlide.exe"

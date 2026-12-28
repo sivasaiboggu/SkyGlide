@@ -11,7 +11,7 @@ func TestReleaseOrder(t *testing.T){
   if newer(tag,"v0.12.0-rc.12")!=want{t.Fatal(tag)}
  }
  asset:=[]releaseAsset{{Name:previewName,State:"uploaded"}}
- tag,_:=latest([]publishedRelease{{"v9.0.0",true,asset},{"v8.0.0",false,nil},{"v7.0.0",false,asset},{"v6.0.0",false,asset}})
+ tag,_:=latest([]publishedRelease{{"v9.0.0",true,false,asset},{"v8.0.0",false,false,nil},{"v7.0.0",false,false,asset},{"v6.0.0",false,false,asset}})
  if tag!="v7.0.0"{t.Fatal(tag)}
 }
 func TestDownloadValidation(t *testing.T){
@@ -23,10 +23,10 @@ func TestDownloadValidation(t *testing.T){
 
 func TestSignedPreviewPreference(t *testing.T){
  assets:=[]releaseAsset{{Name:developmentName,State:"uploaded"},{Name:previewName,State:"uploaded"}}
- _,asset:=latest([]publishedRelease{{"v9.0.0",false,assets}})
+ _,asset:=latest([]publishedRelease{{"v9.0.0",false,false,assets}})
  if asset.Name!=developmentName{t.Fatal(asset.Name)}
  assets=append(assets,releaseAsset{Name:"SkyGlide-Setup-x64.exe",State:"uploaded"})
- _,asset=latest([]publishedRelease{{"v9.0.0",false,assets}})
+ _,asset=latest([]publishedRelease{{"v9.0.0",false,false,assets}})
  if asset.Name!="SkyGlide-Setup-x64.exe"{t.Fatal(asset.Name)}
 }
 
@@ -43,5 +43,22 @@ func TestReleaseOriginAndAmbiguity(t *testing.T){
   if err!=nil||(publicRedirect(req,nil)==nil)!=ok{t.Fatal(url)}
  }
  a:=releaseAsset{Name:developmentName,State:"uploaded"}
- if tag,_:=latest([]publishedRelease{{"v9.0.0",false,[]releaseAsset{a,a}}});tag!=""{t.Fatal("duplicate installer")}
+ if tag,_:=latest([]publishedRelease{{"v9.0.0",false,false,[]releaseAsset{a,a}}});tag!=""{t.Fatal("duplicate installer")}
+}
+
+func TestStableChannel(t *testing.T) {
+ old:=productionPin
+ defer func(){productionPin=old}()
+ productionPin="0123456789abcdef0123456789abcdef01234567"
+ unsigned:=[]releaseAsset{{Name:previewName,State:"uploaded"}}
+ signed:=[]releaseAsset{{Name:stableSetup,State:"uploaded"}}
+ releases:=[]publishedRelease{
+  {"v6.0.0",false,false,unsigned},
+  {"v5.0.0-rc.1",false,false,signed},
+  {"v4.0.0",false,true,signed},
+  {"v3.0.0",false,false,signed},
+ }
+ if tag,_:=latest(releases);tag!="v3.0.0"{t.Fatal(tag)}
+ productionPin="invalid"
+ if tag,_:=latest(releases);tag!=""{t.Fatal("invalid pin accepted")}
 }

@@ -9,7 +9,14 @@ import wave
 from desktop_agent import gemini_preview as g
 from desktop_agent import gemini_config as c
 
-JPEG = base64.b64encode(b"\xff\xd8test\xff\xd9").decode()
+def image(color="white",width=12):
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (width, 8),color).save(buf,"JPEG")
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+JPEG = image()
 PCM = base64.b64encode(b"\x02\x03"*640).decode()
 
 
@@ -102,7 +109,7 @@ class PreviewTests(unittest.TestCase):
     def test_live_voice_and_typed(self):
         for command in ["", "find Save"]:
             client = Socket({"toolCall": {"functionCalls": [{"name": g.TOOL, "args": fixture()}]}})
-            turn = g.Turn(request(command=command), iter([PCM]*6+["frame "+JPEG, "end"]))
+            turn = g.Turn(request(command=command), iter([PCM]*6+["frame "+image("blue"), "end"]))
             self.assertEqual(g.live_turn(client, turn), fixture())
             setup = client.sent[0]["setup"]
             self.assertEqual(setup["tools"][0]["functionDeclarations"][0]["behavior"], "BLOCKING")
@@ -113,7 +120,7 @@ class PreviewTests(unittest.TestCase):
             else:
                 self.assertEqual(media[0], {"activityStart": {}})
                 self.assertEqual(media[2]["audio"]["mimeType"], "audio/pcm;rate=16000")
-                self.assertEqual(media[-2]["video"]["data"], JPEG)
+                self.assertEqual(media[-2]["video"]["data"], image("blue"))
                 self.assertEqual(media[-1], {"activityEnd": {}})
 
     def test_interruption_and_tool_rejection(self):
@@ -187,3 +194,54 @@ class WireTests(unittest.TestCase):
         self.assertNotIn(key, connect.call_args.args[0])
         self.assertEqual(connect.call_args.kwargs["additional_headers"]["x-goog-api-key"], key)
         self.assertIsNone(connect.call_args.kwargs["proxy"])
+
+
+class BoundaryTests(unittest.TestCase):
+    def test_images_verified_before_reserving(self):
+        for invalid in ("bad", base64.b64encode(b"\xff\xd8bad\xff\xd9").decode(), image(width=1281)):
+            meter = Mock()
+            with self.assertRaises(g.PreviewError):
+                g.run(request(image=invalid),meter,iter(()))
+            meter.reserve.assert_not_called()
+
+    def test_identical_frames_skipped_and_session_bounded(self):
+        turn = g.Turn(request(command=""), iter([PCM]*6+["frame "+JPEG]*10+["end"]))
+        events=[]
+        turn.stream(events.append)
+        self.assertEqual(sum("video" in e for e in events),1)
+        with self.assertRaises(g.PreviewError):
+            g.Turn(request(command=""),iter(["frame "+JPEG]*12)).stream(lambda x: None)
+
+    def test_review_can_only_increase(self):
+        p = fixture()
+        p["action"].update(text="Send")
+        self.assertTrue(g.validate(p)["needs_confirmation"])
+        for keys in (["ctrl","alt","del"],["shell"],["enter","tab"]):
+            p = fixture()
+            p["action"].update(type="hotkey", keys=keys)
+            with self.assertRaises(g.PreviewError):
+                g.validate(p)
+        for zoom in ("zoom_in","zoom_out"):
+            p = fixture()
+            p["action"].update(type=zoom)
+            self.assertEqual(g.validate(p),p)
+
+    def test_duplicate_or_sensitive_fields(self):
+        with self.assertRaises(g.PreviewError):
+            g.decode_json('{"action":{}, "action":null}')
+        p = fixture()
+        p["speak_text"] = "API key: confidential"
+        with self.assertRaises(g.PreviewError):
+            g.validate(p)
+        p["speak_text"] = request()["key"]
+        with patch.object(g,"live",return_value=p),self.assertRaises(g.PreviewError):
+            g.run(request(),Mock(),iter(()))
+
+    def test_key_and_quota_errors_do_not_leak_or_spend(self):
+        error = g.Failure(400,json.dumps({"error":{"details":[{"reason":"API_KEY_INVALID"}]}}))
+        self.assertEqual(error.code,401)
+        with patch.object(g,"live",side_effect=error),patch.object(g,"rest") as rest:
+            with self.assertRaises(g.PreviewError) as ex:
+                g.run(request(),Mock(),iter(()))
+            self.assertNotIn(request()["key"],str(ex.exception))
+            rest.assert_not_called()

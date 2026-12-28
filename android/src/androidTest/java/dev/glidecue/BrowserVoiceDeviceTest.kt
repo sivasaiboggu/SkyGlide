@@ -74,6 +74,8 @@ class BrowserVoiceDeviceTest {
             scenario.onActivity { activity ->
                 activity.setContentView(LinearLayout(activity).apply {
                     orientation = LinearLayout.VERTICAL
+                    val topInset = (48 * resources.displayMetrics.density).toInt()
+                    setPadding(0, topInset, 0, 0)
                     addView(Button(activity).apply {
                         text = "New tab"
                         setAllCaps(false)
@@ -97,19 +99,25 @@ class BrowserVoiceDeviceTest {
             // An idle event stream can belong to a transient Android window.
             // Wait only for the fixture. Never interact with system dialogs or
             // retry a click. A persistent overlay must fail the test.
-            fun fixtureRoot(): Node {
-                val deadline = SystemClock.elapsedRealtime() + 8000
+            fun fixtureRoot(initial: Boolean = false): Node {
+                // Allow cold boot to finish only before the first lookup. Never
+                // extend the action window or reissue a gesture after a timeout.
+                val start = SystemClock.elapsedRealtime()
+                val deadline = start + if (initial) 20000L else 8000L
                 var current = automation.rootInActiveWindow
                 while (current?.packageName?.toString() != fixture &&
                     SystemClock.elapsedRealtime() < deadline) {
                     SystemClock.sleep(100)
                     current = automation.rootInActiveWindow
                 }
-                val tree = requireNotNull(current) { "No active accessibility root for the browser fixture" }
-                assertEquals("Unexpected active window after waiting for fixture", fixture, tree.packageName.toString())
+                val phase = if (initial) "startup" else "revalidation"
+                val elapsed = SystemClock.elapsedRealtime() - start
+                val tree = requireNotNull(current) { "No active root during $phase after ${elapsed}ms" }
+                val details = "$phase after ${elapsed}ms, class=${tree.className}, window=${tree.windowId}"
+                assertEquals("Unexpected active window during $details", fixture, tree.packageName.toString())
                 return tree
             }
-            val root = fixtureRoot()
+            val root = fixtureRoot(initial = true)
             assertEquals(fixture, root.packageName.toString())
             val nodes = root.findAccessibilityNodeInfosByText("New tab").filter { it.isClickable }
             assertEquals(2, nodes.size)
@@ -165,7 +173,25 @@ class BrowserVoiceDeviceTest {
                 assertEquals(root.windowId, tree.windowId)
                 return resolve(tree)
             }
-            assertNull(reread())
+            // Wait for layout and the actual accessibility tree, never for
+            // an expected resolver result. A missing duplicate must fail.
+            fun waitForVisibleLabel(label: String) {
+                val deadline = SystemClock.elapsedRealtime() + 5000L
+                do {
+                    val tree = fixtureRoot()
+                    assertEquals(root.windowId, tree.windowId)
+                    val visible = tree.findAccessibilityNodeInfosByText(label).any {
+                        it.refresh() && it.isVisibleToUser && it.windowId == root.windowId &&
+                            it.packageName?.toString() == fixture && label in it.toolbarNames()
+                    }
+                    if (visible) return
+                    SystemClock.sleep(100)
+                } while (SystemClock.elapsedRealtime() < deadline)
+                fail("Fixture did not expose $label")
+            }
+            waitForVisibleLabel("नया टैब")
+            waitForVisibleLabel("New tab")
+            assertNull("Duplicate row resolved", reread())
             scenario.onActivity { other.visibility = android.view.View.GONE }
             var selected = reread()
             val deadline = android.os.SystemClock.elapsedRealtime() + 3000
@@ -182,7 +208,8 @@ class BrowserVoiceDeviceTest {
             assertTrue(menu.performAction(Node.ACTION_CLICK))
             assertTrue(rowClicked.await(3, TimeUnit.SECONDS))
             scenario.onActivity { row.contentDescription = "Pay" }
-            assertNull(reread())
+            waitForVisibleLabel("Pay")
+            assertNull("Conflicting row description resolved", reread())
         }
     }
 }

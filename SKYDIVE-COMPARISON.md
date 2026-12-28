@@ -1,6 +1,14 @@
 # SkyGlide desktop comparison
 
-See [RC43 verification](docs/RC43.md) for the latest English speech, cross-app, freehand and window observation results. Earlier measurements below describe their original builds.
+## Compare under the same conditions
+
+Use the [target page](https://skyglide.pages.dev/targets) for a visual test. Use the same device, pointer settings, viewport, browser zoom, display refresh rate and input method. Select Start run, activate each target once, and record the median, 95th percentile, misses, area dimensions and whether a human helped. Keep the tab visible. Resizing the test area or hiding the page discards the run. Each run uses the same order, so rotate which assistant goes first. A blocked or unfinished run cannot count as a pass.
+
+Timing begins in the animation frame that positions a target and ends at the click handler. It includes browser scheduling and can include display delay. The page cannot identify the operator. Its results are separate from audio latency and from [SkydiveLight’s Aim Trainer demonstration](https://github.com/skydivelight/SkydiveLight/tree/bbde0216af2f217e49856f5e058f793c2f0db7cb). Do not compare numbers across different tasks or report browser test clicks as agent performance.
+
+For the 20 matched desktop tasks, run `python tools/compare_desktops.py` and follow the [trial procedure](docs/DEVICE-VERIFICATION.md). Use [inert review controls](https://skyglide.pages.dev/safety) to check refusal and changed targets. This does not exercise a real mailbox, payment processor or OS permission dialog.
+
+## Earlier desktop baseline
 
 The baseline is [SkyGlide 2ab120a](https://github.com/sivasaiboggu/SkyGlide/tree/2ab120ad9184c1ff2da7c8759ee816a9f12ad281). The reference is the public [product demonstration](https://openai.com/index/meet-skydive/) and [controls guide](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows) reviewed on 27 December 2026. The calendar and image-editing clips show a recorded session. This review had no interactive instance of the proprietary app. The clips do not establish event timings, failure rates or internal algorithms.
 

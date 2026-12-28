@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
+<title>Target test · SkyGlide</title>
+<link rel="icon" href="glide.svg">
+<link rel="stylesheet" href="practice.css">
+<script defer src="targets.js"></script>
+</head>
+<body>
+<header><a href="./"><img width="35" height="35" alt="" src="glide.svg"> SkyGlide</a><a href="practice.html">Practice ↗</a></header>
+<main class="targets">
+<section>
+<p class="tag">Performance • 30 targets</p>
+<h1>How fast can you <em>point?</em></h1>
+<p>Start a run and activate the blue target as it moves. Repeat with the same window size and input method. Keep this tab visible.</p>
+<p class="hint">The clock runs from the frame that places each target to its click. This page cannot tell who clicked or when you spoke. Keep manual, automated and assisted runs separate.</p>
+</section>
+<section class="card" aria-label="Target test">
+<div class="sheet">
+<div class="row"><h2 id="count">Ready</h2><button id="begin" type="button">Start run</button></div>
+<div id="arena" aria-label="Test area" role="group">
+<button id="target" type="button" hidden>Target</button>
+</div>
+<output id="result" aria-live="polite">No measurements yet</output>
+<details id="samples" hidden><summary>View individual times</summary><p class="hint"></p></details>
+</div>
+</section>
+</main>
+<footer>The test uses the same positions each run. No account, microphone or uploads. The test page stores no results after you leave.</footer>
+</body>
+</html>

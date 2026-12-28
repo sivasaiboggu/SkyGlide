@@ -56,3 +56,24 @@ blockquote{margin-bottom:2px}
 #submit{padding:8px 22px;background:#164eb8;color:white}
 #draft output{margin-top:12px}
 .attempted{background:#ffe7e3;color:#922821}
+
+.targets{grid-template-columns:4fr 6fr;gap:4%;padding:4vh 0}
+.targets section{min-width:0}
+.targets .hint{margin-top:12px}
+.targets .sheet{padding:clamp(12px,2vw,24px)}
+#begin{padding:6px 15px;background:#164eb8;color:white}
+#arena{height:clamp(220px,44vh,500px);margin-top:16px;border-radius:18px;position:relative;
+ background:radial-gradient(#b2cee6 1px,transparent 1.4px) 0 0/18px 18px,#edf6ff}
+#target{position:absolute;width:68px;height:68px;border-radius:50%;padding:0;background:#104ac0;color:white;
+ box-shadow:0 0 0 5px #7acaff66,0 5px 14px #1b54a63b;touch-action:manipulation}
+.targets summary{font-size:15px;cursor:pointer}
+@media(max-width:760px){.targets{padding:14px 0;gap:14px}.targets h1{font-size:34px;margin:4px 0}.targets p{font-size:15px}.targets .hint{font-size:13px}}
+
+.practice-checks{max-width:580px;background:white;border-radius:20px;padding:18px;margin:8px auto 30px}
+.practice-checks summary{cursor:pointer;color:#164eb8;font-weight:bold}
+.practice-checks p{margin:14px 0}
+.practice-checks select{display:block;max-width:100%;padding:10px;border:1px solid #8499bb;
+ background:white;color:#132e51;border-radius:12px;font:inherit;margin:8px 0 20px}
+#fixture{display:flex;gap:10px;margin-top:12px}
+#fixture button{padding:6px 25px;background:#164eb8;color:white}
+#trace{padding:12px 16px;border-radius:12px}

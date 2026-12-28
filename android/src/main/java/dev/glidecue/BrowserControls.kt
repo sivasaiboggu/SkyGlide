@@ -84,6 +84,11 @@ internal fun uniqueToolbarRow(root: Node, app: String, windowId: Int, accepts: (
         if (node.isWebContent() || node.isPassword || node.packageName?.toString() != app ||
             node.windowId != windowId) return true
         if (node.isClickable) {
+            // An active root can still return cached descendants after the
+            // toolbar changes. A stale sibling could hide a second match.
+            if (!node.refresh() || node.windowId != windowId ||
+                node.packageName?.toString() != app || !node.isClickable ||
+                node.isWebContent() || node.isPassword) return false
             val names = toolbarRowNames(node, root, app, windowId)
             if (names.isNotEmpty() && accepts(node, names)) {
                 if (found != null) return false

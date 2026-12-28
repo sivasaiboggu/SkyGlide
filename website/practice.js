@@ -35,6 +35,7 @@ edit.addEventListener('click',()=>{
   fields.hidden = false
   edit.setAttribute('aria-expanded','true')
   edit.disabled = true
+  city.focus({preventScroll:true})
   check()
 })
 city.addEventListener('input',check)

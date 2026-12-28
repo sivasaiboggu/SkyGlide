@@ -45,7 +45,9 @@ If Android blocks Accessibility, see the [sideloading and restricted settings gu
 | Locate a control without clicking | Guide | Gemini preview find Search |
 | Request an action in the current app | Task | Gemini task click Search |
 
-The mode selector is available from RC46. Earlier previews use the typed commands above. To speak a screen task, enter **Gemini task** with no other words, review sharing, wait for **Listening** and speak one request. On Windows you can type a correction during a task in RC46. Editing stops the previous run. The replacement needs fresh consent.
+To use the local microphone, say **“Gemini, click Search”** on Windows or **“Gemini, tap Search”** on Android. Check the recognized words before sharing. Decline if they are wrong.
+
+To speak directly to Gemini, enter **Gemini task**, review sharing and wait for **Listening**. Speak one request. On Windows, editing the command stops the current task. Sending a replacement requires fresh consent.
 
 **Gemini is optional.** Use your own [Google AI Studio key](https://aistudio.google.com/apikey). Automatic mode tries Live and falls back to Flash-Lite. Check [your quota](https://aistudio.google.com/rate-limit) before use. Windows stores the key in Credential Manager. Android encrypts it using Keystore.
 
@@ -58,7 +60,7 @@ The mode selector is available from RC46. Earlier previews use the typed command
 - **Drawing** — “Draw freehand on this window” starts a temporary Windows overlay. For a Paint grid try “Drag from cell 32 to cell 39”.
 - **Screen changes** — “Watch this window until I stop” checks local changes on Windows. “Explain changes in this window” belongs to an earlier assistant workflow.
 
-[Practice on a sample page](https://skyglide.pages.dev/practice) · [Windows guide](docs/GEMINI-WINDOWS.md) · [Feature coverage](FEATURES.md) · [Voice architecture](docs/VOICE-RECOVERY.md)
+[Test action reviews](https://skyglide.pages.dev/safety) · [30-target test](https://skyglide.pages.dev/targets) · [Practice on a sample page](https://skyglide.pages.dev/practice) · [Windows guide](docs/GEMINI-WINDOWS.md) · [Feature coverage](FEATURES.md) · [Voice architecture](docs/VOICE-RECOVERY.md)
 
 ## Troubleshooting
 

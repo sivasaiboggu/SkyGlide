@@ -20,4 +20,6 @@ jobs:
       - name: Compile against the shipping bridge
         run: python -m ziglang c++ -std=c++17 -Os -target x86_64-windows-gnu -o dist/BrowserNative.exe tests/browser_native.cpp -lgdiplus -lole32 -loleaut32 -luuid -lwinhttp -lcrypt32 -luser32 -lgdi32 -lshell32 -ldwmapi -lwinmm -lws2_32 -ladvapi32 -lwtsapi32
       - name: Check Chrome and Edge in disposable profiles
+        env:
+          SKYGLIDE_DISPOSABLE_CAPTURE: "1"
         run: python tests/browser_native.py

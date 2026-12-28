@@ -112,10 +112,63 @@ static int blankEditor(DWORD process,const string& text="Review issues. Then, cl
  }
  return 21;
 }
+// Explicit device probes. Never emit a frame, a window title, a key or model output.
+static int desktopProbe(){
+ Gdiplus::GdiplusStartupInput input;ULONG_PTR gd{};
+ if(Gdiplus::GdiplusStartup(&gd,&input,nullptr)!=Gdiplus::Ok)return 38;
+ string preview;
+ for(int attempt=0;attempt<3&&preview.empty();++attempt){
+  preview=DesktopFrames::read("preview","");
+  if(preview.empty())Sleep(200);
+ }
+ string key=DesktopFrames::session.key;
+ bool valid=!preview.empty()&&!key.empty()&&DesktopFrames::read("next",key).empty()&&
+   DesktopFrames::read("approve","wrong").empty()&&!DesktopFrames::read("approve",key).empty()&&
+   DesktopFrames::read("approve",key).empty();
+ DesktopFrames::clear();
+ valid=valid&&DesktopFrames::read("next",key).empty();
+ Gdiplus::GdiplusShutdown(gd);
+ if(!valid)return 39;
+ fprintf(stderr,"PASS native desktop preview, scope binding, one-use approval and revoke\n");
+ return 0;
+}
+static int displayProbe(){
+ vector<UINT> scales;
+ if(!EnumDisplayMonitors(nullptr,nullptr,[](HMONITOR monitor,HDC,LPRECT,LPARAM context)->BOOL{
+  MONITORINFO info{sizeof info};
+  if(!GetMonitorInfoW(monitor,&info))return FALSE;
+  RECT r=info.rcWork;
+  HWND window=CreateWindowExW(WS_EX_TOOLWINDOW,L"STATIC",L"",WS_POPUP,r.left+2,r.top+2,60,60,0,0,GetModuleHandle(nullptr),0);
+  if(!window)return FALSE;
+  auto dpi=GetDpiForWindow(window);
+  bool onTarget=MonitorFromWindow(window,MONITOR_DEFAULTTONULL)==monitor;
+  DestroyWindow(window);
+  if(!onTarget||!dpi)return FALSE;
+  reinterpret_cast<vector<UINT>*>(context)->push_back(dpi);
+  return TRUE;
+ },(LPARAM)&scales)||scales.empty())return 40;
+ for(auto dpi:scales)printf("Monitor DPI %u\n",dpi);
+ if(*min_element(scales.begin(),scales.end())==*max_element(scales.begin(),scales.end()))return 41;
+ puts("PASS distinct screen DPI values on real window handles");
+ return 0;
+}
+static int apiProbe(){
+ readConfig();
+ auto key=providerKey("cloud");
+ if(key.empty()||!validPrefs(prefs))return 42;
+ auto body="{\"model\":"+quote(prefs.model)+",\"max_completion_tokens\":128,\"messages\":[{\"role\":\"user\",\"content\":\"Reply only with SG_OK\"}]}";
+ auto response=http(false,key,body,epoch,false,"",false,"cloud");
+ if(response.find("\"choices\"")==string::npos||response.find("\"SG_OK\"")==string::npos)return 43;
+ puts("PASS configured OpenAI API text response");
+ return 0;
+}
 int main(int argc,char** argv){
  SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
  if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED))||
     FAILED(CoCreateInstance(CLSID_CUIAutomation,nullptr,CLSCTX_INPROC_SERVER,IID_IUIAutomation,(void**)&ua)))return 1;
+ if(argc==2&&string(argv[1])=="--display-dpi")return displayProbe();
+ if(argc==2&&string(argv[1])=="--local-desktop-preview")return desktopProbe();
+ if(argc==2&&string(argv[1])=="--authorized-api-charge")return apiProbe();
  if(argc==3){
   if(_stricmp(argv[2],"review issues")&&_stricmp(argv[2],"review issues."))return 29;
   Gdiplus::GdiplusStartupInput input;ULONG_PTR gdi{};
@@ -134,6 +187,7 @@ int main(int argc,char** argv){
   if(++count>12){diagnose();printf("No matching foreground strip, tabs=%zu\n",Browser::snapshot.size());return 2;}
   Sleep(200);
  }
+ if(getenv("SKYGLIDE_DISPOSABLE_CAPTURE")&&desktopProbe())return 39;
  int index=indexOfFixture("SG-Fixture-Outlook");
  auto label=Browser::snapshot[index-1].name;
  if(!armNow())return 3;

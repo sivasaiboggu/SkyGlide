@@ -318,6 +318,26 @@ class BoundaryTests(unittest.TestCase):
             rest.assert_not_called()
 
 class TaskContext(unittest.TestCase):
+    @patch.object(g.http.client, "HTTPSConnection")
+    def test_spoken_task_goal_survives_live_fallback(self, http):
+        turn = g.Turn(request(history=[], command=""), iter([PCM]*6+["end"]))
+        client = Socket({"serverContent": {"turnComplete": True}})
+        with self.assertRaises(g.Failure):
+            g.live_turn(client, turn)
+        setup = client.sent[0]["setup"]["systemInstruction"]["parts"][0]["text"]
+        self.assertIn("entire spoken request", setup)
+        self.assertEqual(g.Turn(request(command=""), iter(())).instruction, g.INSTRUCTION)
+        response = http.return_value.getresponse.return_value
+        response.status = 200
+        candidate = {"finishReason": "STOP", "content": {"parts": [{"text": json.dumps(fixture())}]}}
+        response.read.return_value = json.dumps({"candidates": [candidate]}).encode()
+        g.rest(c.FLASH, request()["key"], turn)
+        body = json.loads(http.return_value.request.call_args.args[2])
+        self.assertTrue(setup.startswith(body["systemInstruction"]["parts"][0]["text"]))
+        self.assertIn("entire spoken request", body["systemInstruction"]["parts"][0]["text"])
+        self.assertEqual(body["contents"][0]["parts"][-1]["inlineData"]["mimeType"], "audio/wav")
+
+
     def test_goal_and_five_recent_results(self):
         rows = [["scroll", "down", i, "sent"] for i in range(5,10)]
         turn = g.Turn(request(history=rows), iter(()))

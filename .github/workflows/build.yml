@@ -257,6 +257,7 @@ jobs:
           }
           ./windows/measure-idle.ps1 -SelfTest
           ./windows/update.ps1 -SelfTest
+          ./tests/release_trust.ps1
           ./tools/package-release.ps1 -SelfTest
           ./windows/store.ps1 -SelfTest
           # Exercise the production version resource without publishing this unsigned fixture.

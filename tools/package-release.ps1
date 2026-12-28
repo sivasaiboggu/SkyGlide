@@ -32,13 +32,7 @@ function Assert-AndroidPublisher([string]$CertificatePath, [string]$Expected) {
 # Validate both signing identities before signing either package. Export
 # only the public certificate. Never place a keystore in a build artifact.
 function Test-ReleaseIdentities([string]$Folder) {
-    $cert = Get-Item -LiteralPath "Cert:\CurrentUser\My\$Thumbprint"
-    $now = Get-Date
-    if (!$cert.HasPrivateKey -or $cert.NotBefore -gt $now -or $cert.NotAfter -le $now -or
-        !($cert.Extensions | Where-Object { $_ -is [System.Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension] -and
-            $_.EnhancedKeyUsages.Value -contains '1.3.6.1.5.5.7.3.3' })) {
-        throw 'A current Windows code-signing certificate and its private key are required.'
-    }
+    & "$root/windows/publisher.ps1" -Thumbprint $Thumbprint
     if (!(Test-Path -LiteralPath $Store -PathType Leaf) -or !$env:SKY_STORE_PASS -or !$env:SKY_KEY_PASS) {
         throw 'Missing Android signing store or password environment variables.'
     }

@@ -26,6 +26,7 @@ function Set-SkyGlideSignature([string]$Path) {
 if ($UnsignedPreview) {
     & $compiler /Qp "$PSScriptRoot\setup.iss"
 } else {
+    & "$PSScriptRoot\publisher.ps1" -Thumbprint $Thumbprint
     # Rebuild with the independent release identity and stable version.
     Push-Location "$PSScriptRoot\account"
     try {

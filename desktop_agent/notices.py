@@ -5,7 +5,7 @@ from pathlib import Path
 
 with Path(sys.argv[1]).open("w", encoding="utf-8") as stream:
     for name in ("Pillow", "pydantic", "pydantic-core", "annotated-types",
-                 "typing-inspection", "typing-extensions"):
+                 "websockets", "tzdata", "typing-inspection", "typing-extensions"):
         package = distribution(name)
         licenses = [p for p in package.files if p.name.lower().startswith("license")]
         if not licenses:

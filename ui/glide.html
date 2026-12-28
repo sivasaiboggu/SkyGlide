@@ -338,6 +338,12 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
 <label>Action speed<select id="pace"><option>Deliberate</option><option selected>Balanced</option><option>Fast</option></select></label>
 <label>Custom instructions<textarea rows="3" id="guidance" maxlength="420" placeholder="For example, keep answers short."></textarea></label>
 <small>Saved on this PC for planning. Leave out personal information and secrets.</small></details>
+<details class="tile advanced" id="geminiSettings"><summary>Gemini preview · API key</summary>
+<small>Use your own Google AI Studio key. Windows protects it for this account. Only share public test windows. Google may use inputs to improve its products and people may review them. Adults 18+ only.</small>
+<label>Gemini API key<input id="geminiKey" type="password" maxlength="200" autocomplete="off" spellcheck="false"></label>
+<div class="row"><button id="geminiSave" class="primary">Save key</button><button id="geminiForget">Forget key</button></div>
+<small role="status" id="geminiKeyStatus"></small><small id="geminiCounts"></small>
+<small>In the bar, type “Gemini preview find Save” or just “Gemini preview” for voice. Review before sharing. “Gemini demo” works offline. Stop or Esc cancels.</small></details>
 <details class="tile advanced"><summary>Realtime voice · optional API preview</summary>
 <small>Separate API charges apply. Use an OpenAI Realtime secret (ek_…) or Gemini Live token (auth_tokens/…) to stream the next mic session to that provider. Tap the mic to start. Stop ends the connection. Never enter an API key.</small>
 <label>One-session client secret<input id="temporary" type="password" maxlength="2048" autocomplete="off" placeholder="ek_… or auth_tokens/…"></label></details>

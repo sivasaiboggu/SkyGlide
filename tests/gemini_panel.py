@@ -1,0 +1,70 @@
+"""Real panel in Chrome with a fake native bridge. Nothing leaves this process."""
+from pathlib import Path
+from playwright.sync_api import expect
+
+
+def check_gemini(browser):
+    page = browser.new_page(viewport={"width": 406, "height": 680}, reduced_motion="reduce")
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.set_default_timeout(7000)
+    page.add_init_script("""
+        window.sent=[]
+        window.hostBridge=async message=>{
+          const [,op,arg,...args]=message.split('|').map(decodeURIComponent)
+          sent.push([op,arg,...args])
+          if(op==='personal')return JSON.stringify({glide:{ready:true,localMode:true}})
+          if(op==='onboarding')return false
+          if(op==='config'||op==='maintenance')return {}
+          if(['recordingInputs','recordingOutputs','speechProfiles'].includes(op))return []
+          if(op==='look')return {id:31,title:'Sample',image:arg==='image'?'/9j/2Q==':''}
+          if(op==='gemini'&&arg==='labels')return [['Save',234,432]]
+          if(op==='gemini'&&arg==='usage')return '{"usage":{"gemini-4-live":0}}'
+          if(op==='gemini'&&arg==='start'){
+            if(window.hold)await new Promise(resolve=>window.release=resolve)
+            return JSON.stringify({model:'Fixture',proposal:{action:{type:'click',x:2,y:3,text:'Save'},
+               status:'continue',speak_text:'<b>untrusted</b>',needs_confirmation:true}})
+          }
+          return true
+        }
+    """)
+    page.goto((Path(__file__).resolve().parents[1]/"dist/Windows/panel.html").as_uri())
+    expect(page.locator("#bar")).to_be_visible()
+    page.click("#gear")
+    page.click("#geminiSettings summary")
+    expect(page.locator("#geminiCounts")).to_contain_text("gemini-4-live 0")
+    page.fill("#geminiKey", "test_value_only_"*2)
+    page.click("#geminiSave")
+    expect(page.locator("#geminiKey")).to_have_value("")
+    page.click("#geminiForget")
+    page.click("#done")
+    assert page.evaluate("!sent.some(([op,...v])=>op!=='gemini'&&JSON.stringify(v).includes('test_value_only_'))")
+
+    def submit(text):
+        page.fill("#command", text)
+        page.press("#command", "Enter")
+
+    submit("Gemini preview find Save")
+    expect(page.locator("#approve")).to_contain_text("18+")
+    assert page.evaluate("!sent.some(([op,arg])=>op==='gemini'&&['listen','start'].includes(arg))")
+    page.click("#cancel")
+    expect(page.locator("#preview")).to_be_hidden()
+    submit("Gemini preview find Save")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("nothing executed")
+    assert not page.locator("#message b").count()
+    assert page.evaluate("sent.some(x=>x.join('|')==='gemini|dot|31|234|432')")
+    page.evaluate("window.hold=true;sent.length=0")
+    submit("Gemini preview")
+    page.click("#approve")
+    page.wait_for_function("typeof window.release==='function'")
+    page.evaluate("signal('geminiReady','')")
+    expect(page.locator("#message")).to_contain_text("Listening")
+    page.evaluate("signal('heard','open calculator')")
+    page.click("#cancel")
+    page.evaluate("release()")
+    page.wait_for_timeout(150)
+    assert page.evaluate("sent.some(x=>x[0]==='stop') && !sent.some(([op,a])=>['act','arm','say','ask'].includes(op)||a==='dot')")
+    assert page.evaluate("sent.some(x=>x[1]==='listen')")
+    assert not errors, errors
+    page.close()

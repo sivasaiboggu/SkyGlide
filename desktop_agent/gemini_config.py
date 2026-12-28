@@ -1,0 +1,12 @@
+"""Windows preview policy. Project quotas vary. These are estimates, not grants."""
+LIVE = "gemini-4-live"
+FLASH = "gemini-3.5-flash-lite"
+BACKUP = "gemini-3.1-flash-lite"
+MANUAL = "gemini-helium"
+DAILY_ESTIMATE = {LIVE: None, FLASH: 400, BACKUP: None, MANUAL: 20}
+THINKING = "MINIMAL"
+SPACING = 4.0
+MAX_RETRY_WAIT = 15
+MAX_PACKETS = 300  # 12 seconds of mono, 16 kHz, 40 ms per packet
+HOST = "generativelanguage.googleapis.com"
+LIVE_URL = f"wss://{HOST}/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"

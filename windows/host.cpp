@@ -132,11 +132,13 @@ bool interruption(const string& transcript){
  return false;
 }
 bool compactLevel(int);
+bool previewPacket(const string& pcm);
 void post(string name,string payload,int id,VoiceAnchor anchor={}){
  struct Msg{string a,b;int generation;VoiceAnchor anchor;};
  dispatch(web,[](View,void* x){
   unique_ptr<Msg> m((Msg*)x);
   if(m->generation!=micEpoch||locked)return;
+  if(m->a=="realtimePCM"&&!previewPacket(m->b)){halt();event("stop");return;}
   if(m->generation==localShortcutsEpoch&&(m->a=="partial"||m->a=="heard"||m->a=="uncertain")){
    auto command=VoiceCapture::shortcutText(wide(m->b));
    if(command.empty()){
@@ -530,10 +532,10 @@ bool protectedFocus(){
  return FAILED(el->get_CurrentIsPassword(&pw))||pw;
 }
 #include "frame.h"
-string capture(RECT r,const vector<RECT>& masks,const vector<RECT>* allowed=nullptr){
+string capture(RECT r,const vector<RECT>& masks,const vector<RECT>* allowed=nullptr,int longSide=1440){
  using namespace Gdiplus;
  int w=r.right-r.left,h=r.bottom-r.top;
- double scale=min(1.,1440./max(w,h));int x=max(1,int(w*scale)),y=max(1,int(h*scale));
+ double scale=min(1.,double(longSide)/max(w,h));int x=max(1,int(w*scale)),y=max(1,int(h*scale));
  Bitmap bmp(x,y,PixelFormat24bppRGB);
  {Graphics g(&bmp);
  if(!DesktopFrame::draw(g,r,x,y)){
@@ -562,7 +564,13 @@ string capture(RECT r,const vector<RECT>& masks,const vector<RECT>* allowed=null
  }
  }
  Com<IStream> stream;CLSID jpg={0x557cf401,0x1a04,0x11d3,{0x9a,0x73,0,0,0xf8,0x1e,0xf3,0x2e}};
- if(FAILED(CreateStreamOnHGlobal(0,TRUE,&stream.p))||bmp.Save(stream.p,&jpg,0)!=Ok)return "";
+ ULONG quality=75;
+ EncoderParameters options{};
+ options.Count=1;
+ options.Parameter[0].Guid={0x1d5be4b5,0xfa4a,0x452d,{0x9c,0xdd,0x5d,0xb3,0x51,0x05,0xe7,0xeb}};
+ options.Parameter[0].Type=EncoderParameterValueTypeLong;
+ options.Parameter[0].NumberOfValues=1;options.Parameter[0].Value=&quality;
+ if(FAILED(CreateStreamOnHGlobal(0,TRUE,&stream.p))||bmp.Save(stream.p,&jpg,longSide==1280?&options:nullptr)!=Ok)return "";
  HGLOBAL mem;STATSTG st{};stream->Stat(&st,STATFLAG_NONAME);
  if(FAILED(GetHGlobalFromStream(stream.p,&mem)))return "";
  auto data=(BYTE*)GlobalLock(mem);auto out=b64(data,st.cbSize.LowPart);GlobalUnlock(mem);return out;
@@ -1064,7 +1072,13 @@ string speakingTurn;
 #include "player.h"
 #include "tools.h"
 #include "desktop_frames.h"
+#include "gemini_preview.h"
+bool previewPacket(const string& pcm){
+ auto stream=GeminiPreview::active;
+ return !stream||(GeminiPreview::voice&&GetForegroundWindow()==bound&&pcm.size()==1708&&stream->send(pcm));
+}
 void halt(){
+ GeminiPreview::stop();
  DesktopFrames::clear();
  Speech::renderSession=-1;
  Player::stop();
@@ -1079,7 +1093,7 @@ void bridge(const char* id,const char* raw,void*){
  auto done=[&](string result){reply(web,id,0,result.c_str());};
  auto bad=[&](string reason){reply(web,id,1,quote(reason).c_str());};
  string op=a[1];string arg=a[2];
- if(op!="desktopFrames"&&op!="sketch"&&op!="freehand"&&op!="notes"&&op!="shortcut"&&op!="preview"&&op!="moveBar"&&op!="ink"&&op!="savedNote"&&op!="workspace"&&op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="speechSmallAvailable"&&op!="embeddedSpeech"&&op!="destination"&&op!="browserTabs"&&op!="browserResults"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
+ if(op!="gemini"&&op!="desktopFrames"&&op!="sketch"&&op!="freehand"&&op!="notes"&&op!="shortcut"&&op!="preview"&&op!="moveBar"&&op!="ink"&&op!="savedNote"&&op!="workspace"&&op!="link"&&op!="replaySample"&&op!="phone"&&op!="lockPC"&&op!="preferences"&&op!="chat"&&op!="config"&&op!="liquidReady"&&op!="liquidCall"&&op!="nyxReady"&&op!="lowestPrice"&&op!="calcDisplay"&&op!="appNames"&&op!="taskGuard"&&op!="speechSmallAvailable"&&op!="embeddedSpeech"&&op!="destination"&&op!="browserTabs"&&op!="browserResults"&&op!="ready"&&op!="timer"&&op!="launched"&&op!="placed"&&op!="emptyNote"&&op!="writeEmptyNote"&&op!="speechProfiles"&&op!="onboarding"&&op!="speechSettings"&&op!="maintenance"&&op!="releases"&&op!="downloads"&&op!="caption"&&op!="resize"&&op!="size"&&op!="init"&&op!="personal"&&op!="savePersonal"&&op!="micSettings"&&op!="recordingOutputs"&&op!="recordingInputs"&&op!="inputs"&&op!="mic"&&op!="drag"&&op!="quit"&&op!="hide"&&op!="stop"&&op!="look"&&op!="mark"&&op!="arm"&&op!="act"&&op!="say"&&op!="windows"){
   bad("Unavailable in this edition.");return;
  }
  if(locked&&op!="stop"&&op!="dock"&&op!="size"&&op!="quit"&&op!="config"&&op!="init"&&!(op=="mic"&&arg=="off")){
@@ -1089,6 +1103,11 @@ void bridge(const char* id,const char* raw,void*){
  // local command/capture paths while a Live invitation or call is open.
  if(LiveVoice::active && op!="stop" && op!="quit" && op!="size" && op!="drag" && op!="dock" && op!="meter" && op!="config" && !(op=="mic"&&arg=="off")){
   bad("End Live voice first, or use Stop.");return;
+ }
+ if(op=="gemini"){GeminiPreview::handle(id,a);return;}
+ if(GeminiPreview::viewId>=0&&op!="stop"&&op!="size"&&op!="drag"&&op!="hide"&&op!="quit"&&
+    op!="taskGuard"&&!(op=="caption"&&arg=="clear")&&!(op=="mic"&&arg=="off")){
+  bad("Finish the Gemini preview first.");return;
  }
  if(op=="openLiveVoice"){
   if(providerKey("cloud").empty()){bad("Select OpenAI and save a project API key in Settings first. Offline voice does not need one.");return;}
@@ -1625,7 +1644,8 @@ void bridge(const char* id,const char* raw,void*){
  }
  const bool reading=arg=="ocr";
  if(reading)arg="image";
- const bool watching=!reading&&arg=="image"&&a[3]=="local";
+ const bool preview=!reading&&a[3]=="gemini"&&(arg=="image"||arg=="basic");
+ const bool watching=!reading&&arg=="image"&&(a[3]=="local"||preview);
  // The user may click the consent button on our own bar. Only return
  // focus to the original bound window, never an unrelated foreground app.
  if(watching&&!a[4].empty()&&foreground==bar&&bound&&bound==target&&same()&&focus())
@@ -1695,7 +1715,7 @@ void bridge(const char* id,const char* raw,void*){
   if(a[3]=="top")masks.push_back({area.left,area.top,area.right,area.top+(area.bottom-area.top)/4});
   if(a[3]=="left")masks.push_back({area.left,area.top,area.left+(area.right-area.left)/3,area.bottom});
   if(a[3]=="right")masks.push_back({area.right-(area.right-area.left)/3,area.top,area.right,area.bottom});
-  image=capture(area,masks);
+  image=capture(area,masks,nullptr,preview?1280:1440);
   // Drop the frame if a popup appeared, a password moved or focus changed.
   vector<RECT> after;
   if(!masksFor(bound,area,after)||protectedFocus()||before.size()!=after.size()||
@@ -1731,6 +1751,10 @@ void bridge(const char* id,const char* raw,void*){
    reply(web,seq.c_str(),current&&n>0?0:1,quote(result).c_str());
   }).detach();
   return;
+ }
+ if(preview){
+  armed=false;visionTicket=-1;releaseField();pixels.clear();
+  GeminiPreview::prepare(image);
  }
  if(watching)visionTicket=-1;
  else if(arg=="image"){visionTicket=ticket;visionExpiry=GetTickCount64()+30000;}
@@ -2152,6 +2176,10 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
  if(msg==WM_TIMER&&w==1){
  // Keep takeover detection responsive during work. Back off while muted
  // without affecting registered hotkeys or the separate animation timers.
+ if(GeminiPreview::viewId>=0&&(GetTickCount64()>=GeminiPreview::expires||
+    (GeminiPreview::active&&(GetForegroundWindow()!=bound||!same()||boundPid!=processId(bound))))){
+  halt();event("stop");return 0;
+ }
  if(!Freehand::tick()){halt();event("stop");return 0;}
  static UINT interval=30;
  UINT next=(Freehand::canvas.hwnd||listening||armed||watch.hwnd||dockBusy||Ink::active()||IsWindowVisible(marker)||IsWindowVisible(grid))?16:60;
@@ -2163,7 +2191,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
  }
  f12=interrupt;
  bool down=GetAsyncKeyState(VK_ESCAPE)<0;
- if(down&&!esc){DWORD now=GetTickCount();if(lastEsc&&now-lastEsc<800){BundledPlan::disconnect();++micEpoch;listening=false;Captions::clear();halt();event("stop");}lastEsc=now;}esc=down;
+ if(down&&!esc){DWORD now=GetTickCount();if(GeminiPreview::viewId>=0||(lastEsc&&now-lastEsc<800)){BundledPlan::disconnect();++micEpoch;listening=false;Captions::clear();halt();event("stop");}lastEsc=now;}esc=down;
  HWND current=GetForegroundWindow();
  static HWND lastVoiceFocus=nullptr;
  if(lastVoiceFocus!=current){

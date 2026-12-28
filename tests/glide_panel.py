@@ -11,6 +11,8 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROME"))
     from account_panel import check_local_upgrade
     check_local_upgrade(browser)
+    from gemini_panel import check_gemini
+    check_gemini(browser)
     page = browser.new_page(viewport={"width": 668, "height": 578}, reduced_motion="reduce")
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))

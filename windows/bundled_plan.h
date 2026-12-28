@@ -79,8 +79,45 @@ void notifyLink(shared_ptr<Link> source,string text){
   event("link",n->data);
  },new Notice{source,text});
 }
+// Bounded, one-way media pipe. Cancellation also unblocks a stalled WriteFile.
+struct PreviewStream {
+ mutex guard;
+ vector<string> pending;
+ Handle jobCopy;
+ bool stopped=false,ready=false;
+ bool attach(HANDLE job){
+  lock_guard<mutex> lock(guard);
+  return !stopped&&DuplicateHandle(GetCurrentProcess(),job,GetCurrentProcess(),&jobCopy.h,
+                                   JOB_OBJECT_TERMINATE,FALSE,0);
+ }
+ void stop(){
+  lock_guard<mutex> lock(guard);
+  stopped=true;pending.clear();
+  if(jobCopy.h)TerminateJobObject(jobCopy.h,1);
+  jobCopy.reset();
+ }
+ bool send(string data){
+  lock_guard<mutex> lock(guard);
+  if(stopped||pending.size()>=28)return false;
+  pending.push_back(std::move(data));return true;
+ }
+ bool flush(HANDLE pipe){
+  vector<string> queue;
+  {
+   lock_guard<mutex> lock(guard);
+   if(stopped)return false;
+   queue.swap(pending);
+  }
+  for(auto& line:queue){
+   line+='\n';DWORD written=0;
+   if(!WriteFile(pipe,line.data(),DWORD(line.size()),&written,nullptr)||written!=line.size())return false;
+  }
+  return true;
+ }
+};
 string exchangeWithWorker(const wstring& exe,wstring args,const string& request,int gen,
-                          size_t cap,ULONGLONG timeout,WindowWorker* external=nullptr,bool phone=false,shared_ptr<Link> peer=nullptr){
+                          size_t cap,ULONGLONG timeout,WindowWorker* external=nullptr,bool phone=false,shared_ptr<Link> peer=nullptr,
+                          shared_ptr<PreviewStream> preview=nullptr){
  SECURITY_ATTRIBUTES security{sizeof(security),nullptr,TRUE};
  Handle childIn,parentIn,parentOut,childOut,job,process,primary;
  if(!CreatePipe(&childIn.h,&parentIn.h,&security,0)||
@@ -109,19 +146,22 @@ string exchangeWithWorker(const wstring& exe,wstring args,const string& request,
  if(!AssignProcessToJobObject(job.h,process.h)){
   TerminateProcess(process.h,1);return {};
  }
+ if(preview&&!preview->attach(job.h))return {};
  if((external&&!external->current())||(gen!=-1&&gen!=epoch)||ResumeThread(primary.h)==DWORD(-1))return {};
  childIn.reset();childOut.reset();
  DWORD count=0;
  auto line=request+"\n";
  if(!peer){
   if(!WriteFile(parentIn.h,line.data(),DWORD(line.size()),&count,nullptr)||count!=line.size())return {};
-  parentIn.reset();
+  if(preview)SecureZeroMemory(line.data(),line.size());
+  else parentIn.reset();
  }
  string output;
  const auto until=GetTickCount64()+timeout;
  // Only fixed public maintenance requests outlive a command cancellation.
  while((gen==-1||gen==epoch)&&GetTickCount64()<until){
   if(external&&!external->current())return {};
+  if(preview&&!preview->flush(parentIn.h))return {};
   if(peer&&(peer->closed||!peer->flush(parentIn.h)))return {};
   DWORD available=0;
   if(PeekNamedPipe(parentOut.h,nullptr,0,nullptr,&available,nullptr)&&available){
@@ -129,6 +169,13 @@ string exchangeWithWorker(const wstring& exe,wstring args,const string& request,
    char chunk[4096];
    if(!ReadFile(parentOut.h,chunk,min<DWORD>(available,4096),&count,nullptr))return {};
    output.append(chunk,count);
+   if(preview&&!preview->ready&&output.rfind("ready\n",0)==0){
+    preview->ready=true;output.erase(0,6);
+    dispatch(web,[](View,void* data){
+     unique_ptr<int> generation(static_cast<int*>(data));
+     if(*generation==epoch&&!locked)event("geminiReady");
+    },new int(gen));
+   }
    if(peer){
     size_t end;
     while((end=output.find('\n'))!=string::npos){

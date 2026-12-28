@@ -1,4 +1,4 @@
-"""SkyGlide reviewed text workspace. No shell, network, model or arbitrary paths.
+"""SkyGlide reviewed text workspace. Note operations never access a network.
 
 Adapted from ZeroDive's models.lines and script.Action (MIT, LICENSE.zerodive).
 Here a stream is one bounded, newline-terminated message per approval.
@@ -130,6 +130,9 @@ def execute(a, root):
 
 
 def main():
+    if sys.argv[1:] == ["--gemini-preview"]:
+        from desktop_agent.gemini_preview import main as preview
+        return preview()
     try:
         if sys.argv[1:] == ["--sketch"]:
             from sketch_engine.worker import overlay

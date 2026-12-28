@@ -1,0 +1,11 @@
+{
+  "transcribed_command": "Guide me to the center of this window",
+  "status": "continue",
+  "speak_text": "The center of this window is marked.",
+  "needs_confirmation": false,
+  "action": {
+    "type": "click", "x": 500, "y": 500, "end_x": 500, "end_y": 500,
+    "text": "", "keys": [], "scroll_direction": "none",
+    "reasoning": "Offline coordinate example."
+  }
+}

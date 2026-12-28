@@ -24,6 +24,7 @@ const error=e=>String(e?.message||e||'Please try again.')
 const compact=()=>$('barStyle').value==='inline'
 const layout=()=>call('size',page==='bar'?(compact()?0:76)+($('details').hidden?66:Math.min(440,($('preview').hidden?92:$('preview').alt==='One-time phone code'?318:266)+$('message').scrollHeight+$('choices').scrollHeight+56)):page==='setup'?578:695,page==='bar'?(mic==='on'&&$('details').hidden?326:406):page==='setup'?668:552,page==='bar'?'bar':'sheet',page,compact()?'inline':'orb',$('reduce').checked?'still':'animate')
 function view(id){
+ if(id!=="settings")$('geminiKey').value=''
  page=id
  for(const name of ['setup','bar','settings'])$(name).hidden=name!==id
  if(id!=='bar')$(id==='setup'?'connect':'modelSlot').prepend($('modelCard'))
@@ -35,7 +36,7 @@ function report(text='',label=''){
  $('bar').dataset.state=review?'review':label==='Stopped'||label==='Error'?'error':label==='Guide'?'guide':running?(label==='Thinking'?'thinking':'acting'):/^Verified |· Verified in Calculator/.test(text)?'verified':'idle'
  clearTimeout(collapseTimer)
  clearTimeout(choiceTimer);continuation=null;appOptions=[];$('choices').replaceChildren()
- const guard=running&&!review&&label!=='Drawing'&&label!=='Local changes'
+ const guard=running&&!guideTurn&&!review&&label!=='Drawing'&&label!=='Local changes'
  if(guard!==guarded){
   guarded=guard
   const id=epoch
@@ -380,7 +381,134 @@ function forgetTurns(){
  if(chatTurns.length&&lastSpokenAnswer===chatTurns.at(-1).answer.slice(0,420))lastSpokenAnswer=''
  clearTimeout(forgetTimer);chatTurns=[];chatOwner=''
 }
+// A separate, user-started guide. Model output never enters run(), apply() or speech.
+let guideTurn=null
+function clearGemini(){
+ if(guideTurn){
+  clearTimeout(guideTurn.frameTimer)
+  clearTimeout(guideTurn.voiceTimer)
+  guideTurn=null
+ }
+ $('geminiKey').value=''
+}
+function showUsage(usage){
+ if(usage)$('geminiCounts').textContent='Attempts today (Pacific time) · '+Object.entries(usage).map(([model,count])=>model+' '+count).join(' · ')
+}
+async function keySettings(op){
+ const field=$('geminiKey'),label=$('geminiKeyStatus')
+ try{
+  if(op==='save'){
+   const key=field.value.trim()
+   field.value=''
+   await call('gemini','save',key)
+  }
+  if(op==='forget'){field.value='';await call('gemini','forget')}
+  label.textContent=await call('gemini','saved')?'Saved in Windows Credential Manager.':'No preview key saved.'
+  const result=JSON.parse(await call('gemini','usage'))
+  if(result.error)throw Error(result.error)
+  showUsage(result.usage)
+ }catch(e){label.textContent=error(e)}
+}
+$('geminiSettings').ontoggle=()=>{if($('geminiSettings').open)keySettings('status');else $('geminiKey').value=''}
+$('geminiSave').onclick=()=>keySettings('save')
+$('geminiForget').onclick=()=>keySettings('forget')
+function guideFail(turn,e){
+ if(turn!==guideTurn)return
+ cancel();report(error(e),'Stopped')
+}
+async function beginGuide(request){
+ if(page!=='bar'||guideTurn)return
+ cancel()
+ $('command').value=''
+ const turn=guideTurn={...request,id:epoch}
+ const demo=turn.mode==='demo'
+ running=true
+ report('Checking the selected window…','Guide')
+ try{
+  if(!demo){
+   if(Routing.secrets.test(turn.command)||/(?:AIza|AQ\.)[\w.-]{15,}/.test(turn.command))throw Error('Leave keys and private data out of the command.')
+   const saved=await call('gemini','saved')
+   if(guideTurn!==turn)return
+   if(!saved)throw Error('Save a Gemini preview key in Settings first.')
+  }
+  const frame=await call('look',demo?'basic':'image','gemini')
+  if(guideTurn!==turn)return
+  turn.view=String(frame.id)
+  if(demo)return submitGuide(turn)
+  if(!frame.image||Routing.privateView.test(frame.title)||Routing.challenge.test(frame.title))throw Error('Use a public window without private information.')
+  running=false
+  review={gemini:turn,id:epoch,picture:frame.image,expires:performance.now()+30000}
+  const media=turn.command?'this image and your typed request':'your mic and this window (up to 1 image/s for 12 s)'
+  const provider={live:'Gemini Live with Flash-Lite fallback',flash:'Flash-Lite with backup',helium:'Gemini Helium'}[turn.mode]
+  report('Send '+media+' to Google for '+provider+'? People may review it to improve products. No personal, sensitive or confidential data. Charges may apply. Preview only.','Guide')
+  $('approve').textContent='I’m 18+ · Share'
+  deadline=setTimeout(()=>guideFail(turn,'Consent expired. Image discarded.'),30000)
+ }catch(e){guideFail(turn,e)}
+}
+async function submitGuide(turn){
+ if(turn!==guideTurn||turn.submitted)return
+ if(turn.mode!=='demo'&&(review?.gemini!==turn||performance.now()>=review.expires))return cancel()
+ turn.submitted=true
+ clearTimeout(deadline);review=null;running=true
+ report(turn.mode==='demo'?'Loading offline example…':'Connecting to Google…','Guide')
+ try{
+  const output=await call('gemini','start',turn.view,turn.mode,turn.command,turn.mode==='demo'?'':'accept18')
+  if(turn!==guideTurn)return
+  const result=JSON.parse(output)
+  showUsage(result.usage)
+  if(result.error)throw Error(result.error)
+  const p=result.proposal,a=p.action
+  let point=null
+  if(p.status==='continue'){
+   const labels=a.text&&['click','double_click','right_click','scroll'].includes(a.type)?await call('gemini','labels',turn.view):[]
+   if(turn!==guideTurn)return
+   point=GeminiGuide.target(a,labels)
+   if(point)await call('gemini','dot',turn.view,...point)
+  }
+  if(turn!==guideTurn)return
+  await call('gemini','finish',turn.view)
+  if(turn!==guideTurn)return
+  clearGemini();running=false
+  const description=p.status==='continue'?'Proposed '+a.type.replaceAll('_',' ')+(point?' · marked':''):'No action'
+  report(result.model+' · '+description+' · nothing executed'+(p.needs_confirmation?' · confirmation required':'')+'\n'+p.speak_text,'Guide')
+ }catch(e){guideFail(turn,e)}
+}
+async function guideVoice(turn){
+ if(turn.command||turn.mode==='demo'||!turn.submitted||turn.endpoint)return
+ turn.endpoint=GeminiGuide.endpoint()
+ try{
+  await call('gemini','listen',turn.view,device)
+  if(turn!==guideTurn)return
+  report('Listening for one request… Pause to finish.','Guide')
+  turn.voiceTimer=setTimeout(()=>guideFail(turn,'Microphone timed out. Try again.'),13000)
+  async function frame(){
+   if(turn!==guideTurn||turn.ended)return
+   try{
+    await call('gemini','frame',turn.view)
+    if(turn===guideTurn&&!turn.ended)turn.frameTimer=setTimeout(frame,1050)
+   }catch(e){if(!turn.ended)guideFail(turn,e)}
+  }
+  turn.frameTimer=setTimeout(frame,1050)
+ }catch(e){guideFail(turn,e)}
+}
+function guideEvent(turn,name,data){
+ if(name==='geminiReady')return guideVoice(turn)
+ if(name==='realtimePCM'&&turn.endpoint&&!turn.ended){
+  try{
+   if(turn.endpoint(data)==='end'){
+    turn.ended=true;clearTimeout(turn.frameTimer);clearTimeout(turn.voiceTimer)
+    call('gemini','end',turn.view).catch(e=>guideFail(turn,e))
+    report('Checking the proposed target…','Guide')
+   }
+  }catch(e){guideFail(turn,e)}
+ }
+ if(['stop','locked','focus','takeover'].includes(name))return cancel()
+ if(['target','routeChanged','micError','timeout','voiceAnchorLost','micRetry','micEnded'].includes(name))
+  guideFail(turn,'Window or microphone changed. Preview stopped.')
+}
+
 function cancel(clear=true){
+ clearGemini()
  abortLinkRequest()
  pairingId=null
  if(flight){const f=flight;flight=null;clearTimeout(f.timer);f.release?.()}
@@ -2083,6 +2211,7 @@ async function propose(a,frame,id,safe,after=null,progress='',assisted=false,lit
  report((assisted?progress:a.kind==='site'?'Search '+a.provider+' for “'+a.value+'”?':a.kind==='close'?a.value:a.kind==='installed'?'Open installed app “'+a.value+'”?':Engine.describe(a))+(frame.title?'\n'+frame.title:'')+(assisted&&after?'\nAfter approval, share updated control names with the desktop assistant.':''),'Review')
 }
 async function apply(item){
+ if(item?.gemini||guideTurn)return
  if(!item||item.id!==epoch||performance.now()>=item.expires)return cancel()
  if(item.risks?.length&&item!==review)return cancel()
  if(!startedAt)startedAt=performance.now()
@@ -2170,14 +2299,18 @@ async function apply(item){
  }catch(e){if(item.id===epoch){flight=null;running=false;report(error(e),'Stopped')}}
  finally{if(item.id===epoch)resume()}
 }
-$('approve').onclick=()=>apply(review)
+$('approve').onclick=e=>review?.gemini?(e.isTrusted&&submitGuide(review.gemini)):apply(review)
 $('command').oninput=()=>{
  if(running&&flight&&!review){pausePlan();return}
  if(review||running)cancel()
  else if(mic||handsFree){handsFree=false;stopMic();if(waitingVoice)cancel(false)}
 }
-$('composer').onsubmit=e=>{e.preventDefault();run($('command').value)}
+$('composer').onsubmit=e=>{e.preventDefault()
+ const text=$('command').value,request=GeminiGuide.parse(text)
+ if(request)return beginGuide(request)
+ if(!guideTurn)run(text)}
 window.signal=(name,data)=>{
+ if(guideTurn)return guideEvent(guideTurn,name,data)
  if(['heard','partial','uncertain'].includes(name)&&typeof data==='string'){
   if(Routing.secrets.test(data)||/(?:ek_|auth_tokens\/)\w+/.test(data)){
    prepared=null

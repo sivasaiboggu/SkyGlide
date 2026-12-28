@@ -1,0 +1,25 @@
+const test=require('node:test'),assert=require('node:assert/strict')
+const guide=require('../ui/gemini-preview')
+test('Only explicit Gemini guide prefixes start a preview',()=>{
+ assert.equal(guide.parse('open Gemini'),null)
+ assert.deepEqual(guide.parse('Gemini preview find Save'),{mode:'live',command:'find Save'})
+ assert.deepEqual(guide.parse('Gemini preview'),{mode:'live',command:''})
+ assert.equal(guide.parse('Gemini demo').mode,'demo')
+})
+test('Unique UIA control first, then coordinates, never duplicate names',()=>{
+ const p={type:'click',text:' Save ',x:1000,y:0}
+ assert.deepEqual(guide.target(p,[['SAVE',23,55]]),[23,55])
+ assert.deepEqual(guide.target(p,[]),[1000,0])
+ assert.throws(()=>guide.target(p,[['Save',2,1],['save',3,4]]))
+ assert.throws(()=>guide.target({...p,x:-1},[]))
+ for(const type of ['type','zoom_in','zoom_out','hotkey','wait','none'])assert.equal(guide.target({...p,type},[]),null)
+})
+test('40ms voice packets, natural endpoint, silence and malformed capture',()=>{
+ const end=guide.endpoint(),silent=Buffer.alloc(1280).toString('base64'),loud=Buffer.alloc(1280,2).toString('base64')
+ for(let i=0;i<5;i++)assert.equal(end(loud),'more')
+ for(let i=0;i<17;i++)assert.equal(end(silent),'more')
+ assert.equal(end(silent),'end')
+ const idle=guide.endpoint()
+ assert.throws(()=>{for(let i=0;i<300;i++)idle(silent)},/No speech/)
+ assert.throws(()=>idle(''))
+})

@@ -140,6 +140,13 @@ class Meter:
         return {**dict.fromkeys(cfg.DAILY_ESTIMATE, 0),
                 **dict(self.db.execute("SELECT model,n FROM usage WHERE day=?", (self.day(),)))}
 
+    def completed(self, model):
+        # Connection setup, encoding and network travel can consume the spacing
+        # between reservations. Keep a quiet interval after the response too.
+        with self.db:
+            self.db.execute("UPDATE usage SET last=MAX(last, ?) WHERE model=?",
+                            (time.time(), model))
+
     def reserve(self, model):
         while True:
             with self.db:
@@ -349,7 +356,10 @@ def run(request, meter, source):
         for attempt in range(2):
             meter.reserve(model)
             try:
-                result = live(key, turn) if model == cfg.LIVE else rest(model, key, turn)
+                try:
+                    result = live(key, turn) if model == cfg.LIVE else rest(model, key, turn)
+                finally:
+                    meter.completed(model)
                 if key in json.dumps(result, ensure_ascii=False):
                     raise PreviewError("Private content rejected. Nothing marked.")
                 if REVIEW.search(turn.command):

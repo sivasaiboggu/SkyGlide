@@ -153,6 +153,26 @@ class PreviewTests(unittest.TestCase):
             g.run(request(command="", mode="flash"), self.meter, iter([PCM]*6))
         self.rest.assert_not_called()
 
+    def test_response_cooldown_spans_fallback_and_next_session(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "counts.db"
+            first = g.Meter(path)
+            other = g.Meter(path)
+            try:
+                self.live.side_effect = g.Failure(503)
+                # Slow connection before the error, then a fast REST reply.
+                with patch.object(g.time, "time", side_effect=[100, 103, 103, 107, 108, 110, 112]):
+                    self.assertEqual(g.run(request(), first, iter(()))["model"], c.FLASH)
+                    other.reserve(c.BACKUP)
+                self.assertEqual([call.args for call in self.sleep.call_args_list], [(4,), (2,)])
+                self.assertEqual(other.counts()[c.FLASH], 1)
+            finally:
+                first.db.close()
+                other.db.close()
+
     def test_meter_spacing_and_rollover(self):
         meter = g.Meter(":memory:")
         self.addCleanup(meter.db.close)

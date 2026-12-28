@@ -105,6 +105,15 @@ function cellNumber(text){
 }
 // Translate only known navigation phrases. Never rewrite dictated text.
 const phrases=new Map([
+ ['go back one tab','previous tab'],['go forward one tab','next tab'],
+ ['take me to the next tab','next tab'],['take me to the previous tab','previous tab'],
+ ['open another tab','new tab'],['make the page bigger','zoom in'],['make the page smaller','zoom out'],
+ ['కొత్త ట్యాబ్ తెరువు','new tab'],['కొత్త ట్యాబ్ ఓపెన్ చేయి','new tab'],
+ ['నెక్స్ట్ ట్యాబ్','next tab'],['తర్వాతి ట్యాబ్','next tab'],['మునుపటి ట్యాబ్','previous tab'],
+ ['नया टैब खोलो','new tab'],['अगले टैब पर जाओ','next tab'],['पिछले टैब पर जाओ','previous tab'],
+ ['agla tab kholo','next tab'],['pichle tab par jao','previous tab'],
+ ['next tab ki vellu','next tab'],['previous tab ki vellu','previous tab'],
+ ['zoom in cheyi','zoom in'],['zoom out cheyi','zoom out'],['zoom in karo','zoom in'],['zoom out karo','zoom out'],
  ['kinda scroll cheyi','scroll down'],['paiki scroll cheyi','scroll up'],
  ['neeche scroll karo','scroll down'],['upar scroll karo','scroll up'],
  ['grid chupinchu','show grid'],['grid dikhao','show grid'],
@@ -120,9 +129,10 @@ const phrases=new Map([
  ['undo what you just did','undo layout'],['undo window change','undo layout']
  ])
 function localize(q){
+ if(phrases.has(q))return phrases.get(q)
  const app=q.match(/^(.+?) (?:खोलो|खोलें|kholo|ఓపెన్ చేయి|open chey|open cheyi|open cheyyi|open karo|తెరువు)$/)
  if(app)return 'open '+({'क्रोम':'chrome','క్రోమ్':'chrome','नोटपैड':'notepad','నోట్‌ప్యాడ్':'notepad'}[app[1]]||app[1])
- return phrases.get(q)||q
+ return q
 }
 // Resolve only complete, final speech. Preserve literal notes, searches,
 // dictated text and unmatched requests for their existing review routes.

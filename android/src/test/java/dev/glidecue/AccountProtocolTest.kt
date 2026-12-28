@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AccountProtocolTest {
+    @Test fun explicitAddressOnlyOpensReview() {
+        assertEquals("tap Search" to false,geminiBarRequest("Gemini, could you please tap Search"))
+        assertEquals("to Search" to true,geminiBarRequest("Gemini guide me to Search"))
+        assertEquals("type Yes, please" to false,geminiBarRequest("Gemini task type Yes, please"))
+        assertNull(geminiBarRequest("type Gemini task tap Search"))
+        assertNull(geminiBarRequest("Gemini don't tap Send"))
+    }
     @Test fun manualOnlyAndBoundedFallback() {
         with(GeminiConfig) {
             assertEquals(listOf(live,flash,backup),route(live,true))

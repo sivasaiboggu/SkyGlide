@@ -59,7 +59,12 @@ function report(text='',label=''){
  $('approve').hidden=!review
  $('bar').classList.toggle('busy',running)
  $('command').disabled=running&&!flight
- $('mic').disabled=!handsFree&&(running||!!review)
+ const sharingVoice=!!guideTurn?.listening&&!guideTurn.ended
+ $('mic').disabled=!sharingVoice&&!handsFree&&(running||!!review)
+ if(sharingVoice){
+  $('mic').innerHTML=stopIcon
+  $('mic').setAttribute('aria-label','Stop Gemini voice task')
+ }
  if(handsFree){
   $('mic').innerHTML=stopIcon
   $('mic').setAttribute('aria-label','Stop listening')
@@ -400,9 +405,20 @@ function forgetTurns(){
 }
 // A separate, user-started guide. Model output never enters run(), apply() or speech.
 let guideTurn=null
+function showGeminiMic(turn,on){
+ turn.listening=on
+ $('bar').classList.toggle('sharingVoice',on)
+ if(!on){
+  $('mic').innerHTML=micIcon
+  $('mic').setAttribute('aria-label','Microphone')
+  $('command').placeholder='Control computer'
+  $('bar').style.setProperty('--gain',0)
+ }
+}
 function clearGemini(){
  $('geminiNext').checked=$('geminiTaskNext').checked=false
  if(guideTurn){
+  if(guideTurn.listening)showGeminiMic(guideTurn,false)
   clearTimeout(guideTurn.frameTimer)
   clearTimeout(guideTurn.voiceTimer)
   guideTurn=null
@@ -592,9 +608,17 @@ async function guideVoice(turn){
 }
 function guideEvent(turn,name,data){
  if(name==='geminiReady')return guideVoice(turn)
- if(name==='micReady'&&turn.endpoint&&!turn.ended)
+ if(name==='micReady'&&turn.endpoint&&!turn.ended){
+  showGeminiMic(turn,true)
+  $('command').placeholder=turn.task?'Listening · Gemini task':turn.execute?'Listening · One action':'Listening · Preview only'
   return report('Listening for one request… Pause to finish.','Guide')
+ }
+ if(name==='level'&&turn.listening){
+  $('bar').style.setProperty('--gain',Math.min(100,Math.max(0,Number(data)||0))/100)
+  return
+ }
  if(name==='geminiEnd'&&turn.endpoint&&!turn.ended){
+  showGeminiMic(turn,false)
   turn.ended=true;clearTimeout(turn.frameTimer);clearTimeout(turn.voiceTimer)
   call('gemini','end',turn.view).catch(e=>guideFail(turn,e))
   return report('Checking the proposed target…','Guide')
@@ -1786,7 +1810,10 @@ async function run(text,spoken=false){
  if(Routing.secrets.test(text)||/(?:AIza|AQ\.)[\w.-]{15,}/.test(text)||/(?:ek_|auth_tokens\/)\w+/.test(text)){running=false;report('Complete this sensitive step yourself in the app.','Stopped');return}
  report(text,'Thinking')
  try{
-  if(spoken&&/^gemini (act|task)[.!?]*$/i.test(text.trim()))return await beginGuide(GeminiGuide.parse(text.trim().replace(/[.!?]+$/,'')))
+  if(spoken&&/^gemini[ ,:]/i.test(text.trim())){
+   const request=GeminiGuide.parse(text.trim().replace(/[.!?]+$/,''))
+   if(request&&!request.desktop&&request.mode==='live')return await beginGuide(request)
+  }
   const guideOnly=text.match(/^guide me[ ,:]+(.+)$/i)
   if(guideOnly&&!model)return await localGuide(guideOnly[1],id)
   if(chatRequest.test(commandText(text)))return await chatTurn(commandText(text),id)

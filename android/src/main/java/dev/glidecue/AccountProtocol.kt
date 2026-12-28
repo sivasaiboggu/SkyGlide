@@ -60,6 +60,17 @@ internal fun accountNotice(status:Int) = when(status) {
 
 // The user can ask for a guide in preview mode. A question or wake word
 // cannot authorize an action, even as a later clause in a longer task.
+internal fun geminiBarRequest(raw: String): Pair<String,Boolean>? {
+    val match = Regex("""(?i)^gemini[,:]?\s+(?:(?:can|could|would) you\s+)?(?:please\s+)?(task|preview|guide me|tap|click|scroll|swipe|go back|go home)(?:\s+(.+))?$""").matchEntire(raw.trim()) ?: return null
+    val verb = match.groupValues[1].lowercase()
+    val rest = match.groupValues[2].trim()
+    return when (verb) {
+        "guide me", "preview" -> rest to true
+        "task" -> rest to false
+        else -> if (rest.isEmpty() && !verb.startsWith("go ")) null else "$verb $rest".trim() to false
+    }
+}
+
 internal fun validGeminiGoal(goal:String, preview:Boolean):Boolean {
     if (goal.isBlank() || goal.length>500) return false
     val clauses=goal.split(Regex("""(?i)\s+(?:and\s+)?then\s+"""))

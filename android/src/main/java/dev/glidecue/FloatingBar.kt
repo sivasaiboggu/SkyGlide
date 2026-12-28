@@ -316,9 +316,9 @@ class Request : ComponentActivity() {
             else hint="Tap the floating logo over an unlocked public app."
             return
         }
-        val screenRequest=Regex("""(?i)gemini (task|preview)(?:\s+(.+))?""").matchEntire(raw.trim())
+        val screenRequest=geminiBarRequest(raw)
         if (screenRequest!=null && source==null) {
-            geminiConsent(screenRequest.groupValues[2].trim(),screenRequest.groupValues[1].equals("preview",true))
+            geminiConsent(screenRequest.first,screenRequest.second)
             return
         }
         voiceStopReason(raw)?.let { reset(); hint = it; return }

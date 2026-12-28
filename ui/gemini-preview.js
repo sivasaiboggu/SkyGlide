@@ -1,6 +1,14 @@
 // Pure planning helpers. Only the native host can deliver input.
 const GeminiGuide=(()=>{
  function parse(text){
+  // Require a direct address. Quoted requests and bare app names stay local.
+  const addressed=/^gemini[, :]\s*(?:(?:could|would|can) you\s+)?(?:please\s+)?(task|preview|act|guide me)(?:[,:]?\s+(.+))?$/i.exec(text.trim())
+  if(addressed){
+   const mode=addressed[1].toLowerCase()==='guide me'?'preview':addressed[1]
+   text='Gemini '+mode+' '+(addressed[2]||'')
+  }
+  const natural=/^gemini[, :]\s*(?:(?:could|would|can) you\s+)?(?:please\s+)?((?:zoom (?:in|out)|scroll (?:up|down)|click|double click|right click|go back|go forward|open a new tab)\b.*)$/i.exec(text.trim())
+  if(natural)text='Gemini task '+natural[1]
   const task=/^gemini task(?:\s+(flash|helium))?(?:\s+(.+))?$/i.exec(text.trim())
   if(task)return {mode:task[1]?.toLowerCase()||'live',execute:true,task:true,command:(task[2]||'').trim()}
   const act=/^gemini act(?:\s+(flash|helium))?(?:\s+(.+))?$/i.exec(text.trim())
@@ -41,7 +49,9 @@ const GeminiGuide=(()=>{
  const normal=s=>s.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ').replace(/[.!?]+$/,'')
  const forbidden=/\b(?:cancel|stop|never|avoid|without|do not|don['’]t|unless|instead|then|guide me|point to|show me|where is)\b|^(?:hey )?(?:sky ?)?glide$/i
  function plan(proposal,typed,labels,policy){
-  const a=proposal.action,command=(typed||proposal.transcribed_command).trim(),q=normal(command)
+  const a=proposal.action,command=(typed||proposal.transcribed_command).trim()
+  const q=normal(command).replace(/^(?:(?:can|could|would) you )?(?:please )?/,'')
+   .replace(/^(?:click|tap) on /,'click ').replace(/^open a new tab$/,'new tab')
   if(proposal.status!=='continue'||!q||policy.noise(command)||forbidden.test(q)||
      policy.challenge.test(command)||policy.secrets.test(a.text)||policy.challenge.test(a.text)||
      /(?:AIza|AQ\.)[\w.-]{12,}/.test(command+' '+a.text))throw Error('Use one clear, public action. Nothing sent.')

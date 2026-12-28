@@ -106,3 +106,12 @@ test('coordinate jitter and unused text cannot authorize a third scroll',()=>{
  turn.completed.push(scroll(201,'alternate').signature)
  assert.throws(()=>scroll(202,'elsewhere'),/third/)
 })
+test('Direct requests preserve preview and literal boundaries',()=>{
+ assert.deepEqual(guide.parse('Gemini, could you please zoom in then zoom out'),guide.parse('Gemini task zoom in then zoom out'))
+ assert.deepEqual(guide.parse('Gemini guide me to Edit'),{mode:'live',command:'to Edit'})
+ assert.equal(guide.parse('type Gemini task zoom in'),null)
+ assert.equal(guide.parse("Gemini don't click Send"),null)
+ assert.equal(guide.parse('Gemini task type Yes, please').command,'type Yes, please')
+ assert.equal(assess(proposal('click','Search'),'Could you please click on Search?').review,false)
+ assert.equal(assess(proposal('click','Send'),'Please click on Send','Send').review,true)
+})

@@ -292,9 +292,11 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
  #bar #composer #mute[aria-pressed=true]{background:#c5efff;color:#094368}
  #bar #composer :is(#mic,#send){width:41px;height:41px;background:linear-gradient(140deg,#298aff,#204dcc);
   color:white;box-shadow:inset 0 1px 1px #fff6,0 3px 9px #183ead38;order:3}
+ #bar.sharingVoice #composer #handle img{transform:scale(calc(1 + .10 * var(--gain)))}
+ #bar.sharingVoice #composer:after{content:"";position:absolute;bottom:2px;left:14%;width:72%;height:3px;border-radius:3px;background:#19b79a;transform:scaleX(var(--gain));transition:transform 80ms linear;pointer-events:none}
  #bar #composer #send{width:34px;height:34px;order:0}
  #bar #composer #gear{order:2}
- #bar.listening #composer #mic{background:#c12a48;box-shadow:0 0 0 4px #ff829e22}
+ #bar.sharingVoice #composer #mic,#bar.listening #composer #mic{background:#c12a48;box-shadow:0 0 0 4px #ff829e22}
  #bar #composer :is(#mic,#send):hover{filter:brightness(1.1)}
  #bar #composer :is(#mic,#send):active{transform:scale(.94)}
  #bar #composer #heard{color:var(--ink);font-size:14px;font-weight:550}

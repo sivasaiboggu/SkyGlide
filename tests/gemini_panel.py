@@ -213,7 +213,10 @@ def check_gemini(browser):
         page.wait_for_function("sent.some(x=>x[1]==='listen')")
         page.evaluate("signal('micReady','shared');signal('inputQuiet','')")
         expect(page.locator("#message")).to_contain_text("Check mute")
-        page.evaluate("signal('inputRestored','')")
+        expect(page.locator("#mic")).to_have_accessible_name("Stop Gemini voice task")
+        expect(page.locator("#mic")).to_be_enabled()
+        page.evaluate("signal('level','68');signal('inputRestored','')")
+        assert page.evaluate("document.querySelector('#bar').style.getPropertyValue('--gain')==='0.68'")
         expect(page.locator("#message")).to_contain_text("Listening")
         if event == "micRetry":
             page.evaluate("signal('micRetry','Selected microphone disconnected.');window.endVoice()")
@@ -223,6 +226,8 @@ def check_gemini(browser):
             page.evaluate("signal('geminiEnd','');signal('geminiEnd','')")
             expect(page.locator("#message")).to_contain_text("reports done")
             assert page.evaluate("['end','stage','commit','next'].every(op=>sent.filter(x=>x[1]===op).length===1)")
+        expect(page.locator("#mic")).to_have_accessible_name("Microphone")
+        assert not page.evaluate("document.querySelector('#bar').classList.contains('sharingVoice')")
     print("PASS one-use voice task consent, dock mic, device failure, stale reply and single action")
     assert not errors, errors
     print("PASS simulated Gemini action, named control, reclassification, trusted approval, cancellation, wake rejection, TTS and zoom")

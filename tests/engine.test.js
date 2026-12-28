@@ -397,3 +397,9 @@ test('structured provider replies reject tool deltas, truncation and non-stop fi
  assert.equal(E.replyStream(false,true)(data({delta:{content:full},finish_reason:'stop'}),true),full)
  assert.throws(()=>E.replyStream(false,true)(data({delta:{content:word.padEnd(3601)}}),true))
 })
+test('Tab and zoom phrases are exact and never replace a draft',()=>{
+ for(const [phrase,value] of [['go back one tab','previous tab'],['కొత్త ట్యాబ్ తెరువు','new tab'],['अगले टैब पर जाओ','next tab'],['zoom out cheyi','zoom out'],['zoom in karo','zoom in']]){
+  assert.deepEqual(E.direct(phrase),{kind:'key',value})
+  assert.equal(E.direct('type '+phrase).value,phrase)
+ }
+})

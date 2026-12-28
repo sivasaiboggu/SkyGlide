@@ -3,6 +3,7 @@ namespace DesktopFrames {
 struct View {
  RECT screen{};
  vector<RECT> visible,masks;
+ vector<HWND> handles;
  string windows,titles;
 };
 struct Session {
@@ -57,13 +58,14 @@ bool inspect(View& v){
        RECT{r.left,safe.top,safe.left,safe.bottom},RECT{safe.right,safe.top,r.right,safe.bottom}})
    if(!IsRectEmpty(&border))v.masks.push_back(border);
   v.visible.push_back(safe);
+  v.handles.push_back(h);
   v.windows+=to_string((uintptr_t)h)+":"+to_string(processId(h))+":"+coords(safe)+quote(name);
   if(!v.titles.empty())v.titles+=",";
   v.titles+=quote(name);
  }
  return !v.visible.empty();
 }
-string read(const string& op,const string& key){
+string read(const string& op,const string& key,string* guideImage=nullptr){
  const bool preview=op=="preview";
  if(preview)clear();
  else if(key!=session.key||key.empty()||GetTickCount64()>=session.until||
@@ -71,7 +73,7 @@ string read(const string& op,const string& key){
    op!=(session.approved?"next":"approve"))return "";
  View before,after;
  if(!inspect(before)||(!preview&&before.windows!=session.windows))return "";
- auto image=capture(before.screen,before.masks,&before.visible);
+ auto image=capture(before.screen,before.masks,&before.visible,guideImage?1280:1440);
  if(image.empty()||image.size()>1900000||!inspect(after)||before.windows!=after.windows||
     before.masks.size()!=after.masks.size()||!equal(before.masks.begin(),before.masks.end(),after.masks.begin(),
      [](const RECT& a,const RECT& b){return EqualRect(&a,&b);}))return "";
@@ -82,6 +84,7 @@ string read(const string& op,const string& key){
   if(!session.approved){session.approved=true;session.until=now+60000;}
   session.next=now+850;--session.remaining;
  }
+ if(guideImage)*guideImage=image;
  return "{\"key\":"+quote(session.key)+",\"titles\":["+before.titles+"],\"image\":"+quote(image)+"}";
 }
 }

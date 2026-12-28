@@ -4,7 +4,7 @@ wchar_t credential[]=L"SkyGlide/GeminiPreview";
 int viewId=-1;
 ULONGLONG expires=0,nextFrame=0;
 string image;
-bool voice=false,markerAllowed=false;
+bool voice=false,markerAllowed=false,allDisplays=false;
 shared_ptr<BundledPlan::PreviewStream> active;
 
 bool validKey(const string& key){
@@ -22,7 +22,7 @@ string readKey(){
  return validKey(key)?key:string{};
 }
 bool saveKey(string& key){
- if(!validKey(key))return false;
+ if(!validKey(key)){SecureZeroMemory(key.data(),key.size());return false;}
  CREDENTIALW record{};
  record.Type=CRED_TYPE_GENERIC;record.TargetName=credential;
  record.Persist=CRED_PERSIST_LOCAL_MACHINE;
@@ -30,14 +30,21 @@ bool saveKey(string& key){
  bool saved=CredWriteW(&record,0)!=0;
  SecureZeroMemory(key.data(),key.size());return saved;
 }
+bool unchanged(DesktopFrames::View& view){
+ return !DesktopFrames::session.key.empty()&&DesktopFrames::inspect(view)&&
+        view.windows==DesktopFrames::session.windows;
+}
 void stop(){
+ if(viewId>=0&&viewId==ticket)++ticket;
+ if(allDisplays)DesktopFrames::clear();
+ allDisplays=false;
  if(active)active->stop();
  active.reset();
  if(voice){++micEpoch;listening=false;meter={};}
  voice=false;viewId=-1;expires=0;markerAllowed=false;image.clear();
 }
-void prepare(const string& jpeg){
- stop();viewId=ticket;expires=GetTickCount64()+30000;image=jpeg;
+void prepare(const string& jpeg,bool desktop=false){
+ stop();allDisplays=desktop;viewId=ticket;expires=GetTickCount64()+30000;image=jpeg;
 }
 bool current(){
  return viewId==ticket&&bound&&bound==GetForegroundWindow()&&!locked&&
@@ -57,6 +64,12 @@ bool masks(vector<RECT>& boxes){
 }
 bool frame(){
  if(!voice||!active||GetTickCount64()<nextFrame)return false;
+ if(allDisplays){
+  string frame;
+  if(!current()||DesktopFrames::read("next",DesktopFrames::session.key,&frame).empty()||!current())return false;
+  nextFrame=GetTickCount64()+1000;
+  return active->send("frame "+frame);
+ }
  vector<RECT> before,after;
  if(!masks(before))return false;
  auto jpeg=capture(area,before,nullptr,1280);
@@ -70,6 +83,21 @@ bool coordinate(const string& s){
 }
 bool dot(const string& x,const string& y){
  if(!markerAllowed||!coordinate(x)||!coordinate(y)||!current())return false;
+ if(allDisplays){
+  DesktopFrames::View v;
+  if(!unchanged(v))return false;
+  auto& r=v.screen;
+  POINT p{r.left+MulDiv(atoi(x.c_str()),r.right-r.left-1,1000),
+          r.top+MulDiv(atoi(y.c_str()),r.bottom-r.top-1,1000)};
+  for(auto& box:v.masks)if(PtInRect(&box,p))return false;
+  auto h=GetAncestor(WindowFromPoint(p),GA_ROOT);
+  for(size_t i=0;i<v.visible.size();++i){
+   if(v.handles[i]==h&&PtInRect(&v.visible[i],p)&&current()){
+    markerAllowed=false;mark(p,"circle","Preview",300);return true;
+   }
+  }
+  return false;
+ }
  POINT p{area.left+MulDiv(atoi(x.c_str()),area.right-area.left-1,1000),
          area.top+MulDiv(atoi(y.c_str()),area.bottom-area.top-1,1000)};
  vector<RECT> boxes;
@@ -88,8 +116,10 @@ void launch(string seq,string request,bool usage){
   dispatch(web,[](View,void* data){
    unique_ptr<Result> p(static_cast<Result*>(data));
    bool ok=p->generation==epoch&&!locked;
+   if(!p->usage&&ok&&p->view!=viewId)ok=false;
    if(!p->usage&&ok){
-    ok=p->view==viewId&&active&&current();
+    ok=active&&current();
+    if(ok&&allDisplays){DesktopFrames::View view;ok=unchanged(view);}
     if(voice){++micEpoch;listening=false;meter={};voice=false;}
     active.reset();markerAllowed=ok&&!p->data.empty();
    }
@@ -114,7 +144,11 @@ void handle(const char* id,vector<string>& a){
   }
   if(op=="usage"){launch(id,"{\"mode\":\"usage\"}",true);return;}
  }
- if(op=="saved"){done(readKey().empty()?"false":"true");return;}
+ if(op=="saved"){
+  auto key=readKey();bool saved=!key.empty();
+  SecureZeroMemory(key.data(),key.size());
+  done(saved?"true":"false");return;
+ }
  if(sheet||a[3]!=to_string(viewId)||viewId!=ticket||!bound||!same()||
     (op=="start"&&!focus())||!current()){
   bad("Window changed or consent expired. Try again.");return;
@@ -124,9 +158,15 @@ void handle(const char* id,vector<string>& a){
   string request;
   if(mode=="demo"&&image.empty())request="{\"mode\":\"demo\"}";
   else{
-   if(image.empty()||a[6]!="accept18"||a[5].size()>2000||
+   if(image.empty()||a[6]!=(allDisplays?"acceptAll18":"accept18")||a[5].size()>2000||
       (mode!="live"&&mode!="flash"&&mode!="helium")){
     bad("Review this window and consent first.");return;
+   }
+   if(allDisplays){
+    string checked;
+    if(DesktopFrames::read("approve",DesktopFrames::session.key,&checked).empty()||!current()){
+     bad("Desktop changed. Review again.");return;
+    }
    }
    auto key=readKey();
    if(key.empty()){bad("Save your Gemini preview key in Settings.");return;}
@@ -141,7 +181,21 @@ void handle(const char* id,vector<string>& a){
  }
  if(op=="finish"&&!active){stop();return done("true");}
  if(op=="labels"&&markerAllowed){
-  auto labels=controls(bound,false,false,true);
+  string labels;
+  if(allDisplays){
+   DesktopFrames::View v;
+   if(!unchanged(v)){bad("Desktop changed.");return;}
+   labels="[";
+   for(auto h:v.handles){
+    auto list=controls(h,false,false,true,nullptr,&v.screen);
+    if(list=="null"||labels.size()+list.size()>256000){bad("Cannot verify controls.");return;}
+    if(list.size()>2){
+     if(labels.size()>1)labels+=",";
+     labels+=list.substr(1,list.size()-2);
+    }
+   }
+   labels+="]";
+  }else labels=controls(bound,false,false,true,nullptr,&area);
   if(current()&&labels!="null")done(labels);else bad("Cannot verify visible controls.");
   return;
  }

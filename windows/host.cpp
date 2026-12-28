@@ -595,7 +595,7 @@ bool bindShortcut(const string& name){
  }
  shortcutId=next;shortcutName=name;return true;
 }
-string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false,IUIAutomationElement* document=nullptr){
+string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false,IUIAutomationElement* document=nullptr,const RECT* desktop=nullptr){
  if(buttons)badges.clear();
  if(!ua)return "[]";
  Com<IUIAutomationElement> root;Com<IUIAutomationCondition> cond;Com<IUIAutomationElementArray> list;
@@ -656,7 +656,7 @@ string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false,IUI
  type!=UIA_ListItemControlTypeId&&type!=UIA_ComboBoxControlTypeId)||
  FAILED(el->get_CachedIsEnabled(&enabled))||!enabled||GetAncestor(WindowFromPoint({x,y}),GA_ROOT)!=h)continue;
  }
- if(!PtInRect(&area,{x,y})||FAILED(el->get_CachedName(&name))||!name)continue;
+ if(!PtInRect(desktop?desktop:&area,{x,y})||FAILED(el->get_CachedName(&name))||!name)continue;
  string label=utf(name);SysFreeString(name);if(label.empty()||label.size()>100)continue;
  if(buttons){
  POINT p{x-area.left,y-area.top};
@@ -665,6 +665,11 @@ string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false,IUI
  badges.push_back(p);
  }
  if(s.size()>1)s+=",";
+ if(desktop){
+  s+="["+quote(label)+","+to_string(MulDiv(x-desktop->left,1000,desktop->right-desktop->left-1))+","+
+     to_string(MulDiv(y-desktop->top,1000,desktop->bottom-desktop->top-1))+"]";
+  continue;
+ }
  s+="["+quote(label)+","+to_string((x-area.left)*1000/(area.right-area.left))+","+to_string((y-area.top)*1000/(area.bottom-area.top))+(document?","+quote(role):"")+"]";
  }return s+"]";
 }
@@ -1682,6 +1687,17 @@ void bridge(const char* id,const char* raw,void*){
  bound=target;boundPid=processId(bound);boundTitle=title(bound);
  if(boundTitle.find("SkyGlide settings")!=string::npos||boundTitle.find("GlideCue settings")!=string::npos){bad("Switch away from SkyGlide settings first.");return;}
  if(arg!="layout"&&protectedFocus()){bad("Focus a non-password control in the target app.");return;}
+ if(arg=="basic"&&a[3]=="geminiDesktop"){
+  if(watch.hwnd||liveTicket||!same()||GetForegroundWindow()!=bound){bad("Select a public window first.");return;}
+  string first;
+  auto frame=DesktopFrames::read("preview","",&first);
+  if(frame.empty()||!same()||GetForegroundWindow()!=bound){
+   DesktopFrames::clear();bad("Desktop changed or unavailable.");return;
+  }
+  armed=false;visionTicket=-1;releaseField();pixels.clear();
+  GeminiPreview::prepare(first,true);
+  done(frame);return;
+ }
  const bool guideLabels=arg=="labels"&&(a[3]=="watchLabel"||a[3]=="guideRepeat");
  Browser::View pageView;
  if(arg=="labels"&&a[3]=="planner"&&browserWindow(bound)&&(!pageView.read(bound)||!pageView.document)){
@@ -1756,7 +1772,7 @@ void bridge(const char* id,const char* raw,void*){
   armed=false;visionTicket=-1;releaseField();pixels.clear();
   GeminiPreview::prepare(image);
  }
- if(watching)visionTicket=-1;
+ if(watching||preview)visionTicket=-1;
  else if(arg=="image"){visionTicket=ticket;visionExpiry=GetTickCount64()+30000;}
  POINT cursor{};
  string pointer="null";

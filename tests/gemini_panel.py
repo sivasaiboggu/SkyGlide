@@ -17,6 +17,9 @@ def check_gemini(browser):
           if(op==='onboarding')return false
           if(op==='config'||op==='maintenance')return {}
           if(['recordingInputs','recordingOutputs','speechProfiles'].includes(op))return []
+          if(op==='look'&&args[0]==='geminiDesktop')
+            return {key:'41',titles:[window.privateApp?'Inbox':'Sample'],image:'/9j/2Q=='}
+          if(op==='look'&&arg==='labels')return {id:42,title:'Sample',labels:[['Edit',310,410]]}
           if(op==='look')return {id:31,title:'Sample',image:arg==='image'?'/9j/2Q==':''}
           if(op==='gemini'&&arg==='labels')return [['Save',234,432]]
           if(op==='gemini'&&arg==='usage')return '{"usage":{"gemini-4-live":0}}'
@@ -44,6 +47,25 @@ def check_gemini(browser):
         page.fill("#command", text)
         page.press("#command", "Enter")
 
+    submit("Guide me to the Edit button")
+    page.wait_for_function("sent.some(x=>x[0]==='mark'&&x[2]==='point'&&x[3]==='Edit')")
+    assert page.evaluate("!sent.some(x=>['act','arm'].includes(x[0])||x[1]==='start')")
+    submit("Gemini desktop find Save")
+    expect(page.locator("#message")).to_contain_text("Enable Window previews")
+    page.click("#gear")
+    expect(page.locator("#images")).to_be_enabled()
+    page.evaluate("document.querySelector('#images').checked=true;window.privateApp=true")
+    page.click("#done")
+    submit("Gemini desktop find Save")
+    expect(page.locator("#message")).to_contain_text("private")
+    page.evaluate("window.privateApp=false")
+    submit("Explain changes across my desktop find Save")
+    expect(page.locator("#message")).to_contain_text("ALL displays")
+    assert page.evaluate("!sent.some(x=>x[1]==='start')")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("nothing executed")
+    assert page.evaluate("sent.some(x=>x.at(-1)==='acceptAll18')&&sent.some(x=>x.join('|')==='gemini|dot|41|234|432')")
+    page.evaluate("sent.length=0")
     submit("Gemini preview find Save")
     expect(page.locator("#approve")).to_contain_text("18+")
     assert page.evaluate("!sent.some(([op,arg])=>op==='gemini'&&['listen','start'].includes(arg))")
@@ -69,6 +91,9 @@ def check_gemini(browser):
     page.click("#approve")
     page.wait_for_function("typeof window.release==='function'")
     page.evaluate("signal('geminiReady','')")
+    page.wait_for_function("sent.some(x=>x[1]==='listen')")
+    expect(page.locator("#message")).not_to_contain_text("Listening")
+    page.evaluate("signal('micReady','shared')")
     expect(page.locator("#message")).to_contain_text("Listening")
     page.evaluate("signal('heard','open calculator')")
     page.click("#cancel")

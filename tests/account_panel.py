@@ -36,8 +36,10 @@ def check_local_upgrade(browser):
         expect(page.locator("#bar")).to_be_visible()
         assert not page.locator("#login,#logout,#picker,#planQuestion").count()
         page.click("#gear")
+        # Local OCR is usable independently. Old sharing preferences never carry over.
+        expect(page.locator("#share")).to_be_disabled()
+        expect(page.locator("#images")).to_be_enabled()
         for control in ("share", "images"):
-            expect(page.locator("#" + control)).to_be_disabled()
             expect(page.locator("#" + control)).not_to_be_checked()
         expect(page.locator("#useProvider")).not_to_be_checked()
         if returning:

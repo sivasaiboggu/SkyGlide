@@ -432,19 +432,23 @@ async function beginGuide(request){
  report('Checking the selected window…','Guide')
  try{
   if(!demo){
-   if(Routing.secrets.test(turn.command)||/(?:AIza|AQ\.)[\w.-]{15,}/.test(turn.command))throw Error('Leave keys and private data out of the command.')
+   if(turn.desktop&&!$('images').checked)throw Error('Enable Window previews before reviewing all displays.')
+   if(turn.command.length>500||Routing.privateView.test(turn.command)||Routing.secrets.test(turn.command)||/(?:AIza|AQ\.)[\w.-]{15,}/.test(turn.command))throw Error('Leave keys and private data out of the command.')
    const saved=await call('gemini','saved')
    if(guideTurn!==turn)return
    if(!saved)throw Error('Save a Gemini preview key in Settings first.')
   }
-  const frame=await call('look',demo?'basic':'image','gemini')
+  const frame=turn.desktop?await call('look','basic','geminiDesktop'):
+   await call('look',demo?'basic':'image','gemini')
   if(guideTurn!==turn)return
-  turn.view=String(frame.id)
+  if(turn.desktop&&(!frame.key||!publicTitles(frame.titles)))throw Error('Desktop unavailable or private. Sharing stopped.')
+  turn.view=String(turn.desktop?frame.key:frame.id)
   if(demo)return submitGuide(turn)
-  if(!frame.image||Routing.privateView.test(frame.title)||Routing.challenge.test(frame.title))throw Error('Use a public window without private information.')
+  if(!frame.image||(!turn.desktop&&!publicTitles([frame.title])))throw Error('Use a public window without private information.')
   running=false
   review={gemini:turn,id:epoch,picture:frame.image,expires:performance.now()+30000}
-  const media=turn.command?'this image and your typed request':'your mic and this window (up to 1 image/s for 12 s)'
+  const scope=turn.desktop?'visible apps across ALL displays':'this window'
+  const media=turn.command?scope+' and your typed request':'your mic and '+scope+' (up to 1 image/s for 12 s)'
   const provider={live:'Gemini Live with Flash-Lite fallback',flash:'Flash-Lite with backup',helium:'Gemini Helium'}[turn.mode]
   report('Send '+media+' to Google for '+provider+'? People may review it to improve products. No personal, sensitive or confidential data. Charges may apply. Preview only.','Guide')
   $('approve').textContent='I’m 18+ · Share'
@@ -458,7 +462,7 @@ async function submitGuide(turn){
  clearTimeout(deadline);review=null;running=true
  report(turn.mode==='demo'?'Loading offline example…':'Connecting to Google…','Guide')
  try{
-  const output=await call('gemini','start',turn.view,turn.mode,turn.command,turn.mode==='demo'?'':'accept18')
+  const output=await call('gemini','start',turn.view,turn.mode,turn.command,turn.mode==='demo'?'':turn.desktop?'acceptAll18':'accept18')
   if(turn!==guideTurn)return
   const result=JSON.parse(output)
   showUsage(result.usage)
@@ -487,7 +491,7 @@ async function guideVoice(turn){
  try{
   await call('gemini','listen',turn.view,device)
   if(turn!==guideTurn)return
-  report('Listening for one request… Pause to finish.','Guide')
+  if(turn.ended)return
   turn.voiceTimer=setTimeout(()=>guideFail(turn,'Microphone timed out. Try again.'),13000)
   async function frame(){
    if(turn!==guideTurn||turn.ended)return
@@ -501,6 +505,8 @@ async function guideVoice(turn){
 }
 function guideEvent(turn,name,data){
  if(name==='geminiReady')return guideVoice(turn)
+ if(name==='micReady'&&turn.endpoint&&!turn.ended)
+  return report('Listening for one request… Pause to finish.','Guide')
  if(name==='realtimePCM'&&turn.endpoint&&!turn.ended){
   try{
    if(turn.endpoint(data)==='end'){
@@ -773,11 +779,13 @@ async function watchWindow(id,continuous=false){
 // Separate consent from local Watch and single-picture sharing. Every model
 // answer goes straight to textContent. No command parser or desktop tools.
 const desktopRequest=/^explain changes across (?:my |the )?(?:full |entire )?desktop\b[ ,.:—-]*(.*)$/i
+function publicTitles(titles){
+ return Array.isArray(titles)&&titles.length>0&&titles.every(s=>typeof s==='string'&&s.trim()&&
+  !Routing.privateView.test(s)&&!Routing.secrets.test(s)&&!Routing.challenge.test(s)&&!Routing.sensitive.test(s))
+}
 async function desktopFrame(phase,key=''){
  const f=await call('desktopFrames',phase,key)
- if(!f?.key||key&&f.key!==key||!f.image||f.image.length>1900000||!Array.isArray(f.titles)||
-    !f.titles.length||f.titles.some(s=>!s||Routing.privateView.test(s)||Routing.secrets.test(s)||
-    Routing.challenge.test(s)||Routing.sensitive.test(s)))throw Error('Desktop unavailable or private. Sharing stopped.')
+ if(!f?.key||key&&f.key!==key||!f.image||f.image.length>1900000||!publicTitles(f.titles))throw Error('Desktop unavailable or private. Sharing stopped.')
  return f
 }
 async function previewDesktop(question,id){
@@ -1323,6 +1331,21 @@ async function seekControl(label,direction,id){
   await new Promise(done=>setTimeout(done,300))
  }
 }
+// Prefer a local, unambiguous control. No pixels or labels go to a model
+// unless the user separately reviews the Gemini request.
+async function localGuide(task,id){
+ const name=GeminiGuide.label(task)
+ if(!name||Routing.secrets.test(task))throw Error('Name one public control.')
+ const view=await call('look','labels','guideRepeat')
+ if(id!==epoch)return
+ if(!publicTitles([view.title]))throw Error('Choose a public window first.')
+ const found=GeminiGuide.matchLabel(name,view.labels||[])
+ if(found){
+  const action=Engine.check({kind:'point',value:found[0],x:found[1],y:found[2],shape:'circle',note:'Here’s '+found[0]+'.'})
+  return propose(action,view,id,true)
+ }
+ return beginGuide({mode:'live',command:task})
+}
 async function assist(task,id,guide){
  if(!model)throw Error('Desktop assistance is unavailable. Try “Point to Search” for local guidance.')
  if(!$('share').checked)throw Error('To use this feature, enable Control names in Settings. Only visible control names are shared.')
@@ -1674,9 +1697,11 @@ async function run(text,spoken=false){
  setGuide()
  cancel(false);const id=epoch;running=true;startedAt=performance.now()
  $('command').value=''
- if(Routing.secrets.test(text)||/(?:ek_|auth_tokens\/)\w+/.test(text)){running=false;report('Complete this sensitive step yourself in the app.','Stopped');return}
+ if(Routing.secrets.test(text)||/(?:AIza|AQ\.)[\w.-]{15,}/.test(text)||/(?:ek_|auth_tokens\/)\w+/.test(text)){running=false;report('Complete this sensitive step yourself in the app.','Stopped');return}
  report(text,'Thinking')
  try{
+  const guideOnly=text.match(/^guide me[ ,:]+(.+)$/i)
+  if(guideOnly&&!model)return await localGuide(guideOnly[1],id)
   if(chatRequest.test(commandText(text)))return await chatTurn(commandText(text),id)
   if(moveBar.test(commandText(text))){
    const moved=await call('moveBar',/previous/i.test(text)?'back':'next')
@@ -1746,6 +1771,7 @@ async function run(text,spoken=false){
   const watching=commandText(text).match(/^watch (?:this |the )?window( until (?:i (?:say )?)?stop)?[.!?]*$/i)
   if(watching)return await watchWindow(id,!!watching[1])
   const desktopLive=commandText(text).match(desktopRequest)
+  if(desktopLive&&!model)return await beginGuide({mode:'live',desktop:true,command:desktopLive[1]||''})
   if(desktopLive)return await previewDesktop(desktopLive[1],id)
   const live=text.match(/^explain changes in (?:this |the )?window\b[ ,.:—-]*(.*)$/i)
   if(live)return await shareOnce(live[1],id,true)
@@ -2619,7 +2645,7 @@ async function boot(){
  $('interrupt').checked=prefs.glide?.interrupt===true
  $('continuous').checked=prefs.glide?.continuous!==false
  // Never carry a previous provider's permissions into another integration.
- for(const id of ['grant','pictures','images','share'])$(id).disabled=!model
+ for(const id of ['grant','share'])$(id).disabled=!model
  $('images').checked=false;$('share').checked=false;$('speak').checked=!!prefs.glide?.speak
  try{providerConfig(await call('config'))}catch{providerConfig(null)}
  let onboarding=false

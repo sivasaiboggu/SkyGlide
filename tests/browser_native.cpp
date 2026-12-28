@@ -116,17 +116,19 @@ static int blankEditor(DWORD process,const string& text="Review issues. Then, cl
 static int desktopProbe(){
  Gdiplus::GdiplusStartupInput input;ULONG_PTR gd{};
  if(Gdiplus::GdiplusStartup(&gd,&input,nullptr)!=Gdiplus::Ok)return 38;
- string preview;
+ string preview,jpeg;
  for(int attempt=0;attempt<3&&preview.empty();++attempt){
-  preview=DesktopFrames::read("preview","");
+  preview=DesktopFrames::read("preview","",&jpeg);
   if(preview.empty())Sleep(200);
  }
  string key=DesktopFrames::session.key;
- bool valid=!preview.empty()&&!key.empty()&&DesktopFrames::read("next",key).empty()&&
+ GeminiPreview::prepare(jpeg,true);
+ bool valid=GeminiPreview::allDisplays&&GeminiPreview::image==jpeg&&jpeg.find("/9j/")==0&&
+   preview.find(jpeg)!=string::npos&&key==to_string(ticket)&&!key.empty()&&DesktopFrames::read("next",key).empty()&&
    DesktopFrames::read("approve","wrong").empty()&&!DesktopFrames::read("approve",key).empty()&&
    DesktopFrames::read("approve",key).empty();
- DesktopFrames::clear();
- valid=valid&&DesktopFrames::read("next",key).empty();
+ GeminiPreview::stop();
+ valid=valid&&!GeminiPreview::allDisplays&&GeminiPreview::image.empty()&&key!=to_string(ticket)&&DesktopFrames::read("next",key).empty();
  Gdiplus::GdiplusShutdown(gd);
  if(!valid)return 39;
  fprintf(stderr,"PASS native desktop preview, scope binding, one-use approval and revoke\n");

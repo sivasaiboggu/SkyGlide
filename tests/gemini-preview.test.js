@@ -23,3 +23,12 @@ test('40ms voice packets, natural endpoint, silence and malformed capture',()=>{
  assert.throws(()=>{for(let i=0;i<300;i++)idle(silent)},/No speech/)
  assert.throws(()=>idle(''))
 })
+test('Desktop sharing is explicit and named guidance never guesses',()=>{
+ assert.deepEqual(guide.parse('Gemini desktop'),{mode:'live',command:'',desktop:true})
+ assert.equal(guide.parse('desktop'),null)
+ const name=guide.label('to the Edit button.')
+ assert.equal(name,'Edit')
+ assert.equal(guide.matchLabel(name,[]),null)
+ assert.deepEqual(guide.matchLabel(name,[['edit',0,0]]),['edit',0,0])
+ assert.throws(()=>guide.matchLabel(name,[['edit',0,0],['Edit',100,200]]))
+})

@@ -58,7 +58,9 @@ function report(text='',label=''){
  $('cancel').textContent=review?'Cancel':running?'Stop':'Dismiss'
  $('approve').hidden=!review
  $('bar').classList.toggle('busy',running)
- $('command').disabled=running&&!flight
+ const steer=!!guideTurn?.task&&guideTurn.submitted&&!guideTurn.listening
+ $('command').disabled=running&&!flight&&!steer
+ if(steer)$('command').placeholder='Type to stop and change task'
  $('route').disabled=running||!!review||!!guideTurn
  const sharingVoice=!!guideTurn?.listening&&!guideTurn.ended
  $('mic').disabled=!sharingVoice&&!handsFree&&(running||!!review)
@@ -1770,6 +1772,7 @@ async function sketch(q,id){
  if(id===epoch)report('Drag to draw over this window. Stop or Escape clears all strokes.','Drawing')
 }
 function routedVoice(text){
+ if(GeminiGuide.spoken(text))return text
  const q=commandText(text)
  if(sketchRequest.test(q)||desktopRequest.test(q))return text
  if(prepared?.plan&&prepared.normalized===q&&prepared.until>performance.now())return text
@@ -1829,9 +1832,9 @@ async function run(text,spoken=false){
  if(Routing.secrets.test(text)||/(?:AIza|AQ\.)[\w.-]{15,}/.test(text)||/(?:ek_|auth_tokens\/)\w+/.test(text)){running=false;report('Complete this sensitive step yourself in the app.','Stopped');return}
  report(text,'Thinking')
  try{
-  if(spoken&&/^gemini[ ,:]/i.test(text.trim())){
-   const request=GeminiGuide.parse(text.trim().replace(/[.!?]+$/,''))
-   if(request&&!request.desktop&&request.mode==='live')return await beginGuide(request)
+  if(spoken){
+   const request=GeminiGuide.spoken(text)
+   if(request)return await beginGuide(request)
   }
   const guideOnly=text.match(/^guide me[ ,:]+(.+)$/i)
   if(guideOnly&&!model)return await localGuide(guideOnly[1],id)
@@ -2468,6 +2471,17 @@ async function apply(item){
 }
 $('approve').onclick=e=>review?.gemini?(e.isTrusted&&(review.action?executeAction(review.gemini,true):submitGuide(review.gemini))):apply(review)
 $('command').oninput=()=>{
+ if(guideTurn){
+  // Revoke before accepting a replacement. Never carry an approval into a new turn.
+  const previous=guideTurn
+  cancel()
+  if(!previous.desktop&&previous.mode==='live'&&(previous.task||!previous.execute)){
+   $('route').value=previous.task?'task':'guide'
+   $('route').onchange()
+  }
+  report('Previous request stopped. Review the new request before sharing.','Stopped')
+  return
+ }
  if(running&&flight&&!review){pausePlan();return}
  if(review||running)cancel()
  else if(mic||handsFree){handsFree=false;stopMic();if(waitingVoice)cancel(false)}

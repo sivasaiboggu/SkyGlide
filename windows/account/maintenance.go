@@ -15,7 +15,7 @@ import (
 )
 
 // Public downloads never receive the user's account credentials.
-var installedTag = "v0.12.0-rc.45"
+var installedTag = "v0.12.0-rc.46"
 const repo = "sivasaiboggu/SkyGlide"
 const developmentName = "SkyGlide-Setup-x64-development-signed.exe"
 const previewName = "SkyGlide-Setup-x64-unsigned.exe"

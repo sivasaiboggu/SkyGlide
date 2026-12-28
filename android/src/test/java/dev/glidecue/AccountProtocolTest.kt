@@ -65,14 +65,15 @@ class AccountProtocolTest {
     }
     @Test fun fallbackUsesTheFrameCheckedAtDispatch() {
         kotlinx.coroutines.runBlocking {
-            val original=byteArrayOf(1)
-            val latest=byteArrayOf(2)
-            assertSame(original,restImage(original,false,false) { error("extra capture") })
-            assertSame(latest,restImage(original,true,false) { latest })
-            assertSame(latest,restImage(original,false,true) { latest })
-            assertNull(restImage(null,false,true) { error("unexpected screen capture") })
-            assertTrue(runCatching { restImage(original,true,true,null) }.exceptionOrNull() is AccountFailure)
-            assertTrue(runCatching { restImage(original,true,false) { throw AccountFailure("revoked") } }.isFailure)
+            var captured=0
+            val take:suspend ()->ByteArray={ byteArrayOf((++captured).toByte()) }
+            assertNull(currentImage(false,take))
+            assertEquals(0,captured)
+            assertArrayEquals(byteArrayOf(1),currentImage(true,take))
+            assertArrayEquals(byteArrayOf(2),currentImage(true,take))
+            assertTrue(runCatching { currentImage(true,null) }.exceptionOrNull() is AccountFailure)
+            assertTrue(runCatching { currentImage(true) { byteArrayOf() } }.exceptionOrNull() is AccountFailure)
+            assertTrue(runCatching { currentImage(true) { throw AccountFailure("revoked") } }.isFailure)
         }
     }
 }

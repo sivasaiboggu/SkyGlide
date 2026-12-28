@@ -19,6 +19,17 @@ const GeminiGuide=(()=>{
   if(mode==='desktop')return {mode:'live',desktop:true,command:(m[2]||'').trim()}
   return {mode:mode==='preview'?'live':mode,command:mode==='demo'?'':(m[2]||'').trim()}
  }
+ // Final, confident speech only. An address requests a consent dialog, never a grant.
+ function spoken(raw){
+  const text=raw.trim().replace(/^(?:hey[, ]+)?sky *glide[ ,:.!]+/i,'').replace(/[.!?]+$/,'')
+  if(!/^gemini[ ,:]/i.test(text))return null
+  const request=parse(text)
+  if(!request||request.desktop||request.mode!=='live'||!request.command)return null
+  if(/\b(?:stop|cancel|never|without|avoid|do not|don['’]?t)\b/i.test(request.command))return null
+  if(/\b(?:guide me|show me|point to|where is)\b/i.test(request.command))
+   return {mode:'live',command:request.command}
+  return request
+ }
  function label(task){
   return task.trim().replace(/^(?:to |where (?:is|can i find) |find |show |click |locate )/i,'')
    .replace(/^the /i,'').replace(/(?: (?:button|link|control))?[.?!]*$/i,'').trim()
@@ -126,6 +137,6 @@ const GeminiGuide=(()=>{
    throw Error('Stopped before repeating the same action a third time.')
   return step
  }
- return {parse,label,matchLabel,target,plan,taskPlan,assess,pointer}
+ return {parse,spoken,label,matchLabel,target,plan,taskPlan,assess,pointer}
 })()
 if(typeof module!=='undefined')module.exports=GeminiGuide

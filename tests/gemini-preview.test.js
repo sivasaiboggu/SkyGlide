@@ -115,3 +115,12 @@ test('Direct requests preserve preview and literal boundaries',()=>{
  assert.equal(assess(proposal('click','Search'),'Could you please click on Search?').review,false)
  assert.equal(assess(proposal('click','Send'),'Please click on Send','Send').review,true)
 })
+
+test('final Gemini voice routes allow a public review and preserve Guide',()=>{
+ const task=guide.parse('Gemini task click Search')
+ for(const words of ['Gemini, click Search.', 'Hey Sky Glide, Gemini task click Search!', 'Gemini could you please click Search?'])
+  assert.deepEqual(guide.spoken(words),task)
+ assert.deepEqual(guide.spoken('Gemini task show me Search'),{mode:'live',command:'show me Search'})
+ for(const words of ['Hey SkyGlide','Gemini task','Gemini desktop find Save','Gemini helium','Quote Gemini task click Send','Gemini task stop','Gemini task do not click Send'])
+  assert.equal(guide.spoken(words),null)
+})

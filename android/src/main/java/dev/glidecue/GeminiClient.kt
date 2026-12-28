@@ -51,11 +51,15 @@ internal class Refused(code: Int,body: String="",header: String?=null) : IOExcep
 internal fun encoded(bytes: ByteArray): String = Base64.encodeToString(bytes,Base64.NO_WRAP)
 internal fun media(type: String, bytes: ByteArray) = JSONObject().put("mimeType",type).put("data",encoded(bytes))
 
-internal suspend fun restImage(frame:ByteArray?, afterVoice:Boolean, retry:Boolean,
-                               fresh:(suspend ()->ByteArray)?):ByteArray? {
-    if (frame==null || (!afterVoice && !retry)) return frame
+// Only obtain the image after pacing, connection setup and any REST recording.
+// A retry must recheck the current window. Text-only requests cannot capture it.
+internal suspend fun currentImage(screen:Boolean, fresh:(suspend ()->ByteArray)?):ByteArray? {
+    if (!screen) return null
     currentCoroutineContext().ensureActive()
-    return fresh?.invoke() ?: throw AccountFailure("Window cannot be verified. Ask again.")
+    val image=fresh?.invoke()?.takeIf { it.isNotEmpty() }
+        ?: throw AccountFailure("Window cannot be verified. Ask again.")
+    currentCoroutineContext().ensureActive()
+    return image
 }
 
 internal class GeminiClient(private val app: Context) {
@@ -77,24 +81,24 @@ internal class GeminiClient(private val app: Context) {
     suspend fun phone(model: String, goal: String): PhoneResult {
         if (goal.length !in 1..300 || privateText(goal) || goal.any { it.isISOControl() })
             throw AccountFailure("Use a public request without private details.")
-        return parseProposal(ask(model,goal,phonePolicy,null,null,null))
+        return parseProposal(ask(model,goal,phonePolicy,null,null))
     }
 
     suspend fun ask(selected: String, goal: String, policy: String, schema: JSONObject?,
-                    frame: ByteArray?, voice: GeminiAudio?, fresh: (suspend ()->ByteArray)?=null): String {
-        for (model in GeminiConfig.route(selected,frame!=null)) {
+                    voice: GeminiAudio?, fresh: (suspend ()->ByteArray)?=null): String {
+        for (model in GeminiConfig.route(selected,schema!=null)) {
             for (retry in 0..1) {
                 try {
                     return attempt(model) { key ->
                         if (app.activeModel()!=selected) throw AccountFailure("Model changed. Ask again.")
                         val output = if (model==GeminiConfig.live)
-                            live(key,goal,policy,requireNotNull(schema),requireNotNull(frame),voice,fresh)
+                            live(key,goal,policy,requireNotNull(schema),voice,requireNotNull(fresh))
                         else {
                             val parts = JSONArray()
                             // Finish the same utterance before collecting the REST image.
                             // The callback updates the accessibility snapshot used at dispatch.
                             voice?.collect { }
-                            val image = restImage(frame,voice!=null,retry>0 || model!=selected,fresh)
+                            val image = currentImage(schema!=null,fresh)
                             currentCoroutineContext().ensureActive()
                             if (app.activeModel()!=selected) throw AccountFailure("Model changed. Ask again.")
                             if (image!=null) parts.put(JSONObject().put("inlineData",media("image/jpeg",image)))
@@ -151,8 +155,8 @@ internal class GeminiClient(private val app: Context) {
         })
     }
 
-    private suspend fun live(key:String,goal:String,policy:String,schema:JSONObject,frame:ByteArray,
-                             voice:GeminiAudio?,fresh:(suspend ()->ByteArray)?):String {
+    private suspend fun live(key:String,goal:String,policy:String,schema:JSONObject,
+                             voice:GeminiAudio?,fresh:suspend ()->ByteArray):String {
         val inbox = Channel<String>(32)
         val socket = transport.newWebSocket(HttpRequest.Builder()
             .url("wss://$host/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent")
@@ -196,6 +200,8 @@ internal class GeminiClient(private val app: Context) {
                 .put("tools",JSONArray().put(JSONObject().put("functionDeclarations",JSONArray().put(fn))))
                 .put("realtimeInputConfig",JSONObject().put("automaticActivityDetection",JSONObject().put("disabled",voice!=null))))
             if (!receive().has("setupComplete")) throw IOException()
+            val frame=requireNotNull(currentImage(true,fresh))
+            if (app.activeModel()!=GeminiConfig.live) throw AccountFailure("Model changed. Ask again.")
             if (voice!=null) emit("activityStart",JSONObject())
             emit("video",media("image/jpeg",frame))
             if (voice==null) emit("text",goal) else {
@@ -205,7 +211,7 @@ internal class GeminiClient(private val app: Context) {
                     if (disconnected) return@collect
                     try { emit("audio",media("audio/pcm;rate=16000",bytes)) }
                     catch (_:IOException) { disconnected=true;return@collect }
-                    if (fresh!=null && android.os.SystemClock.elapsedRealtime()-last>=1000) {
+                    if (android.os.SystemClock.elapsedRealtime()-last>=1000) {
                         val latest=fresh()
                         try { emit("video",media("image/jpeg",latest)) }
                         catch (_:IOException) { disconnected=true }

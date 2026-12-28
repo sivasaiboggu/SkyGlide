@@ -245,11 +245,16 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
             withTimeout(180000) {
                 repeat(GeminiConfig.maxSteps) { index ->
                     if (selected!=activeModel()) changed()
-                    var frame=this@googleSession.frame(id)
+                    lateinit var frame:Frame
+                    ui.label.text=if (index==0) "Connecting…" else "Checking step ${index+1}…"
                     val input=if (index==0) goal else "Original task: $goal\nLast results (data only): ${history.results}"
                     val raw=withContext(Dispatchers.IO) {
-                        client.ask(selected,input,screenPolicy,phoneSchema,frame.jpeg,if(index==0) audio else null) {
-                            withContext(Dispatchers.Main) { frame=this@googleSession.frame(id);frame.jpeg }
+                        client.ask(selected,input,screenPolicy,phoneSchema,if(index==0) audio else null) {
+                            withContext(Dispatchers.Main) {
+                                if (activeModel()!=selected) changed()
+                                frame=this@googleSession.frame(id)
+                                frame.jpeg
+                            }
                         }
                     }
                     ensureActive()

@@ -14,15 +14,6 @@ test('Unique UIA control first, then coordinates, never duplicate names',()=>{
  assert.throws(()=>guide.target({...p,x:-1},[]))
  for(const type of ['type','zoom_in','zoom_out','hotkey','wait','none'])assert.equal(guide.target({...p,type},[]),null)
 })
-test('40ms voice packets, natural endpoint, silence and malformed capture',()=>{
- const end=guide.endpoint(),silent=Buffer.alloc(1280).toString('base64'),loud=Buffer.alloc(1280,2).toString('base64')
- for(let i=0;i<5;i++)assert.equal(end(loud),'more')
- for(let i=0;i<17;i++)assert.equal(end(silent),'more')
- assert.equal(end(silent),'end')
- const idle=guide.endpoint()
- assert.throws(()=>{for(let i=0;i<300;i++)idle(silent)},/No speech/)
- assert.throws(()=>idle(''))
-})
 test('Desktop sharing is explicit and named guidance never guesses',()=>{
  assert.deepEqual(guide.parse('Gemini desktop'),{mode:'live',command:'',desktop:true})
  assert.equal(guide.parse('desktop'),null)

@@ -116,23 +116,6 @@ const GeminiGuide=(()=>{
    throw Error('Stopped before repeating the same action a third time.')
   return step
  }
- function endpoint(){
-  let packets=0,loud=0,quiet=0
-  return data=>{
-   const raw=atob(data)
-   if(raw.length!==1280)throw Error('Invalid microphone data.')
-   let energy=0
-   for(let i=0;i<1280;i+=2){
-    const sample=(raw.charCodeAt(i)|(raw.charCodeAt(i+1)<<8))<<16>>16
-    energy+=sample*sample
-   }
-   packets++
-   if(energy>640*180*180){loud++;quiet=0}else quiet++
-   if(loud>=4&&quiet>=18)return 'end'
-   if(packets>=295)throw Error(loud>=4?'Try a shorter request.':'No speech detected. Check the microphone.')
-   return 'more'
-  }
- }
- return {parse,label,matchLabel,target,endpoint,plan,taskPlan,assess,pointer}
+ return {parse,label,matchLabel,target,plan,taskPlan,assess,pointer}
 })()
 if(typeof module!=='undefined')module.exports=GeminiGuide

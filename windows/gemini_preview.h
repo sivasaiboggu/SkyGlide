@@ -270,7 +270,7 @@ void handle(const char* id,vector<string>& a){
   if(op=="listen"&&!listening&&!nextFrame){
    int generation=++micEpoch;checkEpoch=-1;listening=true;
    nextFrame=GetTickCount64()+1000;
-   thread(mic,generation,false,a[4],true,"realtime","gemini",false).detach();
+   thread(mic,generation,false,a[4],true,"realtime","geminiTurn",false).detach();
    done("true");return;
   }
   if(listening&&op=="frame"&&frame()){done("true");return;}

@@ -6,6 +6,31 @@
 #include <iostream>
 using D=VoiceCapture::Detector;
 int main(){
+ using Turn=VoiceCapture::TurnEndpoint;
+ auto replay=[](int floor,int speech,int mode=0){
+  Turn turn(650);
+  short pcm[160];
+  for(int i=0;i<1180&&turn.result==Turn::recording;i++){
+   int amplitude=i>=40&&i<112?speech:floor;
+   if(mode==1)amplitude=i<144&&i%36<4?900:0;
+   if(mode==2)amplitude=i<75?(i%2?900:2400):0;
+   if(mode==3)amplitude=i>=40?speech:floor;
+   for(int j=0;j<160;j++)pcm[j]=mode==4?32767:short(std::round(amplitude*std::sin(6.283185307*j/40)));
+   turn.feed(pcm);
+   if(i==53&&mode==5)turn.resetInput();
+  }
+  if(turn.result==Turn::end)assert(turn.count%4==0&&turn.count<=180);
+  return turn.result;
+ };
+ assert(replay(420,1800)==Turn::end);
+ assert(replay(5,110)==Turn::end);
+ assert(replay(0,0,1)==Turn::silent);
+ assert(replay(0,0,2)==Turn::end);
+ assert(replay(0,950,3)==Turn::tooLong);
+ assert(replay(0,0,4)==Turn::clipped);
+ assert(replay(10,1600,5)==Turn::interrupted);
+ assert(replay(420,420)==Turn::silent);
+ std::cout<<"PASS Gemini raw audio: noise, soft speech, impulses, immediate onset, budget, clipping, interruption and silence\n";
  assert(VoiceCapture::wakeEvidence(1,1,1.65,2,.11f));
  assert(!VoiceCapture::wakeEvidence(0,0,1.99,2,.11f));
  assert(!VoiceCapture::wakeEvidence(1,2,1.99,2,.11f));

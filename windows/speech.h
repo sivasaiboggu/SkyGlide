@@ -254,7 +254,7 @@ VoiceCapture::Start communications(int id,WAVEFORMATEX fmt,HANDLE signal,Consume
 }
 // Thirty-two 10 ms buffers leave room for scheduling jitter. Allow one
 // transcription at a time. Drop overlapping audio instead of queuing commands.
-void listen(int id,string language,bool embedded,bool diagnostic,string choice,bool small,UINT pinned=WAVE_MAPPER,bool meterOnly=false,bool playback=false,bool streaming=false,bool sampleTest=false,const string& pinnedName="",bool gemini=false){
+void listen(int id,string language,bool embedded,bool diagnostic,string choice,bool small,UINT pinned=WAVE_MAPPER,bool meterOnly=false,bool playback=false,bool streaming=false,bool sampleTest=false,const string& pinnedName="",bool gemini=false,bool singleTurn=false){
  shared_ptr<LocalVoice::Decoder> engine;
  if(embedded){
   // User already started the mic. Buffer the selected input during model
@@ -276,7 +276,9 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
  auto decoding=make_shared<atomic<bool>>(false);
  VoiceCapture::Conditioner filter;
  VoiceCapture::StreamLevel levels;int interruptionFrames=0;
- VoiceCapture::Detector gate(endpointMs());VoiceAnchor anchor{};
+ VoiceCapture::Detector gate(endpointMs());
+ using Endpoint=VoiceCapture::TurnEndpoint;
+ Endpoint turn(gate.endpoint*10);VoiceAnchor anchor{};
  VoiceCapture::PreRoll pre;string clip;
  unique_ptr<promise<bool>> pending;
  auto resolve=[&](bool complete){
@@ -293,6 +295,10 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
  BYTE packet[1920]{}; // four 10 ms frames of 24 kHz mono PCM16
 
  auto invalidate=[&](){
+  if(singleTurn&&turn.result==Endpoint::recording){
+   turn.resetInput();
+   if(turn.result==Endpoint::interrupted)post("micError","Audio interrupted. Please repeat the request.",id);
+  }
   SecureZeroMemory(packet,sizeof packet);filled=0;
   resolve(false);
   if(sampleTest&&!sample.empty()&&sample.size()<96000){
@@ -326,6 +332,13 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
   }
   if(streaming){
    if(length!=(gemini?320u:480u)||id!=micEpoch)return;
+   if(singleTurn&&turn.result!=Endpoint::recording)return;
+   auto state=singleTurn?turn.feed(samples):Endpoint::recording;
+   if(state!=Endpoint::recording&&state!=Endpoint::end){
+    post("micError",state==Endpoint::clipped?"Audio clipped. Lower microphone gain and try again.":
+     state==Endpoint::tooLong?"Try a shorter request.":"No speech detected. Check the microphone.",id);
+    return;
+   }
    short clean[240];
    memcpy(clean,samples,length);
    levels.apply(clean,int(length/2));
@@ -338,7 +351,8 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
    }else interruptionFrames=0;
    memcpy(packet+filled,clean,length);filled+=length;
    if(filled==4*length){
-    post("realtimePCM",b64(packet,filled),id);filled=0;
+    post(singleTurn?"geminiPCM":"realtimePCM",b64(packet,filled),id);filled=0;
+    if(state==Endpoint::end)post("geminiEnd","",id);
     SecureZeroMemory(packet,sizeof packet);
    }
    if(++index%3==0)post("level",to_string(min(100,peak/60)),id);

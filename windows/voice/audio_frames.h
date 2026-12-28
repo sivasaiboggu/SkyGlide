@@ -170,4 +170,41 @@ struct Detector {
   return began?start:more;
  }
 };
+// A consented Gemini turn streams from sample zero. Decide on raw 10 ms
+// frames before gain, and close only after the last complete 40 ms packet.
+struct TurnEndpoint {
+ enum Result { recording, end, silent, tooLong, clipped, interrupted };
+ Detector gate;
+ int count=0,run=0,longest=0,probe=0;
+ bool closing=false;
+ Result result=recording;
+ explicit TurnEndpoint(int pause):gate(pause){}
+ void resetInput(){
+  if(result!=recording)return;
+  if(gate.active||closing)result=interrupted;
+  gate=Detector(gate.endpoint*10);
+  count-=count%4; // discard partial packet with the native capture buffer
+  run=longest=0;
+ }
+ Result feed(const short* samples){
+  if(result!=recording)return result;
+  if(!closing){
+   // A quiet lead-in can be shorter than the normal floor adaptation time.
+   auto e=gate.feed(samples);
+   if(count<10)probe+=gate.level;
+   if(count==9&&!gate.active&&probe<250)gate.floor=probe/10.f;
+   if((e==Detector::reject&&gate.overload)||gate.clipped>=12)return result=clipped;
+   if(e==Detector::complete&&longest>=6)closing=true;
+   if(!gate.active)longest=run=0;
+   else{
+    run=gate.quiet?0:run+1;
+    longest=std::max(run,longest);
+   }
+  }
+  ++count;
+  if(closing&&count%4==0)return result=end;
+  if(count>=1180)return result=longest>=6?tooLong:silent;
+  return recording;
+ }
+};
 }

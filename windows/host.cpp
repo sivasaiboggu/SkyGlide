@@ -138,7 +138,11 @@ void post(string name,string payload,int id,VoiceAnchor anchor={}){
  dispatch(web,[](View,void* x){
   unique_ptr<Msg> m((Msg*)x);
   if(m->generation!=micEpoch||locked)return;
-  if(m->a=="realtimePCM"&&!previewPacket(m->b)){halt();event("stop");return;}
+  if(m->a=="geminiPCM"){
+   if(!previewPacket(m->b)){halt();event("stop");}
+   SecureZeroMemory(m->b.data(),m->b.size());
+   return;
+  }
   if(m->generation==localShortcutsEpoch&&(m->a=="partial"||m->a=="heard"||m->a=="uncertain")){
    auto command=VoiceCapture::shortcutText(wide(m->b));
    if(command.empty()){
@@ -315,7 +319,7 @@ HRESULT bindRecordingInput(ISpRecognizer* rec, UINT device){
  }
  return rec->SetInput(audio.p,TRUE);
 }
-void streamCapture(int id,const string& endpoint,bool gemini);
+void streamCapture(int id,const string& endpoint,const string& profile);
 void localCapture(int id,bool diagnostic,const string& endpoint,const string& profile,UINT pinned,const string& name);
 bool useLocalCapture();
 void mic(int id,bool diagnostic,string selection,bool continuous,string engine,string profile,bool shortcutsOnly){
@@ -337,7 +341,7 @@ void mic(int id,bool diagnostic,string selection,bool continuous,string engine,s
   if(diagnostic&&(engine=="meter"||engine=="sample")){
    testLevel(id,WAVE_MAPPER,false,engine=="sample",selectedId);return;
   }
-  if(engine=="realtime"&&!diagnostic){streamCapture(id,selectedId,profile=="gemini");return;}
+  if(engine=="realtime"&&!diagnostic){streamCapture(id,selectedId,profile);return;}
   if((profile.empty()||VoiceCapture::localProfile(profile))&&useLocalCapture()){
    if(shortcutsOnly)localShortcutsEpoch=id;
    localCapture(id,diagnostic,selectedId,profile,WAVE_MAPPER,"");return;
@@ -367,7 +371,7 @@ void mic(int id,bool diagnostic,string selection,bool continuous,string engine,s
  const auto endpoint=endpointID(device);
  if(engine=="realtime"&&!diagnostic){
   if(!selection.empty()&&endpoint.empty()){post("micError","Select an available microphone.",id);return;}
-  streamCapture(id,selection.empty()?"":utf(endpoint),profile=="gemini");return;
+  streamCapture(id,selection.empty()?"":utf(endpoint),profile);return;
  }
  const bool localProfile=VoiceCapture::localProfile(profile);
  if(localProfile&&!useLocalCapture()){
@@ -931,8 +935,8 @@ void halt();
 #include "local_voice.h"
 #include "speech.h"
 #include "playback.h"
-void streamCapture(int id,const string& endpoint,bool gemini){
- Speech::listen(id,"",false,false,endpoint,false,WAVE_MAPPER,false,false,true,false,"",gemini);
+void streamCapture(int id,const string& endpoint,const string& profile){
+ Speech::listen(id,"",false,false,endpoint,false,WAVE_MAPPER,false,false,true,false,"",profile=="gemini"||profile=="geminiTurn",profile=="geminiTurn");
 }
 bool useLocalCapture(){
  return LocalVoice::installed();
@@ -1082,7 +1086,7 @@ bool speakingGemini=false;
 #include "gemini_preview.h"
 bool previewPacket(const string& pcm){
  auto stream=GeminiPreview::active;
- return !stream||(GeminiPreview::voice&&GetForegroundWindow()==bound&&pcm.size()==1708&&stream->send(pcm));
+ return stream&&(GeminiPreview::voice&&GetForegroundWindow()==bound&&pcm.size()==1708&&stream->send(pcm));
 }
 void halt(){
  GeminiPreview::stop();

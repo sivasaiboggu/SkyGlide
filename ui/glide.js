@@ -562,7 +562,7 @@ async function executeAction(turn,approved){
 }
 async function guideVoice(turn){
  if(turn.command||turn.mode==='demo'||!turn.submitted||turn.endpoint)return
- turn.endpoint=GeminiGuide.endpoint()
+ turn.endpoint=true
  try{
   await call('gemini','listen',turn.view,device)
   if(turn!==guideTurn)return
@@ -582,17 +582,16 @@ function guideEvent(turn,name,data){
  if(name==='geminiReady')return guideVoice(turn)
  if(name==='micReady'&&turn.endpoint&&!turn.ended)
   return report('Listening for one request… Pause to finish.','Guide')
- if(name==='realtimePCM'&&turn.endpoint&&!turn.ended){
-  try{
-   if(turn.endpoint(data)==='end'){
-    turn.ended=true;clearTimeout(turn.frameTimer);clearTimeout(turn.voiceTimer)
-    call('gemini','end',turn.view).catch(e=>guideFail(turn,e))
-    report('Checking the proposed target…','Guide')
-   }
-  }catch(e){guideFail(turn,e)}
+ if(name==='geminiEnd'&&turn.endpoint&&!turn.ended){
+  turn.ended=true;clearTimeout(turn.frameTimer);clearTimeout(turn.voiceTimer)
+  call('gemini','end',turn.view).catch(e=>guideFail(turn,e))
+  return report('Checking the proposed target…','Guide')
  }
+ if(name==='inputQuiet'&&!turn.ended)return report('Check mute or choose another input.','Microphone')
+ if(name==='inputRestored'&&!turn.ended)return report('Listening for one request… Pause to finish.','Guide')
+ if(name==='micError'||name==='micRetry')return guideFail(turn,data||'Microphone unavailable.')
  if(['stop','locked','focus','takeover'].includes(name))return cancel()
- if(['target','routeChanged','micError','timeout','voiceAnchorLost','micRetry','micEnded'].includes(name))
+ if(['target','routeChanged','timeout','voiceAnchorLost','micEnded'].includes(name))
   guideFail(turn,'Window or microphone changed. Preview stopped.')
 }
 

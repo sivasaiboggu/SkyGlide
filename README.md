@@ -10,13 +10,14 @@
 
 [Downloads](#download-skyglide) · [Windows](#windows) · [Android](#android) · [Examples](#try-a-task) · [Troubleshooting](#voice-and-troubleshooting) · [Build](#build-and-verify) · [Windows feature status](FEATURES.md) · [Release tests](docs/RC43.md)
 
-## Feature branch testing
+## Gemini in the source build
 
-The [device and account checks](docs/DEVICE-VERIFICATION.md) apply to a build of this branch. The RC43 downloads below predate these changes.
+The [device and account checks](docs/DEVICE-VERIFICATION.md) apply to a build of main. The RC43 downloads below predate these changes.
 
 - Try “Draw a butterfly beside a flower” or “Sketch path M 90 290 Q 200 50 350 220 L 560 120”. The [local sketch engine](docs/SKETCH-VERIFICATION.md) also accepts bounded cubic curves and multiple strokes.
 - **Windows source update** — Setup no longer requires ChatGPT. Local commands, pointing, dictation, drawings and optional text providers remain available. The former account-based desktop assistant is unavailable. Existing downloads still use the earlier setup.
 - **[Gemini guide for Windows](docs/GEMINI-WINDOWS.md)** — Build with SkyNotes and try “Gemini demo” offline. “Gemini preview find Save” opens a consent review. A preview can point without clicking. [Gemini act](docs/GEMINI-WINDOWS.md#run-one-windows-action) requests one Windows action with separate consent. Try “Gemini act zoom in” or enter “Gemini act” for voice. The published RC43 installer predates these commands.
+- **[Gemini tasks and Android setup](docs/GEMINI-TASKS.md)** — Use your own key for a public test window. Try “Gemini task zoom in then zoom out” on Windows or “Gemini preview find Edit” over a public Android app. Tasks stop after ten steps or before a third identical action. The [physical test checklist](docs/GEMINI-TASKS.md#twenty-trials-per-physical-platform) separates device observations from simulated results.
 
 ## What to try in RC43
 
@@ -111,7 +112,7 @@ flowchart TD
 **Built-in commands** run locally and work without a subscription. Web results, third-party apps and downloads may require connectivity.
 
 - **Windows** — Choose **Settings → Manage models** to connect Ollama or LM Studio on this PC. For Ollama, request a RAM-based suggestion and choose whether to download it. For optional text requests, select OpenAI, Claude, Gemini, DeepSeek, OpenRouter or a compatible server. Enter a model ID from your provider and enable it for the session. Saved provider keys use Windows Credential Manager. Cloud usage may incur fees.
-- **Android** — Open **Choose a model** to use built-in commands, check Gemini Nano availability or connect a ChatGPT plan. Model suggestions require review.
+- **Android** — Open **Choose a model** to use built-in commands, check Gemini Nano availability or use your own Google AI Studio key. Model suggestions require review.
 - **Optional services** — API usage, Realtime and external Nyx sessions may cost money. [Local calls and integration setup](docs/RC36.md#optional-windows-integrations).
 
 [Model selection and provider documentation](docs/PROVIDERS.md)
@@ -280,9 +281,9 @@ Use **Microphone test** to check capture without a speech service. **Read one sc
 <img src="website/android/home.png" width="236" alt="Glide on Home"> <img src="website/android/bar.png" width="236" alt="Floating command bar"> <img src="website/android/options.png" width="236" alt="Glide bar options">
 
 1. Tap the microphone on Home and allow recording when Android asks. You can grant access in **Settings → Microphone** or type instead. Choose **Settings → Voice setup and speech test** to check recognition.
-2. Tap **Choose a model** or **Settings → Choose a model** to connect an eligible plan. If ChatGPT reports a usage limit, try again later. Built-in shortcuts keep working.
+2. Tap **Choose a model** or **Settings → Choose a model** to select Google Gemini and enter your API key. Check the sharing prompt and model quota. Built-in shortcuts keep working.
 3. With **Quick navigation** on, try “Timer for five minutes”, “Open Chrome” or “Open Wi-Fi settings”. Try “In Calculator add seven and six” for a local answer in SkyGlide. A single close app match can open directly. Ambiguous matches open the picker. Private searches require review.
-4. To work over other apps, choose **Set up Glide** and review the Accessibility permission. Home works without it. Tap the floating logo over another app to type or speak. Open the sliders to change models, enable ChatGPT for unmatched requests, hide the logo or choose **Draw**.
+4. To work over other apps, choose **Set up Glide** and review the Accessibility permission. Home works without it. Tap the floating logo over another app to type or speak. Open the sliders to change models, enable Gemini for unmatched requests, hide the logo or choose **Draw**.
 5. Try “In Chrome tap Search”, “Open Settings then scroll down”, “Tap Search” or “Write on screen Buy milk”. An ordinary draft can go into a verified empty field. Private text may require review. A note appears over the screen without editing the app.
 
 **Inside an app.** A local sequence can use up to four different supported navigation taps in a single window. SkyGlide waits for evidence of a screen change after each tap. A change alone cannot prove that the task succeeded. On Home and the floating bar, Volume Down stops active voice capture while SkyGlide has focus. Use the on-screen Stop control during a sequence.

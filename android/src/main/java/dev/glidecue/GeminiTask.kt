@@ -181,6 +181,9 @@ private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:Gemin
         else -> false
     }
     val context="${root.packageName} $name ${step.text}"
+    val risks=Risk.entries.filter { it.matches("$goal $context") }
+    if (approvalMode(getSharedPreferences("appearance",android.content.Context.MODE_PRIVATE),risks)=="Never")
+        throw AccountFailure("Blocked by Action approvals.")
     if (!safeToInvoke(context)) throw AccountFailure("Complete this protected action yourself.")
     if (!known || reviewRequired(goal,context,step.review))
         ui.review("Allow $action in ${root.packageName}?")
@@ -249,13 +252,14 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                     if (goal.isBlank() || privateText(goal) || voiceStopReason(goal)!=null ||
                         Regex("""(?i)\b(stop|cancel|never|do not|don't|guide me|show me)\b|^(hey )?(sky ?)?glide[.!?]*$""").containsMatchIn(goal))
                         throw AccountFailure("No clear action requested. Stopped.")
+                    checkTarget(id)
                     if (step.status!="continue") {
                         ui.label.text=step.speech
                         withTimeoutOrNull(8000) { suspendCancellableCoroutine<Unit> { c -> speech.speak(step.speech){if(c.isActive)c.resume(Unit)} } }
                         return@withTimeout
                     }
                     val result=performGemini(id,ui,frame,step,goal,preview,history)
-                    ui.label.text=result
+                    ui.label.text="$result · ${step.speech}"
                     speech.speak(step.speech) {}
                     if(preview || step.kind=="home" || step.kind=="back") { delay(1900);return@withTimeout }
                     delay(950)

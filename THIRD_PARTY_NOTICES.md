@@ -23,3 +23,5 @@ The Windows installer packages SkyNotes with [CPython](https://docs.python.org/3
 ## Desktop interaction review · 27 December 2026
 
 [AliSharjeell/BUADive](https://github.com/AliSharjeell/BUADive/tree/5749133826df4ae161b7244ec88c48950571e12a) was reviewed for steering, annotations, cursor motion and bar layout. No repository-wide source licence was identified at that revision. Ideas only. No code, artwork, fonts or binaries were incorporated. [Public product demo and control references](SKYDIVE-COMPARISON.md) informed an independent implementation using SkyGlide branding.
+
+Android uses [OkHttp](https://github.com/square/okhttp) and [Okio](https://github.com/square/okio) for direct HTTPS and WebSocket requests. The [Apache 2.0 license](android/src/main/assets/licenses/okhttp.txt) ships in the APK. The Windows Gemini design references [Wind](https://github.com/anshkumarjain2/skywindows-voice), whose [MIT notice](desktop_agent/LICENSE.wind) ships with the Python worker.

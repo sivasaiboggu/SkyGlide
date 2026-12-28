@@ -42,7 +42,7 @@ internal fun geminiText(root: JSONObject): String {
 }
 
 private class Refused(val code: Int,body: String="",header: String?=null) : IOException() {
-    val daily = Regex("(?i)per.?day|daily|requests/day").containsMatchIn(body)
+    val daily = Regex("(?i)per.?day|daily|requests/day|rpd").containsMatchIn(body)
     val seconds = header?.toIntOrNull() ?: Regex(""""retryDelay"\s*:\s*"(\d+)s"""").find(body)?.groupValues?.get(1)?.toIntOrNull()
 }
 internal fun encoded(bytes: ByteArray): String = Base64.encodeToString(bytes,Base64.NO_WRAP)
@@ -54,6 +54,7 @@ internal class GeminiClient(private val app: Context) {
         val delayMs = usage.getLong("last",0) + GeminiConfig.spacing - System.currentTimeMillis()
         if (delayMs>GeminiConfig.spacing) throw AccountFailure("Check the phone clock.")
         if (delayMs>0) delay(delayMs)
+        if (app.activeModel() !in GeminiConfig.models) throw AccountFailure("Model disconnected.")
         val key = GeminiKey(app).read()
         val edit = usage.edit()
         if (usage.getString("day","")!=day()) edit.clear()
@@ -75,6 +76,7 @@ internal class GeminiClient(private val app: Context) {
             for (retry in 0..1) {
                 try {
                     return attempt(model) { key ->
+                        if (app.activeModel()!=selected) throw AccountFailure("Model changed. Ask again.")
                         val output = if (model==GeminiConfig.live)
                             live(key,goal,policy,requireNotNull(schema),requireNotNull(frame),voice,fresh)
                         else {
@@ -148,7 +150,7 @@ internal class GeminiClient(private val app: Context) {
                 inbox.close(Refused(response?.code ?: 503)); response?.close()
             }
             override fun onClosing(webSocket:WebSocket,code:Int,reason:String) {
-                inbox.close(Refused(if (code==1008) 403 else 503))
+                inbox.close(Refused(when(code) { 1008 -> 403; 1007 -> 400; 1013 -> 429; else -> 503 }))
             }
         })
         fun send(kind:String,payload:Any) {
@@ -181,6 +183,10 @@ internal class GeminiClient(private val app: Context) {
             }
             repeat(256) {
                 val msg=receive()
+                if (msg.optJSONObject("serverContent")?.optBoolean("interrupted")==true)
+                    throw AccountFailure("Voice interrupted. Nothing else will run.")
+                if (msg.has("toolCallCancellation") || msg.has("error"))
+                    throw AccountFailure("Google cancelled or rejected this turn.")
                 if (msg.has("toolCall")) {
                     val calls=msg.getJSONObject("toolCall").getJSONArray("functionCalls")
                     require(!msg.has("serverContent") && calls.length()==1)

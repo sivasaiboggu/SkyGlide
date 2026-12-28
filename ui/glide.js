@@ -541,7 +541,12 @@ async function executeAction(turn,approved){
   if(turn.task){
    turn.completed.push(turn.step.signature)
    if(turn.completed.length>=10)return await finishAction(turn,turn.proposal,'Stopped at 10 steps')
-   report(status+' · step '+turn.completed.length+' of 10. Checking the window…','Working')
+   const line=turn.proposal.speak_text
+   report(status+' · step '+turn.completed.length+' of 10. Checking the window…\n'+line,'Working')
+   if($('speak').checked&&!Routing.secrets.test(line)){
+    await call('say',line,output,'gemini')
+    if(guideTurn!==turn)return
+   }
    await new Promise(resolve=>setTimeout(resolve,700))
    if(guideTurn!==turn)return
    const raw=await call('gemini','next',turn.view,turn.goal)

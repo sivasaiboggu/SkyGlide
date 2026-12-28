@@ -16,3 +16,8 @@ local.properties
 *.apk
 *.idsig
 windows/live_page.h
+
+# Local device trials and development installers
+skyglide-windows-*.json
+skyglide-android-*.json
+SkyGlide-Setup-*.exe

@@ -1112,7 +1112,10 @@ void bridge(const char* id,const char* raw,void*){
   bad("End Live voice first, or use Stop.");return;
  }
  if(op=="gemini"){GeminiPreview::handle(id,a);return;}
- if(GeminiPreview::viewId>=0&&op!="stop"&&op!="size"&&op!="drag"&&op!="hide"&&op!="quit"&&
+ const bool taskSpeech=op=="say"&&a[4]=="gemini"&&GeminiPreview::task&&
+     GeminiPreview::Action::spent&&!GeminiPreview::Action::pending&&!GeminiPreview::active&&
+     !listening&&arg.size()<=800&&GeminiPreview::current();
+ if(GeminiPreview::viewId>=0&&!taskSpeech&&op!="stop"&&op!="size"&&op!="drag"&&op!="hide"&&op!="quit"&&
     op!="taskGuard"&&!(op=="caption"&&arg=="clear")&&!(op=="mic"&&arg=="off")){
   bad("Finish the Gemini preview first.");return;
  }

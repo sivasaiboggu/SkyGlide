@@ -1,6 +1,6 @@
 # Choosing a model in SkyGlide
 
-Start with **Built-in commands**. Open an app, arrange a window, calculate a percentage or try a supported draft without supplying an API key. Windows can also use a model you run yourself. In Android's model picker you can check on-device Gemini Nano availability or connect a supported ChatGPT account.
+Start with **Built-in commands**. Open an app, arrange a window, calculate a percentage or try a supported draft without supplying an API key. Windows can also use a model you run yourself. In Android's model picker you can check on-device Gemini Nano availability or save your own Google AI Studio key. See [Gemini for Windows and Android](GEMINI-TASKS.md) for the separate voice and screen paths.
 
 ## Windows text providers
 

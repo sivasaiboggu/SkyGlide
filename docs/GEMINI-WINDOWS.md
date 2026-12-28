@@ -1,6 +1,6 @@
-# Gemini on Windows · Step 4
+# Gemini on Windows · Preview, single actions and tasks
 
-The Windows source build adds a read-only guide and an opt-in single action to the existing SkyGlide bar. The RC43 downloads and the standalone Windows ZIP lack this worker. Use a source build with SkyNotes or the matching installer from the matching GitHub Actions run. The CI installer is an unsigned test build.
+The Windows source build adds a read-only guide and opt-in actions to the existing SkyGlide bar. The RC43 downloads and the standalone Windows ZIP lack this worker. Use a source build with SkyNotes or the matching installer from the matching GitHub Actions run. The CI installer is an unsigned test build.
 
 ## Try it without an account
 
@@ -32,7 +32,7 @@ Use a disposable public window. Follow the account and consent instructions abov
 5. On an empty Notepad document or an empty, recognized writable field such as City, request **Gemini act type Hyderabad**. The text must match the literal command. Confirm exactly one paste and readback. Test a populated field, rich clipboard data and a password box separately. Each should refuse. Use public text only. The clipboard is shared with other apps. Avoid using it during this test.
 6. Check **Gemini act flash scroll down** for explicit Flash-Lite selection. **Gemini act helium zoom in** selects Helium manually. Account access, rate limits and fees apply.
 
-The action vocabulary includes click, double click, right click, four-way scroll, short literal typing, wait, no input, zoom and a restricted shortcut list. Keyboard shortcuts include Find, browser navigation, Tab, Escape and reviewed Enter. Arbitrary shortcuts, shell commands and pasting whatever happens to be on the clipboard are unavailable. [Local intent checks](../ui/gemini-preview.js) and the [native one-use dispatcher](../windows/gemini_action.h) apply before input. The host compares window, control identity, bounds, focus, manual activity and protected fields again. It uses the reviewed coordinates only inside the bound app. No model loop follows an action. A status of **Input sent** means Windows accepted the input. Check the actual result before repeating it.
+The action vocabulary includes click, double click, right click, four-way scroll, short literal typing, wait, no input, zoom and a restricted shortcut list. Keyboard shortcuts include Find, browser navigation, Tab, Escape and reviewed Enter. Arbitrary shortcuts, shell commands and pasting whatever happens to be on the clipboard are unavailable. [Local intent checks](../ui/gemini-preview.js) and the [native one-use dispatcher](../windows/gemini_action.h) apply before input. The host compares window, control identity, bounds, focus, manual activity and protected fields again. It uses the reviewed coordinates only inside the bound app. The single-action route ends here. For a sequence, [use Gemini task](GEMINI-TASKS.md). A status of **Input sent** means Windows accepted the input. Check the actual result before repeating it.
 
 ### Offline and hosted checks
 
@@ -64,7 +64,7 @@ The existing native host captures a masked JPEG at quality 75 and up to 1280 pix
 
 The [Python worker](../desktop_agent/gemini_preview.py) connects directly to [Gemini Live](https://ai.google.dev/gemini-api/docs/live) over TLS. It accepts one blocking preview function, validates the fields, ignores model audio and cannot dispatch input. The native host alone can mark or operate a target. Local UI Automation names stay in the app. For fallback the worker sends one JPEG plus the typed prompt or a WAV of the same utterance in one structured request. There is no separate speech recognition call.
 
-[Model policy](../desktop_agent/gemini_config.py) selects Gemini 4 Live, then 3.5 Flash-Lite and 3.1 Flash-Lite. Estimates are hints, not guaranteed free allowances. A four-second cooldown after each response covers retries, fallback and new worker launches. The initial reservation also limits rapid restarts after Stop. An unavailable model, exhausted day or service failure can trigger fallback. A short rate limit allows one bounded retry. Access errors, interrupted responses and invalid proposals stop the guide. A schema-valid proposal can still be mistaken. Preview commands never deliver input. Only Gemini act can request a single action and optional spoken output.
+[Model policy](../desktop_agent/gemini_config.py) selects Gemini 4 Live, then 3.5 Flash-Lite and 3.1 Flash-Lite. Estimates are hints, not guaranteed free allowances. A four-second cooldown after each response covers retries, fallback and new worker launches. The initial reservation also limits rapid restarts after Stop. An unavailable model, exhausted day or service failure can trigger fallback. A short rate limit allows one bounded retry. Access errors, interrupted responses and invalid proposals stop the guide. A schema-valid proposal can still be mistaken. Preview commands never deliver input. Gemini act requests one action. Gemini task enables up to ten steps after separate consent.
 
 ## Build and test in PowerShell
 

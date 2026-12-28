@@ -28,19 +28,15 @@ func eligible(tag string, prerelease bool, asset releaseAsset) bool {
 
 // No script or installer from the download is executed. Use the same checks
 // as the opt-in installer, including the signed ProductVersion.
-func trustedStage(tag string, asset releaseAsset) bool {
+func trustedStage(setup, tag string, asset releaseAsset) bool {
 	if productionPin == "" {
 		return true
 	}
 	if runtime.GOOS != "windows" || !eligible(tag, false, asset) {
 		return false
 	}
-	root, err := os.UserCacheDir()
-	if err != nil {
-		return false
-	}
-	setup := filepath.Join(root, "SkyGlide", "Updates", tag+"-"+asset.Name)
 	script := `$ErrorActionPreference='Stop'
+    $lock=[IO.File]::Open($env:SKY_CANDIDATE,'Open','Read','Read')
     $s=Get-AuthenticodeSignature -LiteralPath $env:SKY_CANDIDATE
     if ($s.Status -ne 'Valid' -or !$s.TimeStamperCertificate -or
         $s.SignerCertificate.Thumbprint -ine $env:SKY_EXPECTED -or
@@ -48,6 +44,7 @@ func trustedStage(tag string, asset releaseAsset) bool {
             $_ -is [System.Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension] -and
             $_.EnhancedKeyUsages.Value -contains '1.3.6.1.5.5.7.3.3' }) -or
         [Diagnostics.FileVersionInfo]::GetVersionInfo($env:SKY_CANDIDATE).ProductVersion.Trim() -cne $env:SKY_VERSION) {exit 1}
+    $lock.Dispose()
     exit 0`
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

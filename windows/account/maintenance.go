@@ -89,18 +89,24 @@ func matches(path,digest string,limit int64)bool{
  n,err:=io.Copy(h,io.LimitReader(f,limit+1))
  return err==nil&&n>0&&n<=limit&&fmt.Sprintf("%x",h.Sum(nil))==digest
 }
-func download(url,folder,name,digest string,limit int64)error{
+func download(url,folder,name,digest string,limit int64, trust func(string)bool)error{
  if !regexp.MustCompile("^[0-9a-f]{64}$").MatchString(digest){return invalid}
  root,err:=os.UserCacheDir();if err!=nil{return err}
  dir:=filepath.Join(root,"SkyGlide",folder)
  if err=os.MkdirAll(dir,0700);err!=nil{return err}
  target:=filepath.Join(dir,name)
- if matches(target,digest,limit){return nil}
+ if matches(target,digest,limit){
+  if !trust(target){return invalid}
+  return nil
+ }
  body,err:=fetchPublic(url,180*time.Second);if err!=nil{return err};defer body.Close()
- f,err:=os.CreateTemp(dir,".download-");if err!=nil{return err}
- defer os.Remove(f.Name())
+ // Keep the original extension for Authenticode. Promote only verified
+ // files to a discoverable installer name, never an untrusted download.
+ stage,err:=os.MkdirTemp(dir,".pending-");if err!=nil{return err}
+ defer os.RemoveAll(stage)
+ f,err:=os.OpenFile(filepath.Join(stage,name),os.O_WRONLY|os.O_CREATE|os.O_EXCL,0600);if err!=nil{return err}
  n,err:=io.Copy(f,io.LimitReader(body,limit+1))
- if f.Close()!=nil||err!=nil||n>limit||!matches(f.Name(),digest,limit){return invalid}
+ if f.Close()!=nil||err!=nil||n>limit||!matches(f.Name(),digest,limit)||!trust(f.Name()){return invalid}
  return os.Rename(f.Name(),target)
 }
 func maintain(action string)updateResult{
@@ -114,7 +120,7 @@ func maintain(action string)updateResult{
  result:=updateResult{Tag:tag}
  if tag!=""&&action=="stageUpdate"{
   url:="https://github.com/"+repo+"/releases/download/"+tag+"/"+a.Name
-  result.Ready=strings.HasPrefix(a.Digest,"sha256:")&&download(url,"Updates",tag+"-"+a.Name,strings.TrimPrefix(a.Digest,"sha256:"),100<<20)==nil&&trustedStage(tag,a)
+  result.Ready=strings.HasPrefix(a.Digest,"sha256:")&&download(url,"Updates",tag+"-"+a.Name,strings.TrimPrefix(a.Digest,"sha256:"),100<<20,func(path string)bool{return trustedStage(path,tag,a)})==nil
   if !result.Ready{result.Notice="Download failed verification. See the release on GitHub."}
  }
  return result

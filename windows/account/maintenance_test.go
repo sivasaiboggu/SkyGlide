@@ -62,3 +62,25 @@ func TestStableChannel(t *testing.T) {
  productionPin="invalid"
  if tag,_:=latest(releases);tag!=""{t.Fatal("invalid pin accepted")}
 }
+
+func TestCacheHitRechecksPublisher(t *testing.T){
+ root:=t.TempDir()
+ t.Setenv("LOCALAPPDATA",root)
+ t.Setenv("XDG_CACHE_HOME",root)
+ t.Setenv("HOME",root)
+ cache,err:=os.UserCacheDir()
+ if err!=nil{t.Fatal(err)}
+ dir:=filepath.Join(cache,"SkyGlide","TestUpdates")
+ if err=os.MkdirAll(dir,0700);err!=nil{t.Fatal(err)}
+ file:=filepath.Join(dir,stableSetup)
+ if err=os.WriteFile(file,[]byte("abc"),0600);err!=nil{t.Fatal(err)}
+ const hash="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+ for _,approve:=range []bool{false,true}{
+  checked:=false
+  err:=download("","TestUpdates",stableSetup,hash,3,func(path string)bool{
+   checked=path==file
+   return approve
+  })
+  if !checked||(err==nil)!=approve{t.Fatal("cached installer bypassed the publisher decision")}
+ }
+}

@@ -1,6 +1,8 @@
 // Pure planning helpers. Only the native host can deliver input.
 const GeminiGuide=(()=>{
  function parse(text){
+  const task=/^gemini task(?:\s+(flash|helium))?(?:\s+(.+))?$/i.exec(text.trim())
+  if(task)return {mode:task[1]?.toLowerCase()||'live',execute:true,task:true,command:(task[2]||'').trim()}
   const act=/^gemini act(?:\s+(flash|helium))?(?:\s+(.+))?$/i.exec(text.trim())
   if(act)return {mode:act[1]?.toLowerCase()||'live',execute:true,command:(act[2]||'').trim()}
   const m=/^gemini (demo|preview|flash|helium|desktop)(?:\s+(.+))?$/i.exec(text.trim())
@@ -84,6 +86,32 @@ const GeminiGuide=(()=>{
    policy.sensitive.test(context)||policy.privateView.test(context)||/\b(settings|preferences|confirm|submit|allow|install)\b/i.test(context)
   return {review,risks}
  }
+ // Only an explicit task grant can advance. Never replace the original goal
+ // with a later transcript, rationale, page label or response.
+ function taskPlan(turn,p,labels,policy){
+  if(!turn.task)return plan(p,turn.command,labels,policy)
+  if(!turn.goal){
+   const goal=(turn.command||p.transcribed_command).trim()
+   const parts=goal.split(/\s+(?:and\s+)?then\s+/i)
+   if(!goal||goal.length>500||parts.length>10||policy.secrets.test(goal)||policy.privateView.test(goal)||
+      parts.some(q=>!q.trim()||policy.noise(q)||forbidden.test(normal(q))||policy.challenge.test(q)))
+    throw Error('Use a clear public task of up to 10 steps. Nothing sent.')
+   turn.goal=goal
+   turn.parts=parts
+   turn.completed=[]
+  }
+  const n=turn.completed.length
+  if(n>=10)throw Error('Stopped at 10 steps.')
+  const part=turn.parts[n]||turn.goal
+  const step=plan(p,part,labels,policy)
+  // A broader goal is not a reusable grant for an unrequested click.
+  if(n>=turn.parts.length)step.routine=false
+  step.signature=JSON.stringify([step.kind,normal(step.value),normal(step.expected),
+   step.expected?null:step.point])
+  if(turn.completed.filter(x=>x===step.signature).length>=2)
+   throw Error('Stopped before repeating the same action a third time.')
+  return step
+ }
  function endpoint(){
   let packets=0,loud=0,quiet=0
   return data=>{
@@ -101,6 +129,6 @@ const GeminiGuide=(()=>{
    return 'more'
   }
  }
- return {parse,label,matchLabel,target,endpoint,plan,assess,pointer}
+ return {parse,label,matchLabel,target,endpoint,plan,taskPlan,assess,pointer}
 })()
 if(typeof module!=='undefined')module.exports=GeminiGuide

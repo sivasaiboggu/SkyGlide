@@ -316,3 +316,14 @@ class BoundaryTests(unittest.TestCase):
                 g.run(request(),Mock(),iter(()))
             self.assertNotIn(request()["key"],str(ex.exception))
             rest.assert_not_called()
+
+class TaskContext(unittest.TestCase):
+    def test_goal_and_five_recent_results(self):
+        rows = [["scroll", "down", i, "sent"] for i in range(5,10)]
+        turn = g.Turn(request(history=rows), iter(()))
+        self.assertTrue(turn.parts()[-1]["text"].endswith("Find Save"))
+        self.assertIn(json.dumps(rows), turn.prompt)
+        for history in [rows+rows, rows[::-1], [["type", "x", 10, "verified"]],
+                        [["password", "", 1, "sent"]], [["wait", "", 1, "approve"]]]:
+            with self.assertRaises(g.PreviewError):
+                g.Turn(request(history=history), iter(()))

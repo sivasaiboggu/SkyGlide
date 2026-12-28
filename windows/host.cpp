@@ -1652,7 +1652,7 @@ void bridge(const char* id,const char* raw,void*){
  }
  const bool reading=arg=="ocr";
  if(reading)arg="image";
- const bool actionTurn=!reading&&a[3]=="geminiAct"&&arg=="image";
+ const bool actionTurn=!reading&&(a[3]=="geminiAct"||a[3]=="geminiTask")&&arg=="image";
  const bool preview=actionTurn||(!reading&&a[3]=="gemini"&&(arg=="image"||arg=="basic"));
  const bool watching=!reading&&arg=="image"&&(a[3]=="local"||preview);
  // The user may click the consent button on our own bar. Only return
@@ -1775,6 +1775,7 @@ void bridge(const char* id,const char* raw,void*){
  if(preview){
   armed=false;visionTicket=-1;releaseField();pixels.clear();
   GeminiPreview::prepare(image,false,actionTurn);
+  GeminiPreview::task=actionTurn&&a[3]=="geminiTask";
  }
  if(watching||preview)visionTicket=-1;
  else if(arg=="image"){visionTicket=ticket;visionExpiry=GetTickCount64()+30000;}

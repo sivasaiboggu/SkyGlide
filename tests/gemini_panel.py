@@ -29,6 +29,11 @@ def check_gemini(browser):
             return window.inFlight?'pending':'sent'
           }
           if(op==='gemini'&&arg==='usage')return '{"usage":{"gemini-4-live":0}}'
+          if(op==='gemini'&&(arg==='next'||args.at(-1)==='acceptTask18')){
+            const action=window.steps.shift()
+            return JSON.stringify({model:'Fixture',proposal:{action,transcribed_command:'Click Send',
+              status:action.type==='none'?'done':'continue',speak_text:'Checked.',needs_confirmation:false}})
+          }
           if(op==='gemini'&&arg==='start'){
             if(args.at(-1)==='acceptAction18'){
               const q=args[2]||window.transcript
@@ -142,6 +147,20 @@ def check_gemini(browser):
     expect(page.locator("#message")).to_contain_text("Input sent")
     assert page.evaluate("sent.some(x=>x.join('|')==='gemini|stage|31|zoom_in|0|0|zoom in')")
     page.evaluate("signal('quiet','');sent.length=0;document.querySelector('#speak').checked=false")
+    page.evaluate("window.steps=[{type:'zoom_in',text:''},{type:'zoom_out',text:''},{type:'none'}]")
+    submit("Gemini task zoom in then zoom out")
+    expect(page.locator("#message")).to_contain_text("10 steps")
+    assert page.evaluate("!sent.some(x=>x[1]==='start')")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("reports done")
+    assert page.evaluate("sent.filter(x=>x[1]==='commit').length===2&&sent.filter(x=>x[1]==='next'&&x[3]==='zoom in then zoom out').length===2")
+    page.evaluate("sent.length=0;window.steps=[{type:'zoom_in',text:''}]")
+    submit("Gemini task zoom in")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("Checking the window")
+    page.click("#cancel")
+    page.wait_for_timeout(800)
+    assert page.evaluate("!sent.some(x=>x[1]==='next')")
     page.evaluate("window.hold=true;sent.length=0")
     page.click("#gear")
     if not page.evaluate("document.getElementById('geminiSettings').open"):

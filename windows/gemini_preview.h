@@ -35,7 +35,11 @@ bool unchanged(DesktopFrames::View& view){
         view.windows==DesktopFrames::session.windows;
 }
 namespace Action {void reset();extern bool enabled;}
+bool task=false;
+string taskGoal,taskModel;
+vector<string> history;
 void stop(){
+ task=false;taskGoal.clear();taskModel.clear();history.clear();
  Action::reset();
  if(viewId>=0&&viewId==ticket)++ticket;
  if(allDisplays)DesktopFrames::clear();
@@ -173,7 +177,7 @@ void handle(const char* id,vector<string>& a){
   string request;
   if(mode=="demo"&&image.empty())request="{\"mode\":\"demo\"}";
   else{
-   if(image.empty()||a[6]!=(allDisplays?"acceptAll18":Action::enabled?"acceptAction18":"accept18")||a[5].size()>2000||
+   if(image.empty()||a[6]!=(allDisplays?"acceptAll18":task?"acceptTask18":Action::enabled?"acceptAction18":"accept18")||a[5].size()>2000||
       (mode!="live"&&mode!="flash"&&mode!="helium")){
     bad("Review this window and consent first.");return;
    }
@@ -189,9 +193,39 @@ void handle(const char* id,vector<string>& a){
    request="{\"mode\":"+quote(mode)+",\"key\":"+quote(key)+",\"approved18\":true,\"command\":"+
            quote(a[5])+",\"image\":"+quote(image)+"}";
    SecureZeroMemory(key.data(),key.size());
+   if(task){
+    taskGoal=a[5];taskModel=mode;
+    request.pop_back();request+=",\"history\":[]}";
+   }
    voice=a[5].empty();
   }
   image.clear();expires=GetTickCount64()+76000;nextFrame=0;
+  active=make_shared<BundledPlan::PreviewStream>();
+  launch(id,std::move(request),false);return;
+ }
+ if(op=="next"&&task&&Action::enabled&&Action::spent&&!Action::pending&&!active&&!markerAllowed){
+  auto abortTask=[&](){stop();bad("Window, input or task changed. Stopped.");};
+  if(history.empty()||history.size()>=10||a[4].empty()||a[4].size()>2000||
+     (!taskGoal.empty()&&taskGoal!=a[4])||!Action::idle()){abortTask();return;}
+  taskGoal=a[4];
+  unmark();DwmFlush();
+  vector<RECT> before,after;
+  if(!masks(before)){abortTask();return;}
+  auto jpeg=capture(area,before,nullptr,1280);
+  if(jpeg.empty()||!masks(after)||before.size()!=after.size()||
+     !equal(before.begin(),before.end(),after.begin(),[](auto& x,auto& y){return EqualRect(&x,&y);})||
+     !Action::idle()||!current()){abortTask();return;}
+  auto key=readKey();
+  if(key.empty()){abortTask();return;}
+  string recent;
+  for(size_t i=history.size()>5?history.size()-5:0;i<history.size();++i){
+   if(!recent.empty())recent+=",";
+   recent+=history[i];
+  }
+  string request="{\"mode\":"+quote(taskModel)+",\"key\":"+quote(key)+",\"approved18\":true,\"command\":"+
+                 quote(taskGoal)+",\"image\":"+quote(jpeg)+",\"history\":["+recent+"]}";
+  SecureZeroMemory(key.data(),key.size());
+  Action::spent=false;expires=GetTickCount64()+76000;
   active=make_shared<BundledPlan::PreviewStream>();
   launch(id,std::move(request),false);return;
  }
@@ -200,7 +234,16 @@ void handle(const char* id,vector<string>& a){
   if(result.empty()){
    stop();bad("Target or input changed, or the action is unsupported. Check the window before retrying.");return;
   }
-  if(op!="stage"&&result!="pending")Action::pending.reset();
+  if(op!="stage"&&result!="pending"){
+   if(task){
+    auto& s=*Action::pending;
+    history.push_back("["+quote(s.kind)+","+quote(s.kind=="type"?"":s.value)+","+
+      to_string(history.size()+1)+","+quote(result)+"]");
+    if(!GetLastInputInfo(&Action::consent)){stop();bad("Check input before continuing.");return;}
+    expires=GetTickCount64()+30000;
+   }
+   Action::pending.reset();
+  }
   done(op=="stage"?result:quote(result));return;
  }
  if(op=="labels"&&markerAllowed){

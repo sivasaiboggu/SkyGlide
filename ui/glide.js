@@ -439,7 +439,7 @@ async function beginGuide(request){
    if(!saved)throw Error('Save a Gemini preview key in Settings first.')
   }
   const frame=turn.desktop?await call('look','basic','geminiDesktop'):
-   await call('look',demo?'basic':'image',turn.execute?'geminiAct':'gemini')
+   await call('look',demo?'basic':'image',turn.task?'geminiTask':turn.execute?'geminiAct':'gemini')
   if(guideTurn!==turn)return
   if(turn.desktop&&(!frame.key||!publicTitles(frame.titles)))throw Error('Desktop unavailable or private. Sharing stopped.')
   turn.view=String(turn.desktop?frame.key:frame.id)
@@ -451,7 +451,7 @@ async function beginGuide(request){
   const scope=turn.desktop?'visible apps across ALL displays':'this window'
   const media=turn.command?scope+' and your typed request':'your mic and '+scope+' (up to 1 image/s for 12 s)'
   const provider={live:'Gemini Live with Flash-Lite fallback',flash:'Flash-Lite with backup',helium:'Gemini Helium'}[turn.mode]
-  report('Send '+media+' to Google for '+provider+'? People may review it to improve products. No personal, sensitive or confidential data. Charges may apply. '+(turn.execute?'Run one action in this window. Sensitive actions need separate approval.':'Preview only.'),'Guide')
+  report('Send '+media+' to Google for '+provider+'? People may review it to improve products. No personal, sensitive or confidential data. Charges may apply. '+(turn.task?'Run up to 10 steps. Share a new image of this window and the last five action results after each step. Sensitive actions need approval.':turn.execute?'Run one action in this window. Sensitive actions need separate approval.':'Preview only.'),'Guide')
   $('approve').textContent='I’m 18+ · Share'
   deadline=setTimeout(()=>guideFail(turn,'Consent expired. Image discarded.'),30000)
  }catch(e){guideFail(turn,e)}
@@ -463,7 +463,7 @@ async function submitGuide(turn){
  clearTimeout(deadline);review=null;running=true
  report(turn.mode==='demo'?'Loading offline example…':'Connecting to Google…','Guide')
  try{
-  const output=await call('gemini','start',turn.view,turn.mode,turn.command,turn.mode==='demo'?'':turn.desktop?'acceptAll18':turn.execute?'acceptAction18':'accept18')
+  const output=await call('gemini','start',turn.view,turn.mode,turn.command,turn.mode==='demo'?'':turn.desktop?'acceptAll18':turn.task?'acceptTask18':turn.execute?'acceptAction18':'accept18')
   if(turn!==guideTurn)return
   const result=JSON.parse(output)
   showUsage(result.usage)
@@ -503,11 +503,11 @@ async function finishAction(turn,p,status){
  }
 }
 async function stageAction(turn,p){
- if(p.status!=='continue')return finishAction(turn,p,p.status==='done'?'No input requested':'No action taken')
+ if(p.status!=='continue')return finishAction(turn,p,p.status==='done'?(turn.completed?.length?'Gemini reports done · '+turn.completed.length+' steps':'No input requested'):'No action taken')
  const a=p.action
  const labels=a.text&&GeminiGuide.pointer(a.type)?await call('gemini','labels',turn.view):[]
  if(guideTurn!==turn)return
- const step=GeminiGuide.plan(p,turn.command,labels,Routing)
+ const step=GeminiGuide.taskPlan(turn,p,labels,Routing)
  const [x,y]=step.point||[0,0]
  const actual=await call('gemini','stage',turn.view,step.kind,x,y,step.value)
  if(guideTurn!==turn)return
@@ -538,6 +538,20 @@ async function executeAction(turn,approved){
   if(guideTurn!==turn)return
   if(!['sent','verified','waited'].includes(result))throw Error('Input not confirmed. Check the window.')
   const status=result==='verified'?'Text verified':result==='waited'?'Wait complete':'Input sent · '+turn.step.kind.replace('_',' ')
+  if(turn.task){
+   turn.completed.push(turn.step.signature)
+   if(turn.completed.length>=10)return await finishAction(turn,turn.proposal,'Stopped at 10 steps')
+   report(status+' · step '+turn.completed.length+' of 10. Checking the window…','Working')
+   await new Promise(resolve=>setTimeout(resolve,700))
+   if(guideTurn!==turn)return
+   const raw=await call('gemini','next',turn.view,turn.goal)
+   if(guideTurn!==turn)return
+   const result=JSON.parse(raw)
+   showUsage(result.usage)
+   if(result.error)throw Error(result.error)
+   turn.dispatching=false
+   return await stageAction(turn,result.proposal)
+  }
   await finishAction(turn,turn.proposal,status)
  }catch(e){guideFail(turn,e)}
 }
@@ -1756,7 +1770,7 @@ async function run(text,spoken=false){
  if(Routing.secrets.test(text)||/(?:AIza|AQ\.)[\w.-]{15,}/.test(text)||/(?:ek_|auth_tokens\/)\w+/.test(text)){running=false;report('Complete this sensitive step yourself in the app.','Stopped');return}
  report(text,'Thinking')
  try{
-  if(spoken&&/^gemini act[.!?]*$/i.test(text.trim()))return await beginGuide(GeminiGuide.parse('Gemini act'))
+  if(spoken&&/^gemini (act|task)[.!?]*$/i.test(text.trim()))return await beginGuide(GeminiGuide.parse(text.trim().replace(/[.!?]+$/,'')))
   const guideOnly=text.match(/^guide me[ ,:]+(.+)$/i)
   if(guideOnly&&!model)return await localGuide(guideOnly[1],id)
   if(chatRequest.test(commandText(text)))return await chatTurn(commandText(text),id)

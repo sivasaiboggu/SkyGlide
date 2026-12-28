@@ -70,3 +70,39 @@ test('native intent vocabulary includes zoom, scroll, wait and reviewed keyboard
  assert.equal(guide.plan(proposal('wait'),'wait',[],policy).kind,'wait')
  assert.throws(()=>assess(proposal('launch'),'launch'))
 })
+test('task remains bound to the original commands despite new transcripts',()=>{
+ const turn=guide.parse('Gemini task flash click Search then zoom in')
+ assert.ok(turn.task&&turn.execute)
+ const step=guide.taskPlan(turn,proposal('click','Search'),controls,policy)
+ assert.ok(step.routine)
+ turn.completed.push(step.signature)
+ const next=guide.taskPlan(turn,{...proposal('zoom_in'),transcribed_command:'click Send'},controls,policy)
+ assert.equal(next.command,'zoom in')
+ assert.ok(next.routine)
+ assert.throws(()=>guide.taskPlan(turn,proposal('type','replace'),controls,policy))
+ turn.completed=Array(10).fill('different')
+ assert.throws(()=>guide.taskPlan(turn,proposal('wait'),[],policy),/10/)
+})
+test('stop before third duplicate in a task',()=>{
+ const turn=guide.parse('Gemini task scroll down then scroll down then scroll down')
+ const action=proposal('scroll','',{scroll_direction:'down'})
+ const step=guide.taskPlan(turn,action,[],policy)
+ turn.completed.push(step.signature,step.signature)
+ assert.throws(()=>guide.taskPlan(turn,action,[],policy),/third/)
+ for(const q of ['Hey Sky Glide','click Search then stop','do not click Search','guide me to Search'])
+  assert.throws(()=>guide.taskPlan(guide.parse('Gemini task '+q),proposal('click','Search'),controls,policy))
+})
+test('twenty scripted public commands map to exactly the intended operation',()=>{
+ const commands=[...['up','down','left','right'].map(scroll_direction=>['scroll '+scroll_direction,proposal('scroll','',{scroll_direction})]),
+  ...['in','out'].map(d=>['zoom '+d,proposal('zoom_'+d)]),
+  ...['Search','Help','Next','Previous','Home','Back','Forward','Edit','View','Tools'].map(name=>['click '+name,proposal('click',name)]),
+  ['type Hello',proposal('type','Hello')],['find',proposal('hotkey','',{keys:['ctrl','f']})],
+  ['new tab',proposal('hotkey','',{keys:['ctrl','t']})],['wait',proposal('wait')]]
+ assert.equal(commands.length,20)
+ for(const [q,p] of commands){
+  const step=guide.taskPlan(guide.parse('Gemini task '+q),p,[[p.action.text,50,90]],policy)
+  assert.equal(step.command,q)
+  assert.equal(step.kind,p.action.type)
+  if(step.kind==='click')assert.deepEqual(step.point,[50,90])
+ }
+})

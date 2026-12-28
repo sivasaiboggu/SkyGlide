@@ -1,4 +1,4 @@
-"""No account, real media, network or desktop input."""
+"""Synthetic media and loopback fixtures only. No provider or desktop input."""
 import base64
 import io
 import json
@@ -197,6 +197,42 @@ class WireTests(unittest.TestCase):
 
 
 class BoundaryTests(unittest.TestCase):
+    def test_loopback_live_protocol(self):
+        # Exercise the actual pinned transport and ordering without a Google account.
+        from threading import Thread
+        from websockets.sync.server import serve
+
+        received = []
+        key = request()["key"]
+
+        def handle(ws):
+            received.append((ws.request.path, ws.request.headers["x-goog-api-key"]))
+            received.append(json.loads(ws.recv(timeout=3))["setup"])
+            ws.send('{"setupComplete":{}}')
+            while True:
+                packet = json.loads(ws.recv(timeout=3))["realtimeInput"]
+                received.append(next(iter(packet)))
+                if "activityEnd" in packet:
+                    break
+            ws.send(json.dumps({"toolCall": {"functionCalls": [
+                {"name": g.TOOL, "args": fixture()}]}}))
+
+        with serve(handle, "127.0.0.1", 0) as server:
+            endpoint = f"ws://127.0.0.1:{server.socket.getsockname()[1]}/preview"
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                with patch.object(c, "LIVE_URL", endpoint):
+                    turn = g.Turn(request(command=""), iter([PCM]*6+["end"]))
+                    self.assertEqual(g.live(key, turn), fixture())
+            finally:
+                server.shutdown()
+                thread.join(3)
+        self.assertEqual(received[0], ("/preview", key))
+        self.assertEqual(received[1]["model"], "models/"+c.LIVE)
+        self.assertEqual(received[2:], ["activityStart", "video"]+["audio"]*6+["activityEnd"])
+
+
     def test_images_verified_before_reserving(self):
         for invalid in ("bad", base64.b64encode(b"\xff\xd8bad\xff\xd9").decode(), image(width=1281)):
             meter = Mock()

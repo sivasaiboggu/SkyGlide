@@ -36,7 +36,7 @@ private fun inspect(root:Node):Pair<List<String>,List<Hit>> {
         if (--budget<0 || node.childCount>450 || node.windowId!=root.windowId) changed()
         if (node.isVisibleToUser) {
             val rect=Rect().also(node::getBoundsInScreen)
-            val name=(node.text?.takeIf { it.isNotBlank() } ?: node.contentDescription).orEmpty().toString().trim()
+            val name=(node.text?.takeIf { it.isNotBlank() } ?: node.contentDescription)?.toString().orEmpty().trim()
             if (node.isPassword || privateText(name) || voiceStopReason(name)!=null)
                 throw AccountFailure("Private field or verification detected. Nothing shared.")
             state += "${node.className}|$rect|$name|${node.isEnabled}|${node.isChecked}|${node.isFocused}"

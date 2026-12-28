@@ -73,3 +73,6 @@ internal fun parseGeminiStep(raw:String):GeminiStep {
     require(!privateText(step.text+" "+step.command+" "+step.speech))
     return step
 }
+
+// Kept in the APK for an offline check without a key, microphone or screenshot.
+internal const val offlineReply = """{"transcribed_command":"Point to the center","status":"continue","speak_text":"Here is the center.","needs_confirmation":false,"action":{"type":"tap","x":500,"y":500,"end_x":0,"end_y":0,"text":"","keys":[],"scroll_direction":"none","reasoning":"Local example"}}"""

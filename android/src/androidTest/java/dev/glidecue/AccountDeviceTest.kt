@@ -15,6 +15,36 @@ import org.junit.Test
 class AccountDeviceTest {
     @get:Rule val ui = createEmptyComposeRule()
 
+    @Test fun offlineResponseAndSchema() {
+        val example = parseGeminiStep(offlineReply)
+        assertEquals(500,example.x)
+        assertEquals("tap",example.kind)
+        for (bad in listOf(
+            offlineReply.replace("500","1001"),
+            offlineReply.replace("500","true"),
+            offlineReply.replace("false","false,\"extra\":false"),
+            offlineReply.replace("false","false,\"needs_confirmation\":true"),
+            offlineReply.replace("continue","done"),
+            offlineReply.replace("tap","launch"),
+            offlineReply.replace("[]","[\"enter\"]"),
+            offlineReply+"{}"
+        )) assertTrue(runCatching { parseGeminiStep(bad) }.isFailure)
+    }
+
+    @Test fun encryptedFixtureRoundTripOnCleanInstall() {
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val store=GeminiKey(context)
+        org.junit.Assume.assumeFalse(store.saved() || context.activeModel().isNotEmpty())
+        val fixture="fixture-"+java.util.UUID.randomUUID().toString()
+        try {
+            store.save(fixture)
+            assertEquals(fixture,store.read())
+            val data=context.getSharedPreferences("account",Context.MODE_PRIVATE).all.values
+            assertFalse(data.any { it.toString().contains(fixture) })
+        } finally { store.forget() }
+        assertFalse(store.saved())
+    }
+
     @Test fun useDeviceLanguageUnlessOverridden() {
         val key = android.speech.RecognizerIntent.EXTRA_LANGUAGE
         val request = localSpeechRequest("", true)

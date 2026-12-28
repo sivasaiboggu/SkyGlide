@@ -296,6 +296,13 @@ class Request : ComponentActivity() {
     }
 
     private fun submit(raw: String, source: GuideSpeech? = null) {
+        if (source==null && raw.trim().equals("Gemini demo",true)) {
+            reset()
+            val cue=Cue.active
+            if (cue?.currentPanel(ticket)==true) { cue.offlineGemini(ticket);finish() }
+            else hint="Tap the floating logo over an unlocked public app."
+            return
+        }
         val screenRequest=Regex("""(?i)gemini (task|preview)(?:\s+(.+))?""").matchEntire(raw.trim())
         if (screenRequest!=null && source==null) {
             geminiConsent(screenRequest.groupValues[2].trim(),screenRequest.groupValues[1].equals("preview",true))

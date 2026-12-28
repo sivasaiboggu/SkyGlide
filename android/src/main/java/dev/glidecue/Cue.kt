@@ -302,6 +302,17 @@ class Cue : AccessibilityService() {
         cursor = null
     }
 
+    internal fun offlineGemini(id: Long) {
+        handler.postDelayed({
+            if (voiceWindow(id)==true && currentPanel(id)) {
+                val root=rootInActiveWindow ?: return@postDelayed
+                val bounds=Rect().also(root::getBoundsInScreen)
+                val step=parseGeminiStep(offlineReply)
+                if (!bounds.isEmpty) indicateAt(bounds.left+pixel(step.x,bounds.width()),bounds.top+pixel(step.y,bounds.height()))
+            }
+        },500)
+    }
+
     internal fun indicateGemini(target: Node) = indicate(target)
     internal fun indicateAt(x: Int,y: Int) = indicateRect(Rect(x-1,y-1,x+1,y+1))
     private fun indicate(target: Node) = indicateRect(Rect().also(target::getBoundsInScreen))

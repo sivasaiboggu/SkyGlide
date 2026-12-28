@@ -88,8 +88,10 @@ static bool clipboardProbe(HWND edit){
  GeminiPreview::prepare("fixture",false,true);
  GeminiPreview::markerAllowed=true;
  vector<string> a(12);a[4]="type";a[5]=a[6]="0";a[7]="SkyGlide typed fixture";
- bool okay=GetLastInputInfo(&A::consent)&&!A::stage(a).empty()&&
-           A::advance(true,"routine")=="verified"&&A::advance(true,"routine").empty();
+ bool staged=GetLastInputInfo(&A::consent)&&!A::stage(a).empty();
+ bool okay=staged&&A::advance(true,"routine")=="verified"&&A::advance(true,"routine").empty();
+ if(!okay)fprintf(stderr,"Paste probe staged=%d clipboardOwned=%d lastError=%lu\n",
+                   staged,A::pending&&A::pending->clip.owns(),GetLastError());
  GeminiPreview::stop();
  DestroyWindow(bar);bar=nullptr;
  DWORD_PTR result=0,length=0;
@@ -167,13 +169,19 @@ static int desktopProbe(){
 // The Python harness verifies the **page effect**, including the exact click count.
 static bool actionProbe(){
  namespace A=GeminiPreview::Action;
- if(!readyForTest()||!armNow())return false;
+ auto failed=[](int line){
+  fprintf(stderr,"Action probe rejected at line %d, grant=%d idle=%d foreground=%d staged=%d\n",line,
+          A::enabled,A::idle(),GetForegroundWindow()==bound,A::pending!=nullptr);
+  return false;
+ };
+ if(!readyForTest()||!armNow())return failed(__LINE__);
  const string label="SG Action Target";
  auto labels=controls(bound,false,false,true,nullptr,&area);
+ fprintf(stderr,"Action probe accessible labels %zu bytes\n",labels.size());
  auto at=labels.find(quote(label)+",");
- if(at==string::npos||labels.find(quote(label),at+1)!=string::npos)return false;
+ if(at==string::npos||labels.find(quote(label),at+1)!=string::npos)return failed(__LINE__);
  int x=0,y=0;
- if(sscanf(labels.c_str()+at+quote(label).size(),",%d,%d",&x,&y)!=2)return false;
+ if(sscanf(labels.c_str()+at+quote(label).size(),",%d,%d",&x,&y)!=2)return failed(__LINE__);
  vector<string> a(12);a[4]="click";a[5]=to_string(x);a[6]=to_string(y);
  auto prepare=[&](){
   GeminiPreview::prepare("fixture",false,true);
@@ -181,17 +189,24 @@ static bool actionProbe(){
   return GetLastInputInfo(&A::consent)&&!A::stage(a).empty()&&A::pending->label==label;
  };
  if(A::allowed("hotkey","paste")||A::allowed("zoom_in","close tab")||
-    !A::allowed("scroll","left")||!A::allowed("right_click","")||!A::allowed("double_click",""))return false;
- if(!prepare())return false;
+    !A::allowed("scroll","left")||!A::allowed("right_click","")||!A::allowed("double_click",""))return failed(__LINE__);
+ if(!prepare())return failed(__LINE__);
  GeminiPreview::stop();
  unmark();DwmFlush();
- if(!A::advance(true,"once").empty()||!prepare())return false;
+ if(!A::advance(true,"once").empty()||!prepare())return failed(__LINE__);
  reduced=false;
  auto status=A::advance(true,"once");
- for(int frames=0;frames<80&&status=="pending";++frames){
+ int frames=0;
+ for(;frames<80&&status=="pending";++frames){
   Sleep(16);status=A::advance(false,"");
  }
  bool ok=status=="sent"&&A::advance(true,"once").empty();
+ if(!ok&&A::pending){
+  auto& s=*A::pending;POINT cursor{};GetCursorPos(&cursor);
+  unmark();DwmFlush();
+  fprintf(stderr,"Action probe frames=%d idle=%d position=%d identity=%d pixels=%d sent=%d\n",
+     frames,A::idle(),cursor.x==s.last.x&&cursor.y==s.last.y,A::inspect(s,false),s.before==sample(s.point),s.delivered);
+ }
  GeminiPreview::stop();unmark();
  if(ok)fprintf(stderr,"PASS native one-action click, cancelled and spent grants rejected\n");
  return ok;
@@ -224,7 +239,7 @@ static bool guideProbe(){
  GeminiPreview::stop();
  ok=ok&&!GeminiPreview::current();
  unmark();DwmFlush();
- if(ok)ok=actionProbe();
+ if(ok)ok=actionProbe();else fprintf(stderr,"Guide marker probe failed before action\n");
  DestroyWindow(marker);marker=nullptr;reduced=false;
  Gdiplus::GdiplusShutdown(gd);
  if(ok)fprintf(stderr,"PASS Gemini window JPEG, Win32 preview marker, stationary pointer and spent grant\n");

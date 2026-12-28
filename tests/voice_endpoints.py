@@ -14,11 +14,15 @@ driver = r"""
 using Detection = VoiceCapture::Detector;
 int main() {
     Detection d;
+    VoiceCapture::TurnEndpoint turn(650);
     VoiceCapture::PreRoll pre;
     VoiceCapture::Conditioner filter;
     short frame[160], clean[160];
     int index=0;
     while (std::cin.read(reinterpret_cast<char*>(frame),sizeof frame)) {
+        if (turn.result==VoiceCapture::TurnEndpoint::recording &&
+            turn.feed(frame)==VoiceCapture::TurnEndpoint::end)
+            std::cout<<"gemini "<<turn.count<<"\n";
         filter.process(frame,clean);
         auto event=d.feed(clean);
         if (event==Detection::idle) pre.push(clean);
@@ -47,6 +51,10 @@ def check(binary, clip, sigma, rng, lead=16000):
     audio = np.pad(speech, (lead, 32000)).astype(float)
     signal = np.clip(audio + rng.normal(0, sigma, size=len(audio)), -32768, 32767).astype('<i2')
     events = subprocess.check_output([binary], input=signal.tobytes()).decode().splitlines()
+    ends = [int(e.split()[1]) for e in events if e.startswith('gemini ')]
+    if len(ends) != 1 or ends[0]*160 < len(speech)+lead or ends[0]%4:
+        return 'Gemini endpoint'
+    events = [e for e in events if not e.startswith('gemini ')]
     if len(events) != 2 or not events[0].startswith("start ") or not events[1].startswith("complete "):
         return 'segmentation'
     if int(events[0].split()[1]) > lead // 160:

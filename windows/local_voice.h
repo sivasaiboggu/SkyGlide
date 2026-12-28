@@ -54,7 +54,7 @@ struct Decoder {
  using Close=void(*)(void*);
  HMODULE library=nullptr;
  void* ctx=nullptr;
- Decode decode=nullptr;
+ Decode decode=nullptr,partial=nullptr;
  Close close=nullptr;
  mutex exclusive;
  atomic<int> revision{0};
@@ -76,6 +76,7 @@ struct Decoder {
   if(!library)return;
   auto open=(Open)GetProcAddress(library,small?"sky_open_small":"sky_open");
   decode=(Decode)GetProcAddress(library,"sky_decode");
+  partial=(Decode)GetProcAddress(library,"sky_preview");
   close=(Close)GetProcAddress(library,"sky_close");
   if(open&&decode&&close)ctx=open((small?smallPath():basePath()).c_str());
  }
@@ -91,11 +92,13 @@ struct Decoder {
   if(preview&&ready.wait_for(chrono::milliseconds(0))!=future_status::ready)return;
   ready.wait();
   if(!ctx||stale(&turn))return;
-  lock_guard<mutex> guard(exclusive);
+  unique_lock<mutex> guard(exclusive);
   if(stale(&turn))return;
   char text[4096]{};
-  int state=decode(ctx,(const short*)pcm.data(),int(pcm.size()/2),language.c_str(),
+  const auto recognize=preview&&partial?partial:decode;
+  int state=recognize(ctx,(const short*)pcm.data(),int(pcm.size()/2),language.c_str(),
                    text,sizeof text,stale,&turn);
+  guard.unlock();
   // Decoding may overlap the last part of a pause. Only the capture
   // thread can commit a final transcript, after checking the entire clip.
   if(verdict.valid()&&!stale(&turn)){

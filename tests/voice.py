@@ -15,6 +15,7 @@ engine.sky_close.argtypes = [c.c_void_p]
 engine.sky_close.restype = None
 engine.sky_decode.argtypes = [c.c_void_p, c.c_char_p, c.c_int, c.c_char_p,
                               c.c_char_p, c.c_int, c.c_void_p, c.c_void_p]
+engine.sky_preview.argtypes = engine.sky_decode.argtypes
 # Normal builds do not fetch the 181 MiB model. Exercise both refusal paths
 # before any model parser sees the supplied bytes. An exact-size sparse file
 # must not pass just because its metadata resembles the optional model.
@@ -39,6 +40,8 @@ try:
     status = engine.sky_decode(ctx, pcm, len(pcm)//2, b'en', result, len(result), None, None)
     print('Voice check', status, result.value, 'decode seconds', round(time.monotonic() - start, 3))
     assert status in (1, 2) and b'country' in result.value.lower()
+    assert engine.sky_preview(ctx, bytes(32000), 16000, b'en', result, len(result), None, None) == 0
+    assert not result.value
     # A short clip takes the same reduced context path as desktop commands.
     start = time.monotonic()
     short = pcm[:16000*2*5]
@@ -82,6 +85,11 @@ try:
         with wave.open(str(path)) as audio:
             assert (audio.getnchannels(), audio.getframerate(), audio.getsampwidth()) == (1, 16000, 2)
             pcm = bytes(6400) + audio.readframes(audio.getnframes()) + bytes(13440)
+        if path.stem in ("scroll down", "open outlook", "hey glide", "hey sky glide"):
+            before = time.monotonic()
+            draft = engine.sky_preview(ctx, pcm, len(pcm)//2, b'en', result, len(result), None, None)
+            assert draft in (0,1,2)
+            print("Synthetic preview only", path.stem, draft, round((time.monotonic()-before)*1000), "ms")
         start = time.monotonic()
         status = engine.sky_decode(ctx, pcm, len(pcm)//2, b'en', result, len(result), None, None)
         replay.append([path.stem, status, result.value.decode()])

@@ -62,7 +62,7 @@ API void sky_close(whisper_context* ctx) { whisper_free(ctx); }
 
 // -1 failed, 0 no usable speech, 1 draft, 2 recognized. Confidence heuristics
 // only downgrade an utterance. They never authorize a desktop action.
-API int sky_decode(whisper_context* ctx, const short* samples, int n, const char* language,
+static int transcribe(bool preview, whisper_context* ctx, const short* samples, int n, const char* language,
                    char* result, int capacity, bool (*cancel)(void*), void* turn) noexcept {
     if (!ctx || !samples || !result || n < 1600 || n > 240000 || capacity < 2) return -1;
     result[0] = 0;
@@ -135,9 +135,12 @@ API int sky_decode(whisper_context* ctx, const short* samples, int n, const char
         // A shorter context lost agreement on filtered speech with pre-roll.
         // Keep the validated first pass independent of any wake vocabulary.
         const bool quick = p.initial_prompt && n <= 40000;
-        if (quick) p.audio_ctx = 320;
+        if (quick) p.audio_ctx = preview && n<=28800 ? 192 : 320;
         int state = decode();
         if (cancel && cancel(turn)) { result[0] = 0; return -1; }
+        // A preview is disposable. Do not make a final wait for retries
+        // on an earlier, incomplete phrase.
+        if (preview) return state;
         if (state < 0 || state == 2 || !p.initial_prompt || n > 96000) return state;
         if (quick) {
             const std::string fast(result);
@@ -189,4 +192,14 @@ API int sky_decode(whisper_context* ctx, const short* samples, int n, const char
         memcpy(result, draft.c_str(), draft.size()+1);
         return 1;
     } catch (...) { return -1; }
+}
+
+API int sky_decode(whisper_context* ctx, const short* samples, int n, const char* language,
+                   char* result, int capacity, bool (*cancel)(void*), void* turn) noexcept {
+    return transcribe(false,ctx,samples,n,language,result,capacity,cancel,turn);
+}
+
+API int sky_preview(whisper_context* ctx, const short* samples, int n, const char* language,
+                    char* result, int capacity, bool (*cancel)(void*), void* turn) noexcept {
+    return transcribe(true,ctx,samples,n,language,result,capacity,cancel,turn);
 }

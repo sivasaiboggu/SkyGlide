@@ -8,20 +8,20 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-15488f" alt="MIT license"></a>
 </div>
 
-[Downloads](#download-skyglide) · [Windows](#windows) · [Android](#android) · [Examples](#try-a-task) · [Troubleshooting](#voice-and-troubleshooting) · [Build](#build-and-verify) · [Windows feature status](FEATURES.md) · [Release tests](docs/RC43.md)
+[Downloads](#download-skyglide) · [Windows](#windows) · [Android](#android) · [Examples](#try-a-task) · [Troubleshooting](#voice-and-troubleshooting) · [Build](#build-and-verify) · [Windows feature status](FEATURES.md) · [Release tests](docs/RC44.md)
 
-## Gemini in the source build
+## Gemini in RC44
 
-The [device and account checks](docs/DEVICE-VERIFICATION.md) apply to a build of main. The RC43 downloads below predate these changes. Check the [latest builds on main](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml?query=branch%3Amain) for test artifacts. Use the full Windows installer for Gemini.
+The [device and account checks](docs/DEVICE-VERIFICATION.md) apply to a build of main. The downloads below include Gemini on both platforms. Check the [latest builds on main](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml?query=branch%3Amain) for test artifacts. Use the full Windows installer for Gemini.
 
 - Try “Draw a butterfly beside a flower” or “Sketch path M 90 290 Q 200 50 350 220 L 560 120”. The [local sketch engine](docs/SKETCH-VERIFICATION.md) also accepts bounded cubic curves and multiple strokes.
-- **Windows source update** — Setup no longer requires ChatGPT. Local commands, pointing, dictation, drawings and optional text providers remain available. The former account-based desktop assistant is unavailable. Existing downloads still use the earlier setup.
-- **[Gemini guide for Windows](docs/GEMINI-WINDOWS.md)** — Build with SkyNotes and try “Gemini demo” offline. “Gemini preview find Save” opens a consent review. A preview can point without clicking. [Gemini act](docs/GEMINI-WINDOWS.md#run-one-windows-action) requests one Windows action with separate consent. Try “Gemini act zoom in” or enter “Gemini act” for voice. The published RC43 installer predates these commands.
+- **Windows source update** — Setup no longer requires ChatGPT. Local commands, pointing, dictation, drawings and optional text providers remain available. The former account-based desktop assistant is unavailable.
+- **[Gemini guide for Windows](docs/GEMINI-WINDOWS.md)** — Install the full Windows preview and try “Gemini demo” offline. “Gemini preview find Save” opens a consent review. A preview can point without clicking. [Gemini act](docs/GEMINI-WINDOWS.md#run-one-windows-action) requests one Windows action with separate consent. Try “Gemini act zoom in” or enter “Gemini act” for voice. Use the RC44 installer for these commands.
 - **[Gemini tasks and Android setup](docs/GEMINI-TASKS.md)** — Use your own key for a public test window. Try “Gemini task zoom in then zoom out” on Windows or “Gemini preview find Edit” over a public Android app. Tasks stop after ten steps or before a third identical action. The [physical test checklist](docs/GEMINI-TASKS.md#twenty-trials-per-physical-platform) separates device observations from simulated results.
 
-## What to try in RC43
+## What to try in RC44
 
-[Release verification](docs/RC43.md) · [Interaction guide](SKYDIVE-COMPARISON.md) · [Reference review](FEATURES.md) · [Earlier voice and browser results](docs/VOICE-BROWSER-VERIFICATION.md)
+[Release verification](docs/RC44.md) · [Interaction guide](SKYDIVE-COMPARISON.md) · [Reference review](FEATURES.md) · [Earlier voice and browser results](docs/VOICE-BROWSER-VERIFICATION.md)
 
 - **English voice** — Try “Open Calculator. Then, snap left. Then, open Notepad. Then, snap right.” A pause can end an utterance. Keep the request in one turn. Uncertain speech still requires a repeat.
 - **Browser to Notepad on Windows** — Try “Open Chrome then go to GitHub then open Notepad then type Review issues”. Use a blank Notepad document. The rest of the request is literal text. An occupied document or a change of focus stops the handoff.
@@ -35,16 +35,16 @@ Choose **Settings → Appearance and shortcuts → Floating bar → Single row**
 
 ## Download SkyGlide
 
-**[RC43 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.43)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52129849375)
+**[RC44 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.44)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52304405574)
 
 | Platform | Preview | Requirements |
 | --- | --- | --- |
-| Windows | [Development-signed installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.43/SkyGlide-Setup-x64-development-signed.exe) · [Unsigned build](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.43/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
-| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.43/SkyGlide-rc.apk) | Android 8 or newer |
+| Windows | [Development-signed installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.44/SkyGlide-Setup-x64-development-signed.exe) · [Unsigned build](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.44/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
+| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.44/SkyGlide-rc.apk) | Android 8 or newer |
 
-[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.43/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.43)
+[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.44/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.44)
 
-**For testing only.** The Windows test certificate is self-signed, so Windows may warn about an unknown publisher. Never add it to your trusted roots. Check the SHA-256 hash and GitHub build attestation before installing. [Read the verification steps and test report](docs/RC43.md).
+**For testing only.** The Windows test certificate is self-signed, so Windows may warn about an unknown publisher. Never add it to your trusted roots. Check the SHA-256 hash and GitHub build attestation before installing. [Read the verification steps and test report](docs/RC44.md).
 
 A temporary Android signing key can prevent an in-place upgrade. Use a separate test device or profile to avoid losing existing app data.
 
@@ -64,7 +64,7 @@ Open with **Ctrl + Space**. If another app owns that shortcut, try **Ctrl + Shif
 
 The queue holds up to 12 navigation steps. Stop clears pending steps. A dispatch count records inputs sent. Check the destination before relying on the result. File review expires after 30 seconds. The full installer includes the file worker.
 
-[See all 12 Windows screens](https://skyglide.pages.dev/#windows) · [Android screens](https://skyglide.pages.dev/#screens) · [Test on Windows 11](docs/RC43.md#remaining-pc-acceptance-checks)
+[See all 12 Windows screens](https://skyglide.pages.dev/#windows) · [Android screens](https://skyglide.pages.dev/#screens) · [Test on Windows 11](docs/RC44.md#remaining-pc-acceptance-checks)
 
 **Windows 11 development** · [Build brief and milestones](docs/DESKTOP-AGENT.md) · [Source notices](THIRD_PARTY_NOTICES.md)
 
@@ -192,7 +192,7 @@ Use ordinary speech mode or type these examples. **Commands only** has a smaller
 ### Watch a changing window
 
 - **Watch this window** refreshes a local preview for one minute. No model receives these frames.
-- In a source build, “Guide me to the Edit button” looks for a unique local control first. [Gemini desktop](docs/GEMINI-WINDOWS.md#review-all-displays-separately) offers a separate all-display review with a personal API key. See [device and comparison tests](docs/DEVICE-VERIFICATION.md) before evaluating performance.
+- In RC44, “Guide me to the Edit button” looks for a unique local control first. [Gemini desktop](docs/GEMINI-WINDOWS.md#review-all-displays-separately) offers a separate all-display review with a personal API key. See [device and comparison tests](docs/DEVICE-VERIFICATION.md) before evaluating performance.
 
 ### Upgrading from a previous Windows preview
 

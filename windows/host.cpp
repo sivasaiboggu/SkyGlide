@@ -1512,7 +1512,7 @@ void bridge(const char* id,const char* raw,void*){
   sizing=op=="resize";GetCursorPos(&dragStart);GetWindowRect(bar,&dragRect);
   SetTimer(bar,11,15,nullptr);
  }
- if(op=="quit"){PostMessage(bar,WM_CLOSE,0,0);}
+ if(op=="quit"){GeminiPreview::stop();PostMessage(bar,WM_CLOSE,0,0);}
  if(op=="mic"){int id=++micEpoch;checkEpoch=arg=="test"?id:-1;listening=arg=="on"||id==checkEpoch;if(!listening)meter={};if(listening){
   if(a[3]=="hold"&&!holdingVoice){listening=false;bad("Hold Ctrl + F8 until you finish speaking.");return;}
   thread(mic,id,id==checkEpoch,a[4],arg=="on"&&a[5]=="continuous",a[3],a[6],a[7]=="commands").detach();
@@ -2176,7 +2176,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
  if(msg==WM_TIMER&&w==1){
  // Keep takeover detection responsive during work. Back off while muted
  // without affecting registered hotkeys or the separate animation timers.
- if(GeminiPreview::viewId>=0&&(GetTickCount64()>=GeminiPreview::expires||
+ if(GeminiPreview::viewId>=0&&(GeminiPreview::viewId!=ticket||GetTickCount64()>=GeminiPreview::expires||
     (GeminiPreview::active&&(GetForegroundWindow()!=bound||!same()||boundPid!=processId(bound))))){
   halt();event("stop");return 0;
  }
@@ -2221,6 +2221,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
  return TRUE;
  }
  if(msg==WM_DPICHANGED&&l){
+  if(GeminiPreview::viewId>=0){halt();event("stop");}
   // Adopt the OS suggestion now. The WebView's later layout callback
   // cannot recover a clipped origin or a stale drag anchor by itself.
   RECT proposed=*reinterpret_cast<RECT*>(l);

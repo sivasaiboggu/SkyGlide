@@ -132,6 +132,40 @@ static int desktopProbe(){
  fprintf(stderr,"PASS native desktop preview, scope binding, one-use approval and revoke\n");
  return 0;
 }
+// Only the disposable browser fixture. No credential or provider access.
+// Drive the same window guard, capture encoder and marker as Gemini preview.
+static bool guideProbe(){
+ Gdiplus::GdiplusStartupInput input;ULONG_PTR gd{};
+ if(Gdiplus::GdiplusStartup(&gd,&input,nullptr)!=Gdiplus::Ok)return false;
+ WNDCLASSW wc{};
+ wc.lpfnWndProc=pointerProc;wc.hInstance=GetModuleHandleW(nullptr);wc.lpszClassName=L"SGFixtureGuide";
+ if(!RegisterClassW(&wc))return false;
+ marker=CreateWindowExW(WS_EX_TOPMOST|WS_EX_NOACTIVATE|WS_EX_TOOLWINDOW|WS_EX_TRANSPARENT|WS_EX_LAYERED,
+   wc.lpszClassName,L"",WS_POPUP,0,0,54,54,nullptr,nullptr,wc.hInstance,nullptr);
+ if(!marker||!SetLayeredWindowAttributes(marker,RGB(0,0,0),255,LWA_COLORKEY|LWA_ALPHA))return false;
+ POINT before{},after{};
+ vector<RECT> boxes;
+ reduced=true;
+ GeminiPreview::prepare("");
+ bool ok=GeminiPreview::masks(boxes)&&GetCursorPos(&before);
+ if(ok){
+  auto jpeg=capture(area,boxes,nullptr,1280);
+  ok=jpeg.rfind("/9j/",0)==0&&jpeg.size()>100;
+ }
+ // An unapproved ticket, a bad coordinate and a spent ticket all fail closed.
+ ok=ok&&!GeminiPreview::dot("500","500");
+ GeminiPreview::markerAllowed=true;
+ ok=ok&&!GeminiPreview::dot("1001","500")&&GeminiPreview::dot("500","500")&&
+    !GeminiPreview::dot("500","500")&&IsWindowVisible(marker)&&!ripple&&
+    markPoint.x==area.left+(area.right-area.left)/2&&markPoint.y==area.top+(area.bottom-area.top)/2&&
+    GetCursorPos(&after)&&before.x==after.x&&before.y==after.y&&GetForegroundWindow()==bound;
+ GeminiPreview::stop();
+ ok=ok&&!GeminiPreview::current();
+ DestroyWindow(marker);marker=nullptr;reduced=false;
+ Gdiplus::GdiplusShutdown(gd);
+ if(ok)fprintf(stderr,"PASS Gemini window JPEG, Win32 preview marker, stationary pointer and spent grant\n");
+ return ok;
+}
 static int displayProbe(){
  vector<UINT> scales;
  if(!EnumDisplayMonitors(nullptr,nullptr,[](HMONITOR monitor,HDC,LPRECT,LPARAM context)->BOOL{
@@ -188,6 +222,7 @@ int main(int argc,char** argv){
   Sleep(200);
  }
  if(getenv("SKYGLIDE_DISPOSABLE_CAPTURE")&&desktopProbe())return 39;
+ if(getenv("SKYGLIDE_DISPOSABLE_CAPTURE")&&!guideProbe())return 44;
  int index=indexOfFixture("SG-Fixture-Outlook");
  auto label=Browser::snapshot[index-1].name;
  if(!armNow())return 3;

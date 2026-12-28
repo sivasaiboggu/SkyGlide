@@ -1,5 +1,11 @@
 # SkyGlide privacy
 
+## Gemini guide on the Windows feature branch
+
+The [optional preview](docs/GEMINI-WINDOWS.md) sends one reviewed window and the typed command directly to Google after adult consent. A voice request shares microphone audio and updates of that window for up to 12 seconds. A failed Live request can send the same request to Flash-Lite with one image. Free service inputs may be reviewed by people and used to improve products. Only share public test data. Password masks depend on Windows accessibility information and can miss sensitive content. Stop prevents further sharing but cannot recall data already sent.
+
+The preview key stays in the current user's Windows Credential Manager between sessions. The host passes it to the Windows worker over an inherited pipe. The worker stores model attempt totals, day and last request time in %LOCALAPPDATA%/SkyGlide/preview-counts.db. It does not save screenshots, speech or responses there. Use **Forget key** before uninstalling.
+
 ## Current preview on main
 
 **Playback.** “Play 2048” opens Gabriele Cirulli’s public game on GitHub Pages. “Play … on YouTube” sends the search terms to YouTube, which may show ads. These websites can see ordinary browser information and use cookies and local storage. Their web views have no SkyGlide native bridge. The controller inspects the web page locally. On Windows the encoded video query is also visible to local process inspection tools. Use public search terms only.

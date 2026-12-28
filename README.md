@@ -15,7 +15,8 @@
 The [device and account checks](docs/DEVICE-VERIFICATION.md) apply to a build of this branch. The RC43 downloads below predate these changes.
 
 - Try “Draw a butterfly beside a flower” or “Sketch path M 90 290 Q 200 50 350 220 L 560 120”. The [local sketch engine](docs/SKETCH-VERIFICATION.md) also accepts bounded cubic curves and multiple strokes.
-- **Windows branch update** — Setup no longer requires ChatGPT. Local commands, pointing, dictation, drawings and optional text providers remain available. The former account-based desktop assistant and image uploads are unavailable in this build. Existing downloads still use the earlier setup.
+- **Windows branch update** — Setup no longer requires ChatGPT. Local commands, pointing, dictation, drawings and optional text providers remain available. The former account-based desktop assistant is unavailable. Existing downloads still use the earlier setup.
+- **[Gemini guide for Windows](docs/GEMINI-WINDOWS.md)** — Build with SkyNotes and try “Gemini demo” offline. “Gemini preview find Save” opens a consent review. A shared preview proposes one step and can mark a point. It never operates the control.
 
 ## What to try in RC43
 

@@ -156,6 +156,7 @@ async function enter(){
  step=7
  try{await save();await call('onboarding','done')}catch(e){$('notice').textContent=$('alert').textContent=error(e);return}
  view('bar');report()
+ if($('geminiNext').checked){$('temporary').value='';$('command').placeholder='Mic → Review Gemini preview'}
  const pending=$('temporary').value.trim()
  if(pending)$('command').placeholder=pending.startsWith('auth_tokens/')?'Mic → Gemini Live':pending.startsWith('ek_')?'Mic → OpenAI Realtime':'Check voice token'
  $('command').focus()
@@ -367,7 +368,11 @@ async function listen(test=false,again=false,probe='',hold=false){
  VoiceMetrics.signal('micRequested')
  try{await call('mic',mic,hold?'hold':probe||'windows',probe==='playback'?output:device,!test&&handsFree?'continuous':'once',hold?'local:en':profile,$('commandsOnly').checked?'commands':'mixed')}catch(e){handsFree=false;stopMic();if(test)feedback(error(e));else report(error(e),'Microphone')}
 }
-$('mic').onclick=()=>handsFree||$('bar').classList.contains('paused')?cancel():listen()
+$('mic').onclick=e=>{
+ if(handsFree||$('bar').classList.contains('paused')||mic)return cancel()
+ if($('geminiNext').checked)return e.isTrusted&&beginGuide({mode:'live',command:''})
+ return listen()
+}
 $('test').onclick=$('check').onclick=()=>listen(true)
 let queued=[]
 let continuation=null,flight=null,guideReference=null,guideTimer
@@ -384,6 +389,7 @@ function forgetTurns(){
 // A separate, user-started guide. Model output never enters run(), apply() or speech.
 let guideTurn=null
 function clearGemini(){
+ $('geminiNext').checked=false
  if(guideTurn){
   clearTimeout(guideTurn.frameTimer)
   clearTimeout(guideTurn.voiceTimer)
@@ -402,7 +408,7 @@ async function keySettings(op){
    field.value=''
    await call('gemini','save',key)
   }
-  if(op==='forget'){field.value='';await call('gemini','forget')}
+  if(op==='forget'){field.value='';$('geminiNext').checked=false;await call('gemini','forget')}
   label.textContent=await call('gemini','saved')?'Saved in Windows Credential Manager.':'No preview key saved.'
   const result=JSON.parse(await call('gemini','usage'))
   if(result.error)throw Error(result.error)
@@ -469,8 +475,10 @@ async function submitGuide(turn){
   await call('gemini','finish',turn.view)
   if(turn!==guideTurn)return
   clearGemini();running=false
+  const sensitive=p.needs_confirmation||Routing.sensitive.test([turn.command,p.transcribed_command,a.text].join(' '))||
+   /\b(settings|preferences)\b/i.test(turn.command+' '+p.transcribed_command)
   const description=p.status==='continue'?'Proposed '+a.type.replaceAll('_',' ')+(point?' · marked':''):'No action'
-  report(result.model+' · '+description+' · nothing executed'+(p.needs_confirmation?' · confirmation required':'')+'\n'+p.speak_text,'Guide')
+  report(result.model+' · '+description+' · nothing executed'+(sensitive?' · confirmation required':'')+'\n'+p.speak_text,'Guide')
  }catch(e){guideFail(turn,e)}
 }
 async function guideVoice(turn){

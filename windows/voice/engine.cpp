@@ -132,27 +132,12 @@ API int sky_decode(whisper_context* ctx, const short* samples, int n, const char
             for (auto &c : s) c = char(std::tolower((unsigned char)c));
             return s;
         };
-        // A smaller first pass can finish inside the endpoint wait. If
-        // uncertain, restore the regular encoder context for a fuller draft.
-        // Never let a disagreeing retry authorize an action.
+        // A shorter context lost agreement on filtered speech with pre-roll.
+        // Keep the validated first pass independent of any wake vocabulary.
         const bool quick = p.initial_prompt && n <= 40000;
-        if (quick) p.audio_ctx = VoiceCapture::englishContext(n);
+        if (quick) p.audio_ctx = 320;
         int state = decode();
         if (cancel && cancel(turn)) { result[0] = 0; return -1; }
-        // An uncertain compact pass must be corroborated by the original
-        // context before any action. Do not queue results between turns.
-        if (quick && p.audio_ctx < 320 && state>=0 && state!=2) {
-            const std::string compact(result);
-            p.audio_ctx=320;
-            result[0]=0;
-            int normal=decode();
-            if (normal<0 || (cancel && cancel(turn))) { result[0]=0; return -1; }
-            if (!state && normal) return 1;
-            if (!normal && state) { memcpy(result,compact.c_str(),compact.size()+1); return 1; }
-            if (state && normal && normalized(compact)!=normalized(result) &&
-                !VoiceCapture::standaloneWake(result)) return 1;
-            state=normal;
-        }
         if (state < 0 || state == 2 || !p.initial_prompt || n > 96000) return state;
         if (quick) {
             const std::string fast(result);
@@ -167,21 +152,22 @@ API int sky_decode(whisper_context* ctx, const short* samples, int n, const char
                 memcpy(result, fast.c_str(), fast.size()+1);
                 return state;
             }
-            const int wake = VoiceCapture::standaloneWake(fast);
-            if (wake && wake == VoiceCapture::standaloneWake(result)) {
-                // Retry only an isolated wake. Never promote a command from
-                // this pass, even if the decoder appends a confident suffix.
-                if (full == 2 || VoiceCapture::wakeEvidence(wake,VoiceCapture::standaloneWake(result),
-                                                          lexicalTotal,lexicalCount,noSpeech)) return 2;
+            const int wake = VoiceCapture::standaloneWake(result);
+            if (wake) {
+                // The first decoder may hear a homophone. Require two passes
+                // agreeing on the entire name and one with strong evidence.
+                // A third pass can only confirm feedback, never add a suffix.
                 const std::string name(result);
-                p.initial_prompt = nullptr;
-                pcm.insert(pcm.begin(), 3200, 0.f);
-                pcm.resize(pcm.size()+4800,0.f);
-                n = int(pcm.size());
+                const bool strong = full == 2 || VoiceCapture::wakeEvidence(wake,wake,lexicalTotal,lexicalCount,noSpeech);
+                if (strong && wake == VoiceCapture::standaloneWake(fast)) return 2;
+                p.initial_prompt = "Hey Glide. Hey Sky Glide. Hello. Wait. Stop. Good morning.";
+                p.audio_ctx = 384;
                 result[0] = 0;
                 const int check = decode();
                 if (check < 0 || (cancel && cancel(turn))) { result[0] = 0; return -1; }
-                const bool confirmed = check == 2 && VoiceCapture::standaloneWake(result) == wake;
+                const int second = VoiceCapture::standaloneWake(result);
+                const bool confirmed = second == wake && (strong || check == 2 ||
+                    VoiceCapture::wakeEvidence(wake,second,lexicalTotal,lexicalCount,noSpeech));
                 memcpy(result,name.c_str(),name.size()+1);
                 return confirmed ? 2 : 1;
             }

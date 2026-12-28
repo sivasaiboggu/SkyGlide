@@ -6,9 +6,6 @@
 #include <iostream>
 using D=VoiceCapture::Detector;
 int main(){
- assert(VoiceCapture::englishContext(28800)==192);
- assert(VoiceCapture::englishContext(28801)==320);
- assert(VoiceCapture::englishContext(40001)==512);
  assert(VoiceCapture::wakeEvidence(1,1,1.65,2,.11f));
  assert(!VoiceCapture::wakeEvidence(0,0,1.99,2,.11f));
  assert(!VoiceCapture::wakeEvidence(1,2,1.99,2,.11f));

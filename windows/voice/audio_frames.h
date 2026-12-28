@@ -100,11 +100,6 @@ inline int standaloneWake(const std::string& text){
  if(plain=="hey skyglide"||plain=="hey sky glide")return 2;
  return 0;
 }
-// An English command padded with pre-roll and endpoint silence uses
-// about 50 encoder positions per second. Keep headroom on the short pass.
-inline int englishContext(int samples){
- return samples<=28800?192:samples<=40000?320:512;
-}
 // A punctuated standalone greeting may have a weak final period. Score
 // only lexical tokens on a second, matching name. Never use this for actions.
 inline bool wakeEvidence(int name,int corroboration,double total,int count,float noise){

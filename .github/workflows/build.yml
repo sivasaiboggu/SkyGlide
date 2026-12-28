@@ -332,7 +332,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: v0.12.0-rc.44
+      TAG: v0.12.0-rc.45
     steps:
       - name: Check whether this preview is already published
         id: version
@@ -398,8 +398,8 @@ jobs:
           done
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-            --title "SkyGlide 0.12.0 release candidate 44" \
-            --notes "RC44 is an experimental developer preview for adult testers. Windows and Android let you try Gemini demo offline or use your own Google AI Studio key with explicit consent for public test windows. Voice, images and commands can go to Google. People may review free inputs to improve products. Check quota and pricing first. Use the Gemini task guide in docs/GEMINI-TASKS.md. Phone screen tasks require Android 11+. Live model access and physical-device acceptance remain open. The development build uses a temporary self-signed certificate. Expect a Windows trust warning. Do not install the certificate as a trusted root. The unsigned compatibility build and Android APK with a temporary key are also for testing only. Check SHA256SUMS and GitHub attestations before testing." \
+            --title "SkyGlide 0.12.0 release candidate 45" \
+            --notes "RC45 is an experimental developer preview for adult testers. This update refreshes the SkyGlide floating bar, improves speech detection on both platforms and adds a visible Stop control for Gemini voice on Windows. Windows and Android let you try Gemini demo offline or use your own Google AI Studio key with explicit consent for public test windows. Voice, images and commands can go to Google. People may review free inputs to improve products. Check quota and pricing first. Use the Gemini task guide in docs/GEMINI-TASKS.md. Phone screen tasks require Android 11+. Live model access and physical-device acceptance remain open. The development build uses a temporary self-signed certificate. Expect a Windows trust warning. Do not install the certificate as a trusted root. The unsigned compatibility build and Android APK with a temporary key are also for testing only. Check SHA256SUMS and GitHub attestations before testing." \
             SkyGlide-Setup-x64-development-signed.exe SkyGlide-Test.cer SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk SHA256SUMS.txt gallery/{home,review,tools,settings}.png
           echo "new_tag=$TAG" >> "$GITHUB_OUTPUT"
 

@@ -966,6 +966,7 @@ BOOL CALLBACK collectDisplay(HMONITOR screen,HDC,LPRECT,LPARAM data){
  if(GetMonitorInfo(screen,&mi)&&!IsRectEmpty(&mi.rcWork))entries.push_back(mi);
  return TRUE;
 }
+#include "display_geometry.h"
 bool moveBar(bool back){
  vector<MONITORINFO> displays;
  if(!EnumDisplayMonitors(nullptr,nullptr,collectDisplay,reinterpret_cast<LPARAM>(&displays))||displays.size()<2)return false;
@@ -2186,7 +2187,23 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
  }
  return TRUE;
  }
- if(msg==WM_DPICHANGED){event("layout");}
+ if(msg==WM_DPICHANGED&&l){
+  // Adopt the OS suggestion now. The WebView's later layout callback
+  // cannot recover a clipped origin or a stale drag anchor by itself.
+  RECT proposed=*reinterpret_cast<RECT*>(l);
+  MONITORINFO info{sizeof info};
+  if(!IsRectEmpty(&proposed)&&GetMonitorInfo(MonitorFromRect(&proposed,MONITOR_DEFAULTTONEAREST),&info)){
+   auto next=DisplayGeometry::fit(proposed,info.rcWork);
+   KillTimer(bar,6);reveal.start=0;
+   armed=false;visionTicket=-1;releaseField();++ticket;unmark();
+   SetWindowPos(h,nullptr,next.left,next.top,next.right-next.left,next.bottom-next.top,SWP_NOACTIVATE|SWP_NOZORDER);
+   GetCursorPos(&dragStart);GetWindowRect(h,&dragRect);
+   int width=dragRect.right-dragRect.left,height=dragRect.bottom-dragRect.top;
+   clipBar(width,height,compactNative?height:MulDiv(38,LOWORD(w),96));
+   if(dock)placeDock();
+  }
+  event("layout");
+ }
  return CallWindowProc(oldproc,h,msg,w,l);
 }
 int WINAPI WinMain(HINSTANCE inst,HINSTANCE,LPSTR args,int){

@@ -10,6 +10,13 @@
 
 [Downloads](#download-skyglide) · [Windows](#windows) · [Android](#android) · [Examples](#try-a-task) · [Troubleshooting](#voice-and-troubleshooting) · [Build](#build-and-verify) · [Windows feature status](FEATURES.md) · [Release tests](docs/RC43.md)
 
+## Feature branch testing
+
+The [device and account checks](docs/DEVICE-VERIFICATION.md) apply to a build of this branch. The RC43 downloads below predate these changes.
+
+- Try “Draw a butterfly beside a flower” or “Sketch path M 90 290 Q 200 50 350 220 L 560 120”. The [local sketch engine](docs/SKETCH-VERIFICATION.md) also accepts bounded cubic curves and multiple strokes.
+- “Explain changes across my desktop” requests a separate, temporary ChatGPT review across displays. It requires Window previews, a connected model and approval of the first image. Review the [sharing limits](PRIVACY.md) before use.
+
 ## What to try in RC43
 
 [Release verification](docs/RC43.md) · [Interaction guide](SKYDIVE-COMPARISON.md) · [Reference review](FEATURES.md) · [Earlier voice and browser results](docs/VOICE-BROWSER-VERIFICATION.md)

@@ -104,6 +104,11 @@ try:
         exact = sum(transcript(actual) == transcript(expected) for expected, _, actual in replay)
         print("Normalized transcript matches including review-only drafts", exact, "of", len(replay))
         assert exact >= 29, "Transcript regression"
+        wakes = {"hey glide", "hey sky glide"}
+        confident = {expected for expected, state, actual in replay
+                     if expected in wakes and state == 2 and transcript(actual) == expected}
+        assert confident == wakes, "Standalone greeting needs a confident whole-name match"
+        print("PASS both isolated English wake phrases confirmed without a command")
         # These come from the disposable build directory, never from the mic.
         (fixtures / 'speech-fixtures.json').write_text(json.dumps(replay), encoding='utf-8')
         print("Exact confident matches on synthetic clips", recognized, "of", len(clips))

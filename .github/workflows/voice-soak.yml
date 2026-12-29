@@ -1,0 +1,35 @@
+name: One-hour voice controller replay
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tests/continuous_voice.py'
+      - '.github/workflows/voice-soak.yml'
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright
+      - name: Check the typed and simulated final versions of the Notes command
+        run: CHROME="$(command -v google-chrome)" python tests/notes_replay.py
+      - name: Measure controller recovery and renderer memory without live audio
+        run: |
+          set -eo pipefail
+          CHROME="$(command -v google-chrome)" python -u tests/continuous_voice.py --seconds 3600 --memory | tee replay.log
+      - name: Preserve samples even after an interrupted run
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: synthetic-voice-memory
+          path: replay.log
+          retention-days: 14

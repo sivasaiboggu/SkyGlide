@@ -336,3 +336,35 @@
       if (!entries[entries.length - 1].isIntersecting) cancel()
     }).observe(stage)
 })()
+
+// Keep help available without JavaScript, including links to hidden answers.
+;(() => {
+  const box = document.getElementById('help-filter');
+  if (!box) return;
+  const query = box.querySelector('input');
+  const result = box.querySelector('small');
+  const answers = [...document.querySelectorAll('.questions details')];
+  function filter() {
+    const terms = query.value.toLowerCase().trim().split(/\s+/);
+    let count = 0;
+    for (const answer of answers) {
+      const words = answer.textContent.toLowerCase();
+      answer.hidden = !terms.every(term => words.includes(term));
+      if (!answer.hidden) count++;
+    }
+    result.textContent = !query.value.trim() ? '' : count ?
+      count + (count === 1 ? ' answer' : ' answers') : 'No matches. Try “voice” or “setup”.';
+  }
+  query.addEventListener('input', filter);
+  function revealLinkedAnswer() {
+    const answer = document.getElementById(location.hash.slice(1));
+    if (!answers.includes(answer)) return;
+    query.value = '';
+    filter();
+    answer.open = true;
+    answer.scrollIntoView({block:'center'});
+  }
+  window.addEventListener('hashchange', revealLinkedAnswer);
+  box.hidden = false;
+  revealLinkedAnswer();
+})();

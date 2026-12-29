@@ -140,7 +140,7 @@ with sync_playwright() as pw:
     expect(el("title")).to_have_text("SkyGlide is ready")
     shot("ready")
     el("next").click()
-    page.set_viewport_size(dict(width=406, height=142))
+    page.set_viewport_size(dict(width=560, height=66))
     expect(el("command")).to_be_visible()
     shot("bar")
     if "--gallery" in sys.argv:

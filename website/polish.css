@@ -353,3 +353,10 @@ html[data-motion=on] .task-field img{animation:task-arrive .45s ease-out}
  html[data-motion=on] .platforms article:is(:hover,:focus-within){border-color:#739ddd;box-shadow:0 18px 43px -26px #13366377}
 }
 @keyframes download-arrive{from{opacity:.5;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+.questions details[hidden],#help-filter[hidden]{display:none}
+#help-filter{display:grid;gap:.6rem;background:#eef5ff;color:#152f57;padding:clamp(16px,3vw,28px);border:1px solid #d7e7fb;border-radius:24px;margin-bottom:1rem}
+#help-filter label{font-weight:700;letter-spacing:-.025em;font-size:1.15rem}
+#help-query{appearance:auto;box-sizing:border-box;min-width:0;width:100%;padding:13px 16px;border-radius:14px;border:1px solid #b5ceea;background:white;font:inherit;color:#122849}
+#help-query:focus-visible{outline:3px solid #346dea;outline-offset:2px}
+#help-result:empty{display:none}

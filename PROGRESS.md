@@ -83,3 +83,9 @@ Physical acceptance deferred by owner. Keep the installed Windows C++/WebView2 h
 * Android adds long-press to request speech instead of disabling Accessibility, a drop target to hide the bubble, and animated status borders. Voice still requires OS permission.
 * Gemini screen tasks require individual sharing approval. Confirm a project with billing off. Quota errors stop without retry. The screen worker and Android client limit counted attempts to 100 per device per Pacific day. The user declaration is not a remote billing check. This does not cap independent provider tools.
 * Local checks include 141 Node tests, 25 Python Gemini tests, the panel, simulated interruption, delayed onset and stale final suppression. Live Google calls, long physical sessions, production certificates, mixed-DPI hardware and the 60-run acceptance matrix remain unverified.
+
+## 30 December 2026 · RC47 publication
+
+[RC47](docs/RC47.md) built from 08cb7b9. All release checks including both Android emulator jobs passed. The installer and APK were published and downloaded for checksum verification. The release workflow reported a successful Pages job but its log explicitly skipped Cloudflare publication because credentials were absent. This is not evidence of a live site update.
+
+The first long replay was interrupted by an environment restart. The new dedicated workflow preserves the minute samples outside the workspace. Run python tests/notes_replay.py for five typed and five simulated final-transcript trials. The local disposable editor passed all ten trials. This does not prove microphone recognition.

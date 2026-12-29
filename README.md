@@ -10,22 +10,30 @@
 
 ## Download SkyGlide
 
-**[RC45 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.45)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52350894930)
+**[RC47 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.47)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52502459065)
 
 | Platform | Preview | Requirements |
 | --- | --- | --- |
-| Windows | [Development-signed installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.45/SkyGlide-Setup-x64-development-signed.exe) · [Unsigned build](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.45/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
-| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.45/SkyGlide-rc.apk) | Android 8 or newer |
+| Windows | [Development-signed installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.47/SkyGlide-Setup-x64-development-signed.exe) · [Unsigned build](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.47/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
+| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.47/SkyGlide-rc.apk) | Android 8 or newer |
 
-[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.45/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.45)
+[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.47/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.47)
 
-**Download didn’t start?** Try the [Windows link](https://skyglide.pages.dev/download/windows) or [Android link](https://skyglide.pages.dev/download/android). In an in-app browser, open [GitHub Assets](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.45) in your regular browser and select `SkyGlide-Setup-x64-development-signed.exe` or `SkyGlide-rc.apk`. Keep browser security checks enabled.
+**Download didn’t start?** Try the [Windows link](https://skyglide.pages.dev/download/windows) or [Android link](https://skyglide.pages.dev/download/android). In an in-app browser, open [GitHub Assets](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.47) in your regular browser and select `SkyGlide-Setup-x64-development-signed.exe` or `SkyGlide-rc.apk`. Keep browser security checks enabled.
 
-**For testing only.** The Windows test certificate is self-signed, so Windows may warn about an unknown publisher. Never add it to your trusted roots. Check the SHA-256 hash and GitHub build attestation before installing. [Read the verification steps and test report](docs/RC45.md).
+**For testing only.** The Windows test certificate is self-signed, so Windows may warn about an unknown publisher. Never add it to your trusted roots. Check the SHA-256 hash and GitHub build attestation before installing. [Read the verification steps and test report](docs/RC47.md).
 
 A temporary Android signing key can prevent an in-place upgrade. Use a separate test device or profile to avoid losing existing app data.
 
-## First run
+## Start locally
+
+1. Choose **Local**. Type **Open Calculator** and check which app comes forward.
+2. Run **Voice Doctor** before trying a spoken action. Saying **Open Calculator** in Doctor checks recognition without launching anything. A moving meter alone only proves there was a signal.
+3. Return to the bar, tap the mic, wait for **Listening** and repeat the command. Use Stop before switching microphones.
+
+On Windows, drag the logo to reposition the bar. On Android, tap the bubble to type, hold to start a voice request or drag onto **Hide Glide**. Hiding the bubble leaves Accessibility enabled.
+
+### Setup by device
 
 Try **Open Calculator** before connecting a model. If typing works but speech does not, you have isolated the issue to the voice path.
 
@@ -49,7 +57,9 @@ To use the local microphone, say **“Gemini, click Search”** on Windows or **
 
 To speak directly to Gemini, enter **Gemini task**, review sharing and wait for **Listening**. Speak one request. On Windows, editing the command stops the current task. Sending a replacement requires fresh consent.
 
-**Gemini is optional.** Use your own [Google AI Studio key](https://aistudio.google.com/apikey). Automatic mode tries Live and falls back to Flash-Lite. Check [your quota](https://aistudio.google.com/rate-limit) before use. Windows stores the key in Credential Manager. Android encrypts it using Keystore.
+**Gemini is optional.** Use your own [Google AI Studio key](https://aistudio.google.com/apikey). For zero spend, use a [Free Tier project with billing disabled](https://ai.google.dev/gemini-api/docs/billing). Confirm this in AI Studio before enabling Gemini. A key alone cannot prove billing is off. Google may review free requests. Use public test content only.
+
+The Windows screen worker and Android Gemini client stop on a quota response and cap counted requests at 100 per device per Pacific day, including failures. This local ceiling does not measure your bill. Other apps and separate provider integrations can have their own costs. Automatic mode can switch from Live to Flash-Lite if a model is unavailable. Check [your quota](https://aistudio.google.com/rate-limit) before use. Windows stores the key in Credential Manager. Android encrypts it using Keystore.
 
 **Use public test content only.** Adults who consent can share the requested screen and voice or text directly with Google. People may review data to improve products. Android 11–13 captures the full display, including notifications. Android 14+ uses the selected app window. Sensitive actions require review. Stop ends the session. Windows also supports Escape in the bar. [Privacy](PRIVACY.md) · [What each mode sends](docs/GEMINI-TASKS.md)
 
@@ -74,7 +84,7 @@ To speak directly to Gemini, enter **Gemini task**, review sharing and wait for 
 
 ## Verification
 
-[Release verification](docs/RC45.md) · [Latest builds](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml) · [Device checklist](docs/DEVICE-VERIFICATION.md) · [Comparison methodology](SKYDIVE-COMPARISON.md)
+[Release verification](docs/RC47.md) · [Latest builds](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml) · [Device checklist](docs/DEVICE-VERIFICATION.md) · [Comparison methodology](SKYDIVE-COMPARISON.md)
 
 Automated tests use simulated speech, disposable browser profiles and Android emulators. Read the [20-task checklist](docs/GEMINI-TASKS.md#twenty-trials-per-physical-platform) before comparing real microphones, devices or model response times.
 

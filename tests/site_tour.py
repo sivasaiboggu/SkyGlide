@@ -156,6 +156,12 @@ with sync_playwright() as pw:
             assert page.locator(".phone-controls").get_attribute("hidden") is not None
         page.locator("[data-sample=math]").click()
         assert "Example" in page.locator(".phone-demo small").inner_text()
+        page.fill("#help-query", "billing Gemini")
+        assert page.locator(".questions details:visible").count() >= 1
+        assert not page.locator("#restricted").is_visible()
+        page.fill("#help-query", "xyz-no-matches")
+        assert "No matches" in page.inner_text("#help-result")
+        page.fill("#help-query", "")
         page.locator("#restricted summary").press("Enter")
         assert page.locator("#restricted p").is_visible()
         page.locator("#restricted summary").press("Enter")

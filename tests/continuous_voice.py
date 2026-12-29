@@ -9,11 +9,22 @@ from playwright.sync_api import sync_playwright
 root = Path(__file__).resolve().parents[1]
 args = argparse.ArgumentParser()
 args.add_argument('--seconds', type=int, default=10)
-duration = args.parse_args().seconds
+args.add_argument('--memory',action='store_true',help='Report renderer heap after garbage collection every minute')
+opts = args.parse_args()
+duration = opts.seconds
 subprocess.run([sys.executable, "windows/build.py", "--ui"], cwd=root, check=True)
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=os.getenv("CHROME"))
     p = b.new_page()
+    if opts.memory:
+        session = p.context.new_cdp_session(p)
+        # Sampling is opt-in because explicit GC can disturb timing measurements.
+        def memory(elapsed):
+            session.send("HeapProfiler.collectGarbage")
+            heap = session.send("Runtime.getHeapUsage")
+            dom = session.send("Memory.getDOMCounters")
+            print("renderer",elapsed,heap["usedSize"],dom["nodes"],dom["jsEventListeners"],flush=True)
+
     errors = []
     p.on("pageerror", lambda e: errors.append(str(e)))
     p.add_init_script("""window.stats={opens:0,acts:0,closed:0,errors:0};
@@ -36,7 +47,7 @@ with sync_playwright() as pw:
     assert p.evaluate("stats.opens===1 && stats.closed===1"), p.evaluate("stats")
     p.goto(url)
     p.click('#mic')
-    result = p.evaluate("""async seconds=>{
+    p.evaluate("""seconds=>{ window.soak=(async()=>{
       const wait=ms=>new Promise(done=>setTimeout(done,ms))
       const start=performance.now()
       signal('micReady','')
@@ -88,7 +99,15 @@ with sync_playwright() as pw:
       await wait(800)
       if(stats.opens!==opens+1||stats.closed!==stats.opens)throw Error('restarted after Stop')
       return {...stats,recovered,seconds:(performance.now()-start)/1000}
-    }""", duration)
+    })().then(value=>({value}),err=>({error:String(err)})) }""", duration)
+    if opts.memory:
+        for elapsed in range(0,duration,60):
+            memory(elapsed)
+            p.wait_for_timeout(min(60, duration-elapsed)*1000)
+    outcome=p.evaluate("window.soak")
+    assert 'error' not in outcome, outcome
+    result=outcome['value']
+    if opts.memory: memory(duration)
     assert not errors, errors
     print("PASS simulated continuous controller",result)
     b.close()

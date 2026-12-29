@@ -1,0 +1,68 @@
+# SkyGlide rebuild · 29 December 2026
+
+## Milestone 0 · baseline and diagnosis
+
+Backed up [28c791b](https://github.com/sivasaiboggu/SkyGlide/tree/backup/pre-redesign-28c791bd) before editing. The homepage and README point to RC45. Later commits include changes to microphone routing, consent and Android toolbar selection. Identify the installed build before attributing any symptom to current source. The previous [build](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52367433055) was cancelled. The [site check](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52367433070) explicitly skipped publication because the Cloudflare credentials were missing.
+
+**Decisions.** English first, then Hindi, Telugu and mixed speech. Hard monthly ceiling ₹0. No paid calls, no external requests with user content during this audit. The present release does not enforce this ceiling globally. A locally stored Gemini key cannot prove billing is off. The rebuild must default to local speech and execution, block unverified billable routes and label unavailable capabilities. Never send a key in chat. Keep screen and microphone data in memory and require separate permission before transmitting either. No production UI changes until preview approval.
+
+### Windows findings
+
+1. The bar has separate local, guide, text-provider and screen task paths. A successful connection or a preview does not imply executor access. The review flow can stop before any input. No general dry-run flag was found in the shipping UI or host. See ui/glide.js and ui/gemini-preview.js.
+2. Ctrl+F8 passes local:en even with local:te selected. The panel also cancels on key release before soundStart. Neither condition explains every English recognition failure. A quiet input, wrong endpoint or slow startup still needs a real-device trace.
+3. “Open the notes app and type hello” first dispatches installed/notes. “Open Notepad then type hello” dispatches open/notepad. The Windows emptyNote bridge requires official Notepad with an empty editor and valid target. The first request can fail at launch or fail to qualify for verified writing. Keep that guard. Resolve Notes before launch and verify the actual text before reporting completion.
+4. The subscription, temporary voice token and Gemini task routes use separate credentials. The direct Gemini worker names gemini-4-live, while ui/gemini-live.js uses a different name. Verify each route against the current service before enabling it. Do not apply OpenAI's 24 kHz format to all providers.
+5. Physical input selection, OS permission, real peak, device format negotiation, connection, key, rate limits and model response remain untested. The controller can deliver synthetic final transcripts to an executor adapter. This proves neither native input nor speech accuracy. A previous Linux replay of the base decoder produced incorrect low-confidence Hindi and Telugu drafts. Keep weak hypotheses out of automation.
+
+### Android findings
+
+HomeVoice checks unlock state, permission and recognition service availability. A missing service stops the turn. Cue needs an enabled Accessibility service, the same active window and an eligible target. The toolbar route looks for a unique native control and rejects web content. It cannot enumerate a Windows-style tab strip. Screen tasks need Android 11+ in this code. Retain the Android 8+ install baseline, report optional features per device, and test restricted settings, battery restrictions, rotation, keyboard and lock. No phone or physical microphone was attached.
+
+### Commands and results
+
+Run from the repository root with Python Playwright and CHROME set to a compatible Chromium executable. This run used Chromium 133 after the system launcher failed to find its binary.
+
+~~~text
+node --test tests/*.test.js
+tests 141   pass 141   fail 0
+CHROME=/tmp/chromium python tools/route_audit.py
+open the notes app and type hello ['act', 'installed', 'notes']
+open notepad then type hello ['act', 'open', 'notepad']
+Ctrl+F8 with local:te ['mic', 'hold', 'local:en']
+python tests/voice_dispatch.py
+PASS 20 delayed launches interrupted by Stop without a later snap
+PASS 24 single voice routes, changed partial, typed steering, target review and stop
+python tests/voice_handoff.py --controller
+PASS controller / Chromium / textarea ['chrome', 'github', 'notepad', 'readback'] final to readback ms 775
+python tests/browser_tasks.py
+PASS Chromium tabs, local results, real DOM click and scroll, Send cancellation and private tab review
+~~~
+
+The Playwright Stop-to-bridge median was 8.85 ms, p95 16.4 ms and max 23.5 ms. The 775 ms sample starts with a final transcript. Neither measures human speech or physical stop. The native handoff test without --controller could not start here because the installer-generated request.wav and Windows DLL were absent. Ran check_gemini(browser) from tests/gemini_panel.py with the offline bridge, including consent refusal, cancel, stale reply and task routes. No paid model was contacted.
+
+### Reference comparison
+
+All twelve repositories cloned successfully. Revisions below identify the snapshots inspected. No reference source, model, executable or logo was incorporated. Keep upstream notices if code is reused later. Test counts refer only to the selected suites.
+
+| GitHub repository and revision | License found | Decision and evidence |
+|---|---|---|
+| sivasaiboggu/freedive 4409ab8 | MIT | Adapt recognizer selection and setup checks. python -m unittest test_smoke passed 27 mocked checks. |
+| Kryzern/Nyx 9a606ff | README says undecided | Reimplement early cancellation by turn ID independently. No redistribution. |
+| Alezander9/OpenDive 197cf70 | MIT | Evaluate Sherpa and Silero end-of-speech detection. Windows and Darwin bindings, no Go test files found. |
+| 95percentile/awesome-skydive 2d91889 | CC0 1.0 | Discovery index only. No runtime. |
+| ZeroTheGOAT/zero-dive 261d2b5 | MIT plus third-party notices | Study early motion and revocation. test_early and test_script collection failed on Linux WinDLL. |
+| OmesDev/Airspace 4896fec | No root license found | Compare selected-device 16 kHz capture. Write independently. |
+| MiG-NJU/MiniSkydive 3c226be | Apache 2.0 | Study local Android recognition and session isolation. Four Windows command tests passed with fakes. |
+| Anil-matcha/open-skydive 6bfd3c2 | MIT | Reuse protocol validation ideas and stale partial test cases. Eleven command and stale voice tests passed. |
+| saadkamal/opensky 092e73f | MIT | Adapt explicit outcome and approval checks. 39 Node approval tests passed. |
+| Abhishek764/opensky 75002a0 | MIT | Compare local routing and interruptible speech. 62 command and fake speaker tests passed. |
+| dimivelev/droiddive-android ece835e | Apache 2.0 and separate font notices | Study PCM16 capture and tool boundaries. Android source inspection only. |
+| ashishiice/skydive-android 9191704 | No root license found | Inspect SpeechRecognizer and gesture lifecycle only. No APK installed. |
+
+[Skydive controls](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows) distinguish action speed from model speed. Implement local pacing independently. Do not promise proprietary speed, quota or equivalent reasoning. [Google Play policy](https://support.google.com/googleplay/android-developer/answer/10964491) restricts autonomous Accessibility use. Do not assume store eligibility. [Gemini Live documentation](https://ai.google.dev/gemini-api/docs/live) identifies the service interface. Actual project access and free quota remain unknown.
+
+## Next gate
+
+Get preview approval and device results. Start Windows Doctor in C#/.NET and WinUI 3 with native capture and input adapters. Follow with Kotlin and Compose. Preserve the previous build for comparison. Doctor must distinguish skipped, blocked, failed and passed, with no key, transcript, audio or screenshot in logs. Keep model calls blocked at zero cost unless the route is demonstrably free.
+
+Milestones 1–10 remain open. See [acceptance matrix](docs/REBUILD-CHECKS.md). No installer, store release or deployment is implied by this diagnostic commit.

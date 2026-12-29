@@ -89,3 +89,12 @@ Physical acceptance deferred by owner. Keep the installed Windows C++/WebView2 h
 [RC47](docs/RC47.md) built from 08cb7b9. All release checks including both Android emulator jobs passed. The installer and APK were published and downloaded for checksum verification. The release workflow reported a successful Pages job but its log explicitly skipped Cloudflare publication because credentials were absent. This is not evidence of a live site update.
 
 The first long replay was interrupted by an environment restart. The new dedicated workflow preserves the minute samples outside the workspace. Run python tests/notes_replay.py for five typed and five simulated final-transcript trials. The local disposable editor passed all ten trials. This does not prove microphone recognition.
+
+### Production and endurance results · 30 December 2026
+
+Published the tested [site](https://skyglide.pages.dev/) to the existing Cloudflare Pages project using dashboard upload. Cloudflare accepted 47 of 47 files. The live page displayed RC47 and both primary buttons matched the [verified download URLs](docs/RC47.md). Automatic Pages deployment still needs the repository credentials.
+
+* [Website verification](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52598903452) passed. The local site tour passed at seven widths from 360 through 1920 pixels, including FAQ filtering.
+* [Installed preview](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52599408131) passed the pinned digest, build attestation, development signatures, installed file-operation cycles, responsive app and uninstall checks. [Build and check](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52599408092) passed all seven build and test jobs.
+* [One-hour replay](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52598903513/job/162759372385) completed in 3600.826 seconds. It counted 16,737 simulated actions, 419 recoveries, 1,303 opens and matching closes, and zero controller errors. Both Notes variants passed five times. After minute ten the collected renderer JS heap ranged from 3,915,172 to 4,135,756 bytes and ended at 3,915,172 bytes. There were 94 listeners throughout that interval. No sustained heap growth was apparent. The 61 samples exclude native audio, process RSS and the Android service.
+* Live provider quality, real microphones, physical acceptance tasks, production signing and complete cross-platform feature equivalence remain open. See the [capability matrix](docs/RC47.md#evidence-and-limits).

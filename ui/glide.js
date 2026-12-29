@@ -22,7 +22,7 @@ let handsFree=false,resumeTimer,waitingVoice=false,device='',output='',heardSoun
 let page='setup',step=0,prefs={},epoch=0,review=null,deadline,mic='',timeout,running=false
 const error=e=>String(e?.message||e||'Please try again.')
 const compact=()=>$('barStyle').value==='inline'
-const layout=()=>call('size',page==='bar'?(compact()?0:76)+($('details').hidden?66:Math.min(440,($('preview').hidden?92:$('preview').alt==='One-time phone code'?318:266)+$('message').scrollHeight+$('choices').scrollHeight+56)):page==='setup'?578:695,page==='bar'?(mic==='on'&&$('details').hidden?326:406):page==='setup'?668:552,page==='bar'?'bar':'sheet',page,compact()?'inline':'orb',$('reduce').checked?'still':'animate')
+const layout=()=>call('size',page==='bar'?(compact()?0:76)+($('details').hidden?66:Math.min(440,($('preview').hidden?92:$('preview').alt==='One-time phone code'?318:266)+$('message').scrollHeight+$('choices').scrollHeight+56)):page==='setup'?578:695,page==='bar'?(compact()?560:mic==='on'&&$('details').hidden?326:406):page==='setup'?668:552,page==='bar'?'bar':'sheet',page,compact()?'inline':'orb',$('reduce').checked?'still':'animate')
 function view(id){
  if(id!=="settings"){$('geminiKey').value='';$('geminiSettings').open=false}
  page=id
@@ -30,6 +30,17 @@ function view(id){
  if(id!=='bar')$(id==='setup'?'connect':'modelSlot').prepend($('modelCard'))
  layout()
 }
+function stageLabel(){
+ const bar=$('bar'),state=bar.dataset.state
+ const next=review?'Confirming':bar.classList.contains('paused')?'Paused':
+  state==='error'||bar.classList.contains('limit')?'Error':
+  bar.classList.contains('sharingVoice')?'Listening':
+  running?(state==='thinking'||state==='guide'?'Thinking':'Acting'):
+  mic==='on'?'Listening':state==='verified'?'Done':'Ready'
+ if($('phase').textContent!==next)$('phase').textContent=next
+ bar.dataset.phase=next
+}
+new MutationObserver(stageLabel).observe($('bar'),{attributes:true,attributeFilter:['class','data-state']})
 let resizeFrame=0
 function report(text='',label=''){
  $('bar').classList.remove('talking')
@@ -440,7 +451,7 @@ function clearGemini(){
  $('geminiKey').value=''
 }
 function showUsage(usage){
- if(usage)$('geminiCounts').textContent='Attempts today (Pacific time) · '+Object.entries(usage).map(([model,count])=>model+' '+count).join(' · ')
+ if(usage)$('geminiCounts').textContent='Device attempts · '+Object.values(usage).reduce((n,x)=>n+Number(x),0)+'/100 today (Pacific time) · '+Object.entries(usage).map(([model,count])=>model+' '+count).join(' · ')
 }
 async function keySettings(op){
  const field=$('geminiKey'),label=$('geminiKeyStatus')
@@ -449,7 +460,9 @@ async function keySettings(op){
    const key=field.value.trim()
    field.value=''
    if(/^gemini-/i.test(key)||!/^[A-Za-z0-9._-]{20,200}$/.test(key))throw Error('Paste the full Google AI Studio API key, not a model ID or Live token.')
+   if(!$('freeProject').checked)throw Error('Confirm billing is disabled for this project first.')
    await call('gemini','save',key)
+   $('freeProject').checked=false
   }
   if(op==='forget'){field.value='';$('route').value='local';$('geminiNext').checked=$('geminiTaskNext').checked=false;await call('gemini','forget')}
   label.textContent=await call('gemini','saved')?'Key stored locally. Access is checked on your first approved Gemini task.':'No screen-task key saved.'
@@ -460,6 +473,7 @@ async function keySettings(op){
   }catch{$('geminiCounts').textContent='Usage unavailable. Check the SkyGlide installation.'}
  }catch(e){label.textContent=error(e)}
 }
+$('geminiKey').oninput=()=>{$('freeProject').checked=false}
 $('geminiSettings').ontoggle=()=>{if($('geminiSettings').open)keySettings('status');else $('geminiKey').value=''}
 $('geminiSave').onclick=()=>keySettings('save')
 $('geminiForget').onclick=()=>keySettings('forget')
@@ -496,8 +510,8 @@ async function beginGuide(request){
   const scope=turn.desktop?'visible apps across ALL displays':'this window'
   const media=turn.command?scope+' and “'+turn.command+'”':'your mic and '+scope+' (up to 1 image/s for 12 s)'
   const provider={live:'Gemini Live with Flash-Lite fallback',flash:'Flash-Lite with backup',helium:'Gemini Helium'}[turn.mode]
-  report('Send '+media+' to Google for '+provider+'? People may review it to improve products. No personal, sensitive or confidential data. Charges may apply. '+(turn.task?'Run up to 10 steps. Share a new image of this window and the last five action results after each step. Sensitive actions need approval.':turn.execute?'Run one action in this window. Sensitive actions need separate approval.':'Preview only.'),'Guide')
-  $('approve').textContent='I’m 18+ · Share'
+  report('Send '+media+' to Google for '+provider+'? People may review it to improve products. No personal, sensitive or confidential data. Only approve with project billing disabled. '+(turn.task?'Run up to 10 steps. Share a new image of this window and the last five action results after each step. Sensitive actions need approval.':turn.execute?'Run one action in this window. Sensitive actions need separate approval.':'Preview only.'),'Guide')
+  $('approve').textContent='18+ · Free project · Share'
   deadline=setTimeout(()=>guideFail(turn,'Consent expired. Image discarded.'),30000)
  }catch(e){guideFail(turn,e)}
 }
@@ -2588,8 +2602,17 @@ window.signal=(name,data)=>{
  }
  if(name==='releaseVoice'){
   if(pushToTalk){
-   if(!heardSound){cancel();report('Hold Ctrl + F8 until you see the meter move.','Microphone')}
-   else{
+   // Native capture already zeroes post-release samples. Let pending
+   // soundStart and partial events drain before classifying a silent tap.
+   if(!heardSound){
+    clearTimeout(timeout)
+    const ticket=epoch
+    timeout=setTimeout(()=>{
+     if(!pushToTalk||ticket!==epoch)return
+     if(heardSound)return window.signal('releaseVoice','')
+     cancel();report('Hold Ctrl + F8 until you see the meter move.','Microphone')
+    },250)
+   }else{
     feedback('Finishing…')
     clearTimeout(timeout)
     timeout=setTimeout(()=>{if(pushToTalk){cancel();report('No clear speech. Hold Ctrl + F8 and try again.','Microphone')}},5000)
@@ -2784,7 +2807,7 @@ async function boot(){
  stopMic()
  try{prefs=JSON.parse(await call('personal')||'{}')||{}}catch{}
  await changeShortcut(prefs.glide?.shortcut||'space')
- $('barStyle').value=prefs.glide?.barStyle||'orb'
+ $('barStyle').value=prefs.glide?.barStyle||'inline'
  $('theme').value=['light','dark','system'].includes(prefs.glide?.theme)?prefs.glide.theme:'system'
  $('reduce').checked=!!prefs.glide?.reduced
  appearance()

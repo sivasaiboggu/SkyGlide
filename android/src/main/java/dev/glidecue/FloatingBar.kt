@@ -130,6 +130,12 @@ class Request : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        if (intent.getBooleanExtra("fromHold", false)) {
+            intent.removeExtra("fromHold")
+            window.decorView.post {
+                if (resumed && Cue.active?.currentPanel(ticket)==true) speak()
+            }
+        }
         Cue.active?.panelVisible(ticket, true)
         quick = prefs.getBoolean("direct", true)
         model = activeModel()
@@ -533,9 +539,23 @@ class Request : ComponentActivity() {
                         }
                     }
                 }
-                Surface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(34.dp),
-                    color = Color(0xff101e34), contentColor = Color.White,
-                    border = BorderStroke(1.dp, if (busy) Color(0xff61e5d5) else Color(0xff47658a)),
+                val stage = when {
+                    review.isNotBlank() -> "Confirming"
+                    waiting -> "Thinking"
+                    speaking -> "Speaking"
+                    voice.running -> "Listening"
+                    else -> route
+                }
+                val accent by animateColorAsState(when (stage) {
+                    "Confirming" -> Color(0xffffbf61)
+                    "Thinking" -> Color(0xffba9bff)
+                    "Speaking" -> Color(0xff67e6ad)
+                    "Listening" -> Color(0xff6bbaff)
+                    else -> Color(0xff99c7ff)
+                }, androidx.compose.animation.core.tween(190), label = "Voice status")
+                Surface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(28.dp),
+                    color = Color(0xff10192e), contentColor = Color.White,
+                    border = BorderStroke(1.dp, accent.copy(alpha=if (busy) .95f else .5f)),
                     shadowElevation = 8.dp) {
                     Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Image(painterResource(R.drawable.icon), "SkyGlide",
@@ -544,8 +564,11 @@ class Request : ComponentActivity() {
                             if (voice.running) {
                                 AndroidView({ voice.meter }, Modifier.size(32.dp, 26.dp))
                             }
-                            Text(if (speaking) "Speaking…" else if (waiting) "Working…" else voice.caption, Modifier.weight(1f).padding(horizontal = 8.dp),
-                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                                Text(stage, color = accent, fontSize = 12.sp, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                                if (voice.running && voice.caption.isNotBlank())
+                                    Text(voice.caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
                         } else {
                             BasicTextField(draft, { if (it.length <= 200) { reset(); draft = it; options = false } },
                                 Modifier.weight(1f).padding(horizontal = 6.dp), singleLine = true,

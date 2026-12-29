@@ -69,6 +69,10 @@ internal class GeminiClient(private val app: Context) {
         if (delayMs>GeminiConfig.spacing) throw AccountFailure("Check the phone clock.")
         if (delayMs>0) delay(delayMs)
         if (app.activeModel() !in GeminiConfig.models) throw AccountFailure("Model disconnected.")
+        if (!app.getSharedPreferences("account", Context.MODE_PRIVATE).getBoolean("unbilledProject",false))
+            throw AccountFailure("Confirm billing is disabled in Models before using Gemini.")
+        if (app.attemptCounts().values.sum() >= 100)
+            throw AccountFailure("Daily usage limit reached. Use local commands until midnight Pacific.")
         val key = GeminiKey(app).read()
         val edit = usage.edit()
         if (usage.getString("day","")!=day()) edit.clear()
@@ -87,51 +91,43 @@ internal class GeminiClient(private val app: Context) {
     suspend fun ask(selected: String, goal: String, policy: String, schema: JSONObject?,
                     voice: GeminiAudio?, fresh: (suspend ()->ByteArray)?=null): String {
         for (model in GeminiConfig.route(selected,schema!=null)) {
-            for (retry in 0..1) {
-                try {
-                    return attempt(model) { key ->
+            try {
+                return attempt(model) { key ->
+                    if (app.activeModel()!=selected) throw AccountFailure("Model changed. Ask again.")
+                    val output = if (model==GeminiConfig.live)
+                        live(key,goal,policy,requireNotNull(schema),voice,requireNotNull(fresh))
+                    else {
+                        val parts = JSONArray()
+                        // Finish the same utterance before collecting the REST image.
+                        // The callback updates the accessibility snapshot used at dispatch.
+                        voice?.collect { }
+                        val image = currentImage(schema!=null,fresh)
+                        currentCoroutineContext().ensureActive()
                         if (app.activeModel()!=selected) throw AccountFailure("Model changed. Ask again.")
-                        val output = if (model==GeminiConfig.live)
-                            live(key,goal,policy,requireNotNull(schema),voice,requireNotNull(fresh))
-                        else {
-                            val parts = JSONArray()
-                            // Finish the same utterance before collecting the REST image.
-                            // The callback updates the accessibility snapshot used at dispatch.
-                            voice?.collect { }
-                            val image = currentImage(schema!=null,fresh)
-                            currentCoroutineContext().ensureActive()
-                            if (app.activeModel()!=selected) throw AccountFailure("Model changed. Ask again.")
-                            if (image!=null) parts.put(JSONObject().put("inlineData",media("image/jpeg",image)))
-                            if (voice!=null) {
-                                parts.put(JSONObject().put("inlineData",media("audio/wav",voice.wav())))
-                            } else parts.put(JSONObject().put("text",goal))
-                            val config = JSONObject().put("responseMimeType","application/json")
-                                .put("thinkingConfig",JSONObject().put("thinkingLevel",GeminiConfig.thinking))
-                            if (schema!=null) config.put("responseJsonSchema",schema)
-                            val body = JSONObject().put("systemInstruction",JSONObject().put("parts",
-                                JSONArray().put(JSONObject().put("text",policy)))).put("contents",JSONArray()
-                                .put(JSONObject().put("role","user").put("parts",parts))).put("generationConfig",config)
-                            rest(model,key,body)
-                        }
-                        require(!output.contains(key))
-                        output
+                        if (image!=null) parts.put(JSONObject().put("inlineData",media("image/jpeg",image)))
+                        if (voice!=null) {
+                            parts.put(JSONObject().put("inlineData",media("audio/wav",voice.wav())))
+                        } else parts.put(JSONObject().put("text",goal))
+                        val config = JSONObject().put("responseMimeType","application/json")
+                            .put("thinkingConfig",JSONObject().put("thinkingLevel",GeminiConfig.thinking))
+                        if (schema!=null) config.put("responseJsonSchema",schema)
+                        val body = JSONObject().put("systemInstruction",JSONObject().put("parts",
+                            JSONArray().put(JSONObject().put("text",policy)))).put("contents",JSONArray()
+                            .put(JSONObject().put("role","user").put("parts",parts))).put("generationConfig",config)
+                        rest(model,key,body)
                     }
-                } catch (e: AccountFailure) { throw e }
-                catch (e: Refused) {
-                    when(e.code) {
-                        400,401,403 -> throw AccountFailure(accountNotice(e.code))
-                        429 -> {
-                            if (e.daily) break
-                            val wait = e.seconds ?: 5
-                            if (retry>0 || wait !in 0..15) throw AccountFailure(accountNotice(e.code))
-                            delay(wait*1000L)
-                            if (model==GeminiConfig.live && voice?.started==true) break
-                        }
-                        404, in 500..599 -> break
-                        else -> throw AccountFailure("Google refused this request.")
-                    }
-                } catch (_: IOException) { currentCoroutineContext().ensureActive(); break }
-            }
+                    require(!output.contains(key))
+                    output
+                }
+            } catch (e: AccountFailure) { throw e }
+            catch (e: Refused) {
+                when(e.code) {
+                    400,401,403 -> throw AccountFailure(accountNotice(e.code))
+                    429 -> throw AccountFailure(accountNotice(429))
+                    404, in 500..599 -> continue
+                    else -> throw AccountFailure("Google refused this request.")
+                }
+            } catch (_: IOException) { currentCoroutineContext().ensureActive(); continue }
         }
         throw AccountFailure("No selected Gemini model available. Check connection and quota.")
     }

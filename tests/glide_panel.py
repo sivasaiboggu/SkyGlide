@@ -172,8 +172,11 @@ with sync_playwright() as pw:
     expect(el("mic")).to_have_accessible_name("Stop listening")
     page.set_viewport_size(dict(width=326, height=142))
     box=el("handle").bounding_box()
-    assert box and box["width"] == 68 and box["y"] < 5
-    assert el("mic").bounding_box()["y"] > box["y"] + box["height"]
+    assert box and box["width"] > 0
+    assert el("mic").bounding_box()["x"] > box["x"] + box["width"]
+    page.set_viewport_size(dict(width=560,height=66))
+    expect(el("phase")).to_have_text("Listening")
+    assert el("gear").bounding_box()["x"] < 530
     shot("listening")
     page.evaluate("signal('level','65');signal('partial','Open')")
     expect(el("heard")).to_have_text("Open")

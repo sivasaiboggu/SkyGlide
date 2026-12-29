@@ -518,7 +518,8 @@ internal fun Home(host: Main) {
                                 }
                                 if (page != Page.SETTINGS) {
 
-                                    Surface(shape = RoundedCornerShape(26.dp), shadowElevation = 3.dp,
+                                    Surface(shape = RoundedCornerShape(28.dp), shadowElevation = 5.dp,
+                                        border = BorderStroke(1.dp, Color(0xffd3e1f5)),
                                         color = if (page == Page.HOME) Color.White else colors.surface) {
                                         Column(Modifier.padding(10.dp)) {
                                             TextField(command, ::edit, Modifier.fillMaxWidth(),
@@ -690,7 +691,7 @@ internal fun Home(host: Main) {
                                             }
                                         }
                                         Heading("Voice")
-                                        Setting(R.drawable.sg_mic, "Microphone test", "Live level and private 3-second replay") {
+                                        Setting(R.drawable.sg_mic, "Microphone test", "Voice Doctor · replay and English recognition") {
                                             voice.stop()
                                             host.startActivity(Intent(host, MicTest::class.java))
                                         }
@@ -839,7 +840,7 @@ private fun Hero(settings: () -> Unit, phase: HomeVoice.Phase, hasResult: Boolea
         )
         val lift by animateFloatAsState(if (listening) 1f else 0f, tween(340), label = "Voice lift")
         Box(Modifier.fillMaxWidth().height(pictureHeight).clipToBounds().background(
-            Brush.verticalGradient(listOf(Color(0xff9ed5ff), Color(0xffffe6ce), paper)))) {
+            Brush.verticalGradient(listOf(Color(0xffa6cbff), Color(0xffe9e7ff), paper)))) {
             Canvas(Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height

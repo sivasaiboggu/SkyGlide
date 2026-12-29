@@ -309,6 +309,29 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
 }
 #doctor,#setupDoctor{display:block;white-space:pre-line;font-size:13px;line-height:1.65;color:inherit;border-left:3px solid #3083f6;padding:6px 12px;text-align:left}
 #doctor:empty,#setupDoctor:empty{display:none}
+#phase{display:none}
+#bar{--signal:#2781ff}
+#bar[data-phase="Thinking"]{--signal:#9663fa}
+#bar:is([data-phase="Acting"],[data-phase="Done"]){--signal:#0fa877}
+#bar[data-phase="Confirming"]{--signal:#de940d}
+#bar[data-phase="Error"]{--signal:#e43b52}
+#bar[data-phase="Paused"]{--signal:#8391a5}
+@media (min-width:500px){
+ #bar.inline #composer #phase{display:flex;align-items:center;gap:7px;order:1;font-size:12px;font-weight:650;color:var(--ink);padding-inline:5px}
+ #phase:before{content:"";border-radius:50%;width:8px;height:8px;background:var(--signal);box-shadow:0 0 0 4px color-mix(in srgb,var(--signal) 16%,transparent);transition:background .18s}
+ #bar.inline #composer #mic{order:2}
+ #bar.inline #composer #gear{order:3}
+}
+@media not (forced-colors:active){
+ html #bar.inline:not([hidden]) #composer{--surface:linear-gradient(108deg,#fff,#f2f7ff 64%,#e7efff);box-shadow:inset 0 0 0 1px var(--rim),inset 0 -3px var(--signal);transition:box-shadow .2s}
+ html.night #bar.inline:not([hidden]) #composer,html #bar.inline.listening:not([hidden]) #composer{--surface:linear-gradient(108deg,#16233f,#0d1427 72%,#17223d)}
+ #bar.inline #composer #handle{border-radius:14px}
+ #bar.inline #composer #route{background:transparent;color:var(--muted)}
+ #bar.inline #composer #route option{background:Canvas;color:CanvasText}
+ #setup #scene{border-radius:22px;overflow:hidden}
+ #settings .tile,#setup .tile{border-radius:20px}
+ #doctor:not(:empty),#setupDoctor:not(:empty){background:#4088ec0d;border-radius:4px 14px 14px 4px}
+}
 </style>
 <section id="setup" class="sheet">
 <header id="setupDrag"><span class="row"><img src="LOGO" alt="">SkyGlide</span><span class="row"><button id="minimize" aria-label="Hide setup to tray">—</button><button class="icon" id="exit" aria-label="Quit SkyGlide">✕</button></span></header>
@@ -338,7 +361,7 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
 <footer><button id="prev">Back</button><span class="dots" id="progress">1 of 6</span><button class="primary" id="next">Get started</button><button class="grip" aria-label="Drag to resize">◢</button></footer>
 </section>
 <section id="bar" class="pill" hidden>
-<form id="composer"><select id="route" aria-label="Next request" title="Choose how to handle your next request"><option value="local">SkyGlide · Local</option><option value="task">Gemini · Task</option><option value="guide">Gemini · Guide</option></select><div id="handle" title="Drag SkyGlide"><img draggable="false" src="LOGO" alt="SkyGlide"></div><div id="listeningState"><span class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span><span id="heard" role="status"></span></div><input id="command" autocomplete="off" maxlength="500" placeholder="Control computer" aria-label="Control computer"><button id="send" class="icon" type="submit" aria-label="Send request"><svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button><button type="button" id="mute" class="icon" aria-label="Mute microphone" aria-pressed="false" title="Mute microphone"><svg viewBox="0 0 24 24"><path d="M4 4l16 16M9 5a3 3 0 0 1 6 0v6M9 9v3a3 3 0 0 0 4 3M5 11a7 7 0 0 0 11 6M12 18v3"/></svg></button><button type="button" id="mic" class="icon" aria-label="Microphone"></button><button class="icon" type="button" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.7 2.7 2 .9 2.5-1.2 2.2 3.8-2 1.9v3.8l2 1.9-2.2 3.8-2.5-1.2-2 .9L14 22h-4l-.7-2.7-2-.9-2.5 1.2-2.2-3.8 2-1.9V10L2.6 8.2l2.2-3.8 2.5 1.2 2-.9z"/><circle cx="12" cy="12" r="3.4"/></svg></button></form>
+<form id="composer"><select id="route" aria-label="Next request" title="Choose how to handle your next request"><option value="local">SkyGlide · Local</option><option value="task">Gemini · Task</option><option value="guide">Gemini · Guide</option></select><div id="handle" title="Drag SkyGlide"><img draggable="false" src="LOGO" alt="SkyGlide"></div><output id="phase" role="status">Ready</output><div id="listeningState"><span class="wave" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span><span id="heard" role="status"></span></div><input id="command" autocomplete="off" maxlength="500" placeholder="Control computer" aria-label="Control computer"><button id="send" class="icon" type="submit" aria-label="Send request"><svg viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button><button type="button" id="mute" class="icon" aria-label="Mute microphone" aria-pressed="false" title="Mute microphone"><svg viewBox="0 0 24 24"><path d="M4 4l16 16M9 5a3 3 0 0 1 6 0v6M9 9v3a3 3 0 0 0 4 3M5 11a7 7 0 0 0 11 6M12 18v3"/></svg></button><button type="button" id="mic" class="icon" aria-label="Microphone"></button><button class="icon" type="button" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M10 2h4l.7 2.7 2 .9 2.5-1.2 2.2 3.8-2 1.9v3.8l2 1.9-2.2 3.8-2.5-1.2-2 .9L14 22h-4l-.7-2.7-2-.9-2.5 1.2-2.2-3.8 2-1.9V10L2.6 8.2l2.2-3.8 2.5 1.2 2-.9z"/><circle cx="12" cy="12" r="3.4"/></svg></button></form>
 <div id="details" hidden><img id="preview" hidden alt="Window image for review"><p id="message" role="status"></p><output hidden id="costNow"></output><div id="choices"></div><div class="row"><span id="label"></span><button id="cancel">Dismiss</button><button class="primary" id="approve" hidden>Approve</button></div></div></section>
 <section id="settings" hidden class="sheet"><header id="settingsDrag"><div class="row" id="drag"><img src="LOGO" alt="">SkyGlide</div><button class="icon" id="back" aria-label="Close settings">✕</button></header>
 <div class="pad"><div class="row"><h1>Settings</h1><button id="replay">Replay setup</button></div><output id="performance"></output><div id="modelSlot"></div>
@@ -386,7 +409,7 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
 <small>Use one Google AI Studio key. SkyGlide tries Live first and falls back to Flash-Lite. No model ID needed. Windows protects it for this account. Only share public test windows. Google may use inputs to improve its products and people may review them. Adults 18+ only.</small>
 <label>Gemini API key<input id="geminiKey" type="password" maxlength="201" autocomplete="off" spellcheck="false"></label>
 <div class="row"><button id="geminiSave" class="primary">Save key</button><button id="geminiForget">Forget key</button></div>
-<small role="status" id="geminiKeyStatus"></small><small id="geminiCounts"></small>
+<label class="row"><input id="freeProject" type="checkbox">I checked that billing is off in Google AI Studio. SkyGlide cannot verify my billing tier.</label><small role="status" id="geminiKeyStatus"></small><small id="geminiCounts"></small>
 <label><input type="checkbox" id="geminiNext">Review Gemini sharing on my next mic tap</label>
 <label><input type="checkbox" id="geminiTaskNext">Review a Gemini voice task on my next mic tap (up to 10 actions)</label>
 <small>For actions, type “Gemini task click Search” or “Gemini task” for voice. “Gemini preview find Save” only points. “Gemini task” offers up to ten steps with separate consent. “Gemini demo” works offline. Stop or Esc cancels.</small></details>

@@ -34,6 +34,7 @@ class AccountActivity : ComponentActivity() {
         val scope = rememberCoroutineScope()
         var secret by remember { mutableStateOf("") }
         var saved by remember { mutableStateOf(keyStore.saved()) }
+        var unbilled by remember { mutableStateOf(false) }
         var accepted by remember { mutableStateOf(false) }
         var selected by remember { mutableStateOf(planModel().ifBlank { GeminiConfig.live }) }
         var advanced by remember { mutableStateOf(selected != GeminiConfig.live) }
@@ -93,11 +94,16 @@ class AccountActivity : ComponentActivity() {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (planLimited(status)) PlanNotice() else if (status.isNotEmpty()) Text(status)
             Text("Google Gemini", style = MaterialTheme.typography.titleLarge)
-            Text("Use your own Google AI Studio key. Unmatched requests send text to Google. Screen tasks require separate consent in the floating bar. Use public content only. Usage limits and charges may apply.")
-            OutlinedTextField(secret, { secret = it.take(201) }, singleLine=true,
+            Text("Use your own Google AI Studio key. Unmatched requests send text to Google. Screen tasks require separate consent in the floating bar. Use public content only. Use a Free Tier project with billing off. SkyGlide cannot check billing.")
+            OutlinedTextField(secret, { secret = it.take(201); unbilled=false }, singleLine=true,
                 modifier=Modifier.fillMaxWidth(), visualTransformation=PasswordVisualTransformation(),
                 label={ Text(if (saved) "Replace API key" else "Gemini API key") })
             val counts = attemptCounts()
+            Text("Today · ${counts.values.sum()} / 100 device attempts")
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                Checkbox(unbilled,{unbilled=it},enabled=!busy)
+                Text("I checked that billing is disabled in AI Studio.")
+            }
             Text(if (selected==GeminiConfig.live) "Automatic · Live for screen tasks, Flash-Lite for text and fallback" else "Manual · $selected")
             OutlinedButton({ advanced=!advanced }, enabled=!busy) {
                 Text(if (advanced) "Hide model choices" else "Model choices and usage")
@@ -117,6 +123,7 @@ class AccountActivity : ComponentActivity() {
             }
             Button({
                 if (!accepted) status="Read and accept the sharing terms first."
+                else if (!unbilled) status="Check billing in Google AI Studio first."
                 else if (secret.isBlank() && !saved) status="Enter your Gemini API key."
                 else runTask("Saving…") {
                     val copy = secret.trim()
@@ -127,6 +134,7 @@ class AccountActivity : ComponentActivity() {
                         keyStore.read()
                     }
                     saved=true
+                    getSharedPreferences("account", android.content.Context.MODE_PRIVATE).edit().putBoolean("unbilledProject",true).apply()
                     choosePlanModel(choice)
                     finish()
                     "Saved."
@@ -135,7 +143,8 @@ class AccountActivity : ComponentActivity() {
             if (saved) OutlinedButton({
                 runTask("Removing…") {
                     withContext(Dispatchers.IO) { keyStore.forget() }
-                    secret=""; saved=false; accepted=false
+                    secret=""; saved=false; accepted=false; unbilled=false
+                    getSharedPreferences("account", android.content.Context.MODE_PRIVATE).edit().remove("unbilledProject").apply()
                     "Gemini key removed from this phone."
                 }
             },enabled=!busy){ Text("Forget key") }

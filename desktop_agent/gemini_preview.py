@@ -158,6 +158,8 @@ class Meter:
                 last = self.db.execute("SELECT MAX(last) FROM usage").fetchone()[0]
                 now = time.time()
                 delay = cfg.SPACING - (now - last) if last else 0
+                if sum(self.counts().values()) >= 100:
+                    raise PreviewError("Daily usage limit reached. Use Local until midnight Pacific.")
                 if delay <= 0:
                     self.db.execute("INSERT OR REPLACE INTO usage VALUES(?,?,?,?)",
                                     (model, self.day(), self.counts()[model]+1, now))
@@ -384,37 +386,30 @@ def run(request, meter, source):
     for model in models:
         if model != cfg.LIVE and not turn.command and not turn.finished:
             turn.stream(lambda event: None)
-        for attempt in range(2):
-            meter.reserve(model)
+        meter.reserve(model)
+        try:
             try:
-                try:
-                    result = live(key, turn) if model == cfg.LIVE else rest(model, key, turn)
-                finally:
-                    meter.completed(model)
-                if key in json.dumps(result, ensure_ascii=False):
-                    raise PreviewError("Private content rejected. Nothing marked.")
-                if REVIEW.search(turn.command):
-                    result["needs_confirmation"] = True
-                return {"model": model, "proposal": result}
-            except Failure as failure:
-                code = failure.code
-                if code == 401:
-                    raise PreviewError("Google rejected the API key. Replace it in Settings → Set up Gemini.")
-                if code == 403:
-                    raise PreviewError("Google denied access. Check the project, API permissions and region.")
-                if code == 400:
-                    raise PreviewError("Google rejected the request format or model. Try Gemini flash on a public window.")
-                if code == 429 and not failure.daily:
-                    if attempt or not 0 <= failure.delay <= cfg.MAX_RETRY_WAIT:
-                        raise PreviewError("Short-term Google limit. Wait before trying again.")
-                    time.sleep(failure.delay)
-                    # A partly consumed microphone stream cannot be replayed as Live.
-                    if model == cfg.LIVE and turn.started:
-                        break
-                    continue
-                if code in (404, 429) or 500 <= code < 600:
-                    break
-                raise PreviewError("Gemini refused the request. Preview stopped.")
+                result = live(key, turn) if model == cfg.LIVE else rest(model, key, turn)
+            finally:
+                meter.completed(model)
+            if key in json.dumps(result, ensure_ascii=False):
+                raise PreviewError("Private content rejected. Nothing marked.")
+            if REVIEW.search(turn.command):
+                result["needs_confirmation"] = True
+            return {"model": model, "proposal": result}
+        except Failure as failure:
+            code = failure.code
+            if code == 401:
+                raise PreviewError("Google rejected the API key. Replace it in Settings → Set up Gemini.")
+            if code == 403:
+                raise PreviewError("Google denied access. Check the project, API permissions and region.")
+            if code == 400:
+                raise PreviewError("Google rejected the request format or model. Try Gemini flash on a public window.")
+            if code == 429:
+                raise PreviewError("Usage limit reached. Wait or use Local. No model retry was sent.")
+            if code == 404 or 500 <= code < 600:
+                continue
+            raise PreviewError("Gemini refused the request. Preview stopped.")
     raise PreviewError("No selected Gemini model available. Check quota and connection.")
 
 

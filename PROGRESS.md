@@ -74,3 +74,12 @@ The owner approved the preview. This first increment instruments the installed W
 On Android, open Microphone test. Check input availability, permission, local speech, Accessibility and battery status. Record and replay tests PCM capture. Check English speech uses only the Android on-device service and never dispatches a command. Permission alone starts neither test. Older phones without that service still have the PCM check and typed input.
 
 Local checks passed with 141 Node tests, the voice dispatch fixture and the packaged panel route audit. The latter now asserts both Notepad routes and the selected Telugu profile, and injects successful and timed-out Doctor events. No paid requests. External key and model checks are intentionally skipped to respect the zero budget. Real device results, production cost enforcement, UI migration, release and deployment remain open.
+
+## RC47 · software track
+
+Physical acceptance deferred by owner. Keep the installed Windows C++/WebView2 host and Kotlin/Compose app for this preview so the existing native accessibility, cancellation and readback tests exercise the shipped paths. No C# port or Skydive speed claim.
+
+* Windows defaults to the single-row composer with phase feedback, a bottom anchor and a remembered drag location. The native capture loop silences samples after push-to-talk release. The panel now waits 250 ms for late onset events before treating release as a silent tap.
+* Android adds long-press to request speech instead of disabling Accessibility, a drop target to hide the bubble, and animated status borders. Voice still requires OS permission.
+* Gemini screen tasks require individual sharing approval. Confirm a project with billing off. Quota errors stop without retry. The screen worker and Android client limit counted attempts to 100 per device per Pacific day. The user declaration is not a remote billing check. This does not cap independent provider tools.
+* Local checks include 141 Node tests, 25 Python Gemini tests, the panel, simulated interruption, delayed onset and stale final suppression. Live Google calls, long physical sessions, production certificates, mixed-DPI hardware and the 60-run acceptance matrix remain unverified.

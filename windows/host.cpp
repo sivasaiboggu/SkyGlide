@@ -1019,6 +1019,25 @@ SheetSize* userSize=nullptr;
 POINT dragStart{};
 RECT dragRect{};
 bool sizing=false;
+// Remember a physical anchor only after an explicit drag. Recover off-screen
+// positions after monitor removal, and keep transient sheets independent.
+constexpr auto placementKey=L"Software\\SkyGlide";
+void rememberComposer(){
+ RECT r{};
+ if(sheet||compactNative||!GetWindowRect(bar,&r))return;
+ POINT center{(r.left+r.right)/2,(r.top+r.bottom)/2};
+ RegSetKeyValueW(HKEY_CURRENT_USER,placementKey,L"ComposerCenter",REG_BINARY,&center,sizeof center);
+}
+void positionComposer(RECT& desk,int w,int h,int& x,int& y,double k){
+ POINT p{};DWORD size=sizeof p;
+ if(RegGetValueW(HKEY_CURRENT_USER,placementKey,L"ComposerCenter",RRF_RT_REG_BINARY,nullptr,&p,&size)==ERROR_SUCCESS&&size==sizeof p){
+  MONITORINFO mi{sizeof mi};
+  if(GetMonitorInfo(MonitorFromPoint(p,MONITOR_DEFAULTTONULL),&mi)){
+   desk=mi.rcWork;x=p.x-w/2;y=p.y-h/2;return;
+  }
+ }
+ x=(desk.left+desk.right-w)/2;y=desk.bottom-h-int(18*k);
+}
 void resizeBar(int height){
  if(compactNative)height=dockHeight;
  RECT r{},desk;GetWindowRect(bar,&r);
@@ -1028,6 +1047,7 @@ void resizeBar(int height){
  int x=height==0?(desk.left+desk.right-w)/2:r.left,y=height==0?desk.top+12:r.top;
  if(!height)h=int(352*k+0.9);
  else if(w!=r.right-r.left)x=(r.left+r.right-w)/2;
+ if(height&&!sheet&&!compactNative)positionComposer(desk,w,h,x,y,k);
  x=max(int(desk.left),min(x,int(desk.right)-w));y=max(int(desk.top),min(y,int(desk.bottom)-h));
  bool previousLogo=floatingLogo;
  floatingLogo=!inlineBar&&!sheet&&!compactNative&&height>=142&&h>=MulDiv(142,GetDpiForWindow(bar),96);
@@ -1504,7 +1524,7 @@ void bridge(const char* id,const char* raw,void*){
   done(bindShortcut(arg)?"true":"false");return;
  }
  if(op=="moveBar"){
-  done(!sheet&&moveBar(arg=="back")?"true":"false");return;
+  bool moved=!sheet&&moveBar(arg=="back");if(moved)rememberComposer();done(moved?"true":"false");return;
  }
  if(op=="size"){
   inlineBar=a[6]=="inline";
@@ -2172,7 +2192,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
  if(msg==WM_HOTKEY){if(w==6||w==7){if(w!=shortcutId)return 0;w=1;}if(w==4||w==3){ShowWindow(h,SW_SHOW);SetForegroundWindow(h);event(w==4?"preferences":"toggleMic");return 0;}if(w==1&&!guarding&&!listening){ShowWindow(h,SW_SHOW);SetForegroundWindow(h);event("focus");}else{++micEpoch;listening=false;Captions::clear();halt();event("stop");}return 0;}
  if(msg==WM_TIMER&&w==12){Captions::clear();return 0;}
  if(msg==WM_TIMER&&w==11){
-  if(GetAsyncKeyState(VK_LBUTTON)>=0){KillTimer(bar,11);return 0;}
+  if(GetAsyncKeyState(VK_LBUTTON)>=0){KillTimer(bar,11);if(!sizing)rememberComposer();return 0;}
   POINT pt{};GetCursorPos(&pt);
   int dx=pt.x-dragStart.x,dy=pt.y-dragStart.y;
   RECT r=dragRect;

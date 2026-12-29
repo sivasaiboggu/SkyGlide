@@ -166,6 +166,22 @@ class Cue : AccessibilityService() {
         private var initialX = 0
         private var initialY = 0
         private var dragging = false
+        private var dismissTarget: TextView? = null
+        private fun clearTarget() {
+            dismissTarget?.let { if (it.isAttachedToWindow) manager.removeView(it) }
+            dismissTarget = null
+        }
+        override fun onDetachedFromWindow() {
+            clearTarget()
+            super.onDetachedFromWindow()
+        }
+        private fun overTarget(event: MotionEvent): Boolean {
+            val target = dismissTarget ?: return false
+            if (!target.isLaidOut) return false
+            val p = IntArray(2)
+            target.getLocationOnScreen(p)
+            return event.rawX.toInt() in p[0]..p[0]+target.width && event.rawY.toInt() in p[1]..p[1]+target.height
+        }
 
 
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -185,8 +201,35 @@ class Cue : AccessibilityService() {
                 super.dispatchTouchEvent(cancel)
                 cancel.recycle()
                 dragging = true
+                val dp = resources.displayMetrics.density
+                val target = TextView(context).apply {
+                    text = "×  Hide Glide"
+                    gravity = Gravity.CENTER
+                    setTextColor(0xffffffff.toInt())
+                    background = GradientDrawable().apply { cornerRadius = 28*dp; setColor(0xff202c44.toInt()) }
+                }
+                val spec = this@Cue.layout((154*dp).toInt(),(56*dp).toInt()).apply {
+                    gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                    y = (22*dp).toInt()
+                    flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                }
+                runCatching { manager.addView(target,spec) }.onSuccess { dismissTarget = target }
             }
             if (!dragging) return super.dispatchTouchEvent(event)
+            val inside = overTarget(event)
+            dismissTarget?.alpha = if (inside) 1f else .78f
+            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                clearTarget()
+                dragging = false
+                if (inside && event.actionMasked == MotionEvent.ACTION_UP) {
+                    params.x = 0
+                    params.y = 0
+                    if (isAttachedToWindow) manager.updateViewLayout(this,params)
+                    showBubble(false)
+                    message("Glide hidden. Restore it in SkyGlide settings.")
+                    return true
+                }
+            }
             if (event.actionMasked == MotionEvent.ACTION_UP && isAttachedToWindow) {
                 val limit = (resources.displayMetrics.widthPixels - width).coerceAtLeast(0)
                 params.x = if (params.x > limit / 2) limit else 0
@@ -216,7 +259,11 @@ class Cue : AccessibilityService() {
             contentDescription = getString(R.string.review_voice)
             setBackgroundColor(0)
             setOnClickListener { if (stepPanel != null || stopVoice != null || followingUntil != 0L) cancel() else begin() }
-            setOnLongClickListener { disableSelf(); true }
+            setOnLongClickListener {
+                if (stepPanel != null || stopVoice != null || followingUntil != 0L) cancel()
+                else begin(fromHold = true)
+                true
+            }
             manager.addView(this, placement)
         }
         refreshVisibility()
@@ -267,7 +314,7 @@ class Cue : AccessibilityService() {
             root.findFocus(Node.FOCUS_INPUT)?.isPassword != true && perform(action, root)
     }
 
-    private fun begin() {
+    private fun begin(fromHold: Boolean = false) {
         cancel()
         val root = rootInActiveWindow ?: return
         val pkg = root.packageName?.toString() ?: return
@@ -286,6 +333,7 @@ class Cue : AccessibilityService() {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             putExtra("session", session)
             putExtra("package", app)
+            putExtra("fromHold", fromHold)
         })
     }
 

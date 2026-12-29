@@ -68,20 +68,29 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(self.ask(mode="flash")["model"], c.FLASH)
 
     def test_daily_and_unavailable(self):
-        for failure in [g.Failure(429, '{"error":{"message":"QuotaPerDay"}}'),
-                        g.Failure(404), g.Failure(503)]:
+        for failure in [g.Failure(404), g.Failure(503)]:
             self.live.side_effect = failure
             self.rest.side_effect = [g.Failure(500), fixture()]
             self.assertEqual(self.ask()["model"], c.BACKUP)
         self.sleep.assert_not_called()
 
-    def test_per_minute_bounded(self):
-        self.live.side_effect = g.Failure(429, '{"error":{"details":[{"retryDelay":"7.5s"}]}}')
-        with self.assertRaisesRegex(g.PreviewError, "Short-term"):
-            self.ask()
-        self.sleep.assert_called_once_with(7.5)
+    def test_no_upload_after_quota(self):
+        for body in ('{"error":{"message":"QuotaPerDay"}}', '{"error":{"details":[{"retryDelay":"7.5s"}]}}'):
+            self.live.side_effect = g.Failure(429, body)
+            with self.assertRaisesRegex(g.PreviewError, "Usage limit"):
+                self.ask()
+        self.sleep.assert_not_called()
         self.assertEqual(self.live.call_count, 2)
         self.rest.assert_not_called()
+
+    def test_device_cap(self):
+        meter = g.Meter(":memory:")
+        meter.db.execute("INSERT INTO usage VALUES(?,?,?,?)", (c.FLASH, meter.day(),100,0))
+        meter.db.commit()
+        with self.assertRaisesRegex(g.PreviewError, "Daily usage"):
+            meter.reserve(c.LIVE)
+        self.assertEqual(sum(meter.counts().values()),100)
+        meter.db.close()
 
     def test_fail_closed(self):
         for code in (400, 401, 403, 302):

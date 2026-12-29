@@ -29,6 +29,30 @@ class MicTest : Activity() {
     private var focus: AudioFocusRequest? = null
     private var busy = false
 
+    private lateinit var diagnostics: TextView
+    private lateinit var checkSpeech: Button
+    private var checking = false
+    private var started = 0L
+    private val doctor by lazy {
+        LocalSpeechCheck(this, android.os.Handler(mainLooper), doctor = true) { running, detail ->
+            checking = running
+            record.isEnabled = !running
+            checkSpeech.text = if (running) "Stop English check" else "Check English speech"
+            if (detail.isNotEmpty()) status.text = "$detail · ${SystemClock.elapsedRealtime() - started} ms"
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val restricted = Build.VERSION.SDK_INT >= 28 &&
+            getSystemService(android.app.ActivityManager::class.java).isBackgroundRestricted
+        diagnostics.text = doctorReport(
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED,
+            audio.isMicrophoneMute, audio.getDevices(AudioManager.GET_DEVICES_INPUTS).size,
+            runCatching { GuideSpeech.LOCAL.available(this) }.getOrDefault(false), Cue.active != null,
+            restricted, !getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(packageName))
+    }
+
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         val pad = (22 * resources.displayMetrics.density).toInt()
@@ -58,11 +82,27 @@ class MicTest : Activity() {
         status = line("Ready")
         status.accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
         record = action("Record and replay") {
-            if (busy) stop("Test stopped")
+            if (checking) doctor.stop("English check stopped when SkyGlide lost focus.")
+        if (busy) stop("Test stopped")
             else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
                 requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 8)
             else begin()
         }
+        checkSpeech = action("Check English speech") {
+            when {
+                checking -> doctor.stop("English check stopped.")
+                busy -> return@action
+                checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ->
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 9)
+                else -> {
+                    started = SystemClock.elapsedRealtime()
+                    doctor.start("en-IN")
+                }
+            }
+        }
+        line("Voice Doctor", 21f)
+        diagnostics = line("")
+        line("If a sideloaded app is blocked, review App info → More → Allow restricted settings only if you trust the build. If unavailable, check device policy or Advanced Protection. Do not disable protection.")
         action("Microphone and battery settings") {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         }
@@ -73,6 +113,9 @@ class MicTest : Activity() {
 
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
+        if (code == 9) status.text = if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+            "Permission granted. Tap Check English speech when ready."
+        else "Permission denied. Allow microphone access in App info."
         if (code == 8) status.text = if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED)
             "Permission granted. Tap Record and replay when ready."
         else "Permission denied. Allow microphone access in App info."
@@ -83,6 +126,7 @@ class MicTest : Activity() {
         focus?.let { audio.abandonAudioFocusRequest(it) }
         focus = null
         busy = false
+        checkSpeech.isEnabled = true
         meter.progress = 0
         record.text = "Record and replay"
         status.text = message
@@ -103,6 +147,7 @@ class MicTest : Activity() {
             return stop("Audio is busy. End the call or close the other app.")
         focus = request
         busy = true
+        checkSpeech.isEnabled = false
         status.text = "Recording · speak now"
         record.text = "Stop"
         serial.execute {
@@ -126,15 +171,24 @@ class MicTest : Activity() {
                         if (session.get() != id) return@execute
                         input.startRecording()
                         check(input.recordingState == AudioRecord.RECORDSTATE_RECORDING)
-                        val deadline = SystemClock.elapsedRealtime() + 5200
+                        val route = input.routedDevice?.id
+                        val captureStart = SystemClock.elapsedRealtime()
+                        val deadline = captureStart + 5200
                         var pos = 0
                         while (pos < pcm.size && session.get() == id) {
                             check(SystemClock.elapsedRealtime() < deadline)
                             if (Build.VERSION.SDK_INT >= 29 && input.activeRecordingConfiguration?.isClientSilenced == true)
                                 return@execute update { stop("Android silenced the microphone. Close other recording apps or turn microphone access on.") }
+                            if (route != null && input.routedDevice?.id != route)
+                                return@execute update { stop("Audio route changed. Reconnect the microphone and retry.") }
                             val n = input.read(pcm, pos, minOf(640, pcm.size - pos), AudioRecord.READ_NON_BLOCKING)
                             check(n >= 0)
                             if (n == 0) { SystemClock.sleep(10); continue }
+                            if (pos == 0) {
+                                val delay = SystemClock.elapsedRealtime() - captureStart
+                                val rate = input.sampleRate
+                                update { status.text = "First audio · $delay ms · $rate Hz mono PCM16" }
+                            }
                             var high = 0
                             for (j in pos until pos + n) high = maxOf(high, abs(pcm[j].toInt()))
                             peak = maxOf(peak, high)
@@ -171,6 +225,7 @@ class MicTest : Activity() {
     }
 
     override fun onPause() {
+        if (checking) doctor.stop("English check stopped when SkyGlide lost focus.")
         if (busy) stop("Test stopped when SkyGlide lost focus.")
         super.onPause()
     }

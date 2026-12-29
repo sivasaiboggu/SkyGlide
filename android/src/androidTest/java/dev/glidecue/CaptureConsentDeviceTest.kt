@@ -62,6 +62,19 @@ class CaptureConsentDeviceTest {
         }
     }
 
+    @Test fun doctorDoesNotStartOnPermissionResult() {
+        ActivityScenario.launch(MicTest::class.java).use { scenario ->
+            scenario.onActivity { screen ->
+                screen.onRequestPermissionsResult(9, arrayOf(Manifest.permission.RECORD_AUDIO),
+                    intArrayOf(PackageManager.PERMISSION_GRANTED))
+                screen.assertIdle("Permission granted. Tap Check English speech when ready.")
+                assertTrue(screen.controls().filterIsInstance<Button>().any {
+                    it.text.toString() == "Check English speech" && it.isEnabled
+                })
+            }
+        }
+    }
+
     @Test fun screenSharingCanBeCancelledBeforeAnySystemRequest() {
         ActivityScenario.launch(ProjectionConsent::class.java).use { scenario ->
             scenario.onActivity { screen ->

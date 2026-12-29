@@ -53,6 +53,7 @@ jobs:
           python tests/live_voice.py
       - run: python tests/glide_panel.py
       - run: python tests/voice_dispatch.py
+      - run: python tools/route_audit.py
       - run: python tests/browser_tasks.py
       - run: python tests/voice_handoff.py --controller
       - run: python tests/continuous_voice.py --seconds 15

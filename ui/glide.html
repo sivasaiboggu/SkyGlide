@@ -307,6 +307,8 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
  #bar.inline #composer #handle img{width:34px;height:34px}
  #bar.inline #composer #handle{box-shadow:0 2px 6px #154b9933}
 }
+#doctor,#setupDoctor{display:block;white-space:pre-line;font-size:13px;line-height:1.65;color:inherit;border-left:3px solid #3083f6;padding:6px 12px;text-align:left}
+#doctor:empty,#setupDoctor:empty{display:none}
 </style>
 <section id="setup" class="sheet">
 <header id="setupDrag"><span class="row"><img src="LOGO" alt="">SkyGlide</span><span class="row"><button id="minimize" aria-label="Hide setup to tray">—</button><button class="icon" id="exit" aria-label="Quit SkyGlide">✕</button></span></header>
@@ -318,7 +320,7 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
 <div id="intro"><h1 id="title">Welcome to SkyGlide</h1><p id="copy">Speak or type a request. SkyGlide helps you find controls, arrange windows and work across apps.</p></div>
 <div class="pad" id="connect" hidden><button id="local">Continue with local commands</button></div>
 <div class="pad" id="permissions" hidden>
-<div class="tile inputCard"><strong>Voice input</strong>
+<div class="tile inputCard"><strong>Voice input</strong><output id="setupDoctor" aria-live="polite"></output>
 <select id="setupDevices" aria-label="Setup microphone"></select>
 <select id="setupRecognizer" aria-label="Setup speech language"></select>
 <label id="setupRestricted" class="row" hidden>Commands only · English shortcuts<input type="checkbox" id="setupCommands"></label>
@@ -354,7 +356,7 @@ html:not(.still) #bar.inline{transition:border-color .15s ease}
 <label id="providerRow" hidden><input type="checkbox" id="useProvider"> <span id="providerName"></span></label>
 <small>Optional for this session. Send unmatched requests as text to this model. No screenshots or labels. Hosted providers may charge. Local commands stay on this PC.</small></div>
 <div class="tile inputCard"><div><strong>Microphone</strong><small id="meter" role="status">Select an input and say a few words.</small></div><progress id="level" max="100" value="0" aria-label="Input level"></progress><select id="devices" aria-label="Recording device"><option value="">Automatic · Windows input</option></select><select id="recognizer" aria-label="Windows speech language"></select><div class="row"><button id="test">Test</button><button id="inputs">Input</button><button id="privacy">Access</button><button id="speechSettings">Speech</button></div>
-<button id="autoSpeech" hidden>Retry with automatic speech</button>
+<strong>Voice Doctor</strong><small>Choose Test and say “Open Calculator”. No app will open.</small><output id="doctor" aria-live="polite"></output><button id="autoSpeech" hidden>Retry with automatic speech</button>
 <label>Output for replay, replies and system audio<select id="outputs" aria-label="Playback capture device"><option value="">Automatic · Windows output</option></select></label>
 <div class="row"><button id="meterOnly">Test input level</button><button id="playback">Test system audio</button></div>
 <div class="row"><button id="sample">Record &amp; replay 3s</button><small>Private · plays aloud</small></div>

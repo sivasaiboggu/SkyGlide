@@ -298,6 +298,7 @@ $('mute').onclick=async()=>{
 }
 let pushToTalk=false,overlap=false
 function stopMic(){
+ VoiceDoctor.stop()
  previewGuide()
  muted(false)
  pushToTalk=overlap=false
@@ -342,6 +343,7 @@ async function listen(test=false,again=false,probe='',hold=false){
  $('setupAutoSpeech').hidden=$('autoSpeech').hidden=true
  attempts=0
  if(!test&&!again){standby=false;pushToTalk=hold;handsFree=!hold&&($('continuous').checked||!!$('temporary').value);retries=0;report();$('command').value='';call('say','')}
+ if(test&&!probe&&!practice)VoiceDoctor.begin(!!device)
  mic=test?'test':'on';heardSound=false;levelTest=probe;peak=0
  if(!test){$('mic').disabled=false;$('mic').setAttribute('aria-label','Stop listening');layout()}
  $('mic').innerHTML=stopIcon;$('bar').classList.add('listening')
@@ -378,7 +380,7 @@ async function listen(test=false,again=false,probe='',hold=false){
   return
  }
  VoiceMetrics.signal('micRequested')
- try{await call('mic',mic,hold?'hold':probe||'windows',probe==='playback'?output:device,!test&&handsFree?'continuous':'once',hold?'local:en':profile,$('commandsOnly').checked?'commands':'mixed')}catch(e){handsFree=false;stopMic();if(test)feedback(error(e));else report(error(e),'Microphone')}
+ try{await call('mic',mic,hold?'hold':probe||'windows',probe==='playback'?output:device,!test&&handsFree?'continuous':'once',hold&&!profile?'local:en':profile,$('commandsOnly').checked?'commands':'mixed')}catch(e){handsFree=false;stopMic();if(test)feedback(error(e));else report(error(e),'Microphone')}
 }
 for(const [choice,other] of [['geminiNext','geminiTaskNext'],['geminiTaskNext','geminiNext']]){
  $(choice).onchange=()=>{if($(choice).checked)$(other).checked=false
@@ -1797,6 +1799,8 @@ async function watchLabel(label,id){
 }
 async function run(text,spoken=false){
  text=Desktop.translate(text.trim())
+ // Narrow alias before plan preparation. Never rewrite inside literal typing.
+ text=text.replace(/^(?:please )?(?:open|launch|start) (?:the )?notes app(?= (?:and |then )(?:type|write) |[.!?]?$)/i,'Open Notepad')
  if(/^(stop|cancel|stop listening)[.!]?$/i.test(text))return cancel()
  const blocked=safetyStop(text)
  if(blocked){cancel();report(blocked,'Stopped');return}
@@ -2595,6 +2599,7 @@ window.signal=(name,data)=>{
  }
  if(!mic||name.startsWith('check:')!==(mic==='test'))return
  name=name.replace(/^check:/,'')
+ if(mic==='test')VoiceDoctor.event(name,data)
  if(practice&&mic==='test'&&['heard','uncertain','rejected','timeout'].includes(name)){
   const session=practice,expected=phrases[session.index++]
   const ok=name==='heard'&&Engine.norm(data)===Engine.norm(expected)

@@ -31,6 +31,7 @@ internal fun localSpeechRequest(language: String, partial: Boolean) = Intent(Rec
 internal class LocalSpeechCheck(
     private val context: Context,
     private val handler: Handler,
+    private val doctor: Boolean = false,
     private val report: (checking: Boolean, detail: String) -> Unit
 ) {
     private var recognizer: SpeechRecognizer? = null
@@ -46,7 +47,7 @@ internal class LocalSpeechCheck(
             recognizer = local
             local.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) {
-                    if (recognizer === local) report(true, "Listening. Say a few words in the selected language.")
+                    if (recognizer === local) report(true, if (doctor) "Listening. Say Open Calculator." else "Listening. Say a few words in the selected language.")
                 }
                 override fun onBeginningOfSpeech() = Unit
                 override fun onRmsChanged(rmsdB: Float) = Unit
@@ -67,6 +68,12 @@ internal class LocalSpeechCheck(
                 }
                 override fun onResults(results: Bundle?) {
                     if (recognizer !== local) return
+                    if (doctor) {
+                        val first = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                        val score = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull()
+                        stop(englishDoctorResult(first, score))
+                        return
+                    }
                     val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty().any { it.isNotBlank() }
                     stop(if (heard) "Speech recognized on this phone. No words were saved."
                         else "No words recognized. Check your microphone and language, then try again.")

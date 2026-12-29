@@ -66,3 +66,11 @@ All twelve repositories cloned successfully. Revisions below identify the snapsh
 Get preview approval and device results. Start Windows Doctor in C#/.NET and WinUI 3 with native capture and input adapters. Follow with Kotlin and Compose. Preserve the previous build for comparison. Doctor must distinguish skipped, blocked, failed and passed, with no key, transcript, audio or screenshot in logs. Keep model calls blocked at zero cost unless the route is demonstrably free.
 
 Milestones 1–10 remain open. See [acceptance matrix](docs/REBUILD-CHECKS.md). No installer, store release or deployment is implied by this diagnostic commit.
+
+## Milestone 1 · Doctor implementation and field gate
+
+The owner approved the preview. This first increment instruments the installed Windows capture path so the test exercises the same endpoint, recognizer and router as the current bar. The C# shell migration is still open. Setup and Settings now show elapsed stage timings, with no retained transcript in Doctor. Test mode stops before execution. Ctrl+F8 respects a selected speech profile. The narrow English Notes app alias now targets Notepad, preserving the empty-document guard.
+
+On Android, open Microphone test. Check input availability, permission, local speech, Accessibility and battery status. Record and replay tests PCM capture. Check English speech uses only the Android on-device service and never dispatches a command. Permission alone starts neither test. Older phones without that service still have the PCM check and typed input.
+
+Local checks passed with 141 Node tests, the voice dispatch fixture and the packaged panel route audit. The latter now asserts both Notepad routes and the selected Telugu profile, and injects successful and timed-out Doctor events. No paid requests. External key and model checks are intentionally skipped to respect the zero budget. Real device results, production cost enforcement, UI migration, release and deployment remain open.

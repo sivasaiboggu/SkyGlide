@@ -124,3 +124,16 @@ test('final Gemini voice routes allow a public review and preserve Guide',()=>{
  for(const words of ['Hey SkyGlide','Gemini task','Gemini desktop find Save','Gemini helium','Quote Gemini task click Send','Gemini task stop','Gemini task do not click Send'])
   assert.equal(guide.spoken(words),null)
 })
+
+test('local receipts distinguish dispatch from verified text and reject impossible combinations',()=>{
+ assert.match(guide.receipt('verified','type'),/Text verified/)
+ assert.match(guide.receipt('sent','click'),/Check the result/)
+ assert.throws(()=>guide.receipt('verified','click'))
+ assert.throws(()=>guide.receipt('waited','type'))
+ assert.throws(()=>guide.receipt('pending','click'))
+ assert.match(guide.outcome('done',0,0),/No input/)
+ assert.match(guide.outcome('done',2,1),/could not verify/)
+ assert.match(guide.outcome('done',1,1),/Text verified/)
+ assert.match(guide.outcome('error',1,1),/stopped/)
+ assert.match(guide.outcome('done',10,10),/limit/)
+})

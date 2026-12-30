@@ -41,6 +41,11 @@ with sync_playwright() as pw:
     p.evaluate("signal('routeChanged','')")
     assert p.evaluate("captures===2")
     p.evaluate("signal('micReady','')")
+    p.evaluate("signal('timeout','Open Calculator')")
+    p.wait_for_function("captures===3")
+    assert p.evaluate("!trace.some(x=>x[0]==='act') && cloudCalls===0")
+    p.evaluate("signal('micReady','')")
+    print("PASS timeout discarded and continuous microphone reopened")
     def say(words):
         return p.evaluate("async w=>{const start=performance.now();await signal('heard',w);return performance.now()-start}",words)
     def steps():

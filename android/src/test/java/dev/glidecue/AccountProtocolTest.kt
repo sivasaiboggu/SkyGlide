@@ -4,6 +4,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AccountProtocolTest {
+    @Test fun modelCannotPromoteDeliveryToVerifiedSuccess() {
+        val history = GeminiHistory()
+        assertTrue(history.outcome("done").startsWith("No input"))
+        assertTrue(history.allow("type hello"))
+        history.record("1 type verified")
+        assertTrue(history.outcome("done").startsWith("Text verified"))
+        assertTrue(history.outcome("error").startsWith("Task stopped"))
+        assertTrue(history.allow("tap edit"))
+        history.record("2 tap delivered")
+        assertTrue(history.outcome("done").contains("could not verify"))
+    }
+
     @Test fun spokenRequestsNeedAnAddressAndACompleteGoal() {
         assertEquals("tap Search" to false,spokenScreenRequest("Hey Sky Glide, Gemini, tap Search."))
         assertEquals("show me Edit" to true,spokenScreenRequest("Gemini task show me Edit"))

@@ -34,16 +34,19 @@ private fun inspect(root:Node):Pair<List<String>,List<Hit>> {
     while(queue.isNotEmpty()) {
         val node=queue.removeFirst()
         if (--budget<0 || node.childCount>450 || node.windowId!=root.windowId) changed()
+        // Check flags before accessing any field text or description.
+        if (node.isPassword)
+            throw AccountFailure("Password field detected. Nothing shared.")
         if (node.isVisibleToUser) {
             val rect=Rect().also(node::getBoundsInScreen)
             val name=(node.text?.takeIf { it.isNotBlank() } ?: node.contentDescription)?.toString().orEmpty().trim()
-            if (node.isPassword || privateText(name) || voiceStopReason(name)!=null)
+            if (privateText(name) || voiceStopReason(name)!=null)
                 throw AccountFailure("Private field or verification detected. Nothing shared.")
             state += "${node.className}|$rect|$name|${node.isEnabled}|${node.isChecked}|${node.isFocused}"
             if (!rect.isEmpty && node.isEnabled && (node.isClickable || node.isLongClickable || node.isEditable))
                 controls += Hit(node,name,rect)
         }
-        for (i in 0 until node.childCount) node.getChild(i)?.let { queue.add(it) }
+        for (i in 0 until node.childCount) queue.add(node.getChild(i) ?: changed())
     }
     return state to controls
 }
@@ -207,7 +210,8 @@ private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:Gemin
             if (!field.isFocused || !field.isEditable || !field.text.isNullOrEmpty()) changed()
             field.performAction(Node.ACTION_SET_TEXT,Bundle().apply {
                 putCharSequence(Node.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,step.text)
-            }) && field.refresh() && field.text?.toString()==step.text
+            }) && field.refresh() && !field.isPassword && field.isVisibleToUser &&
+                field.windowId==root.windowId && field.packageName==root.packageName && field.text?.toString()==step.text
         }
         "swipe" -> { indicateAt(start.x,start.y);gesture(start,end,360) }
         "back" -> performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
@@ -265,13 +269,20 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                         throw AccountFailure("No clear action requested. Stopped.")
                     checkTarget(id)
                     if (step.status!="continue") {
-                        ui.label.text=step.speech
-                        withTimeoutOrNull(8000) { suspendCancellableCoroutine<Unit> { c -> speech.speak(step.speech){if(c.isActive)c.resume(Unit)} } }
+                        val summary=if (preview) step.speech else history.outcome(step.status)
+                        ui.label.text=summary
+                        withTimeoutOrNull(8000) { suspendCancellableCoroutine<Unit> { c -> speech.speak(summary){if(c.isActive)c.resume(Unit)} } }
                         return@withTimeout
                     }
                     val result=performGemini(id,ui,frame,step,goal,preview,history)
-                    ui.label.text="$result · ${step.speech}"
-                    speech.speak(step.speech) {}
+                    val progress=when {
+                        preview -> "$result · ${step.speech}"
+                        result=="verified" -> "Text verified in the field."
+                        result=="waited" -> "Wait complete."
+                        else -> "Input sent. Check the result on screen."
+                    }
+                    ui.label.text=progress
+                    speech.speak(progress) {}
                     if(preview || step.kind=="home" || step.kind=="back") { delay(1900);return@withTimeout }
                     delay(950)
                 }

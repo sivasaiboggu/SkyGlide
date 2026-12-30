@@ -307,8 +307,9 @@ $('mute').onclick=async()=>{
  layout()
  if(!running&&!review)$('command').focus()
 }
-let pushToTalk=false,overlap=false
+let micSession=0,pushToTalk=false,overlap=false
 function stopMic(){
+ ++micSession
  VoiceDoctor.stop()
  previewGuide()
  muted(false)
@@ -319,7 +320,7 @@ function stopMic(){
  inputFormat=''
 
  clearTimeout(clearHint)
- if(stream){stream.close();stream=null}
+ if(stream){const old=stream;stream=null;old.close()}
  prepared=null
  levelTest=''
  $('meterOnly').textContent='Test input level';$('playback').textContent='Test system audio'
@@ -355,6 +356,7 @@ async function listen(test=false,again=false,probe='',hold=false){
  attempts=0
  if(!test&&!again){standby=false;pushToTalk=hold;handsFree=!hold&&($('continuous').checked||!!$('temporary').value);retries=0;report();$('command').value='';call('say','')}
  if(test&&!probe&&!practice)VoiceDoctor.begin(!!device)
+ const session=++micSession
  mic=test?'test':'on';heardSound=false;levelTest=probe;peak=0
  if(!test){$('mic').disabled=false;$('mic').setAttribute('aria-label','Stop listening');layout()}
  $('mic').innerHTML=stopIcon;$('bar').classList.add('listening')
@@ -371,16 +373,18 @@ async function listen(test=false,again=false,probe='',hold=false){
   $('temporary').value=''
   liveName=key.startsWith('auth_tokens/')?'Gemini':'OpenAI'
   feedback('Connecting to '+liveName+'…')
-  const fail=message=>{cancel();report(message,'Realtime voice')}
+  const fail=message=>{if(session!==micSession)return;cancel();report(message,'Realtime voice')}
   try{
    const live=openVoice(key,{
-    ready:()=>call('mic','on','realtime',device,'continuous',liveName==='Gemini'?'gemini':'','mixed').catch(()=>{if(stream===live)fail('Microphone unavailable.')}),
+    ready:()=>session===micSession&&call('mic','on','realtime',device,'continuous',liveName==='Gemini'?'gemini':'','mixed').catch(()=>{if(stream===live)fail('Microphone unavailable.')}),
     interrupt:()=>{
+     if(session!==micSession)return
      if((waitingVoice||performance.now()<echoUntil)&&$('duplex').checked)window.signal('soundStart','')
      if(running||review)cancel(false)
      feedback('Hearing you · '+liveName)
     },
     heard:words=>{
+     if(session!==micSession)return
      if((waitingVoice||performance.now()<echoUntil)&&$('duplex').checked)window.signal('soundStart','')
      window.signal(words?'heard':'unclear',words)
     },
@@ -391,7 +395,7 @@ async function listen(test=false,again=false,probe='',hold=false){
   return
  }
  VoiceMetrics.signal('micRequested')
- try{await call('mic',mic,hold?'hold':probe||'windows',probe==='playback'?output:device,!test&&handsFree?'continuous':'once',hold&&!profile?'local:en':profile,$('commandsOnly').checked?'commands':'mixed')}catch(e){handsFree=false;stopMic();if(test)feedback(error(e));else report(error(e),'Microphone')}
+ try{await call('mic',mic,hold?'hold':probe||'windows',probe==='playback'?output:device,!test&&handsFree?'continuous':'once',hold&&!profile?'local:en':profile,$('commandsOnly').checked?'commands':'mixed')}catch(e){if(session!==micSession)return;handsFree=false;stopMic();if(test)feedback(error(e));else report(error(e),'Microphone')}
 }
 for(const [choice,other] of [['geminiNext','geminiTaskNext'],['geminiTaskNext','geminiNext']]){
  $(choice).onchange=()=>{if($(choice).checked)$(other).checked=false
@@ -546,13 +550,13 @@ async function submitGuide(turn){
   report(result.model+' · '+description+' · nothing executed'+(sensitive?' · confirmation required':'')+'\n'+p.speak_text,'Guide')
  }catch(e){guideFail(turn,e)}
 }
-async function finishAction(turn,p,status){
+async function finishAction(turn,p,status,receipt){
  if(guideTurn!==turn)return
  await call('gemini','finish',turn.view)
  if(guideTurn!==turn)return
  clearGemini();running=false
  // Do not turn screen-derived speech into command history or authorization.
- const sentence=p.speak_text
+ const sentence=receipt||GeminiGuide.outcome(p.status,turn.completed?.length||0,turn.verified||0)
  report(status+'\n'+sentence,'SkyGlide')
  if($('speak').checked&&!Routing.secrets.test(sentence)){
   waitingVoice=true;$('bar').classList.add('talking');$('cancel').textContent='Stop reading'
@@ -562,7 +566,7 @@ async function finishAction(turn,p,status){
  }
 }
 async function stageAction(turn,p){
- if(p.status!=='continue')return finishAction(turn,p,p.status==='done'?(turn.completed?.length?'Gemini reports done · '+turn.completed.length+' steps':'No input requested'):'No action taken')
+ if(p.status!=='continue')return finishAction(turn,p,p.status==='done'?(turn.completed?.length?'Review the result · '+turn.completed.length+' steps':'No input requested'):'No action taken')
  const a=p.action
  const labels=a.text&&GeminiGuide.pointer(a.type)?await call('gemini','labels',turn.view):[]
  if(guideTurn!==turn)return
@@ -595,12 +599,13 @@ async function executeAction(turn,approved){
    result=await call('gemini','tick',turn.view)
   }
   if(guideTurn!==turn)return
-  if(!['sent','verified','waited'].includes(result))throw Error('Input not confirmed. Check the window.')
+  const receipt=GeminiGuide.receipt(result,turn.step.kind)
+  if(result==='verified')turn.verified=(turn.verified||0)+1
   const status=result==='verified'?'Text verified':result==='waited'?'Wait complete':'Input sent · '+turn.step.kind.replace('_',' ')
   if(turn.task){
    turn.completed.push(turn.step.signature)
    if(turn.completed.length>=10)return await finishAction(turn,turn.proposal,'Stopped at 10 steps')
-   const line=turn.proposal.speak_text
+   const line=result==='sent'?'Input sent. Checking the window.':receipt
    report(status+' · step '+turn.completed.length+' of 10. Checking the window…\n'+line,'Working')
    if($('speak').checked&&!Routing.secrets.test(line)){
     await call('say',line,output,'gemini')
@@ -616,7 +621,7 @@ async function executeAction(turn,approved){
    turn.dispatching=false
    return await stageAction(turn,result.proposal)
   }
-  await finishAction(turn,turn.proposal,status)
+  await finishAction(turn,turn.proposal,status,receipt)
  }catch(e){guideFail(turn,e)}
 }
 async function guideVoice(turn){
@@ -2715,6 +2720,13 @@ window.signal=(name,data)=>{
    bars[bars.length-1].style.setProperty('--sample',(4+n*.21)+'px')
   }
   $('listeningState').style.setProperty('--level',(4+n*.17)+'px')
+ }
+ if(name==='timeout'&&mic==='on'&&handsFree){
+  // A timeout is never a command. Restart capture even if the provider
+  // closes without sending micEnded. Never carry an approval across loss.
+  if(running||flight||review||waitingVoice)cancel(false)
+  if(stream){cancel();return report('Session timed out. Connect again.','Realtime voice')}
+  stopMic();resume(350);return feedback('Restarting microphone…')
  }
  if(name==='timeout')data=heardSound?'Audio detected but no words recognized. Check your speech language.':'No speech detected. Choose a microphone in Settings and check Access.'
  if(overlap&&['partial','heard','uncertain','rejected','draftChanged','unclear','transient'].includes(name)){

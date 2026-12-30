@@ -146,7 +146,7 @@ def check_gemini(browser):
     assert page.evaluate("sent.some(x=>x.join('|')==='look|image|geminiAct')&&!sent.some(x=>x[1]==='stage')")
     page.click("#approve")
     expect(page.locator("#message")).to_contain_text("Input sent")
-    page.wait_for_function("sent.some(x=>x[0]==='say'&&x[1]==='The target is Search.')")
+    page.wait_for_function("sent.some(x=>x[0]==='say'&&x[1]==='Input sent. Check the result on screen.')")
     assert page.evaluate("""sent.some(x=>x.at(-1)==='acceptAction18')&&
        sent.some(x=>x.join('|')==='gemini|stage|31|click|310|410|')&&
        sent.filter(x=>x[1]==='commit'&&x[3]==='routine').length===1&&
@@ -205,9 +205,9 @@ def check_gemini(browser):
     expect(page.locator("#message")).to_contain_text("10 steps")
     assert page.evaluate("!sent.some(x=>x[1]==='start')")
     page.click("#approve")
-    expect(page.locator("#message")).to_contain_text("reports done")
+    expect(page.locator("#message")).to_contain_text("could not verify the whole task")
     assert page.evaluate("sent.filter(x=>x[1]==='commit').length===2&&sent.filter(x=>x[1]==='next'&&x[3]==='zoom in then zoom out').length===2")
-    assert page.evaluate("sent.filter(x=>x[0]==='say'&&x[1]==='Checked.').length>=2")
+    assert page.evaluate("sent.filter(x=>x[0]==='say'&&x[1]==='Input sent. Checking the window.').length===2&&!sent.some(x=>x[0]==='say'&&x[1]==='Checked.')")
     passed("two-step zoom and follow-up")
     page.evaluate("signal('quiet','');document.querySelector('#speak').checked=false;sent.length=0;window.steps=[{type:'zoom_in',text:''}]")
     submit("Gemini task zoom in")
@@ -292,7 +292,7 @@ def check_gemini(browser):
             assert not page.evaluate("sent.some(x=>['stage','commit','next'].includes(x[1]))")
         else:
             page.evaluate("signal('geminiEnd','');signal('geminiEnd','')")
-            expect(page.locator("#message")).to_contain_text("reports done")
+            expect(page.locator("#message")).to_contain_text("could not verify the whole task")
             assert page.evaluate("['end','stage','commit','next'].every(op=>sent.filter(x=>x[1]===op).length===1)")
         expect(page.locator("#mic")).to_have_accessible_name("Microphone")
         assert not page.evaluate("document.querySelector('#bar').classList.contains('sharingVoice')")

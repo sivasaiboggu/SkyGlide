@@ -137,6 +137,20 @@ const GeminiGuide=(()=>{
    throw Error('Stopped before repeating the same action a third time.')
   return step
  }
- return {parse,spoken,label,matchLabel,target,plan,taskPlan,assess,pointer}
+ // A provider cannot certify its own effects. Use only local receipts.
+ function receipt(result,kind){
+  if(result==='verified'&&kind==='type')return 'Text verified in the field.'
+  if(result==='waited'&&kind==='wait')return 'Wait complete.'
+  if(result==='sent')return 'Input sent. Check the result on screen.'
+  throw Error('Unexpected input receipt. Check the window before retrying.')
+ }
+ function outcome(status,steps,verified){
+  if(status==='error')return 'Task stopped. Check the screen before retrying.'
+  if(!steps)return 'No input was sent. Check the target and try again.'
+  if(steps>=10)return 'Step limit reached. Check the screen before continuing.'
+  if(verified===steps)return 'Text verified in the field.'
+  return 'I sent input but could not verify the whole task. Check the screen.'
+ }
+ return {receipt,outcome,parse,spoken,label,matchLabel,target,plan,taskPlan,assess,pointer}
 })()
 if(typeof module!=='undefined')module.exports=GeminiGuide

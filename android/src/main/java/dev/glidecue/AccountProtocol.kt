@@ -32,6 +32,14 @@ internal class GeminiHistory {
     private val previous = mutableListOf<String>()
     val total get() = previous.size
     val results = mutableListOf<String>()
+    private var readbacks = 0
+    fun outcome(status: String): String = when {
+        status != "done" -> "Task stopped. Check the screen before retrying."
+        total == 0 -> "No input was sent. Check the target and try again."
+        total >= GeminiConfig.maxSteps -> "Step limit reached. Check the screen before continuing."
+        total == readbacks -> "Text verified in the field."
+        else -> "I sent input but could not verify the whole task. Check the screen."
+    }
     fun allow(signature: String): Boolean {
         if (previous.size >= GeminiConfig.maxSteps || previous.count { it == signature } >= 2) return false
         previous += signature
@@ -39,6 +47,7 @@ internal class GeminiHistory {
     }
     fun record(value: String) {
         if (results.size >= 5) results.removeAt(0)
+        if (value == "$total type verified") readbacks++
         results += value
     }
 }

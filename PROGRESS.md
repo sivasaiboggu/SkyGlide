@@ -98,3 +98,12 @@ Published the tested [site](https://skyglide.pages.dev/) to the existing Cloudfl
 * [Installed preview](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52599408131) passed the pinned digest, build attestation, development signatures, installed file-operation cycles, responsive app and uninstall checks. [Build and check](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52599408092) passed all seven build and test jobs.
 * [One-hour replay](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52598903513/job/162759372385) completed in 3600.826 seconds. It counted 16,737 simulated actions, 419 recoveries, 1,303 opens and matching closes, and zero controller errors. Both Notes variants passed five times. After minute ten the collected renderer JS heap ranged from 3,915,172 to 4,135,756 bytes and ended at 3,915,172 bytes. There were 94 listeners throughout that interval. No sustained heap growth was apparent. The 61 samples exclude native audio, process RSS and the Android service.
 * Live provider quality, real microphones, physical acceptance tasks, production signing and complete cross-platform feature equivalence remain open. See the [capability matrix](docs/RC47.md#evidence-and-limits).
+
+## 31 December · voice recovery, evidence and privacy
+
+The baseline is [5c10d59](https://github.com/sivasaiboggu/SkyGlide/tree/backup/rc47-5c10d59-before-redesign). RC47 remains the public build. Read this entry before the earlier RC45 snapshot. Production microphone and phone tests are deferred.
+
+- Windows continuous mode could route a timeout explanation as a request and leave a dead microphone selected. It now restarts the local stream, clears suspended work and excludes events from earlier realtime sessions. A new regression injects a timeout during continuous capture.
+- In both Gemini action paths, model speech could report success after mere input dispatch. Only native text readback can produce a verified-text receipt. Other actions explicitly leave the effect unverified. Read-only guidance remains separate.
+- Android now rejects password nodes before reading their labels, stops on missing children in a sharing scan and checks privacy and window identity after text entry.
+- Local runs of node --test tests/*.test.js passed 142 tests. python windows/build.py --ui succeeded. The local Chromium launcher is missing its executable. Hosted panel, Windows and Android results must be checked on the corresponding revision.

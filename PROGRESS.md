@@ -117,3 +117,9 @@ Hosted tests caught a shadowed Windows result in the first change. The corrected
 ### Signal checks and Android draft fixture
 
 The hosted run for 9920610 passed the packaged panel, voice dispatch and route audit. The later Android change checks the three-second PCM recording for silence, constant offset and clipping, and binds a route even if Android first reports it after recording starts. An Android instrumentation case uses a disposable EditText, the foreground plan compiler, ACTION_SET_TEXT and literal readback. It bypasses speech recognition, app discovery and system service binding. Do not report it as a third-party Notes run. The Windows diagnostic is a source tool outside the installer.
+
+### Optional realtime voice
+
+For the OpenAI one-session WebSocket path, use gpt-transcribe after server VAD commit. The [transcription guide](https://developers.openai.com/api/docs/guides/realtime-transcription) excludes server VAD for gpt-live-transcribe. A change of model alone would break the speech-start and commit protocol. Reject malformed or duplicate final messages. Align the optional [Gemini ephemeral session](https://ai.google.dev/gemini-api/docs/ephemeral-tokens) with gemini-4-live. Interim captions can update the preview and stop work, never authorize input. Sessions still require explicit activation. The API key screen-task route is separate. No provider traffic was used.
+
+Local checks passed 143 JavaScript tests. The next release must include the main changes before updating preview links. Do not infer live model access, capture quality or device speed from mocks.

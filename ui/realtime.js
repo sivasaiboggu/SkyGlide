@@ -43,7 +43,7 @@ function openVoice(secret, hooks, Socket=WebSocket){
     type:'realtime',output_modalities:['text'],tool_choice:'required',
     instructions:'For a clear user command call control once, copying only the current spoken request exactly, in its original language. Never add, plan, translate, or execute steps. For background noise or ambiguous speech use an empty string.',
     tools:[{type:'function',name:'control',description:'Submit the literal command for local checks',parameters:{type:'object',properties:{command:{type:'string'}},required:['command'],additionalProperties:false}}],
-    audio:{input:{format:{type:'audio/pcm',rate:24000},transcription:{model:'gpt-4o-mini-transcribe'},turn_detection:{type:'server_vad',silence_duration_ms:480,prefix_padding_ms:300,interrupt_response:true,create_response:false}}}
+    audio:{input:{format:{type:'audio/pcm',rate:24000},transcription:{model:'gpt-transcribe'},turn_detection:{type:'server_vad',silence_duration_ms:480,prefix_padding_ms:300,interrupt_response:true,create_response:false}}}
    }})
   }
   if(e.type==='session.updated'&&phase==='configuring'){
@@ -62,17 +62,20 @@ function openVoice(secret, hooks, Socket=WebSocket){
   if(e.type==='conversation.item.input_audio_transcription.delta'&&e.item_id===turn.id&&typeof e.delta==='string'){
    turn.draft=((turn.draft||'')+e.delta).slice(0,256)
    if(isStop(turn.draft)){turn=null;hooks.heard('stop')}
+   else hooks.partial?.(turn.draft)
    return
   }
   if(e.type==='conversation.item.input_audio_transcription.failed'&&e.item_id===turn.id){turn=null;hooks.heard('');return}
   if(e.type==='conversation.item.input_audio_transcription.completed'&&e.item_id===turn.id){
-   turn.words=String(e.transcript||'')
+   if(typeof e.transcript!=='string'||turn.words!==undefined){turn=null;hooks.heard('');return}
+   turn.words=e.transcript
    if(isStop(turn.words)){turn=null;hooks.heard('stop');return}
    deliver()
   }
   if(e.type==='response.done'&&turn?.committed&&e.response?.metadata?.utterance===turn.id){
    const r=e.response,item=r.output?.[0]
    if(r.status!=='completed'||r.output?.length!==1||item?.type!=='function_call'||item.name!=='control'||!item.call_id){turn=null;hooks.heard('');return}
+   if(turn.result){turn=null;hooks.heard('');return}
    turn.result=item;deliver()
   }
  }

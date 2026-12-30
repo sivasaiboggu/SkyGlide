@@ -383,6 +383,9 @@ async function listen(test=false,again=false,probe='',hold=false){
      if(running||review)cancel(false)
      feedback('Hearing you · '+liveName)
     },
+    partial:words=>{
+     if(session===micSession&&typeof words==='string'&&words.length<=500)window.signal('partial',words)
+    },
     heard:words=>{
      if(session!==micSession)return
      if((waitingVoice||performance.now()<echoUntil)&&$('duplex').checked)window.signal('soundStart','')

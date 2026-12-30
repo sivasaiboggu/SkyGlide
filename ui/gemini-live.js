@@ -19,7 +19,7 @@ function geminiVoice(secret,hooks,Socket=WebSocket){
   if(socket.readyState!==1||socket.bufferedAmount>16384)return fail('Gemini Live is too slow. Listening stopped.')
   try{socket.send(JSON.stringify(data))}catch{fail('Gemini Live disconnected.')}
  }
- socket.onopen=()=>send({setup:{model:'models/gemini-live-1',generationConfig:{responseModalities:['AUDIO']},
+ socket.onopen=()=>send({setup:{model:'models/gemini-4-live',generationConfig:{responseModalities:['AUDIO']},
    inputAudioTranscription:{},systemInstruction:{parts:[{text:'Acknowledge each turn briefly. Do not act on requests.'}]}}})
  socket.onerror=socket.onclose=()=>fail('Gemini Live disconnected. Use a new temporary token.')
  socket.onmessage=({data})=>{
@@ -32,6 +32,12 @@ function geminiVoice(secret,hooks,Socket=WebSocket){
   const content=msg.serverContent
   if(!live||!content)return
   if(content.interrupted){words='';hooks.interrupt()}
+  // Interim text is a replacement, never a fragment of the final transcript.
+  const interim=content.interimInputTranscription?.text
+  if(!discarded&&typeof interim==='string'&&interim.length<=500){
+   if(desktop.translate(interim)==='stop'){words='';discarded=true;hooks.heard('stop');return}
+   hooks.partial?.(interim)
+  }
   const transcript=content.inputTranscription
   if(typeof transcript?.text==='string'){
    words+=transcript.text

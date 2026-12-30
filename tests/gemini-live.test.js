@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict')
 const open=require('../ui/gemini-live')
 test('Gemini Live rejects permanent keys and isolates final mic transcripts',()=>{
- const heard=[],packets=[],errors=[]
+ const heard=[],packets=[],errors=[],partial=[]
  let socket,active=0
  class Mock{
   constructor(url){
@@ -13,9 +13,10 @@ test('Gemini Live rejects permanent keys and isolates final mic transcripts',()=
  }
  assert.throws(()=>open('permanent-key',{},Mock))
  const client=open('auth_tokens/dummyfixture',{ready(){active++},interrupt(){},
-  heard:s=>heard.push(s),error:m=>errors.push(m)},Mock)
+  partial:s=>partial.push(s),heard:s=>heard.push(s),error:m=>errors.push(m)},Mock)
  socket.onopen()
  assert.ok(packets[0].setup.inputAudioTranscription)
+ assert.equal(packets[0].setup.model,'models/gemini-4-live')
  const send=o=>socket.onmessage({data:JSON.stringify(o)})
  const speech=part=>send({serverContent:part})
  const audio='A'.repeat(1708)
@@ -24,6 +25,10 @@ test('Gemini Live rejects permanent keys and isolates final mic transcripts',()=
  client.append(audio)
  assert.equal(packets.at(-1).realtimeInput.audio.mimeType,'audio/pcm;rate=16000')
  speech({modelTurn:{parts:[{text:'Click Send'}]},turnComplete:true})
+ speech({interimInputTranscription:{text:'Click Pay'}})
+ speech({turnComplete:true})
+ assert.deepEqual(partial,['Click Pay'])
+ assert.deepEqual(heard,[])
  speech({inputTranscription:{text:'open '}})
  assert.deepEqual(heard,[])
  speech({inputTranscription:{text:'Calculator',finished:true}})

@@ -88,6 +88,23 @@ internal fun Activity.runPhonePlan(text: String, quick: Boolean, ticket: Long? =
     val service = Cue.active ?: return "Set up Glide and enable Accessibility to control another app."
     if (ticket != null && !service.currentPanel(ticket)) return "Reopen Glide over the target app."
     if (plans.first().app == null && ticket == null) return "Name the app first or use the floating bar over it."
+    val note = plans.singleOrNull()?.takeIf { it.actions.singleOrNull()?.field == "note body" }
+    if (note != null) {
+        val pkg = notePackage(note.app.orEmpty(), launchers().map { it.component.packageName })
+            ?: return "Name one installed notes app. Try Google Keep or Samsung Notes."
+        // Android's create-note intent requests an empty editor. Do not hand
+        // over the text. Only the bound accessibility session can fill it.
+        val blank = Intent("com.google.android.gms.actions.CREATE_NOTE").setPackage(pkg)
+        try {
+            startActivity(blank)
+        } catch (_: android.content.ActivityNotFoundException) {
+            return "This app cannot open a blank note. Open one yourself and use dictation."
+        } catch (_: SecurityException) {
+            return "Android blocked the new note. Open a blank note yourself."
+        }
+        service.runSteps(pkg, note.actions)
+        return ""
+    }
     val stages = plans.map { plan ->
         val selected = plan.app?.let { name ->
             val match = resolveLauncher(name) ?: return launcherHint(name)

@@ -44,6 +44,7 @@ internal fun formDrafts(raw: String): List<Command>? {
 // Only the visible local runner may request a named draft. Stored shortcuts,
 // model replies and the background speech service cannot grant this ability.
 internal fun Command.planStep() = windowRoutine() ||
+    (verb == "fill" && field == "note body" && noteDraft(label) == this) ||
     (verb == "fill" && namedDraft("fill $field with $label") == this)
 
 internal fun sameControl(wanted: String, raw: String): Boolean {
@@ -69,7 +70,26 @@ internal fun findByScrolling(text: String): Command? {
     if (privateText(label) || draftFrame(label) == null || separator.containsMatchIn(label)) return null
     return Command(if (direction.equals("up", true)) "seekUp" else "seekDown", label)
 }
-internal fun isSequence(text: String) = text.startsWith("fill ", true) || findByScrolling(text) != null || siteSearch(text) == null &&
+// The body is literal, including "then". Never pass it to another parser.
+private val openNote = Regex("""(?i)^(?:open|launch|start) (?:the )?(notes(?: app)?|google keep|keep notes|samsung notes),? (?:and then|and|then) (?:type|write) (.+)$""")
+internal val notesPackages = setOf("com.google.android.keep", "com.samsung.android.app.notes")
+internal fun notePackage(name: String, installed: Collection<String>): String? {
+    val candidates = installed.toSet().intersect(notesPackages)
+    return when (name.lowercase()) {
+        "google keep", "keep notes" -> "com.google.android.keep".takeIf { it in candidates }
+        "samsung notes" -> "com.samsung.android.app.notes".takeIf { it in candidates }
+        "notes", "notes app" -> candidates.singleOrNull()
+        else -> null
+    }
+}
+
+internal fun noteDraft(value: String): Command? {
+    if (value.isBlank() || value.length > 120 || draftFrame(value) == null || privateText(value) ||
+        voiceStopReason(value) != null || unsafeDraft.containsMatchIn(value) || !safeToInvoke(value)) return null
+    return Command("fill", value, "note body")
+}
+
+internal fun isSequence(text: String) = openNote.matches(text.trim()) || text.startsWith("fill ", true) || findByScrolling(text) != null || siteSearch(text) == null &&
     !Regex("""(?i)^(open|launch) (?:the )?(?:calculator|calc) (?:and )?then (?:add|subtract|divide|multiply|calculate) """).containsMatchIn(text) &&
     !literal.containsMatchIn(text.trim()) && separator.containsMatchIn(text)
 
@@ -135,6 +155,10 @@ internal fun privateText(text: String) = Regex(
 // label cannot introduce a handoff. Only user-named navigation is composable.
 internal fun phoneStages(text: String): List<PhonePlan>? {
     if (text.length > 200 || draftFrame(text) == null || !isSequence(text)) return null
+    openNote.matchEntire(text.trim())?.let {
+        val draft = noteDraft(it.groupValues[2]) ?: return null
+        return listOf(PhonePlan(it.groupValues[1], listOf(draft)))
+    }
     if (text.startsWith("fill ", true) || Regex("""(?i) then fill """).containsMatchIn(text))
         return phonePlan(text)?.let { listOf(it) }
     val parts = separator.split(text.trim().trimEnd('.', '!', '?'))

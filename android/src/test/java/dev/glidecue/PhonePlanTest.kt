@@ -73,6 +73,27 @@ class PhonePlanTest {
             assertNull(phrase,phoneStages(phrase))
     }
 
+    @Test fun notesUseOneBoundBlankBodyAndLiteralWords() {
+        val keep = "com.google.android.keep"
+        val samsung = "com.samsung.android.app.notes"
+        assertNull(notePackage("Notes",listOf(keep,samsung)))
+        assertNull(notePackage("Notes",listOf("com.example.notes")))
+        assertEquals(keep,notePackage("Google Keep",listOf(keep,samsung)))
+        assertEquals(samsung,notePackage("Notes app",listOf(samsung)))
+        repeat(5) {
+            val text = "Open the notes app and type hello"
+            val plan = phoneStages(scopedCommand(text))!!.single()
+            assertEquals(Command("fill","hello","note body"),plan.actions.single())
+            assertTrue(plan.actions.single().planStep())
+            assertEquals(plan.actions,phoneStages(scopedCommand(englishVoiceTurn(text)))!!.single().actions)
+        }
+        assertEquals("Hello then open Clock", phoneStages("Open Google Keep then type Hello then open Clock")!!
+            .single().actions.single().label)
+        for (body in listOf("my password", "hello then pay", "send now", "otp 123456"))
+            assertNull(phoneStages("Open Notes and type $body"))
+        assertNull(phoneStages("Open Chrome and type hello"))
+    }
+
     @Test fun boundedNavigation() {
         assertEquals(listOf(Command("down"),Command("down")),
             phonePlan(scopedCommand("Open Settings and scroll down twice"))?.actions)

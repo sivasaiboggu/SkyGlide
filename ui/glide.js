@@ -615,11 +615,11 @@ async function executeAction(turn,approved){
    if(guideTurn!==turn)return
    const raw=await call('gemini','next',turn.view,turn.goal)
    if(guideTurn!==turn)return
-   const result=JSON.parse(raw)
-   showUsage(result.usage)
-   if(result.error)throw Error(result.error)
+   const followUp=JSON.parse(raw)
+   showUsage(followUp.usage)
+   if(followUp.error)throw Error(followUp.error)
    turn.dispatching=false
-   return await stageAction(turn,result.proposal)
+   return await stageAction(turn,followUp.proposal)
   }
   await finishAction(turn,turn.proposal,status,receipt)
  }catch(e){guideFail(turn,e)}

@@ -397,6 +397,8 @@ class Cue : AccessibilityService() {
     internal fun runSteps(destination: String?, commands: List<Command>, remaining: List<PhoneStage> = emptyList()) {
         if (locked() || (commands.isEmpty() && destination == null) || commands.size > MAX_PHONE_STEPS ||
             commands.any { !it.planStep() } || remaining.size > 2) return
+        if (commands.any { it.field == "note body" } &&
+            (destination == null || destination !in notesPackages || remaining.isNotEmpty() || commands.size != 1)) return
         cancel()
         val token = session
         val expected = destination ?: app
@@ -588,8 +590,10 @@ class Cue : AccessibilityService() {
         node.actionList.any { it.id == Node.ACTION_SET_TEXT }
 
     private fun editNamed(node: Node, name: String): Boolean {
-        val labels = listOfNotNull(node.hintText, node.contentDescription, node.labeledBy?.text)
+        val labels = listOfNotNull(node.hintText, node.contentDescription, node.labeledBy?.takeUnless { it.isPassword }?.text)
             .map { it.toString().trim() }.filter { it.isNotBlank() }
+        if (name == "note body") return app in notesPackages && labels.isNotEmpty() &&
+            labels.all { it.lowercase() in setOf("note", "note body", "take a note", "start writing", "note text") }
         return labels.any { sameControl(name, it) } &&
             labels.none { privateText(it) || !safeToInvoke(it) || Regex("""(?i)\b(send|submit|otp|cvv|card|login|code)\b""").containsMatchIn(it) }
     }
@@ -615,7 +619,7 @@ class Cue : AccessibilityService() {
             }
             for (i in 0 until node.childCount) {
                 if (--budget <= 0) return null
-                node.getChild(i)?.let { queue.add(it) }
+                queue.add(node.getChild(i) ?: return null)
             }
         }
         return matches.takeIf { it.size == names.size }

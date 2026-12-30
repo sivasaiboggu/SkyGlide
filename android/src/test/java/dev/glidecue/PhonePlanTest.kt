@@ -74,6 +74,10 @@ class PhonePlanTest {
     }
 
     @Test fun notesUseOneBoundBlankBodyAndLiteralWords() {
+        assertTrue(noteBodyLabel(listOf("Note body")))
+        assertFalse(noteBodyLabel(emptyList()))
+        assertFalse(noteBodyLabel(listOf("Note", "Search")))
+        assertFalse(noteBodyLabel(listOf("Title")))
         val keep = "com.google.android.keep"
         val samsung = "com.samsung.android.app.notes"
         assertNull(notePackage("Notes",listOf(keep,samsung)))

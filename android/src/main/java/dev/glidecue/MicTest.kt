@@ -160,7 +160,6 @@ class MicTest : Activity() {
                     return@execute update { stop("Allow microphone access in App info.") }
                 val input = AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, 16000,
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 6400))
-                var peak = 0
                 try {
                     check(input.state == AudioRecord.STATE_INITIALIZED)
                     val effects = listOfNotNull(
@@ -171,7 +170,7 @@ class MicTest : Activity() {
                         if (session.get() != id) return@execute
                         input.startRecording()
                         check(input.recordingState == AudioRecord.RECORDSTATE_RECORDING)
-                        val route = input.routedDevice?.id
+                        var route = input.routedDevice?.id
                         val captureStart = SystemClock.elapsedRealtime()
                         val deadline = captureStart + 5200
                         var pos = 0
@@ -179,7 +178,9 @@ class MicTest : Activity() {
                             check(SystemClock.elapsedRealtime() < deadline)
                             if (Build.VERSION.SDK_INT >= 29 && input.activeRecordingConfiguration?.isClientSilenced == true)
                                 return@execute update { stop("Android silenced the microphone. Close other recording apps or turn microphone access on.") }
-                            if (route != null && input.routedDevice?.id != route)
+                            val currentRoute = input.routedDevice?.id
+                            if (route == null) route = currentRoute
+                            if (route != null && currentRoute != route)
                                 return@execute update { stop("Audio route changed. Reconnect the microphone and retry.") }
                             val n = input.read(pcm, pos, minOf(640, pcm.size - pos), AudioRecord.READ_NON_BLOCKING)
                             check(n >= 0)
@@ -191,14 +192,14 @@ class MicTest : Activity() {
                             }
                             var high = 0
                             for (j in pos until pos + n) high = maxOf(high, abs(pcm[j].toInt()))
-                            peak = maxOf(peak, high)
                             pos += n
                             update { meter.progress = minOf(100, high / 64) }
                         }
                     } finally { effects.forEach { it.release() } }
                 } finally { input.release() }
                 if (session.get() != id) return@execute
-                if (peak < 32) return@execute update { stop("Silent input. Check mute, Bluetooth and the microphone privacy switch.") }
+                val issue = signalIssue(pcm)
+                if (issue != null) return@execute update { stop(issue) }
                 playing = true
                 update { status.text = "Playing back · microphone off"; meter.progress = 0 }
                 val track = AudioTrack.Builder().setAudioAttributes(attrs).setAudioFormat(

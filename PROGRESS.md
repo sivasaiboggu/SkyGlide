@@ -113,3 +113,7 @@ The baseline is [5c10d59](https://github.com/sivasaiboggu/SkyGlide/tree/backup/r
 See the [design review, reference audit and exact commands](docs/REDESIGN.md). The new C# diagnostic is independent of the installed controller. The Android foreground Notes path requests a blank editor without passing text through the intent. It uses a package allowlist, a unique name, empty-field checks and readback. An existing note body is never intentionally overwritten.
 
 Hosted tests caught a shadowed Windows result in the first change. The corrected [panel run](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52824592282) passed the two-step test. That run then exposed a prohibited dynamic evaluation in the new test itself. Poll the existing capture counter with Playwright while keeping the page security policy intact. Physical tests, product redesign approval, live providers, production signing and a matched comparison remain open.
+
+### Signal checks and Android draft fixture
+
+The hosted run for 9920610 passed the packaged panel, voice dispatch and route audit. The later Android change checks the three-second PCM recording for silence, constant offset and clipping, and binds a route even if Android first reports it after recording starts. An Android instrumentation case uses a disposable EditText, the foreground plan compiler, ACTION_SET_TEXT and literal readback. It bypasses speech recognition, app discovery and system service binding. Do not report it as a third-party Notes run. The Windows diagnostic is a source tool outside the installer.

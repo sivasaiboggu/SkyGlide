@@ -200,3 +200,6 @@ internal fun matchesHandoff(name: String, pkg: String): Boolean = when (launcher
     "youtubemusic" -> pkg == "com.google.android.apps.youtube.music"
     else -> false
 }
+
+internal fun noteBodyLabel(labels: List<String>): Boolean = labels.isNotEmpty() &&
+    labels.all { it.lowercase() in setOf("note", "note body", "take a note", "start writing", "note text") }

@@ -26,3 +26,23 @@ internal fun doctorReport(permission: Boolean, muted: Boolean, inputs: Int, offl
     },
     "External AI · Skipped during local tests"
 ).joinToString("\n")
+
+// Match the Windows diagnostic. A stuck ADC can have a large peak without
+// containing any sound. Keep the samples local and return only a diagnosis.
+internal fun signalIssue(samples: ShortArray): String? {
+    if (samples.isEmpty()) return "No audio. Reconnect the microphone."
+    var sum = 0L
+    var squares = 0L
+    var clipped = 0
+    for (raw in samples) {
+        val v = raw.toInt()
+        sum += v
+        squares += v.toLong() * v
+        if (kotlin.math.abs(v) >= 32760) clipped++
+    }
+    if (clipped > samples.size / 100) return "Clipping detected. Move the microphone farther away and try again."
+    val mean = sum.toDouble() / samples.size
+    if (squares.toDouble() / samples.size - mean * mean < 32 * 32)
+        return "Silent or constant signal. Check mute, Bluetooth and microphone privacy."
+    return null
+}

@@ -592,8 +592,7 @@ class Cue : AccessibilityService() {
     private fun editNamed(node: Node, name: String): Boolean {
         val labels = listOfNotNull(node.hintText, node.contentDescription, node.labeledBy?.takeUnless { it.isPassword }?.text)
             .map { it.toString().trim() }.filter { it.isNotBlank() }
-        if (name == "note body") return app in notesPackages && labels.isNotEmpty() &&
-            labels.all { it.lowercase() in setOf("note", "note body", "take a note", "start writing", "note text") }
+        if (name == "note body") return app in notesPackages && noteBodyLabel(labels)
         return labels.any { sameControl(name, it) } &&
             labels.none { privateText(it) || !safeToInvoke(it) || Regex("""(?i)\b(send|submit|otp|cvv|card|login|code)\b""").containsMatchIn(it) }
     }

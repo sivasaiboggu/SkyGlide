@@ -107,3 +107,9 @@ The baseline is [5c10d59](https://github.com/sivasaiboggu/SkyGlide/tree/backup/r
 - In both Gemini action paths, model speech could report success after mere input dispatch. Only native text readback can produce a verified-text receipt. Other actions explicitly leave the effect unverified. Read-only guidance remains separate.
 - Android now rejects password nodes before reading their labels, stops on missing children in a sharing scan and checks privacy and window identity after text entry.
 - Local runs of node --test tests/*.test.js passed 142 tests. python windows/build.py --ui succeeded. The local Chromium launcher is missing its executable. Hosted panel, Windows and Android results must be checked on the corresponding revision.
+
+### Native diagnostic and Notes
+
+See the [design review, reference audit and exact commands](docs/REDESIGN.md). The new C# diagnostic is independent of the installed controller. The Android foreground Notes path requests a blank editor without passing text through the intent. It uses a package allowlist, a unique name, empty-field checks and readback. An existing note body is never intentionally overwritten.
+
+Hosted tests caught a shadowed Windows result in the first change. The corrected [panel run](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52824592282) passed the two-step test. That run then exposed a prohibited dynamic evaluation in the new test itself. Poll the existing capture counter with Playwright while keeping the page security policy intact. Physical tests, product redesign approval, live providers, production signing and a matched comparison remain open.

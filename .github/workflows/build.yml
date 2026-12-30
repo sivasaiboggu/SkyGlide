@@ -221,6 +221,8 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
+      - name: Build and test the read-only Windows diagnostic without capturing audio
+        run: dotnet run --project windows/Doctor -c Release -- --self-test
       - name: Test Windows file actions and prepare Python packaging
         run: |
           python -m unittest discover -s tests -p test_workspace.py -v

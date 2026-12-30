@@ -8,6 +8,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-15488f" alt="MIT license"></a>
 </div>
 
+[Redesign preview and diagnostics on main](docs/REDESIGN.md) · [20 everyday tasks](docs/REBUILD-CHECKS.md)
+
 ## Download SkyGlide
 
 **[RC47 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.47)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52502459065)

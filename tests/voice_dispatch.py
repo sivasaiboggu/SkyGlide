@@ -42,7 +42,10 @@ with sync_playwright() as pw:
     assert p.evaluate("captures===2")
     p.evaluate("signal('micReady','')")
     p.evaluate("signal('timeout','Open Calculator')")
-    p.wait_for_function("captures===3")
+    deadline=time.monotonic()+4
+    while not p.evaluate("captures===3"):
+        assert time.monotonic()<deadline,"continuous capture did not restart"
+        p.wait_for_timeout(25)
     assert p.evaluate("!trace.some(x=>x[0]==='act') && cloudCalls===0")
     p.evaluate("signal('micReady','')")
     print("PASS timeout discarded and continuous microphone reopened")

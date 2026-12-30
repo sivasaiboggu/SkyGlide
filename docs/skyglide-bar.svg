@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1160 760" width="1160" height="760" font-family="Inter,Arial,sans-serif">
+<title>SkyGlide • Windows and Android design proposal</title>
+<defs>
+<linearGradient id="sky" x2="0.7" y2="1"><stop stop-color="#cae2ff"/><stop offset=".6" stop-color="#edf5ff"/><stop offset="1" stop-color="#d3c8fc"/></linearGradient>
+<linearGradient id="hills" x2=".9" y2="1"><stop stop-color="#429dfc"/><stop offset="1" stop-color="#3545b8"/></linearGradient>
+<filter id="shade" x="-30%" width="160%" y="-75%" height="260%"><feGaussianBlur stdDeviation="10"/></filter>
+<g id="brand">
+  <defs>
+    <radialGradient id="wash" gradientUnits="userSpaceOnUse" cx="11.33" cy="-4" r="55.33">
+      <stop stop-color="#8befff"/><stop offset=".27" stop-color="#37abff"/>
+      <stop offset=".55" stop-color="#206df3"/><stop offset=".82" stop-color="#163daf"/>
+      <stop offset="1" stop-color="#102578"/>
+    </radialGradient>
+    <radialGradient id="pearl" cx=".28" cy=".25" r=".76">
+      <stop stop-color="white"/><stop offset=".55" stop-color="#e7ebfc"/><stop offset="1" stop-color="#a4afdd"/>
+    </radialGradient>
+  </defs>
+  <rect width="48" height="48" rx="12" fill="url(#wash)"/>
+  <g transform="translate(9 9) scale(1.333)">
+    <path fill="url(#pearl)" d="M1.4 5.5C.7 2 2.5 .5 5.4 1.2C10 2.3 17.8 5.2 21.4 7.1C24 8.4 24.3 11.5 21.4 12.5L16.2 14C15 14.3 14.4 14.8 13.9 15.8L11.5 21.1C10.2 23.8 7.3 24.1 6 20.9C4.3 16.8 2.4 10.2 1.4 5.5Z"/>
+    <ellipse cx="7.3" cy="10" rx="1.2" ry="1.9" fill="#161522"/>
+    <ellipse cx="12.3" cy="10" rx="1.2" ry="1.9" fill="#161522"/>
+  </g>
+</g>
+<g id="mic" stroke="white" fill="none" stroke-width="1.8" stroke-linecap="round"><rect x="-3.5" y="-10" width="7" height="13" rx="3.5"/><path d="M-7 -1a7 7 0 0 0 14 0M0 6v4"/></g>
+<g id="gear" stroke="currentColor" fill="none" stroke-width="1.8"><circle r="7.4"/><circle r="3"/><circle r="9" stroke-width="3.2" stroke-dasharray="3.55 3.51"/></g>
+</defs>
+<rect x="0" y="0" width="1160" height="760" rx="0" fill="#f6f9ff" />
+<use xlink:href="#brand" transform="translate(47 37) scale(0.94)" color="#162947"/>
+<text x="108" y="69" fill="#122444" font-size="28" font-weight="720">SkyGlide</text>
+<text x="909" y="65" fill="#475f85" font-size="14" font-weight="650">DESIGN REVIEW    /    01</text>
+<rect x="46" y="116" width="678" height="379" rx="32" fill="url(#sky)" />
+<path fill="#9acaff" d="M46 345Q255 160 449 296T724 226V460Q724 495 688 495H78Q46 495 46 463Z"/><path fill="url(#hills)" d="M46 313Q267 469 471 324T724 297V463Q724 495 692 495H78Q46 495 46 463Z"/>
+<text x="80" y="164" fill="#122444" font-size="22" font-weight="650">Windows</text>
+<text x="80" y="191" fill="#364c74" font-size="15" font-weight="500">Listening   /   560 × 56</text>
+<rect x="108" y="396" width="554" height="50" rx="28" fill="#112667" opacity=".26" filter="url(#shade)"/>
+<rect x="105" y="386" width="560" height="56" rx="28" fill="white" />
+<use xlink:href="#brand" transform="translate(118 398) scale(0.6666666666666666)" color="#162947"/>
+<rect x="164" y="411.0" width="2.5" height="6" rx="1.25" fill="#1265e3" />
+<rect x="168" y="407.5" width="2.5" height="13" rx="1.25" fill="#1265e3" />
+<rect x="172" y="403.0" width="2.5" height="22" rx="1.25" fill="#1265e3" />
+<rect x="176" y="408.0" width="2.5" height="12" rx="1.25" fill="#1265e3" />
+<rect x="180" y="410.5" width="2.5" height="7" rx="1.25" fill="#1265e3" />
+<rect x="184" y="406.0" width="2.5" height="16" rx="1.25" fill="#1265e3" />
+<rect x="188" y="400.0" width="2.5" height="28" rx="1.25" fill="#1265e3" />
+<rect x="192" y="404.5" width="2.5" height="19" rx="1.25" fill="#1265e3" />
+<rect x="196" y="409.5" width="2.5" height="9" rx="1.25" fill="#1265e3" />
+<rect x="200" y="407.0" width="2.5" height="14" rx="1.25" fill="#1265e3" />
+<rect x="204" y="411.0" width="2.5" height="6" rx="1.25" fill="#1265e3" />
+<text x="221" y="409" fill="#1459cc" font-size="12" font-weight="700">Listening</text>
+<text x="221" y="429" fill="#122444" font-size="16" font-weight="570">Open Notes and type hello</text>
+<rect x="460" y="394" width="40" height="40" rx="20" fill="#095cde" />
+<use xlink:href="#mic" transform="translate(480 414) scale(1)" color="#162947"/>
+<rect x="524" y="406" width="5" height="16" rx="2" fill="#162947" />
+<rect x="533" y="406" width="5" height="16" rx="2" fill="#162947" />
+<rect x="561" y="396" width="36" height="36" rx="18" fill="#ffe6e7" />
+<rect x="572" y="407" width="14" height="14" rx="3" fill="#c12042" />
+<use xlink:href="#gear" transform="translate(627 414) scale(1)" color="#162947"/>
+<text x="49" y="545" fill="#122444" font-size="20" font-weight="650">Session states</text>
+<rect x="48" y="568" width="209" height="56" rx="17" fill="#ffffff" stroke="#dbe5f3"/>
+<rect x="61" y="580" width="32" height="32" rx="16" fill="#1265df" />
+<text x="71" y="601" fill="white" font-size="15" font-weight="700">⌁</text>
+<text x="106" y="602" fill="#1265df" font-size="16" font-weight="620">Listening</text>
+<rect x="271" y="568" width="209" height="56" rx="17" fill="#ffffff" stroke="#dbe5f3"/>
+<rect x="284" y="580" width="32" height="32" rx="16" fill="#8044d5" />
+<text x="294" y="601" fill="white" font-size="15" font-weight="700">…</text>
+<text x="329" y="602" fill="#8044d5" font-size="16" font-weight="620">Thinking</text>
+<rect x="494" y="568" width="209" height="56" rx="17" fill="#ffffff" stroke="#dbe5f3"/>
+<rect x="507" y="580" width="32" height="32" rx="16" fill="#08785b" />
+<text x="517" y="601" fill="white" font-size="15" font-weight="700">▶</text>
+<text x="552" y="602" fill="#08785b" font-size="16" font-weight="620">Acting</text>
+<rect x="48" y="640" width="209" height="56" rx="17" fill="#ffffff" stroke="#dbe5f3"/>
+<rect x="61" y="652" width="32" height="32" rx="16" fill="#975500" />
+<text x="71" y="673" fill="white" font-size="15" font-weight="700">?</text>
+<text x="106" y="674" fill="#975500" font-size="16" font-weight="620">Confirming</text>
+<rect x="271" y="640" width="209" height="56" rx="17" fill="#ffffff" stroke="#dbe5f3"/>
+<rect x="284" y="652" width="32" height="32" rx="16" fill="#58667c" />
+<text x="294" y="673" fill="white" font-size="15" font-weight="700">Ⅱ</text>
+<text x="329" y="674" fill="#58667c" font-size="16" font-weight="620">Paused</text>
+<rect x="494" y="640" width="209" height="56" rx="17" fill="#ffffff" stroke="#dbe5f3"/>
+<rect x="507" y="652" width="32" height="32" rx="16" fill="#bd2342" />
+<text x="517" y="673" fill="white" font-size="15" font-weight="700">!</text>
+<text x="552" y="674" fill="#bd2342" font-size="16" font-weight="620">Error</text>
+<rect x="756" y="116" width="358" height="580" rx="38" fill="#101a30" />
+<text x="788" y="165" fill="white" font-size="22" font-weight="650">Android</text>
+<text x="788" y="192" fill="#acc1e3" font-size="15" font-weight="500">Hold to talk   /   Tap to expand</text>
+<rect x="1036" y="224" width="56" height="56" rx="28" fill="#2e4165" />
+<use xlink:href="#brand" transform="translate(1043 231) scale(0.875)" color="#162947"/>
+<text x="790" y="330" fill="#a8c4f0" font-size="12" font-weight="700">NOTES</text>
+<text x="790" y="374" fill="white" font-size="28" font-weight="610">Weekend trip</text>
+<text x="790" y="408" fill="#b4c7e3" font-size="17" font-weight="500">Book train tickets</text>
+<path d="M790 425H937" stroke="#57e6ae" stroke-width="3" stroke-linecap="round"/>
+<rect x="775" y="496" width="320" height="58" rx="32" fill="#112667" opacity=".26" filter="url(#shade)"/>
+<rect x="772" y="486" width="326" height="64" rx="32" fill="#243957" />
+<rect x="780" y="494" width="48" height="48" rx="24" fill="#086c58" />
+<use xlink:href="#mic" transform="translate(804 518) scale(1)" color="#162947"/>
+<text x="841" y="513" fill="#6dffca" font-size="12" font-weight="690">Acting</text>
+<text x="841" y="534" fill="white" font-size="15" font-weight="590">Checking text</text>
+<rect x="967" y="510" width="5" height="16" rx="2" fill="white" />
+<rect x="976" y="510" width="5" height="16" rx="2" fill="white" />
+<rect x="1004" y="500" width="36" height="36" rx="18" fill="#ffe6e7" />
+<rect x="1015" y="511" width="14" height="14" rx="3" fill="#c12042" />
+<use xlink:href="#gear" transform="translate(1070 518) scale(1)" color="white"/>
+<rect x="780.0" y="566" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="788.0" y="586" fill="white" font-size="13" font-weight="500">Q</text>
+<rect x="811.0" y="566" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="819.0" y="586" fill="white" font-size="13" font-weight="500">W</text>
+<rect x="842.0" y="566" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="850.0" y="586" fill="white" font-size="13" font-weight="500">E</text>
+<rect x="873.0" y="566" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="881.0" y="586" fill="white" font-size="13" font-weight="500">R</text>
+<rect x="904.0" y="566" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="912.0" y="586" fill="white" font-size="13" font-weight="500">T</text>
+<rect x="935.0" y="566" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="943.0" y="586" fill="white" font-size="13" font-weight="500">Y</text>
+<rect x="966.0" y="566" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="974.0" y="586" fill="white" font-size="13" font-weight="500">U</text>
+<rect x="997.0" y="566" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="1005.0" y="586" fill="white" font-size="13" font-weight="500">I</text>
+<rect x="1028.0" y="566" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="1036.0" y="586" fill="white" font-size="13" font-weight="500">O</text>
+<rect x="1059.0" y="566" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="1067.0" y="586" fill="white" font-size="13" font-weight="500">P</text>
+<rect x="795.5" y="601" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="803.5" y="621" fill="white" font-size="13" font-weight="500">A</text>
+<rect x="826.5" y="601" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="834.5" y="621" fill="white" font-size="13" font-weight="500">S</text>
+<rect x="857.5" y="601" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="865.5" y="621" fill="white" font-size="13" font-weight="500">D</text>
+<rect x="888.5" y="601" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="896.5" y="621" fill="white" font-size="13" font-weight="500">F</text>
+<rect x="919.5" y="601" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="927.5" y="621" fill="white" font-size="13" font-weight="500">G</text>
+<rect x="950.5" y="601" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="958.5" y="621" fill="white" font-size="13" font-weight="500">H</text>
+<rect x="981.5" y="601" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="989.5" y="621" fill="white" font-size="13" font-weight="500">J</text>
+<rect x="1012.5" y="601" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="1020.5" y="621" fill="white" font-size="13" font-weight="500">K</text>
+<rect x="1043.5" y="601" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="1051.5" y="621" fill="white" font-size="13" font-weight="500">L</text>
+<rect x="826.5" y="636" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="834.5" y="656" fill="white" font-size="13" font-weight="500">Z</text>
+<rect x="857.5" y="636" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="865.5" y="656" fill="white" font-size="13" font-weight="500">X</text>
+<rect x="888.5" y="636" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="896.5" y="656" fill="white" font-size="13" font-weight="500">C</text>
+<rect x="919.5" y="636" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="927.5" y="656" fill="white" font-size="13" font-weight="500">V</text>
+<rect x="950.5" y="636" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="958.5" y="656" fill="white" font-size="13" font-weight="500">B</text>
+<rect x="981.5" y="636" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="989.5" y="656" fill="white" font-size="13" font-weight="500">N</text>
+<rect x="1012.5" y="636" width="27" height="30" rx="6" fill="#2a3954" />
+<text x="1020.5" y="656" fill="white" font-size="13" font-weight="500">M</text>
+<rect x="882" y="681" width="106" height="4" rx="2" fill="#d8e1f4" />
+<text x="48" y="731" fill="#4e617e" font-size="14" font-weight="500">Proposed controls  ·  Local commands first  ·  Screen sharing off until you approve</text>
+</svg>

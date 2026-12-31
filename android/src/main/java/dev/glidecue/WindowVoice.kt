@@ -144,7 +144,7 @@ class WindowVoice : Service() {
                 setTextColor(0xffa2e4fc.toInt())
                 text = "Mute"
                 gravity = Gravity.CENTER
-                minHeight = dp(42)
+                minHeight = dp(48)
                 minWidth = dp(54)
                 filterTouchesWhenObscured = true
                 setOnClickListener {
@@ -235,7 +235,7 @@ class WindowVoice : Service() {
                         VoiceTimings[route].firstPartial.add(now() - onset)
                         onset = -1L
                     }
-                    if (endConversation(text)) end() else caption.text = if (standby.required) standby.hint else text.take(70)
+                    if (endConversation(text)) end() else caption.text = if (standby.required) standby.hint else speechCaption(text)
                 }
                 override fun onError(error: Int) {
                     if (!current()) return

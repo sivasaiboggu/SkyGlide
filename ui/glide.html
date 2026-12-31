@@ -394,6 +394,8 @@ html #bar.inline.folded:not([hidden]) #composer{padding:0;justify-content:center
 <div class="pad"><div class="row"><h1>Settings</h1><button id="replay">Replay setup</button></div><label>Next request<select id="route" aria-label="Next request" title="Choose how to handle your next request"><option value="local">SkyGlide · Local</option><option value="task">Gemini · Task</option><option value="guide">Gemini · Guide</option></select></label><output id="performance"></output><div id="modelSlot"></div>
 <div class="tile inputCard"><strong>Other models · optional text only</strong>
 <small id="providerStatus" role="status">Local commands work without an account.</small>
+<label><input type="checkbox" id="budgetLock"> Block unmetered AI in this bar</label>
+<small>Keep built-in commands, local models and budgeted text. Block Gemini screen tasks, realtime tokens, desktop assistants and external agent calls. Set the monthly text limit to zero to also block metered text. Other apps and Windows speech settings are separate.</small>
 <details id="apiPrices" hidden>
 <summary>Daily and monthly text budgets</summary>
 <small>Enter this model’s highest published prices in USD. The budget applies to hosted text here. Voice and external apps have separate billing. Use provider limits for a hard cap.</small>

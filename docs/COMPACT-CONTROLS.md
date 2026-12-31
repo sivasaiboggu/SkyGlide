@@ -1,0 +1,48 @@
+# SkyGlide compact controls · development build
+
+## First run
+
+Use a disposable local profile with public test content. Leave cloud providers disconnected. Check the exact GitHub Actions revision on the download page before comparing builds. Download the Windows installer archive or Android candidate archive, extract it and compare the included SHA-256 checksum with the executable or APK. A matching checksum checks the download. It does not establish publisher trust.
+
+On Windows, open the extracted installer only if you trust the project. The unsigned build lacks trusted publisher identity. Do not add a development certificate to your trusted roots. Choose Local, select your microphone and test the input. Click the logo to collapse an idle bar and click again to expand it. Drag the logo to move the bar. The three dots open Settings, including Next request. Local multi-step plans can pause for up to 15 seconds. If the input was already being prepared, the controller may cancel and ask for a fresh task. Stop or press Esc twice to cancel. Elevated and secure desktops are outside normal control.
+
+On Android, open the extracted SkyGlide-rc.apk in Files on a test profile. Review Android's installation prompt. A temporary signature may conflict with an existing installation. Keep existing app data and use another test profile if this happens. Review Microphone and Accessibility separately. For sideload restrictions, see App info → More → Allow restricted settings only on a trusted build. Respect administrator or Advanced Protection blocks. In the floating panel, the settings icon exposes available modes and Fastest step pacing. With text present the action button runs the draft. During capture or review it becomes Stop.
+
+## Spending and privacy
+
+Windows hosted text requires daily and monthly caps plus input and output prices. Use the highest applicable prices. Both ledgers use UTC. An incomplete stream retains the estimate. The initial monthly estimate includes the daily record available at upgrade. Earlier usage is unknown. Select **Block unmetered AI in this bar** to restrict the panel's other AI integrations. For a zero-cost local trial, leave text limits at zero, use on-device speech and leave external apps disconnected.
+
+Android Gemini defaults to zero new requests. Models offers a monthly attempt limit shared by retries, Live and fallback requests. Attempts use Pacific time and include available daily usage at upgrade. A phone-side request count cannot verify Google billing. Use built-in commands for a local trial. External speech and model services can receive voice, text or screen content when enabled.
+
+## Acceptance matrix
+
+A partial entry indicates a limited path or missing real-device evidence. No physical success rates are inferred from controller fixtures. Use the [20 tasks and acceptance thresholds](REBUILD-CHECKS.md) on both platforms.
+
+| Feature | Windows | Android | Check |
+|---|---|---|---|
+| Launch and shortcut | Partial | Partial | Tray and shortcut, bubble and notification |
+| Voice and push-to-talk | Partial | Partial | Input meter, first partial and final phrase on hardware |
+| Hands-free | Partial | Partial | Wake gate with unrelated speech and echo |
+| Voice and typing | Partial | Partial | Alternate input without duplicating actions |
+| Work during speech | Partial | Partial | Preview or prepare only until a final command |
+| Screen changes | Partial | Partial | Approved windows, fresh targets and private-screen refusal |
+| Local actions | Partial | Partial | Real foreground window, literal readback and gestures |
+| Cross-app plans | Partial | Partial | Check foreground identity before each handoff |
+| Interrupt and correct | Partial | Partial | Delayed response, replacement and cancellation |
+| Progress display | Partial | Partial | Confirm state and visible stop at small sizes |
+| Draw and explain | Partial | Partial | Compare overlay alignment with underlying target |
+| Voice styling | Partial | Partial | Change colours independently |
+| Teach | Partial | Partial | Assert zero input while pointing |
+| Spoken responses | Partial | Partial | Interrupt output without echoing into a task |
+| Dictation | Partial | Partial | Ordinary empty field, protected field and focus loss |
+| Pointer speed | Partial | Partial | Time movement and check target before input |
+| Default and Fastest | Partial | Partial | Compare local pacing without skipping verification |
+| Spending | Partial | Partial | Submitted usage, retained reservations and attempt caps |
+| Sensitive actions | Partial | Partial | Review or refuse unsafe actions, reject stale approval |
+| Stop and takeover | Partial | Partial | Measure stop latency and physical takeover separately |
+
+## Device gate
+
+1. Windows first. In Settings run the input meter, then Record and replay, then Test with “Open Calculator”. Check the selected endpoint and first signal. In Local, run “Open the notes app and type hello” in a new blank Notepad five times by typing and five times by voice, each time in a fresh blank document. Inspect the literal result and try Stop during a delayed command.
+2. On Android run Record and replay and Check English speech. Say “Open Calculator”. Check the timing labels. Test a blank supported Notes app with Accessibility enabled and a separate non-empty note that must remain unchanged. Test Stop from the notification.
+3. Record app revision, OS version, audio route category, result and time. Keep audio, images, device names, personal text and keys out of reports. Full acceptance requires 60 real trials per platform and an hour on hardware. No public release until acceptance and signing are resolved.

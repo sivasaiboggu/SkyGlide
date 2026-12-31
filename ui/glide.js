@@ -141,7 +141,7 @@ function save(){
  }
  const guidance=$('guidance').value.trim().slice(0,420)
  if(Routing.secrets.test(guidance)||/ek_\w+/.test(guidance))return Promise.reject(Error('Remove sensitive information from custom instructions.'))
- prefs.glide={shortcut:activeShortcut,barStyle:$('barStyle').value,theme:$('theme').value,reduced:$('reduce').checked,policies:Object.fromEntries([...policyInputs].map(([k,input])=>[k,input.value])),device,output,profile,pace:$('pace').value,guidance,commandsOnly:$('commandsOnly').checked,autoUpdate:$('autoUpdate').checked,stage:$('stage').checked,duplex:$('duplex').checked,interrupt:$('interrupt').checked,speak:$('speak').checked,continuous:$('continuous').checked,ready:step===7}
+ prefs.glide={budgetLock:$('budgetLock').checked,shortcut:activeShortcut,barStyle:$('barStyle').value,theme:$('theme').value,reduced:$('reduce').checked,policies:Object.fromEntries([...policyInputs].map(([k,input])=>[k,input.value])),device,output,profile,pace:$('pace').value,guidance,commandsOnly:$('commandsOnly').checked,autoUpdate:$('autoUpdate').checked,stage:$('stage').checked,duplex:$('duplex').checked,interrupt:$('interrupt').checked,speak:$('speak').checked,continuous:$('continuous').checked,ready:step===7}
  return call('savePersonal',JSON.stringify(prefs)).then(ok=>{if(!ok)throw Error('Could not save settings.')})
 }
 function wizard(n){
@@ -167,7 +167,18 @@ function wizard(n){
 // enable screen access. The Windows host exposes no desktop model by default.
 const assistant=window.hostBridge?.assistant
 const model=typeof assistant?.request==='function'&&typeof assistant.name==='string'?assistant.name:''
+const lockNotice='Unmetered AI is blocked in Settings. Use a local command or budgeted text.'
+function checkUnmetered(){
+ if($('budgetLock').checked)throw Error(lockNotice)
+}
+$('budgetLock').onchange=()=>{
+ if(!$('budgetLock').checked)return
+ $('temporary').value=''
+ $('route').value='local'
+ $('geminiNext').checked=$('geminiTaskNext').checked=false
+}
 async function askAssistant(request){
+ checkUnmetered()
  if(!model)throw Error('Desktop assistance is unavailable. Local commands still work.')
  const r=await assistant.request(request)
  if(!r||typeof r!=='object'||Array.isArray(r))throw Error('Invalid assistant reply.')
@@ -185,6 +196,7 @@ $('liquidCall').onclick=async()=>{
  const message=$('liquidStatus')
  try{
   cancel()
+  checkUnmetered()
   if(!await call('liquidCall'))throw Error('Could not open the call page.')
   message.textContent='Check your browser. If the page is unavailable, start LiquidLilly or reconnect the local tunnel.'
  }catch(e){message.textContent=error(e)}
@@ -414,6 +426,7 @@ async function listen(test=false,again=false,probe='',hold=false){
   timeout=setTimeout(()=>{stopMic();feedback(peak?'Audio detected · peak '+peak+'%':'No signal. Check the selected device and volume.')},6000)
  }else if(test||!handsFree)timeout=setTimeout(()=>{if(mic)window.signal(test?'check:timeout':'timeout','')},30000)
  if(!hold&&!test&&!again&&$('temporary').value){
+  if($('budgetLock').checked){cancel();report(lockNotice,'Stopped');return}
   const key=$('temporary').value.trim()
   $('temporary').value=''
   liveName=key.startsWith('auth_tokens/')?'Gemini':'OpenAI'
@@ -544,6 +557,7 @@ async function beginGuide(request){
  report('Checking the selected window…','Guide')
  try{
   if(!demo){
+   checkUnmetered()
    if(turn.desktop&&!$('images').checked)throw Error('Enable Window previews before reviewing all displays.')
    if(turn.command.length>500||Routing.privateView.test(turn.command)||Routing.secrets.test(turn.command)||/(?:AIza|AQ\.)[\w.-]{15,}/.test(turn.command))throw Error('Leave keys and private data out of the command.')
    const saved=await call('gemini','saved')
@@ -2110,6 +2124,7 @@ async function run(text,spoken=false){
    return
   }
   if(/^nyx\b/i.test(normalized)){
+   checkUnmetered()
    const job=Assisted.nyxRequest(normalized)
    if(!job)throw Error('Try “Nyx: compare the visible prices” or “Nyx live”.')
    if(!await call('nyxReady')){
@@ -2898,6 +2913,7 @@ async function boot(){
  stopMic()
  try{prefs=JSON.parse(await call('personal')||'{}')||{}}catch{}
  await changeShortcut(prefs.glide?.shortcut||'space')
+ $('budgetLock').checked=prefs.glide?.budgetLock===true
  $('barStyle').value=prefs.glide?.barStyle||'inline'
  $('theme').value=['light','dark','system'].includes(prefs.glide?.theme)?prefs.glide.theme:'system'
  $('reduce').checked=!!prefs.glide?.reduced

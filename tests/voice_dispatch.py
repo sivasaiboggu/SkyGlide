@@ -27,7 +27,15 @@ with sync_playwright() as pw:
       if(op==='browserResults')return window.wrongBrowser?'8:9':'7:8'
       if(op==='look')return {browser:!!window.names,id:1,windowId:'7',pid:8,title:window.fixtureTitle||'Example',labels:[['Pay',120,240],['Allow',160,200],['Issues',270,300],['Search',300,400],['Send',400,400]]}
       if(op==='emptyNote'){window.literal=kind;return window.empty?12:0}
-      if(op==='writeEmptyNote'){window.written=arg;return true}
+      if(op==='writeEmptyNote'){
+        window.written=arg
+        if(window.trialNote){
+          if(arg!=='12'||window.trialNote.writes++)throw Error('Invalid or repeated draft')
+          window.trialNote.value=window.literal
+          return 'verifiedField'
+        }
+        return true
+      }
       if(op==='launched'&&arg==='notepad'&&window.changed)return '55:6'
       if(op==='launched')return hold?false:'7:8'
       if(op==='placed')return true
@@ -124,6 +132,26 @@ with sync_playwright() as pw:
             assert p.evaluate('literal')=='Review issues. Then, close tab.',p.evaluate('literal')
     print("PASS English sentence breaks, browser to blank Notepad, changed-window and occupied-note refusals")
     reset()
+    for mode in ('final','typed'):
+        if mode=='typed':
+            p.evaluate("signal('stop','')")
+        for i in range(5):
+            reset()
+            p.evaluate("window.trialNote={writes:0,value:''}")
+            command='Open the notes app and type hello'
+            if mode=='typed':
+                p.fill('#command',command)
+                p.press('#command','Enter')
+            else:
+                say(command)
+            p.get_by_text('Verified the draft in the field. Nothing submitted.',exact=True).wait_for()
+            assert p.evaluate("trialNote")=={'writes':1,'value':'hello'}
+            assert steps()==['notepad']
+        print('PASS',mode,'5/5 Notes controller to simulated blank field')
+    reset()
+    p.evaluate('window.trialNote=null')
+    p.click('#mic')
+    p.evaluate("signal('micReady','')")
     samples=[say('scroll down') for i in range(31)]
     print('Final event to completion with fake host, scroll median ms',round(statistics.median(samples),2))
     reset()

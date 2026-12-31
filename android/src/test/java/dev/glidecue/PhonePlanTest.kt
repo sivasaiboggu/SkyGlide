@@ -4,6 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PhonePlanTest {
+    @Test fun privateSpeechIsNotShownInTransientCaptions() {
+        assertEquals("Open Calculator", speechCaption("Open Calculator"))
+        for (words in listOf("enter my password", "my OTP is 123456", "foo@example.test", "x".repeat(71)+" secret"))
+            assertEquals("Private speech hidden", speechCaption(words))
+    }
+
     @Test fun monthlyGeminiAttemptsSurviveMidnightAndRejectClockRollback() {
         assertEquals(4, monthAttempts("2026-12-01",4,"2026-12-31"))
         assertEquals(0, monthAttempts("2026-12-31",4,"2027-01-01"))

@@ -29,7 +29,7 @@ with sync_playwright() as pw:
        if(op==='act'){(window.acted??=[]).push(payload);return true}
        if(op==='launched')return '7:8'
        if(op==='chat'){
-        requests.push([JSON.parse(payload),saved.textLedger.reserved])
+        requests.push([JSON.parse(payload),saved.textLedger.reserved,saved.textMonth.reserved])
         return 'data: '+JSON.stringify({choices:[{delta:{content:'{"answer":"Paris"}'}}]})+'\n'+
          'data: '+JSON.stringify({choices:[],usage:{prompt_tokens:100,completion_tokens:20}})+'\ndata: [DONE]\n'
        }
@@ -58,13 +58,25 @@ with sync_playwright() as pw:
     p.fill('#dailyLimit','1')
     p.click('#done')
     ask()
+    expect(p.locator('#message')).to_contain_text('Monthly text budget reached')
+    assert not p.evaluate('requests.length')
+    p.click('#gear')
+    p.fill('#monthLimit','1')
+    p.click('#done')
+    ask()
     expect(p.locator('#message')).to_contain_text('Paris')
     expect(p.locator('#costNow')).to_contain_text('$0.000140')
-    assert p.evaluate("requests.length===1 && requests[0][0].max_completion_tokens===800 && requests[0][1]>140 && saved.textLedger.spent===140 && saved.textLedger.reserved===0")
+    assert p.evaluate("requests.length===1 && requests[0][0].max_completion_tokens===800 && requests[0][1]>140 && saved.textLedger.spent===140 && saved.textLedger.reserved===0 && requests[0][2]===requests[0][1] && saved.textMonth.spent===140 && saved.textMonth.reserved===0")
     print("PASS no paid dispatch until rates and sufficient budget, reservation saved before dispatch, usage settled")
     def submit(text):
         p.fill('#command',text)
         p.press('#command','Enter')
+    p.click('#gear')
+    p.check('#budgetLock')
+    p.click('#done')
+    submit('Gemini task click Search')
+    expect(p.locator('#message')).to_contain_text('Unmetered AI is blocked')
+    assert p.evaluate('saved.glide.budgetLock && requests.length===1')
     submit('Queue open Calculator')
     submit('Queue snap left')
     expect(p.locator('#message')).to_contain_text('2. snap left')

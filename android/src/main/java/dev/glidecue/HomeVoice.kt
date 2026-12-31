@@ -185,7 +185,7 @@ internal class HomeVoice(private val context: Context) {
                     stage = stage.ready()
                     phase = Phase.READY
                     awaitSpeech()
-                    if (words.isNotBlank()) caption = if (standby.required) standby.hint else words.take(70)
+                    if (words.isNotBlank()) caption = if (standby.required) standby.hint else speechCaption(words)
                 }
                 override fun onResults(results: Bundle?) {
                     if (!current()) return
@@ -197,7 +197,7 @@ internal class HomeVoice(private val context: Context) {
                     if (!endConversation(words) && words.isNotBlank() && needsRepeat(confidence)) {
                         if (continuous) {
                             next("")
-                            caption = "Heard “" + words.take(48) + "” · say it again to clarify"
+                            caption = if (standby.required) standby.hint else "Unclear speech · please repeat"
                         } else stop("Unclear speech. Check your microphone and try again.")
                         return
                     }

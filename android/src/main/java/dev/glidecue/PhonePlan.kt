@@ -170,6 +170,9 @@ internal fun PhoneResult.Preview.immediate(pkg: String = "", explicit: Boolean):
     }
 }
 
+internal fun speechCaption(words: String): String =
+    if (privateText(words) || words.any { it.isISOControl() }) "Private speech hidden" else words.take(70)
+
 internal fun privateText(text: String) = Regex(
     """(?i)@|\d{5}|(?:\d[ -]?){10}|\b(address|phone|password|passcode|bank|pin|otp|secret|token|credentials?|api key|private key|credit card|account number)\b"""
 ).containsMatchIn(text)

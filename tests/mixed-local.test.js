@@ -1,0 +1,13 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const {translate,wakeTurn}=require('../ui/desktop')
+test('mixed Hindi, Telugu and English are limited to whole local commands',()=>{
+ for(const s of ['Calculator ko kholo','calculator खोल दो','calculator open చేయి','క్యాలిక్యులేటర్ open cheyi!'])
+  assert.equal(translate(s),'open calculator')
+ assert.equal(translate('Hey SkyGlide, notes open karo'),'open notepad')
+ assert.equal(translate('పైకి scroll cheyi'),'scroll up')
+ assert.equal(translate('neeche scroll करो'),'scroll down')
+ assert.equal(wakeTurn('Calculator ko kholo',true).text,undefined)
+ for(const s of ['type Chrome kholo','never calculator kholo','chrome kholo then pay','search for notes open karo','calculator\nkholo'])
+  assert.equal(translate(s),s)
+})

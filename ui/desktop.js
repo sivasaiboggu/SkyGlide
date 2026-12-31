@@ -32,6 +32,18 @@ const Desktop=(()=>{
   const key=text.normalize('NFC').trim().replace(/[।.!?]+$/,'').replace(/\s+/g,' ')
   const local=key.toLowerCase().replace(/^(?:(?:hey[, ]+)?sky *glide|hey[, ]+glide)[,!. ]+/,'')
   if(/^(?:please )?(?:stop|stop listening|cancel)$/.test(local))return 'stop'
+  // Only complete allowlisted requests. Never rewrite a quoted value or
+  // treat the tail of a search, a negation or a draft as a command.
+  if(text.length<=200&&!/[\r\n\0]/.test(text)){
+   const launch=local.match(/^(?:please )?(calculator|chrome|notepad|notes|notes app|paint|कैलकुलेटर|క్యాలిక్యులేటర్|नोटपैड|నోట్‌ప్యాడ్) (?:ko |को |ని )?(?:kholo|khol do|खोलो|खोल दो|open (?:karo|करो|cheyi|chey|చేయి|చేయండి)|తెరువు)$/u)
+   if(launch){
+    const name=launch[1]
+    if(/^(?:notes|notepad|नोट|నోట్)/u.test(name))return 'open notepad'
+    return 'open '+(['chrome','paint'].includes(name)?name:'calculator')
+   }
+   const scroll=local.match(/^(neeche|niche|kinda|नीचे|కిందకి|upar|paiki|ऊपर|పైకి) scroll (?:karo|cheyi|chey|करो|చేయి|చేయండి)$/u)
+   if(scroll)return /^(upar|paiki|ऊपर|పైకి)$/u.test(scroll[1])?'scroll up':'scroll down'
+  }
   return commands.get(local)||text
  }
  function percent(q){

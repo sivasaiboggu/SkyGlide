@@ -6,7 +6,30 @@ internal data class PhonePlan(val app: String?, val actions: List<Command>)
 internal const val MAX_PHONE_STEPS = 64
 // Applied only to final recognizer output after Stop, wake and confidence
 // checks. Never split or rewrite the user's literal draft or search terms.
+private val mixedLaunch = Regex("""(?:please )?(calculator|chrome|notes|notes app|कैलकुलेटर|క్యాలిక్యులేటర్) (?:ko |को |ని )?(?:kholo|khol do|खोलो|खोल दो|open (?:karo|करो|cheyi|chey|చేయి|చేయండి)|తెరువు)""")
+private val mixedScroll = Regex("""(neeche|niche|kinda|नीचे|కిందకి|upar|paiki|ऊपर|పైకి) scroll (?:karo|cheyi|chey|करो|చేయి|చేయండి)""")
+
+// Match a whole user command only. Keep unknown phrases and literal content untouched.
+internal fun mixedLocalCommand(raw: String): String {
+    if (raw.length > 200 || raw.any { it.isISOControl() }) return raw
+    val words = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFC)
+        .trim().trimEnd('.', '!', '?', '।').lowercase().replace(Regex(" +"), " ")
+    mixedLaunch.matchEntire(words)?.let {
+        return when (it.groupValues[1]) {
+            "chrome" -> "open chrome"
+            "notes", "notes app" -> "open notes"
+            else -> "open calculator"
+        }
+    }
+    mixedScroll.matchEntire(words)?.let {
+        return if (it.groupValues[1] in setOf("upar","paiki","ऊपर","పైకి")) "scroll up" else "scroll down"
+    }
+    return raw
+}
+
 internal fun englishVoiceTurn(raw: String): String {
+    val mixed = mixedLocalCommand(raw)
+    if (mixed != raw) return mixed
     val start = Regex("""(?i)^(?:(?:could|can|would) you[, ]+)?(?:please[, ]+)?(?=(?:open|launch|scroll|show|tap|click|circle|underline|zoom) )""")
     if (raw.length > 200 || !start.containsMatchIn(raw)) return raw
     val words = raw.replaceFirst(start, "")

@@ -325,7 +325,7 @@ internal fun Home(host: Main) {
             feedback = routine.message
             return
         }
-        command = routine?.plan ?: scopedCommand(text.trim())
+        command = routine?.plan ?: scopedCommand(mixedLocalCommand(text.trim()))
         if (wantsWatch(command)) {
             feedback = if (watchLabel(command) == null) "Choose one non-private label, like “Watch for Downloads”."
                 else "Tap Glide over the app you want to watch and repeat the request."

@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PhonePlanTest {
+    @Test fun mixedLanguageCommandsRequireTheWholeUtterance() {
+        for (words in listOf("Calculator ko kholo", "calculator खोल दो", "calculator open చేయి", "క్యాలిక్యులేటర్ open cheyi!"))
+            assertEquals("open calculator", englishVoiceTurn(words))
+        assertEquals("scroll up", mixedLocalCommand("పైకి scroll cheyi"))
+        assertEquals("scroll down", mixedLocalCommand("neeche scroll करो"))
+        for (words in listOf("type Chrome kholo", "never calculator kholo", "chrome kholo then pay", "search for notes open karo"))
+            assertEquals(words, mixedLocalCommand(words))
+    }
+
     @Test fun englishVoicePreservesLiteralTextAndUsesExistingPlanGuards() {
         val q = englishVoiceTurn("Could you please, open Settings. Then, scroll down, after that, open Clock")
         assertEquals("open Settings then scroll down then open Clock", q)

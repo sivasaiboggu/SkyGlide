@@ -26,8 +26,8 @@ class AcceptanceTest(unittest.TestCase):
         def outcome(ms):
             row = dict(scenario="stop", installer_sha256="abc", result="pass", ms=ms)
             return checks.validate(row, "abc")["result"]
-        self.assertEqual(outcome(499), "pass")
-        self.assertEqual(outcome(500), "fail")
+        self.assertEqual(outcome(200), "pass")
+        self.assertEqual(outcome(201), "fail")
         for invalid in (-1, None, True, 10.5, "1"):
             with self.assertRaises(ValueError):
                 outcome(invalid)

@@ -52,8 +52,8 @@ def validate(item, digest):
         raise ValueError("Use a non-negative integer duration in milliseconds")
     if item["result"] == "pass" and ms is None:
         raise ValueError("A passing observation requires measured time")
-    limit = {"stop": 500, "speech-scroll": 1000}.get(item["scenario"])
-    if item["result"] == "pass" and limit and ms >= limit:
+    limit = {"stop": 200, "speech-scroll": 999}.get(item["scenario"])
+    if item["result"] == "pass" and limit and ms > limit:
         item["result"] = "fail"
     return item
 

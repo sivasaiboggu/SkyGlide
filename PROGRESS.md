@@ -171,3 +171,7 @@ See [install instructions, feature matrix and device steps](docs/COMPACT-CONTROL
 ### Android review regression
 
 17ba2d7 passed 148 JS tests, the two 5/5 simulated Notes paths, late pause and pinned-input tests, hosted browser checks and Android packaging. Both emulator suites caught the same failure in launchAndReviewDoNotOpenTheMicrophone. The compact bar hid the editor during review. Keep it visible with Stop. Editing revokes the pending approval, including during countdown. Keyboard submission cannot approve the previous task. Remove automatic approval of consequential actions from Home and the floating requester. Old automatic preferences fall back to Ask. Keep explicit denials. Rerun the original test with additional Stop and pacing assertions. Added a Hindi new-tab variant uncovered in parser trials.
+
+### Physical trial scoring · companion tools for 1c5cbe1
+
+The legacy Windows Stop check accepted up to 499 ms. Tightened to 200 ms inclusive. Added tools/device_trials.py for the independent 20 × 3 matrix on each platform. Blank trials prevent acceptance. Unsupported tasks count against the target. A single unsafe result blocks the suite. SHA-256 binds each sheet to one package. See docs/REBUILD-CHECKS.md. Native Chrome and Edge, clipboard restoration and exact blank Notepad readback passed in run 52946059774. Local Python discovery passed 13 tests with synthetic scoring inputs. No physical trials were counted.

@@ -32,6 +32,9 @@ class NotesDeviceTest {
                     }
                     assertTrue(field.performAccessibilityAction(AccessibilityNodeInfo.ACTION_SET_TEXT,arguments))
                     assertEquals("hello",field.text.toString())
+                    val snapshot = field.createAccessibilityNodeInfo()
+                    assertTrue(verifiedDraft("hello", snapshot))
+                    assertFalse(verifiedDraft("wrong", snapshot))
                 }
             }
         }

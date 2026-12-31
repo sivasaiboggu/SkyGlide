@@ -49,14 +49,26 @@ private const val providers = "you ?tube|google maps|maps|google|git ?hub|wikipe
 private val before = Regex("""(?i)(?:(?:in|on|open|launch|use) )?($providers)[,. ]+ *(?:(?:and then|then|and|to) )?(?:search(?: for)?|look up|find) (.+)""")
 private val after = Regex("""(?i)(?:search(?: for)?|look up|find) (.+) (?:on|in|using) ($providers)""")
 private val named = Regex("""(?i)search ($providers) for (.+)""")
+internal val browserPackages = mapOf(
+    "chrome" to "com.android.chrome", "edge" to "com.microsoft.emmx",
+    "firefox" to "org.mozilla.firefox", "brave" to "com.brave.browser"
+)
+private val scopedBrowser = Regex("""(?i)(?:open|in|on|using|launch|start) (?:the )?(chrome|firefox|edge|brave)(?: browser)?,? (?:and then |then |and |to )?(.+)""")
+private val searchDomain = Regex("""(?i)^(?:go to|visit|open) (?:www\.)?(github|google|youtube|reddit)(?:\.com)?/?(?=,? (?:and then |then |and )?search )""")
+
 internal fun siteSearch(text: String): PhoneResult.Preview? {
+    if (text.length > 200 || text.any { it.isISOControl() }) return null
     val clean = text.trim().replace(Regex("(?i)^(?:(?:could|can|would) you )?(?:please )?"), "")
-    val first = before.matchEntire(clean.replace(Regex("""(?i)^(open |launch |use )?wikipedia\.org(?=[, ])"""), "Wikipedia")) ?: named.matchEntire(clean)
-    val match = first ?: after.matchEntire(clean) ?: return null
+    val scope = scopedBrowser.matchEntire(clean)
+    val browser = scope?.groupValues?.get(1)?.lowercase().orEmpty()
+    val request = (scope?.groupValues?.get(2) ?: clean).replace(searchDomain) { it.groupValues[1] }
+    val first = before.matchEntire(request.replace(Regex("""(?i)^(open |launch |use )?wikipedia\.org(?=[, ])"""), "Wikipedia")) ?: named.matchEntire(request)
+    val match = first ?: after.matchEntire(request) ?: return null
     val provider = launcherKey(match.groupValues[if (first != null) 1 else 2])
     val query = match.groupValues[if (first != null) 2 else 1].trim()
     if (provider !in searchSites || query.length !in 1..160 || query.any { it.isISOControl() }) return null
-    return PhoneResult.Preview(Destination.SITE, query, "Search $provider for “$query”", provider)
+    val suffix = if (browser.isEmpty()) "" else " in $browser"
+    return PhoneResult.Preview(Destination.SITE, query, "Search $provider for “$query”$suffix", provider, browser)
 }
 
 internal fun mathWords(text: String): String {

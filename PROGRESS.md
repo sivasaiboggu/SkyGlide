@@ -189,3 +189,9 @@ Windows Start now enters the bar directly with the Windows input, automatic reco
 Added mixed-language note and site phrases and named-field drafts. Android accepts scoped app navigation with “and” and retries missing automatic on-device locales without changing services. Rate-limited continuous recognition waits 30 seconds. Device-specific microphone access, recognition quality and latency remain unmeasured. No cloud billing tests or production release.
 
 Local commands passed with python windows/build.py --ui and node --test tests/*.test.js (16 targeted tests). Check CI for the packaged first-run test, field readback and two new Android checks.
+
+### Browser selection, redirection and direct dictation
+
+Run 52950444430 passed native Chrome and Edge and the Android build before the following changes. Rerun the complete workflow for this revision. The new Windows check holds an old launch, says “Instead open Paint” and verifies no leftover snap. Preview words may pause a task. An explicit final correction restarts through normal safety checks. Web aliases match only known whole domain names.
+
+Android supports a site search in a named Chrome, Edge, Firefox or Brave package. Inspect the encoded Intent in emulator tests. User queries cannot override the host or select an unlisted browser. Empty-field dictation now checks the exact resulting text against the original non-password control and never repeats a write. Notes fixtures check both accepted and mismatched text. Local JS tests passed 17/17 including 16 browser/site combinations and spoofed domains. Native Android, speech hardware and live site results must be counted separately.

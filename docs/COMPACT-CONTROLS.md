@@ -54,3 +54,9 @@ On Windows choose **Start now** on the welcome screen. Tap the microphone to sta
 On Android tap the microphone. The device chooses the input. Automatic language mode tries the device locale and then Indian and US English when the on-device service specifically reports a missing language. Explicit languages stay fixed. Android may need microphone permission or a speech pack. A separate system speech service can process audio remotely and still requires permission.
 
 Try “Notes open cheyi tarvata type Hello World”, “YouTube pe search karo Red Pandas”, or “Click the City field then type Jaipur”. For field trials use a visible, empty, uniquely named public field. Only the draft is requested. No Enter or Submit. Search queries go to the named website. For the notes test use a fresh blank Notepad or an eligible empty Keep or Samsung Notes editor.
+
+### Website and dictation checks
+
+Try “Open Chrome and go to github.com and search for SkyGlide”. Use Chrome, Firefox, Edge or Brave, with GitHub, YouTube, Google or Reddit. The browser must be installed. On Android a successful handoff means Android accepted the explicit website request. Verify the result page separately. On Windows try “Instead open Paint” while a previous launch is still waiting. Any queued movement from that old plan should be cancelled.
+
+For Android dictation, focus an empty public editor, tap the floating logo and say “Dictate Hello World”. Keep the editor in focus. SkyGlide checks the text once inserted and will not retry the write automatically if the field changes. It does not send the draft.

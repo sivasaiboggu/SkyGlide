@@ -26,6 +26,21 @@ internal fun android.content.Context.launchers(): List<LauncherApp> {
     }.distinctBy { it.component }.sortedBy { it.title.lowercase() }
 }
 
+// Browser package and HTTPS prefix come exclusively from the built-in tables.
+// The spoken query is one encoded value and cannot change the destination.
+internal fun siteIntent(task: PhoneResult.Preview): Intent? {
+    if (task.target != Destination.SITE || task.value.isBlank() || task.value.length > 160 ||
+        task.value.any { it.isISOControl() } || privateText(task.value)) return null
+    val prefix = searchSites[task.provider] ?: return null
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(prefix + Uri.encode(task.value)))
+    if (task.browser.isNotEmpty()) {
+        val browser = browserPackages[task.browser] ?: return null
+        if (!matchesHandoff(task.browser, browser)) return null
+        intent.setPackage(browser)
+    }
+    return intent
+}
+
 internal fun Activity.executePhoneAction(task: PhoneResult.Preview, selected: LauncherApp?): String {
     return try {
         val launch = when (task.target) {
@@ -34,8 +49,7 @@ internal fun Activity.executePhoneAction(task: PhoneResult.Preview, selected: La
             Destination.SETTINGS -> Intent(Settings.ACTION_SETTINGS)
             Destination.PLAY -> Intent(this, PlayerActivity::class.java)
                 .putExtra("mode", task.provider).putExtra("query", task.value)
-            Destination.SITE -> Intent(Intent.ACTION_VIEW, Uri.parse(
-                (searchSites[task.provider] ?: return "Unsupported site.") + Uri.encode(task.value)))
+            Destination.SITE -> siteIntent(task) ?: return "Choose a supported website and a public search phrase."
             Destination.SEARCH -> Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, task.value)
             Destination.PLACE -> Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(task.value)))
             Destination.TIMER -> Intent(AlarmClock.ACTION_SET_TIMER)

@@ -42,7 +42,7 @@ internal fun panelCommand(words: String, now: Long): Command? {
     }
     val watch = watchLabel(words)
     if (watch != null) return watch
-    val insert = Regex("""^type +(.+)$""", RegexOption.IGNORE_CASE).matchEntire(words)
+    val insert = Regex("""^(?:type|dictate|insert text) +(.+)$""", RegexOption.IGNORE_CASE).matchEntire(words)
     if (insert != null) return Command("type", insert.groupValues[1].trim())
     return Natural().resolve(words, now)
 }

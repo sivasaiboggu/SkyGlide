@@ -2868,7 +2868,7 @@ window.signal=(name,data)=>{
  if(name==='partial'&&data){
   previewGuide(data)
   if(Routing.secrets.test(data))return
-  if(flight&&/^wait(?! +(for|until)\b)\b/i.test(data.trim()))pausePlan()
+  if(flight&&/^(?:wait(?! +(for|until)\b)|instead|actually|change of plan)\b/i.test(data.trim()))pausePlan()
   prepare(data)
   heardSound=true
   if(handsFree&&/^(?:stop|cancel|stop listening)[.!]?$/i.test(data.trim()))return cancel()
@@ -2905,6 +2905,19 @@ window.signal=(name,data)=>{
    retries=0
    if(running&&!flight&&!review&&name==='heard'&&$('label').textContent==='Thinking'&&routedVoice(data))return run(routedVoice(data),true)
    if(running&&flight&&name==='heard'&&steerPlan(data))return
+   // Replace the entire pending plan, including delayed launches. Only a
+   // confident final can request a new action. An unclear correction stops.
+   if(running&&flight&&!review&&name==='heard'){
+    const correction=data.trim().match(/^(?:(?:hey[, ]+)?sky *glide[, ]+)?(?:instead|actually|change of plan)[, .!]+(.+)$/i)
+    if(correction){
+     const next=Desktop.translate(correction[1])
+     cancel(false)
+     const request=routedVoice(next)
+     if(!request||!/^(?:open|start|launch|click|tap|scroll|switch to|go to|go back|search for|new tab|previous tab|next tab|zoom in|zoom out)\b/i.test(request))
+      return report('Previous task stopped. Say the new command again.','Stopped')
+     return run(request,true)
+    }
+   }
    if(running&&flight?.blocked&&!review){
     if(name==='heard'&&routedVoice(data)){
      cancel(false)

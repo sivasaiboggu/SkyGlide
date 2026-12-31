@@ -18,6 +18,29 @@ import org.junit.Test
 class GuideDeviceTest {
     @get:Rule val ui = createEmptyComposeRule()
 
+    @Test fun scopedSiteQueriesStayInTheRequestedBrowser() {
+        for ((browser, pkg) in browserPackages) {
+            val words = "Open $browser and go to github.com and search for SkyGlide"
+            val request = scopedCommand(englishVoiceTurn(words))
+            assertFalse(isSequence(request))
+            val search = PhoneCommands.parse(request, emptyList(), null) as PhoneResult.Preview
+            assertEquals("github", search.provider)
+            assertEquals("SkyGlide", search.value)
+            assertEquals(browser, search.browser)
+            assertTrue(matchesHandoff(search.browser, pkg))
+            val intent = requireNotNull(siteIntent(search.copy(value = "Red & Blue#2")))
+            assertEquals(pkg, intent.`package`)
+            assertEquals("github.com", intent.data?.host)
+            assertEquals("Red & Blue#2", intent.data?.getQueryParameter("q"))
+            assertNull(intent.data?.fragment)
+            assertNull(siteIntent(search.copy(browser = "other")))
+            assertNull(siteIntent(search.copy(value = "my password")))
+        }
+        assertNull(siteSearch("In Chrome go to github.com.evil and search for SkyGlide"))
+        assertEquals(Command("type", "One then two"), panelCommand("Dictate One then two", 0))
+        assertFalse(panelCommand("Dictate One then two", 0)!!.windowRoutine())
+    }
+
     @Test fun automaticLanguageFallbackIsBoundedAndHonoursPins() {
         val missing = android.speech.SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
         val automatic = SpeechLanguages("", "te-IN")

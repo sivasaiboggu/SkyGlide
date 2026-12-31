@@ -28,3 +28,11 @@ test('explicit editor commands use only named fields and never append an Enter',
  for(const s of ['click password then type Hello','do not click City then type Hello','Click Submit and type hi'])
   assert.equal(requests.formPlan(s),null)
 })
+const browser=require('../core/browser')
+test('known web domains stay in the requested browser, lookalikes never resolve',()=>{
+ for(const app of ['chrome','edge','brave','firefox'])for(const site of ['google','youtube','github','reddit']){
+  const command='Open '+app+' and go to www.'+site+'.com and search for Red Pandas'
+  assert.deepEqual(browser.parse(command),[{kind:'open',value:app},{kind:'browse',provider:site,value:'Red Pandas'}])
+  assert.throws(()=>browser.parse(command.replace('.com','.com.evil')))
+ }
+})

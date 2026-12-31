@@ -333,6 +333,17 @@ with sync_playwright() as pw:
     assert not steps()
     reset()
     print("PASS pause during arm prevents native input")
+    p.click('#mic')
+    p.evaluate("signal('micReady','');hold=true;void signal('heard','Open Calculator then snap left')")
+    wait_steps(1)
+    p.evaluate("signal('partial','Instead open Paint')")
+    p.wait_for_timeout(80)
+    assert steps()==['calculator']
+    say('Instead open Paint')
+    p.evaluate('hold=false')
+    p.wait_for_timeout(300)
+    assert steps()==['calculator','paint'],steps()
+    print("PASS final replacement cancels the outstanding launch and drops its remaining input")
     p.evaluate("window.stopTimes=[]")
     for trial in range(20):
         reset()

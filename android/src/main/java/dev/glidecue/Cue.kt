@@ -23,6 +23,10 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import java.lang.ref.WeakReference
 
+internal fun verifiedDraft(expected: String, field: Node): Boolean =
+    expected.isNotEmpty() && !field.isPassword && !field.isShowingHintText &&
+        field.text?.toString() == expected
+
 class Cue : AccessibilityService() {
     companion object {
         private var service = WeakReference<Cue>(null)
@@ -324,7 +328,7 @@ class Cue : AccessibilityService() {
         }
         editor = root.findFocus(Node.FOCUS_INPUT)?.takeIf {
             it.isEditable && it.isEnabled && !it.isPassword && it.isVisibleToUser &&
-                it.windowId == root.windowId && it.packageName?.toString() == pkg && it.text.isNullOrEmpty()
+                it.windowId == root.windowId && it.packageName?.toString() == pkg && (it.isShowingHintText || it.text.isNullOrEmpty())
         }
         app = pkg
         windowId = root.windowId
@@ -476,7 +480,7 @@ class Cue : AccessibilityService() {
             val field = written
             if (field != null) {
                 if (!field.refresh() || !validEdit(field)) return stop("Field changed. Check the draft.")
-                if (!field.isShowingHintText && field.text?.toString() == commands[index].label) {
+                if (verifiedDraft(commands[index].label, field)) {
                     written = null
                     verified++
                     index++
@@ -581,10 +585,39 @@ class Cue : AccessibilityService() {
                     root.findFocus(Node.FOCUS_INPUT)?.isPassword == true) {
                 message("The app or focused field changed. Action cancelled.")
             } else {
-                reviewedActionFeedback(command.verb, perform(command, root))?.let(::message)
+                val applied = perform(command, root)
+                if (applied && command.verb == "type") {
+                    verifyInsertion(token, command.label)
+                } else reviewedActionFeedback(command.verb, applied)?.let(::message)
             }
         }
         handler.postDelayed({ resume() }, 150)
+    }
+
+    // Read only the original, previously empty foreground editor. A slow
+    // editor may update asynchronously. Check again without writing twice.
+    private fun verifyInsertion(token: Long, expected: String) {
+        val original = editor ?: return message("Could not verify the draft. Check the field.")
+        val deadline = SystemClock.elapsedRealtime() + 1500L
+        fun checkDraft() {
+            if (token != session || active !== this || locked()) return
+            val root = rootInActiveWindow
+            if (root == null || root.windowId != windowId || root.packageName?.toString() != app ||
+                root.findFocus(Node.FOCUS_INPUT) != original || !original.refresh() || !validEdit(original)) {
+                message("Focus changed. Check the draft before trying again.")
+                return
+            }
+            if (verifiedDraft(expected, original)) {
+                message("Verified the draft. Nothing submitted.")
+                return
+            }
+            if (SystemClock.elapsedRealtime() >= deadline) {
+                message("Draft not verified. Check the field before retrying.")
+                return
+            }
+            handler.postDelayed({ checkDraft() }, 90L)
+        }
+        handler.postDelayed({ checkDraft() }, 80L)
     }
 
     private fun validEdit(node: Node) = node.windowId == windowId && node.packageName?.toString() == app &&
@@ -635,7 +668,7 @@ class Cue : AccessibilityService() {
         if (command.verb == "type") {
             val target = root.findFocus(Node.FOCUS_INPUT) ?: return false
             if (editor != target || !target.refresh() || !target.isFocused || !target.isEditable ||
-                !target.isEnabled || target.isPassword || !target.isVisibleToUser || !target.text.isNullOrEmpty() ||
+                !validEdit(target) || (!target.isShowingHintText && !target.text.isNullOrEmpty()) ||
                 target.windowId != windowId || target.packageName?.toString() != app ||
                 rootInActiveWindow?.windowId != windowId || locked()) return false
             return target.performAction(Node.ACTION_SET_TEXT, android.os.Bundle().apply {

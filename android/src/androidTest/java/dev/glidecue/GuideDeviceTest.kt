@@ -18,6 +18,32 @@ import org.junit.Test
 class GuideDeviceTest {
     @get:Rule val ui = createEmptyComposeRule()
 
+    @Test fun automaticLanguageFallbackIsBoundedAndHonoursPins() {
+        val missing = android.speech.SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
+        val automatic = SpeechLanguages("", "te-IN")
+        assertEquals("te-IN", automatic.current)
+        assertFalse(automatic.advance(android.speech.SpeechRecognizer.ERROR_AUDIO))
+        assertTrue(automatic.advance(missing))
+        assertEquals("en-IN", automatic.current)
+        assertTrue(automatic.advance(missing))
+        assertEquals("en-US", automatic.current)
+        assertFalse(automatic.advance(missing))
+        assertFalse(SpeechLanguages("hi-IN", "te-IN").advance(missing))
+    }
+
+    @Test fun naturalFieldAndWebsiteCommandsPreserveTheirData() {
+        val phrase = englishVoiceTurn("Please open Chrome and tap the City field then type Jaipur")
+        val plan = phoneStages(phrase)!!.single()
+        assertEquals("chrome", plan.app?.lowercase())
+        assertEquals(Command("fill", "Jaipur", "city"), plan.actions.single())
+        assertEquals("fill Search with Red Pandas", mixedLocalCommand("Put Red Pandas into the Search bar"))
+        assertEquals("Red Pandas", siteSearch(mixedLocalCommand("YouTube pe search karo Red Pandas"))?.value)
+        val note = phoneStages(mixedLocalCommand("Notes open cheyi tarvata type Hello World"))!!
+        assertEquals("Hello World", note.single().actions.single().label)
+        assertNull(phoneStages(mixedLocalCommand("Tap the City field and type password")))
+        assertEquals("Don't tap Search and type Hello", mixedLocalCommand("Don't tap Search and type Hello"))
+    }
+
     @Test fun voiceModeRequiresExplicitRegistrationAndSupportsPreview() {
         val app = ApplicationProvider.getApplicationContext<Context>()
         val route = "open settings then scroll down"

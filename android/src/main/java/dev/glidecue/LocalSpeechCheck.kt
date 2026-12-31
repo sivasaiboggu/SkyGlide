@@ -9,6 +9,22 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 
+// Session-scoped. A missing language pack must never switch a private
+// recognizer to a network service or override an explicit language choice.
+internal class SpeechLanguages(selected: String, locale: String = java.util.Locale.getDefault().toLanguageTag()) {
+    private val choices = if (selected.isNotBlank()) listOf(selected)
+        else listOf(locale, "en-IN", "en-US").filter { it.isNotBlank() }.distinctBy { it.lowercase() }
+    private var index = 0
+    val current: String get() = choices[index]
+    fun advance(error: Int): Boolean {
+        if (error != SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED &&
+            error != SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) return false
+        if (index >= choices.lastIndex) return false
+        index++
+        return true
+    }
+}
+
 internal fun localSpeechRequest(language: String, partial: Boolean) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
     putExtra(RecognizerIntent.EXTRA_LANGUAGE, language.ifBlank { java.util.Locale.getDefault().toLanguageTag() })
@@ -17,7 +33,8 @@ internal fun localSpeechRequest(language: String, partial: Boolean) = Intent(Rec
     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
     if (android.os.Build.VERSION.SDK_INT >= 33) {
         val terms = arrayListOf("SkyGlide", "Hey SkyGlide", "Stop", "Calculator", "Chrome", "Firefox",
-            "new tab", "Search", "scroll down", "scroll up", "set a timer")
+            "new tab", "Search", "scroll down", "scroll up", "set a timer",
+            "Google Keep", "open notes", "search YouTube", "open Chrome", "fill city", "tap search")
         when (getStringExtra(RecognizerIntent.EXTRA_LANGUAGE)?.take(2)?.lowercase()) {
             "hi" -> terms.addAll(listOf("रुको", "नया टैब", "नीचे स्क्रॉल करो", "ऊपर स्क्रॉल करो"))
             "te" -> terms.addAll(listOf("ఆపు", "కొత్త ట్యాబ్", "కిందకి స్క్రోల్ చేయి", "పైకి స్క్రోల్ చేయి"))

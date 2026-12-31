@@ -179,3 +179,13 @@ The legacy Windows Stop check accepted up to 499 ms. Tightened to 200 ms inclusi
 ### Emulator handoff
 
 Run 52946059774 passed 148 JS checks, native browser/Notepad probes and Android 8 (49/49). Android 15 passed 48/49 including the repaired review path. FocusDeviceTest aborted with no Compose root. During its bounded wait only, allow zero roots between activities and require exactly one matching node before interaction. Keep all action, draft, cancellation and permission assertions. Include the trial scorer with the test fix. Recheck both emulator suites.
+
+### Automatic start and in-app speech · 31 December 2026
+
+Backed up 713b9e9 as backup/before-auto-713b9e9. Its seven build jobs passed, including both emulator suites, with publication skipped. No physical results. Main remains 77f4fbb.
+
+Windows Start now enters the bar directly with the Windows input, automatic recognition, continuous listening after a mic tap, sharing off and the unmetered provider lock enabled. Customize retains the full setup path. Ordinary startup preserves an explicitly pinned microphone. Give slow capture 12 seconds to start, recover WinMM interruptions, honor the configured language on hold and request an earlier disposable preview. Uncertain short Hindi/Telugu phrases get an independent full-context decode. Only a matching confident second result can qualify for the normal action gates.
+
+Added mixed-language note and site phrases and named-field drafts. Android accepts scoped app navigation with “and” and retries missing automatic on-device locales without changing services. Rate-limited continuous recognition waits 30 seconds. Device-specific microphone access, recognition quality and latency remain unmeasured. No cloud billing tests or production release.
+
+Local commands passed with python windows/build.py --ui and node --test tests/*.test.js (16 targeted tests). Check CI for the packaged first-run test, field readback and two new Android checks.

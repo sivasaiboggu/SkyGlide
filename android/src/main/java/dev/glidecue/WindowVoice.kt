@@ -87,6 +87,7 @@ class WindowVoice : Service() {
         handler.removeCallbacks(watchdog)
         handler.postDelayed(watchdog, timeout)
     }
+    private lateinit var languages: SpeechLanguages
     private lateinit var route: GuideSpeech
     private lateinit var meter: SpeechMeter
     private lateinit var caption: TextView
@@ -100,6 +101,8 @@ class WindowVoice : Service() {
             return START_NOT_STICKY
         }
         try {
+            languages = SpeechLanguages(getSharedPreferences("appearance", MODE_PRIVATE)
+                .getString("language", "").orEmpty())
             route = GuideSpeech.entries.firstOrNull { it.name == intent.getStringExtra("route") }
                 ?: error("Missing voice permission")
             val manager = getSystemService(NotificationManager::class.java)
@@ -239,10 +242,26 @@ class WindowVoice : Service() {
                 }
                 override fun onError(error: Int) {
                     if (!current()) return
+                    if (route != GuideSpeech.SYSTEM && languages.advance(error)) {
+                        release()
+                        meter.reset()
+                        context.remember(null, now())
+                        caption.text = "Trying on-device speech · " + languages.current
+                        schedule(350L)
+                        return
+                    }
+                    if (continuous && error == SpeechRecognizer.ERROR_TOO_MANY_REQUESTS) {
+                        release()
+                        meter.reset()
+                        context.remember(null, now())
+                        caption.text = "Speech service busy · retrying in 30 seconds"
+                        schedule(30000L)
+                        return
+                    }
                     if (continuous && (error == SpeechRecognizer.ERROR_AUDIO || error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
                         error == SpeechRecognizer.ERROR_CLIENT || error == SpeechRecognizer.ERROR_NETWORK ||
                         error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || error == SpeechRecognizer.ERROR_SERVER ||
-                        error == SpeechRecognizer.ERROR_TOO_MANY_REQUESTS || error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED)) {
+                        error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED)) {
                         reconnect()
                         return
                     }
@@ -261,8 +280,7 @@ class WindowVoice : Service() {
                 }
             })
             recognizer.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                val language = getSharedPreferences("appearance", MODE_PRIVATE).getString("language", "").orEmpty()
-                putExtras(localSpeechRequest(language, true))
+                putExtras(localSpeechRequest(languages.current, true))
                 if (route == GuideSpeech.SYSTEM) removeExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE)
             })
         } catch (_: SecurityException) {

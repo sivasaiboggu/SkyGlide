@@ -141,6 +141,21 @@ static int transcribe(bool preview, whisper_context* ctx, const short* samples, 
         // A preview is disposable. Do not make a final wait for retries
         // on an earlier, incomplete phrase.
         if (preview) return state;
+        // Hindi/Telugu have no English vocabulary prompt. Recheck an
+        // uncertain short turn with more context and trailing silence.
+        // Never promote a different transcript or execute a silent retry.
+        if (!p.initial_prompt && state == 1 && n <= 96000 && language &&
+            (!strcmp(language, "hi") || !strcmp(language, "te"))) {
+            const std::string first(result);
+            p.audio_ctx = 0;
+            pcm.resize(pcm.size() + 4800, 0.f);
+            n += 4800;
+            const int second = decode();
+            if (second < 0 || (cancel && cancel(turn))) { result[0] = 0; return -1; }
+            const bool agrees = second == 2 && normalized(first) == normalized(result);
+            memcpy(result, first.c_str(), first.size() + 1);
+            return agrees ? 2 : 1;
+        }
         if (state < 0 || state == 2 || !p.initial_prompt || n > 96000) return state;
         if (quick) {
             const std::string fast(result);

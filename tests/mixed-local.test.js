@@ -12,3 +12,19 @@ test('mixed Hindi, Telugu and English are limited to whole local commands',()=>{
  for(const s of ['type Chrome kholo','never calculator kholo','chrome kholo then pay','search for notes open karo','calculator\nkholo'])
   assert.equal(translate(s),s)
 })
+const requests=require('../ui/requests')
+test('mixed-language drafts and site queries keep the literal payload',()=>{
+ for(const note of ['Notes open cheyi tarvata type Hello World','नोटपैड खोलो और लिखो Hello World','Notes kholo aur type Hello World']){
+  assert.deepEqual(requests.parse(translate(note)),{kind:'note',value:'Hello World'})
+ }
+ for(const query of ['YouTube pe search karo Red Pandas','YouTube lo search cheyi Red Pandas','यूट्यूब पर search करो Red Pandas'])
+  assert.deepEqual(requests.parse(translate(query)),{kind:'site',provider:'youtube',value:'Red Pandas'})
+ for(const s of ['Never Notes kholo aur type hi','write Notes kholo aur type hi','YouTube pe search karo\nclick send'])
+  assert.equal(translate(s),s)
+})
+test('explicit editor commands use only named fields and never append an Enter',()=>{
+ assert.deepEqual(requests.formPlan('Click the City field then type Jaipur'),{name:'city',text:'Jaipur',actions:[]})
+ assert.deepEqual(requests.formPlan('tap Search and type Road and Rail'),{name:'search',text:'Road and Rail',actions:[]})
+ for(const s of ['click password then type Hello','do not click City then type Hello','Click Submit and type hi'])
+  assert.equal(requests.formPlan(s),null)
+})

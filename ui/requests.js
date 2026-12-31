@@ -78,6 +78,10 @@ const Requests=(()=>{
  }
  // A form value stays literal even if it contains a conjunction. No Enter.
  function reverseField(text){
+  // Resolve the field by its accessible name instead of typing wherever
+  // focus happens to land. No Enter or implicit form submission.
+  const named=text.match(/^(?:click|tap|select|focus)(?: on)? (?:the )?(city|title|first name|last name|company|country|subject|search|filter)(?: box| field| bar)?,? (?:and then|then|and) (?:type|enter|write) (.{1,120})$/i)
+  if(named)return 'fill '+named[1]+' with '+named[2]
   const match=text.match(/^(?:put|type|enter|write) (.{1,110}?) (?:in|into) (?:the )?(city|title|first name|last name|company|country|subject|search|filter)(?: field| box)?[.!?]?$/i)
   return match?'fill '+match[2]+' with '+match[1]:text
  }

@@ -35,6 +35,13 @@ const Desktop=(()=>{
   // Only complete allowlisted requests. Never rewrite a quoted value or
   // treat the tail of a search, a negation or a draft as a command.
   if(text.length<=200&&!/[\r\n\0]/.test(text)){
+   const phrase=text.trim().replace(/^(?:(?:hey[, ]+)?sky *glide|hey[, ]+glide)[,!. ]+/i,'').replace(/^(?:(?:can|could|would) you )?(?:please )?/i,'')
+   // Literal values only flow to a named field, note, or a site search.
+   // No generic translation of page content or recursive plan generation.
+   const note=phrase.match(/^(?:notes(?: app)?|note ?pad|नोटपैड|నోట్స్) (?:kholo|खोलो|open (?:karo|cheyi|చేయి)|తెరువు) (?:aur|और|phir|tarvata|తర్వాత|and) (?:type|write|लिखो|టైప్ చేయి) (.+)$/iu)
+   if(note)return 'Open Notepad then type '+note[1]
+   const web=phrase.match(/^(youtube|google|github|wikipedia|यूट्यूब|గూగుల్) (?:pe|par|पर|lo|లో) (?:search (?:karo|करो|cheyi|చేయి)|ढूंढो) (.+)$/iu)
+   if(web)return 'Search '+({'यूट्यूब':'YouTube','గూగుల్':'Google'}[web[1]]||web[1])+' for '+web[2]
    const launch=local.match(/^(?:please )?(calculator|chrome|notepad|notes|notes app|paint|कैलकुलेटर|క్యాలిక్యులేటర్|नोटपैड|నోట్‌ప్యాడ్) (?:ko |को |ని )?(?:kholo|khol do|खोलो|खोल दो|open (?:karo|करो|cheyi|chey|చేయి|చేయండి)|తెరువు)$/u)
    if(launch){
     const name=launch[1]

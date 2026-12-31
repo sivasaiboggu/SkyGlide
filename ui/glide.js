@@ -147,7 +147,7 @@ function save(){
 function wizard(n){
  step=n;if(page!=='setup'||n===0)view('setup')
  $('title').textContent=['Welcome to SkyGlide','Choose how to work','Check your microphone','Screen sharing','Bring up SkyGlide anywhere','Stopping SkyGlide','SkyGlide is ready'][n]
- $('copy').textContent=['Speak or type a request. Everyday shortcuts run immediately. You review sensitive actions.','Local commands need no key. Set up Gemini for screen tasks now or later in Settings.','Allow SkyGlide to use your microphone? Test it here or continue with typing. The test stays on this PC.','Read visible text locally. Sharing stays off without a supported desktop assistant.','Press Ctrl + Shift + Space to bring up the bar. Press it again during a task to stop.','Click Stop, press F12 or press Esc twice to end listening, clear labels and cancel a pending request.','Try “Write Thank you on my screen” or “Open Calculator”. Tap the mic to start.'][n]
+ $('copy').textContent=['Start now uses your Windows microphone and built-in commands. Tap the mic to listen. Stop with Esc twice. Cloud sharing stays off.','Local commands need no key. Set up Gemini for screen tasks now or later in Settings.','Allow SkyGlide to use your microphone? Test it here or continue with typing. The test stays on this PC.','Read visible text locally. Sharing stays off without a supported desktop assistant.','Press Ctrl + Shift + Space to bring up the bar. Press it again during a task to stop.','Click Stop, press F12 or press Esc twice to end listening, clear labels and cancel a pending request.','Try “Write Thank you on my screen” or “Open Calculator”. Tap the mic to start.'][n]
  $('setup').dataset.step=n
  if(n===2){$('setupCommands').checked=$('commandsOnly').checked;$('setupRestricted').hidden=!$('setupCommands').checked;inputs();$('result').textContent='Select Allow & test mic to start a private 30-second check. Use Access if Windows blocks it.'}
  $('scene').hidden=n===1||n===2||n===3
@@ -160,7 +160,9 @@ function wizard(n){
  $('progress').replaceChildren(...Array.from({length:7},(_,i)=>{
   const dot=document.createElement('i');dot.className=i===n?'current':i<n?'past':'';return dot
  }))
- $('next').textContent=n===0?'Get started':n===6?'Open SkyGlide':'Continue'
+ $('instant').hidden=n!==0
+ $('next').classList.toggle('primary',n!==0)
+ $('next').textContent=n===0?'Customize':n===6?'Open SkyGlide':'Continue'
  $('grant').checked=$('share').checked;$('pictures').checked=$('images').checked
 }
 // A text provider is never a desktop assistant. A saved model name cannot
@@ -217,6 +219,22 @@ async function enter(){
  const pending=$('temporary').value.trim()
  if(pending)$('command').placeholder=pending.startsWith('auth_tokens/')?'Mic → Gemini Live':pending.startsWith('ek_')?'Mic → OpenAI Realtime':'Check voice token'
  $('command').focus()
+}
+$('instant').onclick=async()=>{
+ if(page!=='setup'||step!==0||$('instant').disabled)return
+ $('instant').disabled=true
+ try{
+  device=profile=''
+  $('commandsOnly').checked=false
+  $('temporary').value=''
+  $('budgetLock').checked=true
+  $('useProvider').checked=$('share').checked=$('images').checked=false
+  $('geminiNext').checked=$('geminiTaskNext').checked=false
+  $('route').value='local'
+  $('continuous').checked=true
+  await enter()
+  if(page==='setup')step=0
+ }finally{$('instant').disabled=false}
 }
 $('local').onclick=()=>wizard(2)
 $('next').onclick=()=>{stopMic();if(step===6)return enter();wizard(step+1)}
@@ -360,6 +378,7 @@ function stopMic(){
  prepared=null
  levelTest=''
  $('meterOnly').textContent='Test input level';$('playback').textContent='Test system audio'
+ clearTimeout(openingTimer)
  clearTimeout(timeout)
  const active=mic;mic=''
  $('setupLevel').value=$('level').value=0;$('heard').textContent=''
@@ -380,6 +399,7 @@ function feedback(text){
 }
 // Reconnect only to the selected endpoint, never a similar device name.
 // A cancelled or replaced session cannot reopen capture after enumeration.
+let openingTimer
 function waitForHeadset(){
  waitingForInput=true
  const session=micSession,pinned=device
@@ -456,8 +476,17 @@ async function listen(test=false,again=false,probe='',hold=false){
   }catch{fail('Use a fresh one-session token (ek_… or auth_tokens/…) in Settings.')}
   return
  }
+ // A driver can accept the start call and never deliver a ready event.
+ // Retire the old generation before retrying. Never switch a pinned device.
+ if(!test&&!hold&&handsFree){
+  clearTimeout(openingTimer)
+  openingTimer=setTimeout(()=>{
+   if(session===micSession&&mic==='on'&&handsFree&&!stream&&!heardSound)
+    window.signal('micRetry','Microphone did not start. Check Windows microphone access.')
+  },12000)
+ }
  VoiceMetrics.signal('micRequested')
- try{await call('mic',mic,hold?'hold':probe||'windows',probe==='playback'?output:device,!test&&handsFree?'continuous':'once',hold&&!profile?'local:en':profile,$('commandsOnly').checked?'commands':'mixed')}catch(e){if(session!==micSession)return;handsFree=false;stopMic();if(test)feedback(error(e));else report(error(e),'Microphone')}
+ try{await call('mic',mic,hold?'hold':probe||'windows',probe==='playback'?output:device,!test&&handsFree?'continuous':'once',profile,$('commandsOnly').checked?'commands':'mixed')}catch(e){if(session!==micSession)return;handsFree=false;stopMic();if(test)feedback(error(e));else report(error(e),'Microphone')}
 }
 for(const [choice,other] of [['geminiNext','geminiTaskNext'],['geminiTaskNext','geminiNext']]){
  $(choice).onchange=()=>{if($(choice).checked)$(other).checked=false
@@ -2781,6 +2810,7 @@ window.signal=(name,data)=>{
   name='micError'
  }
  if(name==='micReady'){
+  clearTimeout(openingTimer)
   retries=0
   if($('label').textContent==='Microphone'&&page==='bar'&&!review&&!running)report()
   if(!levelTest&&(mic==='test'||!handsFree)){

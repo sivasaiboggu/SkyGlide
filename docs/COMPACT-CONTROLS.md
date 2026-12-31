@@ -46,3 +46,11 @@ A partial entry indicates a limited path or missing real-device evidence. No phy
 1. Windows first. In Settings run the input meter, then Record and replay, then Test with “Open Calculator”. Check the selected endpoint and first signal. In Local, run “Open the notes app and type hello” in a new blank Notepad five times by typing and five times by voice, each time in a fresh blank document. Inspect the literal result and try Stop during a delayed command.
 2. On Android run Record and replay and Check English speech. Say “Open Calculator”. Check the timing labels. Test a blank supported Notes app with Accessibility enabled and a separate non-empty note that must remain unchanged. Test Stop from the notification.
 3. Record app revision, OS version, audio route category, result and time. Keep audio, images, device names, personal text and keys out of reports. Full acceptance requires 60 real trials per platform and an hour on hardware. No public release until acceptance and signing are resolved.
+
+## Start without setup
+
+On Windows choose **Start now** on the welcome screen. Tap the microphone to start, or type straight away. The app follows the Windows default input and uses built-in commands. No provider key or microphone selection is required. Customize is optional. An existing pinned headset is still honored. Running Start now from Replay setup resets the pin and language to automatic. Use Settings to pin a device again if needed.
+
+On Android tap the microphone. The device chooses the input. Automatic language mode tries the device locale and then Indian and US English when the on-device service specifically reports a missing language. Explicit languages stay fixed. Android may need microphone permission or a speech pack. A separate system speech service can process audio remotely and still requires permission.
+
+Try “Notes open cheyi tarvata type Hello World”, “YouTube pe search karo Red Pandas”, or “Click the City field then type Jaipur”. For field trials use a visible, empty, uniquely named public field. Only the draft is requested. No Enter or Submit. Search queries go to the named website. For the notes test use a fresh blank Notepad or an eligible empty Keep or Samsung Notes editor.

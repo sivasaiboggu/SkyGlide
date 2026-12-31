@@ -89,6 +89,17 @@ with sync_playwright() as pw:
         el("command").press("Enter")
     expect(el("title")).to_have_text("Welcome to SkyGlide")
     shot("welcome")
+    el("instant").click()
+    expect(el("mic")).to_be_visible()
+    assert page.evaluate("!calls.some(c=>c[0]==='mic'&&c[1]!=='off')")
+    assert page.evaluate("JSON.parse(calls.filter(c=>c[0]==='savePersonal').at(-1)[1]).glide.budgetLock")
+    el("mic").click()
+    assert page.evaluate("calls.filter(c=>c[0]==='mic').at(-1).slice(1,6)")==["on","windows","","continuous",""]
+    page.evaluate("signal('micReady',''); signal('heard','Stop')")
+    assert act_count()==0
+    print("PASS automatic first run, no microphone before tap, local continuous capture and stop")
+    page.reload()
+    expect(el("title")).to_have_text("Welcome to SkyGlide")
     el("next").click()
     expect(el("next")).to_be_enabled()
     shot("account")
@@ -582,6 +593,11 @@ with sync_playwright() as pw:
     submit("In this website fill City with Hyderabad")
     expect(el("message")).to_contain_text("Verified the draft")
     assert page.evaluate("calls.filter(c=>c[0]==='act').slice(-2).map(c=>c[3])")==["City","Hyderabad"]
+    submit("Click the City field then type Jaipur")
+    expect(el("message")).to_contain_text("Verified the draft")
+    page.wait_for_function("calls.filter(c=>c[0]==='act').at(-1)[3]==='Jaipur'")
+    assert page.evaluate("calls.filter(c=>c[0]==='act').slice(-2).map(c=>c[3])")==["City","Jaipur"]
+    print("PASS named field click and literal input routed through verified draft")
     before=act_count()
     page.evaluate("window.form=false")
     submit("Fill City with London")

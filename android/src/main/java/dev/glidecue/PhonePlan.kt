@@ -9,9 +9,40 @@ internal const val MAX_PHONE_STEPS = 64
 private val mixedLaunch = Regex("""(?:please )?(calculator|chrome|notes|notes app|कैलकुलेटर|క్యాలిక్యులేటర్) (?:ko |को |ని )?(?:kholo|khol do|खोलो|खोल दो|open (?:karo|करो|cheyi|chey|చేయి|చేయండి)|తెరువు)""")
 private val mixedScroll = Regex("""(neeche|niche|kinda|नीचे|కిందకి|upar|paiki|ऊपर|పైకి) scroll (?:karo|cheyi|chey|करो|చేయి|చేయండి)""")
 
+// Match only a named public field. The captured value is consumed once by
+// namedDraft, which checks sensitivity and never emits an Enter action.
+private val fieldIntent = Regex("""(?i)(?:click|tap|select|focus)(?: on)? (?:the )?(city|title|first name|last name|company|country|subject|search|filter)(?: box| field| bar)?,? (?:and then|then|and) (?:type|enter|write) (.{1,120})""")
+private val fieldTail = Regex("""(?i)(?:put|type|write|enter) (.{1,120}?) (?:in|into) (?:the )?(city|title|first name|last name|company|country|subject|search|filter)(?: field| box| bar)?[.!?]?""")
+private val appAndStep = Regex("""(?i)(?:open|launch|start|in) (?:the )?(chrome|firefox|edge|brave|youtube|spotify|settings|maps|clock|calculator)(?: app)?,? (?:and then |and |then )?((?:scroll |tap |click |select |focus |fill |put |type |enter |write |new tab\b|open a new tab\b).*)""")
+private val mixedNote = Regex("""(?i)(?:notes(?: app)?|नोटपैड|నోట్స్) (?:kholo|खोलो|open (?:karo|cheyi|చేయి)|తెరువు) (?:aur|और|phir|tarvata|తర్వాత|and) (?:type|write|लिखो|టైప్ చేయి) (.+)""")
+private val mixedWeb = Regex("""(?i)(youtube|google|github|wikipedia|यूट्यूब|గూగుల్) (?:pe|par|पर|lo|లో) (?:search (?:karo|करो|cheyi|చేయి)|ढूंढो) (.+)""")
+
+private fun namedFieldIntent(request: String): String? {
+    fieldIntent.matchEntire(request)?.let { return "fill " + it.groupValues[1] + " with " + it.groupValues[2] }
+    fieldTail.matchEntire(request)?.let { return "fill " + it.groupValues[2] + " with " + it.groupValues[1] }
+    return null
+}
+
 // Match a whole user command only. Keep unknown phrases and literal content untouched.
 internal fun mixedLocalCommand(raw: String): String {
     if (raw.length > 200 || raw.any { it.isISOControl() }) return raw
+    val phrase = raw.trim().replaceFirst(Regex("""(?i)^(?:(?:can|could|would) you )?(?:please )?"""), "")
+    mixedNote.matchEntire(phrase)?.let { return "Open notes then type " + it.groupValues[1] }
+    mixedWeb.matchEntire(phrase)?.let {
+        val site = when (it.groupValues[1]) {
+            "यूट्यूब" -> "YouTube"
+            "గూగుల్" -> "Google"
+            else -> it.groupValues[1]
+        }
+        val request = "Search $site for " + it.groupValues[2]
+        if (siteSearch(request) != null) return request
+    }
+    namedFieldIntent(phrase)?.let { return it }
+    appAndStep.matchEntire(phrase)?.let {
+        val (app, tail) = it.destructured
+        val step = namedFieldIntent(tail) ?: tail
+        return "Open $app then $step"
+    }
     val words = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFC)
         .trim().trimEnd('.', '!', '?', '।').lowercase().replace(Regex(" +"), " ")
     mixedLaunch.matchEntire(words)?.let {

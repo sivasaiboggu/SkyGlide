@@ -167,3 +167,7 @@ The first compact-panel build passed packaged UI, simulated voice dispatch and n
 ### Compact controls · additional regression gates
 
 See [install instructions, feature matrix and device steps](docs/COMPACT-CONTROLS.md). The new optional Windows budget lock blocks external assistant requests, Nyx, LiquidLilly launch, Gemini screen sessions and temporary-token voice in the panel. Text limits and on-device recognition remain separate. Android suppresses potentially sensitive interim captions. Added offline tests for zero monthly limits, budgeted reservations, the blocker and five typed plus five simulated spoken Notes trials. Baseline RC47's wall-clock simulated hour is not evidence for this revision. Retain physical acceptance as an explicit gate.
+
+### Android review regression
+
+17ba2d7 passed 148 JS tests, the two 5/5 simulated Notes paths, late pause and pinned-input tests, hosted browser checks and Android packaging. Both emulator suites caught the same failure in launchAndReviewDoNotOpenTheMicrophone. The compact bar hid the editor during review. Keep it visible with Stop. Editing revokes the pending approval, including during countdown. Keyboard submission cannot approve the previous task. Remove automatic approval of consequential actions from Home and the floating requester. Old automatic preferences fall back to Ask. Keep explicit denials. Rerun the original test with additional Stop and pacing assertions. Added a Hindi new-tab variant uncovered in parser trials.

@@ -114,6 +114,7 @@ class GuideDeviceTest {
             ui.onNodeWithContentDescription("Glide settings").performClick()
             ui.onNodeWithText("Hide").assertExists()
             ui.onNodeWithText("Quick navigation").assertExists()
+            ui.onNodeWithText("Fastest step pacing").assertExists()
             ui.onNodeWithText("Choose a model").assertExists()
             ui.onNodeWithText("Draw").performClick()
             ui.onNodeWithText("Undo").assertExists()
@@ -142,6 +143,7 @@ class GuideDeviceTest {
             ui.onNode(hasSetTextAction()).performTextReplacement("Type me@example.com")
             ui.onNode(hasSetTextAction()).performImeAction()
             ui.onNodeWithText("Confirm").assertExists()
+            ui.onNodeWithContentDescription("Stop").assertIsEnabled()
             ui.onNode(hasSetTextAction()).performTextReplacement("Scroll down")
             ui.onNodeWithText("Confirm").assertDoesNotExist()
         }

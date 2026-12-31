@@ -7,6 +7,7 @@ test('mixed Hindi, Telugu and English are limited to whole local commands',()=>{
  assert.equal(translate('Hey SkyGlide, notes open karo'),'open notepad')
  assert.equal(translate('పైకి scroll cheyi'),'scroll up')
  assert.equal(translate('neeche scroll करो'),'scroll down')
+ assert.equal(translate('नई टैब खोलो'),'new tab')
  assert.equal(wakeTurn('Calculator ko kholo',true).text,undefined)
  for(const s of ['type Chrome kholo','never calculator kholo','chrome kholo then pay','search for notes open karo','calculator\nkholo'])
   assert.equal(translate(s),s)

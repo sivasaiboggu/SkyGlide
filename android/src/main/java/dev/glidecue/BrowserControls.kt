@@ -8,7 +8,7 @@ internal fun browserCommand(raw: String): String? = when (
     raw.trim().lowercase().trimEnd('.', '!', '?', '।')
 ) {
     "new tab", "open new tab", "open a new tab", "new tab kholo", "naya tab kholo",
-    "new tab open cheyi", "नया टैब खोलो", "नया टैब", "కొత్త ట్యాబ్ తెరువు", "కొత్త ట్యాబ్" -> "New tab"
+    "new tab open cheyi", "नया टैब खोलो", "नई टैब खोलो", "nayi tab kholo", "नया टैब", "కొత్త ట్యాబ్ తెరువు", "కొత్త ట్యాబ్" -> "New tab"
     "show tabs", "show open tabs", "switch tabs", "open tab switcher",
     "tabs dikhao", "tabs chupinchu", "टैब दिखाओ", "ట్యాబ్‌లు చూపించు" -> "Show tabs"
     else -> null

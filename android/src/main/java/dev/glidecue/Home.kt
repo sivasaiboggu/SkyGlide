@@ -252,8 +252,7 @@ internal fun Home(host: Main) {
                     show(Sheet.APPS)
                 } else {
                     review(result)
-                    if (pending != null && explicit && approvalMode(prefs, result.risks()) == "Go ahead") confirm()
-                    else if (quick && result.immediate(explicit = explicit))
+                    if (quick && result.risks().isEmpty() && result.immediate(explicit = explicit))
                         confirm()
                 }
             }
@@ -677,14 +676,14 @@ internal fun Home(host: Main) {
                                         }
                                         TextButton({ policyOpen = !policyOpen }) { Text("Action approvals") }
                                         if (policyOpen) {
-                                            Text("Go ahead keeps a three-second cancel window. Passwords, payments and blocked controls still require manual completion.")
+                                            Text("Sensitive steps require confirmation and a three-second cancel window. Passwords, payments and blocked controls still require manual completion.")
                                             for (risk in Risk.entries) {
                                                 val key = "risk_" + risk.name
-                                                var mode by remember(key) { mutableStateOf(prefs.getString(key, "Ask") ?: "Ask") }
+                                                var mode by remember(key) { mutableStateOf(approvalMode(prefs, listOf(risk))) }
                                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                                     Text(risk.label, Modifier.weight(1f))
                                                     TextButton({
-                                                        mode = when (mode) { "Ask" -> "Never"; "Never" -> "Go ahead"; else -> "Ask" }
+                                                        mode = if (mode == "Ask") "Never" else "Ask"
                                                         prefs.edit { putString(key, mode) }
                                                     }) { Text(mode) }
                                                 }

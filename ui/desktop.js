@@ -5,7 +5,7 @@ const Desktop=(()=>{
   'कैलकुलेटर खोलो':'open calculator','कैलकुलेटर खोलें':'open calculator','कैलकुलेटर खोलिए':'open calculator',
   'नोटपैड खोलो':'open notepad','नोटपैड खोलें':'open notepad','पेंट खोलो':'open paint',
   'नीचे स्क्रॉल करो':'scroll down','ऊपर स्क्रॉल करो':'scroll up','नीचे जाओ':'scroll down','ऊपर जाओ':'scroll up',
-  'पिछला टैब':'previous tab','अगला टैब':'next tab','नया टैब खोलो':'new tab','वापस जाओ':'go back',
+  'पिछला टैब':'previous tab','अगला टैब':'next tab','नया टैब खोलो':'new tab','नई टैब खोलो':'new tab','nayi tab kholo':'new tab','वापस जाओ':'go back',
   'रुको स्काईग्लाइड':'stop','ruko':'stop','aapu':'stop','aagu':'stop','ఆగు':'stop','వినడం ఆపు':'stop',
   'new tab kholo':'new tab','naya tab kholo':'new tab','new tab open cheyi':'new tab',
   'కొత్త ట్యాబ్ తెరువు':'new tab','తదుపరి ట్యాబ్':'next tab','మునుపటి ట్యాబ్':'previous tab',

@@ -264,7 +264,7 @@ class Request : ComponentActivity() {
         }
     }
 
-    private fun propose(title: String, direct: Boolean, risks: List<Risk> = emptyList(), explicit: Boolean = false, execute: () -> Unit) {
+    private fun propose(title: String, direct: Boolean, risks: List<Risk> = emptyList(), execute: () -> Unit) {
         if (risks.isNotEmpty()) {
             voice.stop()
             val mode = approvalMode(prefs, risks)
@@ -285,7 +285,7 @@ class Request : ComponentActivity() {
                     else hint = "Preview expired. Ask again."
                 }
             }
-            if (mode == "Go ahead" && explicit) proceed() else accept = proceed
+            accept = proceed
             return
         }
         if (quick && direct) { execute(); return }
@@ -309,7 +309,7 @@ class Request : ComponentActivity() {
                 }
                 val pkg = app?.component?.packageName.orEmpty()
                 propose(result.description + if (pkg.isEmpty()) "" else " · $pkg",
-                    result.immediate(pkg, explicit), result.risks(), explicit) {
+                    result.immediate(pkg, explicit), result.risks()) {
                     val message = executePhoneAction(result, app)
                     Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
                     finish()
@@ -405,7 +405,7 @@ class Request : ComponentActivity() {
                 return
             }
             val risks = if (screen.verb == "tap") Risk.entries.filter { it.matches(screen.label) } else emptyList()
-            propose(screen.previewLabel(), screen.canNavigate(), risks, true) {
+            propose(screen.previewLabel(), screen.canNavigate(), risks) {
                 val service = Cue.active
                 if (service?.currentPanel(ticket) == true) {
                     if (source != null && quick && voice.running && screen.windowRoutine()) {
@@ -570,7 +570,7 @@ class Request : ComponentActivity() {
                     Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Image(painterResource(R.drawable.icon), "SkyGlide",
                             Modifier.padding(start = 6.dp, end = 4.dp).size(34.dp))
-                        if (busy || reviewing) {
+                        if (busy && !reviewing) {
                             if (voice.running) {
                                 AndroidView({ voice.meter }, Modifier.size(32.dp, 26.dp))
                             }
@@ -580,11 +580,11 @@ class Request : ComponentActivity() {
                                     Text(voice.caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         } else {
-                            BasicTextField(draft, { if (it.length <= 200) { reset(); draft = it; options = false } },
+                            BasicTextField(draft, { if (it.length <= 200) { reset(); draft = it; options = false } else if (reviewing) reset() },
                                 Modifier.weight(1f).padding(horizontal = 6.dp).semantics { contentDescription = "SkyGlide command" }, singleLine = true,
                                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = foreground),
                                 cursorBrush = SolidColor(foreground), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                                keyboardActions = KeyboardActions(onSend = { focus.clearFocus(); submit(draft) }),
+                                keyboardActions = KeyboardActions(onSend = { if (!reviewing) { focus.clearFocus(); submit(draft) } }),
                                 decorationBox = { input ->
                                     if (draft.isEmpty()) Text(if (route == "Local") "Talk or type…" else "$route · Review first", color = foreground.copy(alpha=.78f), maxLines=1, overflow=TextOverflow.Ellipsis)
                                     input()

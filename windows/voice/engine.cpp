@@ -73,7 +73,16 @@ static int transcribe(bool preview, whisper_context* ctx, const short* samples, 
         for(int i=0;i<n;i++)pcm[i]=std::clamp(samples[i]*scale,-1.f,1.f);
 
         auto p = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
-        p.n_threads = std::clamp(std::thread::hardware_concurrency(), 1u, 4u);
+        // A full worker team on a small CPU can starve the capture callback
+        // and WebView. Respect process affinity in constrained sessions.
+        DWORD_PTR available = 0, system = 0;
+        unsigned cores = 0;
+        if (GetProcessAffinityMask(GetCurrentProcess(), &available, &system)) {
+            while (available) { available &= available - 1; ++cores; }
+        }
+        if (!cores) cores = std::thread::hardware_concurrency();
+        const unsigned workers = cores >= 4 ? cores - 1 : cores;
+        p.n_threads = std::clamp(workers, 1u, preview ? 2u : 4u);
         // Most commands fit in a few seconds. Skip the trailing silence in
         // Whisper's 30-second encoder window on short clips.
         if (n <= 96000) p.audio_ctx = 512;
@@ -147,7 +156,14 @@ static int transcribe(bool preview, whisper_context* ctx, const short* samples, 
         if (!p.initial_prompt && state == 1 && n <= 96000 && language &&
             (!strcmp(language, "hi") || !strcmp(language, "te"))) {
             const std::string first(result);
-            p.audio_ctx = 0;
+            // Bound the second encoder pass for short clips. The full
+            // 30-second context caused a multi-second stall on laptop CPUs.
+            // Only the retry uses vocabulary hints. Require independent
+            // agreement with the unbiased pass before accepting any action.
+            p.audio_ctx = n <= 40000 ? 384 : 640;
+            p.initial_prompt = !strcmp(language, "hi")
+                ? "स्काईग्लाइड, क्रोम, नोटपैड, कैलकुलेटर, खोज, स्क्रॉल, नीचे, ऊपर, खोलो, वापस, रुको।"
+                : "స్కైగ్లైడ్, క్రోమ్, నోట్స్, క్యాలిక్యులేటర్, స్క్రోల్, కిందకి, పైకి, తెరువు, వెనక్కి, ఆపు.";
             pcm.resize(pcm.size() + 4800, 0.f);
             n += 4800;
             const int second = decode();

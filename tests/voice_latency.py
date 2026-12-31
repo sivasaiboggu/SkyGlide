@@ -27,6 +27,7 @@ def replay(panel, page, decoder, ctx):
     assert end > 50 and pause == 65
     clip = capture.stdout
     times = []
+    decode_ms = []
     for _ in range(20):
         page.evaluate("scrollTo(0,0)")
         page.wait_for_function("scrollY===0")
@@ -42,8 +43,12 @@ def replay(panel, page, decoder, ctx):
         page.wait_for_function("scrollY>0", timeout=2000)
         elapsed = (time.perf_counter()-start)*1000
         times.append(round(elapsed))
+        decode_ms.append(round((decoded - before) * 1000))
         print("Synthetic scroll ms decode / end to observed scroll / file speech region to scroll",
               round((decoded-before)*1000), round(elapsed), round(elapsed+(end-50)*10))
+    print("Decoder ms median / p95 / max", statistics.median(decode_ms), sorted(decode_ms)[18], max(decode_ms))
+    print("Misses where decoder alone consumed the remaining 820 ms after lookahead",
+          sum(t >= 1000 and d >= 820 for t, d in zip(times, decode_ms)))
     print("Synthetic end-to-scroll ms median / p95 / max / under 1 second",
           statistics.median(times), sorted(times)[18], max(times), sum(t < 1000 for t in times), "of", len(times))
 

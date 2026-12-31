@@ -2,18 +2,6 @@
 #include <string>
 
 namespace VoiceCapture {
-// Recovery never creates an action. Keep only a small, public suggestion.
-// A partial, an empty/noisy result and a manual language never take this path.
-inline bool tryLanguageDetection(bool automatic,bool preview,int state,size_t samples){
- return automatic&&!preview&&state==1&&samples>=4800&&samples<=64000;
-}
-inline bool publicSuggestion(const std::wstring& text){
- for(auto word:{L"scroll down",L"scroll up",L"new tab",L"next tab",L"previous tab",
-                L"zoom in",L"zoom out",L"open calculator",L"open notepad",L"open chrome"})
-  if(text==word)return true;
- return false;
-}
-
 // Both Windows Speech and the bundled recognizer use the same vocabulary.
 // Never extract a command from the middle of an unrestricted utterance.
 inline constexpr const wchar_t* shortcuts[]={L"stop",L"cancel",L"stop listening",L"show grid",L"list windows",

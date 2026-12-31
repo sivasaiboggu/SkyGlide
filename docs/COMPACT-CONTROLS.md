@@ -63,7 +63,7 @@ For Android dictation, focus an empty public editor, tap the floating logo and s
 
 ### Multilingual speech
 
-On Windows, keep Automatic to allow a second local language check on uncertain short phrases. If an eligible shortcut appears, repeat the request or choose Edit suggestion to put it in the text box. Check the text and press Enter to run. Ignoring the suggestion never executes it. On Android 14 or later, automatic on-device recognition requests high-precision language switching. Support depends on the installed recognizer and speech packs. A fixed language disables switching.
+On Windows, Automatic starts in the device language. A speech language selected in Settings overrides it. If an eligible shortcut appears, repeat the request or choose Edit suggestion to put it in the text box. Check the text and press Enter to run. Ignoring the suggestion never executes it. On Android 14 or later, automatic on-device recognition requests high-precision language switching. Support depends on the installed recognizer and speech packs. A fixed language disables switching.
 
 Try these first by typing, then speaking. All three request a YouTube search for Red Pandas in Chrome. Search terms go to the website.
 

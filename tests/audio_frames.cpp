@@ -6,16 +6,11 @@
 #include <iostream>
 using D=VoiceCapture::Detector;
 int main(){
- using namespace VoiceCapture;
- assert(tryLanguageDetection(true,false,1,32000));
- assert(!tryLanguageDetection(false,false,1,32000));
- assert(!tryLanguageDetection(true,true,1,32000));
- for(int state:{-1,0,2})assert(!tryLanguageDetection(true,false,state,32000));
- assert(!tryLanguageDetection(true,false,1,64001));
- for(auto s:{L"नीचे स्क्रॉल करें",L"పైకి స్క్రోల్ చేయండి",L"क्रोम खोलें",L"కొత్త ట్యాబ్ తెరవండి"})
-  assert(publicSuggestion(shortcutText(s)));
- for(auto s:{L"scroll down then open notepad",L"do not scroll down",L"click send",L"type hello",L"paste",L"close tab",L"lock computer"})
-  assert(!publicSuggestion(shortcutText(s)));
+ assert(VoiceCapture::shortcutText(L"नीचे स्क्रॉल करें")==L"scroll down");
+ assert(VoiceCapture::shortcutText(L"పైకి స్క్రోల్ చేయండి")==L"scroll up");
+ assert(VoiceCapture::shortcutText(L"क्रोम खोलें")==L"open chrome");
+ assert(VoiceCapture::shortcutText(L"కొత్త ట్యాబ్ తెరవండి")==L"new tab");
+ assert(VoiceCapture::shortcutText(L"do not scroll down").empty());
  using Turn=VoiceCapture::TurnEndpoint;
  auto replay=[](int floor,int speech,int mode=0){
   Turn turn(650);

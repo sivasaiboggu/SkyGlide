@@ -254,13 +254,12 @@ VoiceCapture::Start communications(int id,WAVEFORMATEX fmt,HANDLE signal,Consume
 }
 // Thirty-two 10 ms buffers leave room for scheduling jitter. Allow one
 // transcription at a time. Drop overlapping audio instead of queuing commands.
-void listen(int id,string language,bool embedded,bool diagnostic,string choice,bool small,UINT pinned=WAVE_MAPPER,bool meterOnly=false,bool playback=false,bool streaming=false,bool sampleTest=false,const string& pinnedName="",bool gemini=false,bool singleTurn=false,bool automaticLanguage=false){
+void listen(int id,string language,bool embedded,bool diagnostic,string choice,bool small,UINT pinned=WAVE_MAPPER,bool meterOnly=false,bool playback=false,bool streaming=false,bool sampleTest=false,const string& pinnedName="",bool gemini=false,bool singleTurn=false){
  shared_ptr<LocalVoice::Decoder> engine;
  if(embedded){
   // User already started the mic. Buffer the selected input during model
   // verification and warm-up. No audio can be decoded by an invalid model.
   engine=make_shared<LocalVoice::Decoder>(id);
-  engine->automaticLanguage=automaticLanguage;
   if(id!=micEpoch)return;
   thread([engine,id,small]{
    try{if(id==micEpoch)engine->load(small);}catch(...){}

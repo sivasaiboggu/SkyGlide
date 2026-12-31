@@ -786,7 +786,7 @@ async function inputs(){
   if(local===true&&await call('speechSmallAvailable').catch(()=>false)===true)
    choices.push(['local:en:small','On device · English · Small'],['local:hi:small','On device · Hindi · Small'],['local:te:small','On device · Telugu · Small'])
   for(const select of [$('setupRecognizer'),$('recognizer')]){
-   select.replaceChildren(new Option(local===true?'Automatic · device language + local retry':'Speech · Windows default',''),...choices.map(([id,name])=>new Option(name,id)))
+   select.replaceChildren(new Option(local===true?'Automatic · device language':'Speech · Windows default',''),...choices.map(([id,name])=>new Option(name,id)))
    if(profile&&!choices.some(([id])=>id===profile))select.add(new Option('Unavailable · choose a language',profile))
    select.value=profile
   }

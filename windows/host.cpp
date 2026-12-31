@@ -950,7 +950,7 @@ void localCapture(int id,bool diagnostic,const string& endpoint,const string& pr
  string language=!_wcsnicmp(locale,L"te",2)?"te":!_wcsnicmp(locale,L"hi",2)?"hi":"en";
  if(!profile.empty())language=profile.substr(6,2);
  const bool small=profile.size()>8&&profile.substr(8)==":small";
- Speech::listen(id,language,true,diagnostic,endpoint,small,pinned,false,false,false,false,name,false,false,profile.empty()&&!diagnostic);
+ Speech::listen(id,language,true,diagnostic,endpoint,small,pinned,false,false,false,false,name);
 }
 void testLevel(int id,UINT device,bool playback,bool sampleTest,string route){
  auto source=!route.empty()?wide(route):(playback||device==WAVE_MAPPER)?wstring{}:endpointID(device);

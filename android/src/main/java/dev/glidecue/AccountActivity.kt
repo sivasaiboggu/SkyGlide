@@ -34,6 +34,7 @@ class AccountActivity : ComponentActivity() {
         val scope = rememberCoroutineScope()
         var secret by remember { mutableStateOf("") }
         var saved by remember { mutableStateOf(keyStore.saved()) }
+        var monthly by remember { mutableStateOf(monthlyRequestLimit().toString()) }
         var unbilled by remember { mutableStateOf(false) }
         var accepted by remember { mutableStateOf(false) }
         var selected by remember { mutableStateOf(planModel().ifBlank { GeminiConfig.live }) }
@@ -98,6 +99,23 @@ class AccountActivity : ComponentActivity() {
             OutlinedTextField(secret, { secret = it.take(201); unbilled=false }, singleLine=true,
                 modifier=Modifier.fillMaxWidth(), visualTransformation=PasswordVisualTransformation(),
                 label={ Text(if (saved) "Replace API key" else "Gemini API key") })
+            val total = runCatching { monthlyAttempts().toString() }.getOrDefault("Check date")
+            Text("This month · $total attempts on this phone. Includes retries. Resets on Pacific time.")
+            OutlinedTextField(monthly, { next ->
+                if (next.length <= 4 && next.all { it in '0'..'9' }) monthly = next
+            }, singleLine=true, enabled=!busy, modifier=Modifier.fillMaxWidth(),
+                label={ Text("Monthly request limit (0–3100)") })
+            Text("Zero blocks new Gemini requests, including for saved keys. This is a request count, not a billing limit.")
+            OutlinedButton({
+                val limit = monthly.toIntOrNull()
+                if (limit == null || limit !in 0..3100) status = "Choose 0 to 3100 attempts."
+                else runTask("Saving limit…") {
+                    val ok = withContext(Dispatchers.IO) {
+                        getSharedPreferences("account", android.content.Context.MODE_PRIVATE).edit().putInt("monthLimit",limit).commit()
+                    }
+                    if (ok) "Monthly limit saved." else "Could not save limit. Check device storage."
+                }
+            }, enabled=!busy) { Text("Save request limit") }
             val counts = attemptCounts()
             Text("Today · ${counts.values.sum()} / 100 device attempts")
             Row(verticalAlignment=Alignment.CenterVertically) {
@@ -122,7 +140,9 @@ class AccountActivity : ComponentActivity() {
                 Text("I am 18+ and agree to share my requests with Google. People may review them to improve Google products.")
             }
             Button({
-                if (!accepted) status="Read and accept the sharing terms first."
+                val limit = monthly.toIntOrNull()
+                if (limit == null || limit !in 1..3100) status="Set a monthly request limit from 1 to 3100 to use Gemini."
+                else if (!accepted) status="Read and accept the sharing terms first."
                 else if (!unbilled) status="Check billing in Google AI Studio first."
                 else if (secret.isBlank() && !saved) status="Enter your Gemini API key."
                 else runTask("Saving…") {
@@ -134,7 +154,7 @@ class AccountActivity : ComponentActivity() {
                         keyStore.read()
                     }
                     saved=true
-                    getSharedPreferences("account", android.content.Context.MODE_PRIVATE).edit().putBoolean("unbilledProject",true).apply()
+                    getSharedPreferences("account", android.content.Context.MODE_PRIVATE).edit().putBoolean("unbilledProject",true).putInt("monthLimit",limit).apply()
                     choosePlanModel(choice)
                     finish()
                     "Saved."

@@ -53,7 +53,7 @@ with sync_playwright() as pw:
         if(op==='look'&&arg==='fields'&&window.slowFields-->0)return {id:4,windowId:'9',pid:42,labels:[],title:'Draft'}
         if(op==='emptyNote')return window.blank?81:0
         if(op==='recordingOutputs')return [['speaker','USB headphones']]
-        if(op==='recordingInputs')return [[0,'Headset'],[1,'USB mic']]
+        if(op==='recordingInputs')return window.testInputs||[[0,'Headset'],[1,'USB mic']]
         if(op==='savePersonal')prefs=arg
         if(op==='look'&&arg==='ocr')return 'Open Calculator'
         if(op==='look'&&window.noFocus)throw Error('Select a window first.')
@@ -1006,6 +1006,23 @@ with sync_playwright() as pw:
     el("done").click()
     submit("/settings")
     expect(el("settings")).to_be_visible()
+    # A matching name alone cannot authorize a different recording endpoint.
+    page.evaluate("window.testInputs=[['{fixture}','Headset']];signal('inputsChanged','')")
+    el("devices").select_option("{fixture}:Headset")
+    el("continuous").check()
+    el("done").click()
+    el("mic").click()
+    page.evaluate("window.testInputs=[['{other}','Headset']];signal('micRetry','Selected microphone unavailable.')")
+    expect(el("message")).to_contain_text("Waiting for the same input")
+    page.wait_for_timeout(1050)
+    assert page.evaluate("calls.filter(x=>x[0]==='mic').at(-1)[1]==='off'")
+    page.evaluate("window.testInputs=[['{fixture}','Headset']]")
+    page.wait_for_function("()=>calls.filter(x=>x[0]==='mic').at(-1)[1]==='on'",timeout=5000)
+    page.evaluate("signal('micRetry','Headset unplugged')")
+    el("cancel").click()
+    page.wait_for_timeout(950)
+    assert page.evaluate("calls.filter(x=>x[0]==='mic').at(-1)[1]==='off'")
+    print("PASS reconnect only to the original endpoint and never after Stop")
     # Exercise the same loopback page without giving it a real key or network access.
     from urllib.parse import unquote
     settings = browser.new_page(viewport=dict(width=376,height=720))

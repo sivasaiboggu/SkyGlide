@@ -110,7 +110,22 @@ bool write(const string& id){
  DWORD_PTR result=0,after=0;
  if(!SendMessageTimeoutW(reviewed->editor,EM_REPLACESEL,TRUE,(LPARAM)reviewed->text.c_str(),
                          SMTO_ABORTIFHUNG|SMTO_BLOCK,300,&result))return false;
- return length(reviewed->editor,after)&&after==before+reviewed->text.size()&&
-        position(reviewed->editor,caret)&&caret==reviewed->caret+reviewed->text.size();
+ if(!length(reviewed->editor,after)||after!=before+reviewed->text.size()||
+    !position(reviewed->editor,caret)||caret!=reviewed->caret+reviewed->text.size())return false;
+ // Only an originally empty document may be read back. Existing notes stay private.
+ if(before)return true;
+ Com<IUIAutomationElement> finalField;
+ BOOL unchanged=FALSE;
+ if(GetForegroundWindow()!=reviewed->window||processId(reviewed->window)!=reviewed->pid||
+    documentEditor(reviewed->window,finalField,caret)!=reviewed->editor||
+    FAILED(ua->CompareElements(finalField.p,reviewed->field.p,&unchanged))||!unchanged||
+    caret!=after||after>240)return false;
+ wchar_t readback[242]{};
+ DWORD_PTR copied=0;
+ const bool exact=SendMessageTimeoutW(reviewed->editor,WM_GETTEXT,after+2,(LPARAM)readback,
+                                      SMTO_ABORTIFHUNG|SMTO_BLOCK,300,&copied)&&
+                  copied==after&&reviewed->text.compare(0,after,readback,copied)==0;
+ SecureZeroMemory(readback,sizeof readback);
+ return exact&&GetForegroundWindow()==reviewed->window&&processId(reviewed->editor)==reviewed->pid;
 }
 }

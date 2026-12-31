@@ -30,6 +30,23 @@ internal fun Context.attemptCounts() = GeminiConfig.models.associateWith {
     if (usage().getString("day","")==day()) usage().getInt(it,0) else 0
 }
 
+internal fun monthAttempts(savedDay: String, savedAttempts: Int, today: String): Int {
+    if (savedDay.isEmpty()) return 0
+    val previous = LocalDate.parse(savedDay)
+    val current = LocalDate.parse(today)
+    require(!previous.isAfter(current) && savedAttempts >= 0)
+    return if (previous.year == current.year && previous.month == current.month) savedAttempts else 0
+}
+
+internal fun Context.monthlyAttempts(today: String = day()): Int {
+    val data = usage()
+    val baseline = GeminiConfig.models.sumOf { data.getInt(it, 0) }
+    return monthAttempts(data.getString("day","").orEmpty(), data.getInt("monthCount", baseline), today)
+}
+
+internal fun Context.monthlyRequestLimit() = getSharedPreferences("account", Context.MODE_PRIVATE)
+    .getInt("monthLimit", 0).coerceIn(0,3100)
+
 internal fun geminiText(root: JSONObject): String {
     val candidates = root.getJSONArray("candidates")
     require(candidates.length()==1)
@@ -71,13 +88,23 @@ internal class GeminiClient(private val app: Context) {
         if (app.activeModel() !in GeminiConfig.models) throw AccountFailure("Model disconnected.")
         if (!app.getSharedPreferences("account", Context.MODE_PRIVATE).getBoolean("unbilledProject",false))
             throw AccountFailure("Confirm billing is disabled in Models before using Gemini.")
-        if (app.attemptCounts().values.sum() >= 100)
+        val today = day()
+        val monthCount = runCatching { app.monthlyAttempts(today) }.getOrElse {
+            throw AccountFailure("Check the phone date and usage record before trying Gemini.")
+        }
+        val limit = app.monthlyRequestLimit()
+        if (limit == 0) throw AccountFailure("Gemini requests are off. Set a monthly request limit in Models or use Local.")
+        if (monthCount >= limit) throw AccountFailure("Monthly Gemini request limit reached. Use Local.")
+        val sameDay = usage.getString("day","") == today
+        if (sameDay && GeminiConfig.models.sumOf { usage.getInt(it,0) } >= 100)
             throw AccountFailure("Daily usage limit reached. Use local commands until midnight Pacific.")
         val key = GeminiKey(app).read()
         val edit = usage.edit()
-        if (usage.getString("day","")!=day()) edit.clear()
-        check(edit.putString("day",day()).putLong("last",System.currentTimeMillis())
-            .putInt(model,(app.attemptCounts()[model] ?: 0)+1).commit())
+        if (!sameDay) edit.clear()
+        val count = if (sameDay) usage.getInt(model,0) else 0
+        if (!edit.putString("day",today).putLong("last",System.currentTimeMillis())
+            .putInt("monthCount",monthCount+1).putInt(model,count+1).commit())
+            throw AccountFailure("Could not save usage. Check device storage. No request sent.")
         try { block(key) }
         finally { usage.edit().putLong("last",System.currentTimeMillis()).apply() }
     }

@@ -154,3 +154,12 @@ Compared the [BlueSki Windows controls](https://github.com/gvbytes/BlueSki/blob/
 
 Base 88c646d includes PR #17. Added full-utterance Hindi/Telugu/English shortcuts and negative tests on Windows then Android. Keep the existing Win32/WebView2 bridge for release compatibility and Kotlin on the phone. The inline bar now requests 440 × 56 with a 48 px logo inside a 52 px collapsed window. Click the logo to fold when idle, drag to move, use the three dots for the next request type and settings. Default and Fastest use existing measured input pacing, with no model-speed claim. Local sequences have pause and resume with a 15 s timeout and an additional cancellation check after arming. Never continue if input preparation crossed a pause.
 Local targeted JS tests passed 13/13. Hosted panel, native and emulator validation pending. Device, provider, real mixed-speech accuracy and task acceptance remain open. No paid traffic.
+
+### Input recovery, verification and monthly limits
+
+The first compact-panel build passed packaged UI, simulated voice dispatch and native browser tests. The following changes require a new run.
+
+- Windows waits for the same pinned endpoint after a disconnect in continuous local mode. Duplicate display names do not authorize another input. Stop cancels the poll. Legacy device indices still require reselection. Read back only newly filled, originally empty Notepad editors. A mismatch fails without replaying the write.
+- Windows hosted text requests now reserve against daily and monthly caps. Zero or missing limits block requests. Interrupted streams keep their reservations. The first monthly total includes available daily history. This estimate cannot cap external voice, Gemini screen tasks or other applications.
+- Android collapses the route selector into options, uses one send/mic/stop button, follows system theme for the command row, and supports faster local pacing while retaining screen checks. Android Gemini attempts are counted across models and retries, defaulting to zero until configured in Models. The app cannot verify cloud billing.
+- Local build python windows/build.py --ui passed. node --test tests/*.test.js passed 14 targeted tests in the partial working copy. Physical mic, full task benchmark, real provider latency, one-hour endurance, trusted signing and deployment remain pending.

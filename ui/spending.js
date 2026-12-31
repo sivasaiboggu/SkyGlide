@@ -47,6 +47,32 @@ const Spending=(()=>{
   const spent=charge(ticket.config,usage.prompt_tokens,usage.completion_tokens)
   return {...ticket.row,reserved:ticket.row.reserved-ticket.amount,spent:ticket.row.spent+spent}
  }
- return {amount,ledger,charge,settings,reserve,settle,dollars}
+ // Daily and monthly totals are stored with the same preferences write.
+ // An incomplete stream keeps its entire reservation for both periods.
+ function month(saved,previous,today=day()){
+  const period=today.slice(0,7)
+  const source=saved||previous
+  if(!source)return {date:period+'-01',spent:0,reserved:0}
+  if(typeof source.date!=='string'||!/^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(source.date)||
+     !Number.isSafeInteger(source.spent+source.reserved))throw Error('Invalid monthly spending record.')
+  ledger(source,today)
+  return source.date.slice(0,7)===period?{...source,date:period+'-01'}:{date:period+'-01',spent:0,reserved:0}
+ }
+ function reserveBoth(config,provider,previous,monthly,body,today=day()){
+  const ticket=reserve(config,provider,previous,body,today)
+  const row=month(monthly,previous,today)
+  if(!Number.isSafeInteger(config.monthly)||row.spent+row.reserved+ticket.amount>config.monthly)
+   throw Error('Monthly text budget reached. No request sent.')
+  row.reserved+=ticket.amount
+  return {...ticket,month:row}
+ }
+ function settleBoth(ticket,raw){
+  const row=settle(ticket,raw)
+  if(row===ticket.row)return ticket
+  const spent=ticket.month.spent+(row.spent-ticket.row.spent)
+  if(!Number.isSafeInteger(spent))throw Error('Usage exceeds the monthly meter range.')
+  return {...ticket,row,month:{...ticket.month,spent,reserved:ticket.month.reserved-ticket.amount}}
+ }
+ return {amount,ledger,charge,settings,reserve,settle,dollars,month,reserveBoth,settleBoth}
 })()
 if(typeof module!=='undefined')module.exports=Spending

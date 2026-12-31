@@ -135,7 +135,7 @@ $('shortcut').onchange=()=>changeShortcut($('shortcut').value)
 function save(){
  if(provider&&metered(provider)&&page==='settings'){
   try{
-   prefs.textPrices=Spending.settings(provider.id,provider.model,$('dailyLimit').value||'0',$('inputRate').value||'0',$('outputRate').value||'0')
+   prefs.textPrices={...Spending.settings(provider.id,provider.model,$('dailyLimit').value||'0',$('inputRate').value||'0',$('outputRate').value||'0'),monthly:Spending.amount($('monthLimit').value||'0')}
    showMeter()
   }catch(e){$('apiPrices').open=true;$('dayTotal').textContent=error(e);return Promise.reject(e)}
  }
@@ -329,8 +329,10 @@ $('mute').onclick=async()=>{
  layout()
  if(!running&&!review)$('command').focus()
 }
+let waitingForInput=false
 let micSession=0,pushToTalk=false,overlap=false
 function stopMic(){
+ waitingForInput=false
  ++micSession
  VoiceDoctor.stop()
  previewGuide()
@@ -364,9 +366,30 @@ function feedback(text){
  if(page==='bar'){$('command').placeholder=text;if(mic)$('heard').textContent=text}
  else $(page==='setup'?'result':'meter').textContent=text
 }
+// Reconnect only to the selected endpoint, never a similar device name.
+// A cancelled or replaced session cannot reopen capture after enumeration.
+function waitForHeadset(){
+ waitingForInput=true
+ const session=micSession,pinned=device
+ const current=()=>waitingForInput&&session===micSession&&device===pinned&&handsFree&&!mic&&page==='bar'
+ const poll=async()=>{
+  if(!current())return
+  let list
+  try{list=await call('recordingInputs')}catch{}
+  if(!current())return
+  if(Array.isArray(list)&&list.some(row=>Array.isArray(row)&&typeof row[0]==='string'&&
+      row[0].startsWith('{')&&pinned.startsWith(row[0]+':'))){
+   waitingForInput=false
+   return listen(false,true)
+  }
+  resumeTimer=setTimeout(poll,2000)
+ }
+ clearTimeout(resumeTimer)
+ resumeTimer=setTimeout(poll,750)
+}
 function resume(delay=200){
  clearTimeout(resumeTimer)
- if(!handsFree||mic||waitingVoice||page!=='bar')return
+ if(!handsFree||mic||waitingVoice||waitingForInput||page!=='bar')return
  resumeTimer=setTimeout(()=>{if(handsFree&&!mic&&!waitingVoice&&page==='bar')listen(false,true)},delay)
 }
 async function listen(test=false,again=false,probe='',hold=false){
@@ -708,7 +731,7 @@ function cancel(clear=true){
  if(page==='bar')report()
 }
 $('cancel').onclick=()=>{
- if(running||waitingVoice)return cancel()
+ if(running||waitingVoice||waitingForInput)return cancel()
  if(review){if(review.args)recordAction(review.args[1],'cancelled');cancel(false);resume();return}
  setGuide();call('caption','clear');report()
 }
@@ -784,10 +807,12 @@ function showMeter(){
  if(!on)return
  try{
   const row=Spending.ledger(prefs.textLedger)
-  $('dayTotal').textContent='Today · '+Spending.dollars(row.spent)+' estimated · '+Spending.dollars(row.reserved)+' reserved'
+  const monthly=Spending.month(prefs.textMonth,prefs.textLedger)
+  $('dayTotal').textContent='Today · '+Spending.dollars(row.spent)+' estimated · '+Spending.dollars(row.reserved)+' reserved · Month '+Spending.dollars(monthly.spent)+' estimated · '+Spending.dollars(monthly.reserved)+' reserved'
  }catch(e){$('dayTotal').textContent=error(e)}
 }
-async function saveLedger(row){
+async function saveLedger(row,month){
+ prefs.textMonth=month
  prefs.textLedger=row
  showMeter()
  if(!await call('savePersonal',JSON.stringify(prefs)))throw Error('Could not store the daily spending record. Check Settings.')
@@ -803,6 +828,7 @@ function providerConfig(c){
  const config=prefs.textPrices
  const same=config&&provider&&config.id===provider.id&&config.model===provider.model
  $('dailyLimit').value=(config?.limit||0)/1e6
+ $('monthLimit').value=(config?.monthly||0)/1e6
  $('inputRate').value=same&&config.input?config.input/1e6:''
  $('outputRate').value=same&&config.output?config.output/1e6:''
  showMeter()
@@ -837,8 +863,8 @@ async function providerReply(q,text,id,conversation=null,structured=!conversatio
   if(q.id==='cloud'){body.max_completion_tokens=800;if(!conversation)body.response_format={type:'json_object'}}
   else body.max_tokens=800
   if(['cloud','deepseek','router'].includes(q.id))body.stream_options={include_usage:true}
-  ticket=Spending.reserve(prefs.textPrices,q,prefs.textLedger,body)
-  await saveLedger(ticket.row)
+  ticket=Spending.reserveBoth(prefs.textPrices,q,prefs.textLedger,prefs.textMonth,body)
+  await saveLedger(ticket.row,ticket.month)
   if(id!==epoch||provider!==q||!$('useProvider').checked)throw Error('Request cancelled.')
   $('costNow').hidden=false
   $('costNow').textContent=Spending.dollars(ticket.amount)+' reserved · text only'
@@ -846,8 +872,8 @@ async function providerReply(q,text,id,conversation=null,structured=!conversatio
  }
  const raw=await call('chat',q.id,metered(q)?'@windows':'',JSON.stringify(body),String(id))
  if(ticket&&id===epoch&&prefs.textLedger===ticket.row){
-  const result=Spending.settle(ticket,raw)
-  if(result!==ticket.row)await saveLedger(result)
+  const result=Spending.settleBoth(ticket,raw)
+  if(result!==ticket)await saveLedger(result.row,result.month)
   if(id===epoch)$('costNow').textContent=$('dayTotal').textContent
  }
  return {Answer:Engine.replyStream(local,structured)(raw,true)}
@@ -2706,6 +2732,12 @@ window.signal=(name,data)=>{
   const message=data||'Your input changed. Check Settings.'
   if(test)return feedback(message)
   if(device&&/unavailable|disconnected|unplugged|no longer connected/i.test(message)){
+   if(handsFree&&device.startsWith('{')&&device.includes('}:')){
+    report('Selected microphone disconnected. Waiting for the same input. Press Stop to cancel.','Microphone')
+    $('cancel').textContent='Stop'
+    waitForHeadset()
+    return
+   }
    cancel();return report(message+' Reconnect it and tap the mic, or pick Automatic in Settings.','Microphone')
   }
   if(!handsFree)return report(message,'Microphone')

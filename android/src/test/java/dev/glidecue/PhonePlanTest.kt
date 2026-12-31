@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PhonePlanTest {
+    @Test fun monthlyGeminiAttemptsSurviveMidnightAndRejectClockRollback() {
+        assertEquals(4, monthAttempts("2026-12-01",4,"2026-12-31"))
+        assertEquals(0, monthAttempts("2026-12-31",4,"2027-01-01"))
+        assertEquals(0, monthAttempts("",0,"2027-01-01"))
+        assertTrue(runCatching { monthAttempts("2027-01-01",4,"2026-12-01") }.isFailure)
+        assertTrue(runCatching { monthAttempts("2027-01-01",-1,"2027-01-01") }.isFailure)
+    }
+
     @Test fun mixedLanguageCommandsRequireTheWholeUtterance() {
         for (words in listOf("Calculator ko kholo", "calculator खोल दो", "calculator open చేయి", "క్యాలిక్యులేటర్ open cheyi!"))
             assertEquals("open calculator", englishVoiceTurn(words))

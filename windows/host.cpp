@@ -1643,7 +1643,7 @@ void bridge(const char* id,const char* raw,void*){
   if(!Notepad::draft||Notepad::draft->chars||!Notepad::write(arg)){
    armed=false;Notepad::clear();bad("Check Notepad before retrying. The editor or document changed.");return;
   }
-  done("true");return;
+  done(quote("verifiedField"));return;
  }
  if(op=="notepadReview"||op=="notepadWrite"){
   if(!listening||dockTalk||watch.hwnd){

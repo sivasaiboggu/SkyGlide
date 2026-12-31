@@ -395,12 +395,13 @@ html #bar.inline.folded:not([hidden]) #composer{padding:0;justify-content:center
 <div class="tile inputCard"><strong>Other models · optional text only</strong>
 <small id="providerStatus" role="status">Local commands work without an account.</small>
 <details id="apiPrices" hidden>
-<summary>Daily text budget</summary>
+<summary>Daily and monthly text budgets</summary>
 <small>Enter this model’s highest published prices in USD. The budget applies to hosted text here. Voice and external apps have separate billing. Use provider limits for a hard cap.</small>
+<label>Monthly limit ($) <input id="monthLimit" inputmode="decimal" maxlength="12" value="0"></label>
 <label>Daily limit ($) <input id="dailyLimit" inputmode="decimal" maxlength="12" value="0"></label>
 <label>Input ($ per million tokens) <input id="inputRate" inputmode="decimal" maxlength="12"></label>
 <label>Output ($ per million tokens) <input id="outputRate" inputmode="decimal" maxlength="12"></label>
-<small>Missing prices or a zero limit block hosted text. Interrupted replies keep the estimate reserved until midnight UTC.</small>
+<small>Missing prices or a zero limit block hosted text. Incomplete replies stay reserved through each UTC period. The first monthly record includes available daily usage only.</small>
 </details><output hidden id="dayTotal" aria-live="polite"></output>
 <button id="providers">Text providers ↗</button>
 <label id="providerRow" hidden><input type="checkbox" id="useProvider"> <span id="providerName"></span></label>

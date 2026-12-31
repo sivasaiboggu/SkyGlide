@@ -402,9 +402,11 @@ class Cue : AccessibilityService() {
         cancel()
         val token = session
         val expected = destination ?: app
+        val fastest = getSharedPreferences("appearance", MODE_PRIVATE).getBoolean("fastestSteps", false)
         val panel = TextView(this).apply {
             setTextColor(0xfffff1e4.toInt())
             textSize = 16f
+            minimumHeight = (48 * resources.displayMetrics.density).toInt()
             setPadding(36, 24, 36, 24)
             background = GradientDrawable().apply { cornerRadius = 64f; setColor(0xf5292539.toInt()) }
             text = "SkyGlide  ·  Stop"
@@ -481,7 +483,7 @@ class Cue : AccessibilityService() {
                     if (index == commands.size) return completeStage()
                     deadline = now + 2500
                 }
-                handler.postDelayed({ advance() }, 120)
+                handler.postDelayed({ advance() }, if (fastest) 60L else 120L)
                 return
             }
             if (sentAt >= 0) {
@@ -531,7 +533,7 @@ class Cue : AccessibilityService() {
                 if (!perform(Command(direction), root)) return stop("No available scroll area. Stopped.")
                 scrolls++
                 deadline = now + 2200
-                handler.postDelayed({ advance() }, 380)
+                handler.postDelayed({ advance() }, if (fastest) 250L else 380L)
                 return
             }
             panel.text = "SkyGlide  ·  ${index + 1}/${commands.size}   ■ Stop"
@@ -556,7 +558,7 @@ class Cue : AccessibilityService() {
             awaitingTap = action.verb == "tap"
             if (scrolling || awaitingTap) sentAt = dispatched
             // Only advance when a matching accessibility event is observed.
-            handler.postDelayed({ advance() }, if (sentAt >= 0) 80L else 350L)
+            handler.postDelayed({ advance() }, if (sentAt >= 0) 80L else if (fastest) 140L else 350L)
         }
         handler.post { advance() }
     }

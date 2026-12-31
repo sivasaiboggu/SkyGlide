@@ -60,3 +60,15 @@ Try “Notes open cheyi tarvata type Hello World”, “YouTube pe search karo R
 Try “Open Chrome and go to github.com and search for SkyGlide”. Use Chrome, Firefox, Edge or Brave, with GitHub, YouTube, Google or Reddit. The browser must be installed. On Android a successful handoff means Android accepted the explicit website request. Verify the result page separately. On Windows try “Instead open Paint” while a previous launch is still waiting. Any queued movement from that old plan should be cancelled.
 
 For Android dictation, focus an empty public editor, tap the floating logo and say “Dictate Hello World”. Keep the editor in focus. SkyGlide checks the text once inserted and will not retry the write automatically if the field changes. It does not send the draft.
+
+### Multilingual speech
+
+On Windows, keep Automatic to allow a second local language check on uncertain short phrases. If an eligible shortcut appears, repeat the request or choose Edit suggestion to put it in the text box. Check the text and press Enter to run. Ignoring the suggestion never executes it. On Android 14 or later, automatic on-device recognition requests high-precision language switching. Support depends on the installed recognizer and speech packs. A fixed language disables switching.
+
+Try these first by typing, then speaking. All three request a YouTube search for Red Pandas in Chrome. Search terms go to the website.
+
+- Chrome kholo aur YouTube pe Red Pandas search karo
+- क्रोम में यूट्यूब पर Red Pandas खोजो
+- క్రోమ్ లో యూట్యూబ్ లో Red Pandas వెతుకు
+
+A typed success verifies routing. Check the actual transcript and destination separately when speaking.

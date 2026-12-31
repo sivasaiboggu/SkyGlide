@@ -199,3 +199,11 @@ Android supports a site search in a named Chrome, Edge, Firefox or Brave package
 ### Decoder timing follow-up
 
 5508036 passed all seven jobs and both Android suites (52 per API). Synthetic Windows English matched 32/32 including review-only transcripts. The browser replay met one second only 12/20 times. Its slowest decode took 2099 ms of 2306 ms. Hindi and Telugu navigation samples remained uncertain or empty. Full-context retry on the optional small model took roughly 15 seconds for some short turns. Retain the confidence checks. Bound the retry context, supply localized vocabulary on that retry alone and use process affinity to keep CPU capacity available for capture and rendering. Report decoder timings separately on the next replay. Cross-run changes on hosted machines cannot isolate the contribution of each change.
+
+### Local speech recovery and multilingual site commands · 1 January 2027
+
+Backup branch backup/before-speech-3d6cb37. Previous run 52953904113 passed 151 JS tests, both 52-test Android suites and the synthetic English scroll replay 20/20 under one second. Hindi and Telugu audio remained uncertain. Language-aware parsing cannot repair a misheard waveform.
+
+Windows invalidates a stale decode on new speech onset. Automatic mode can retry a short weak final once using Whisper language detection on the same in-memory samples. Only a fixed navigation or launcher suggestion may be exposed. The alternate is never promoted to an action. Edit copies a suggestion into the composer without executing. New speech or five seconds dismisses it. Explicit language profiles, diagnostics and confident finals skip the retry. Android 14+ automatic on-device speech requests high-precision switching among English, Hindi and Telugu. Unsupported settings or missing models can fall back to the current language before trying other local packs. Fixed language and system speech keep their original routes.
+
+Both platforms recognize browser and site names in Hindi, Telugu and mixed English requests. Local JS discovery passed 18 tests. The UI build and C++ audio tests passed. Require hosted builds and emulator checks plus independent hardware recognition tests. No API keys, paid traffic or live third-party accounts used.

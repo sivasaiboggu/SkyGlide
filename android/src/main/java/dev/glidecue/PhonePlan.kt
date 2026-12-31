@@ -15,7 +15,31 @@ private val fieldIntent = Regex("""(?i)(?:click|tap|select|focus)(?: on)? (?:the
 private val fieldTail = Regex("""(?i)(?:put|type|write|enter) (.{1,120}?) (?:in|into) (?:the )?(city|title|first name|last name|company|country|subject|search|filter)(?: field| box| bar)?[.!?]?""")
 private val appAndStep = Regex("""(?i)(?:open|launch|start|in) (?:the )?(chrome|firefox|edge|brave|youtube|spotify|settings|maps|clock|calculator)(?: app)?,? (?:and then |and |then )?((?:scroll |tap |click |select |focus |fill |put |type |enter |write |new tab\b|open a new tab\b).*)""")
 private val mixedNote = Regex("""(?i)(?:notes(?: app)?|नोटपैड|నోట్స్) (?:kholo|खोलो|open (?:karo|cheyi|చేయి)|తెరువు) (?:aur|और|phir|tarvata|తర్వాత|and) (?:type|write|लिखो|టైప్ చేయి) (.+)""")
-private val mixedWeb = Regex("""(?i)(youtube|google|github|wikipedia|यूट्यूब|గూగుల్) (?:pe|par|पर|lo|లో) (?:search (?:karo|करो|cheyi|చేయి)|ढूंढो) (.+)""")
+private val browserPrefix = Regex("""(?i)(chrome|edge|firefox|brave|क्रोम|క్రోమ్) (?:mein|में|lo|లో|kholo aur|खोलो और|open cheyi tarvata|తెరువు తర్వాత) (.+)""")
+private val mixedWeb = Regex("""(?i)(youtube|google|github|wikipedia|यूट्यूब|गूगल|గూగుల్|యూట్యూబ్) (?:pe|par|पर|lo|లో) (.+)""")
+private val verbFirst = Regex("""(?i)(?:search (?:karo|करो|cheyi|చేయి)|ढूंढो|खोजो|వెతుకు) (.+)""")
+private val verbLast = Regex("""(?i)(.+?) (?:search (?:karo|करो|cheyi|చేయి)|सर्च करो|खोजो|खोजें|వెతుకు|వెతకండి|సెర్చ్ చేయి)""")
+private val unsupportedQuery = Regex("""(?i)\b(?:then|never|don't|do not|mat|nahi|vaddu|kaadu|password|otp|token|pin|send|pay|delete|submit|install|click|tap|open|type|approve|allow|go to|scroll|switch|zoom|in a new tab)\b|मत |नहीं|వద్దు|చేయకు|@|://|\d{5}|[\u202a-\u202e\u2066-\u2069]""")
+
+private fun spokenSearch(phrase: String): String? {
+    val clean = phrase.trimEnd('।', '.', '!', '?')
+    val scope = browserPrefix.matchEntire(clean)
+    val target = mixedWeb.matchEntire(scope?.groupValues?.get(2) ?: clean) ?: return null
+    val (provider, body) = target.destructured
+    val query = (verbFirst.matchEntire(body) ?: verbLast.matchEntire(body))?.groupValues?.get(1)?.trim() ?: return null
+    if (query.length !in 1..140 || unsupportedQuery.containsMatchIn(query) || privateText(query)) return null
+    val site = when (provider) {
+        "यूट्यूब", "యూట్యూబ్" -> "YouTube"
+        "गूगल", "గూగుల్" -> "Google"
+        else -> provider
+    }
+    val browser = when (val app = scope?.groupValues?.get(1)) {
+        "क्रोम", "క్రోమ్" -> "Chrome"
+        else -> app
+    }
+    val request = (if (browser == null) "" else "In $browser, ") + "Search $site for $query"
+    return request.takeIf { siteSearch(it) != null }
+}
 
 private fun namedFieldIntent(request: String): String? {
     fieldIntent.matchEntire(request)?.let { return "fill " + it.groupValues[1] + " with " + it.groupValues[2] }
@@ -28,15 +52,7 @@ internal fun mixedLocalCommand(raw: String): String {
     if (raw.length > 200 || raw.any { it.isISOControl() }) return raw
     val phrase = raw.trim().replaceFirst(Regex("""(?i)^(?:(?:can|could|would) you )?(?:please )?"""), "")
     mixedNote.matchEntire(phrase)?.let { return "Open notes then type " + it.groupValues[1] }
-    mixedWeb.matchEntire(phrase)?.let {
-        val site = when (it.groupValues[1]) {
-            "यूट्यूब" -> "YouTube"
-            "గూగుల్" -> "Google"
-            else -> it.groupValues[1]
-        }
-        val request = "Search $site for " + it.groupValues[2]
-        if (siteSearch(request) != null) return request
-    }
+    spokenSearch(phrase)?.let { return it }
     namedFieldIntent(phrase)?.let { return it }
     appAndStep.matchEntire(phrase)?.let {
         val (app, tail) = it.destructured
@@ -45,6 +61,13 @@ internal fun mixedLocalCommand(raw: String): String {
     }
     val words = java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFC)
         .trim().trimEnd('.', '!', '?', '।').lowercase().replace(Regex(" +"), " ")
+    when (words) {
+        "नीचे स्क्रॉल करें", "नीचे स्क्रोल करो", "नीचे स्क्रॉल करो", "కిందకు స్క్రోల్ చేయండి", "కిందకి స్క్రోల్ చేయండి", "కిందకి స్క్రోల్ చేయి" -> return "scroll down"
+        "ऊपर स्क्रॉल करें", "ऊपर स्क्रोल करो", "ऊपर स्क्रॉल करो", "పైకి స్క్రోల్ చేయండి", "పైకి స్క్రోల్ చేయి" -> return "scroll up"
+        "क्रोम खोलें", "क्रोम खोलो", "క్రోమ్ తెరవండి", "క్రోమ్ తెరువు" -> return "open chrome"
+        "कैलकुलेटर खोलें", "క్యాలిక్యులేటర్ తెరవండి" -> return "open calculator"
+        "नया टैब खोलें", "కొత్త ట్యాబ్ తెరవండి" -> return "new tab"
+    }
     mixedLaunch.matchEntire(words)?.let {
         return when (it.groupValues[1]) {
             "chrome" -> "open chrome"

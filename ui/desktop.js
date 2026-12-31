@@ -5,6 +5,10 @@ const Desktop=(()=>{
   'कैलकुलेटर खोलो':'open calculator','कैलकुलेटर खोलें':'open calculator','कैलकुलेटर खोलिए':'open calculator',
   'नोटपैड खोलो':'open notepad','नोटपैड खोलें':'open notepad','पेंट खोलो':'open paint',
   'नीचे स्क्रॉल करो':'scroll down','ऊपर स्क्रॉल करो':'scroll up','नीचे जाओ':'scroll down','ऊपर जाओ':'scroll up',
+  'नीचे स्क्रॉल करें':'scroll down','नीचे स्क्रोल करो':'scroll down','ऊपर स्क्रॉल करें':'scroll up','ऊपर स्क्रोल करो':'scroll up',
+  'కిందకు స్క్రోల్ చేయండి':'scroll down','కిందకి స్క్రోల్ చేయండి':'scroll down','పైకి స్క్రోల్ చేయండి':'scroll up',
+  'క్యాలిక్యులేటర్ తెరవండి':'open calculator','క్రోమ్ తెరవండి':'open chrome','क्रोम खोलें':'open chrome',
+  'नया टैब खोलें':'new tab','కొత్త ట్యాబ్ తెరవండి':'new tab',
   'पिछला टैब':'previous tab','अगला टैब':'next tab','नया टैब खोलो':'new tab','नई टैब खोलो':'new tab','nayi tab kholo':'new tab','वापस जाओ':'go back',
   'रुको स्काईग्लाइड':'stop','ruko':'stop','aapu':'stop','aagu':'stop','ఆగు':'stop','వినడం ఆపు':'stop',
   'new tab kholo':'new tab','naya tab kholo':'new tab','new tab open cheyi':'new tab',
@@ -28,6 +32,21 @@ const Desktop=(()=>{
   if(key==='wake up')return {standby:false}
   return {standby:true,text:body}
  }
+ // A named site is mandatory. Never turn the tail of a translated
+ // request into another browser step or an implicit approval.
+ function spokenSearch(phrase){
+  const clean=phrase.replace(/[।.!?]+$/,'')
+  const scope=clean.match(/^(chrome|edge|firefox|brave|क्रोम|క్రోమ్) (?:mein|में|lo|లో|kholo aur|खोलो और|open cheyi tarvata|తెరువు తర్వాత) (.+)$/iu)
+  const target=(scope?scope[2]:clean).match(/^(youtube|google|github|wikipedia|यूट्यूब|गूगल|గూగుల్|యూట్యూబ్) (?:pe|par|पर|lo|లో) (.+)$/iu)
+  if(!target)return ''
+  const body=target[2]
+  const query=(body.match(/^(?:search (?:karo|करो|cheyi|చేయి)|ढूंढो|खोजो|వెతుకు) (.+)$/iu)||
+    body.match(/^(.+?) (?:search (?:karo|करो|cheyi|చేయి)|सर्च करो|खोजो|खोजें|వెతుకు|వెతకండి|సెర్చ్ చేయి)$/iu))?.[1]?.trim()
+  if(!query||query.length>140||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]|\b(?:then|never|don't|do not|mat|nahi|vaddu|kaadu|password|otp|token|pin|send|pay|delete|submit|install|click|tap|open|type|approve|allow|go to|scroll|switch|zoom|in a new tab)\b|मत |नहीं|వద్దు|చేయకు|@|:\/\/|\d{5}/iu.test(query))return ''
+  const site=({'यूट्यूब':'YouTube','गूगल':'Google','గూగుల్':'Google','యూట్యూబ్':'YouTube'})[target[1]]||target[1]
+  const browser=scope&&(/^(क्रोम|క్రోమ్)$/u.test(scope[1])?'Chrome':scope[1])
+  return (browser?'In '+browser+', ':'')+'Search '+site+' for '+query
+ }
  function translate(text){
   const key=text.normalize('NFC').trim().replace(/[।.!?]+$/,'').replace(/\s+/g,' ')
   const local=key.toLowerCase().replace(/^(?:(?:hey[, ]+)?sky *glide|hey[, ]+glide)[,!. ]+/,'')
@@ -40,8 +59,8 @@ const Desktop=(()=>{
    // No generic translation of page content or recursive plan generation.
    const note=phrase.match(/^(?:notes(?: app)?|note ?pad|नोटपैड|నోట్స్) (?:kholo|खोलो|open (?:karo|cheyi|చేయి)|తెరువు) (?:aur|और|phir|tarvata|తర్వాత|and) (?:type|write|लिखो|టైప్ చేయి) (.+)$/iu)
    if(note)return 'Open Notepad then type '+note[1]
-   const web=phrase.match(/^(youtube|google|github|wikipedia|यूट्यूब|గూగుల్) (?:pe|par|पर|lo|లో) (?:search (?:karo|करो|cheyi|చేయి)|ढूंढो) (.+)$/iu)
-   if(web)return 'Search '+({'यूट्यूब':'YouTube','గూగుల్':'Google'}[web[1]]||web[1])+' for '+web[2]
+   const search=spokenSearch(phrase)
+   if(search)return search
    const launch=local.match(/^(?:please )?(calculator|chrome|notepad|notes|notes app|paint|कैलकुलेटर|క్యాలిక్యులేటర్|नोटपैड|నోట్‌ప్యాడ్) (?:ko |को |ని )?(?:kholo|khol do|खोलो|खोल दो|open (?:karo|करो|cheyi|chey|చేయి|చేయండి)|తెరువు)$/u)
    if(launch){
     const name=launch[1]

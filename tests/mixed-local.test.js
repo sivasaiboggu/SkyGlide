@@ -36,3 +36,10 @@ test('known web domains stay in the requested browser, lookalikes never resolve'
   assert.throws(()=>browser.parse(command.replace('.com','.com.evil')))
  }
 })
+test('Hindi and Telugu site commands preserve the requested browser and search text',()=>{
+ for(const words of ['Chrome kholo aur YouTube pe Red Pandas search karo','क्रोम में यूट्यूब पर Red Pandas खोजो।','క్రోమ్ లో యూట్యూబ్ లో Red Pandas వెతుకు']){
+  assert.deepEqual(browser.parse(translate(words)),[{kind:'open',value:'chrome'},{kind:'browse',provider:'youtube',value:'Red Pandas'}])
+ }
+ for(const words of ['Chrome mein Google pe search karo cats then click Pay','YouTube pe cats mat search karo','Type YouTube pe search karo hello','గూగుల్ లో password వెతుకు'])
+  assert.equal(translate(words),words)
+})

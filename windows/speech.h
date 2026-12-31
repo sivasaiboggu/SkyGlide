@@ -254,12 +254,13 @@ VoiceCapture::Start communications(int id,WAVEFORMATEX fmt,HANDLE signal,Consume
 }
 // Thirty-two 10 ms buffers leave room for scheduling jitter. Allow one
 // transcription at a time. Drop overlapping audio instead of queuing commands.
-void listen(int id,string language,bool embedded,bool diagnostic,string choice,bool small,UINT pinned=WAVE_MAPPER,bool meterOnly=false,bool playback=false,bool streaming=false,bool sampleTest=false,const string& pinnedName="",bool gemini=false,bool singleTurn=false){
+void listen(int id,string language,bool embedded,bool diagnostic,string choice,bool small,UINT pinned=WAVE_MAPPER,bool meterOnly=false,bool playback=false,bool streaming=false,bool sampleTest=false,const string& pinnedName="",bool gemini=false,bool singleTurn=false,bool automaticLanguage=false){
  shared_ptr<LocalVoice::Decoder> engine;
  if(embedded){
   // User already started the mic. Buffer the selected input during model
   // verification and warm-up. No audio can be decoded by an invalid model.
   engine=make_shared<LocalVoice::Decoder>(id);
+  engine->automaticLanguage=automaticLanguage;
   if(id!=micEpoch)return;
   thread([engine,id,small]{
    try{if(id==micEpoch)engine->load(small);}catch(...){}
@@ -371,6 +372,9 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
    return;
   }
   if(event==D::start){
+   // Invalidate an old recognizer immediately at speech onset. A new
+   // turn may be too short to produce a preview or a final transcript.
+   if(engine)++engine->revision;
    anchor={GetForegroundWindow(),voiceFocusEpoch.load(),epoch.load()};
    pre.take(clip);post("soundStart","",id);
   }

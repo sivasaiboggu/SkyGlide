@@ -67,7 +67,7 @@ function report(text='',label=''){
  $('bar').classList.remove('talking')
  $('bar').dataset.state=review?'review':label==='Stopped'||label==='Error'?'error':label==='Guide'?'guide':running?(label==='Thinking'?'thinking':'acting'):/^Verified |· Verified in Calculator/.test(text)?'verified':'idle'
  clearTimeout(collapseTimer)
- clearTimeout(choiceTimer);continuation=null;appOptions=[];$('choices').replaceChildren()
+ clearTimeout(choiceTimer);speechSuggestion=false;continuation=null;appOptions=[];$('choices').replaceChildren()
  const guard=running&&!guideTurn&&!review&&label!=='Drawing'&&label!=='Local changes'
  if(guard!==guarded){
   guarded=guard
@@ -786,7 +786,7 @@ async function inputs(){
   if(local===true&&await call('speechSmallAvailable').catch(()=>false)===true)
    choices.push(['local:en:small','On device · English · Small'],['local:hi:small','On device · Hindi · Small'],['local:te:small','On device · Telugu · Small'])
   for(const select of [$('setupRecognizer'),$('recognizer')]){
-   select.replaceChildren(new Option(local===true?'Automatic · device language':'Speech · Windows default',''),...choices.map(([id,name])=>new Option(name,id)))
+   select.replaceChildren(new Option(local===true?'Automatic · device language + local retry':'Speech · Windows default',''),...choices.map(([id,name])=>new Option(name,id)))
    if(profile&&!choices.some(([id])=>id===profile))select.add(new Option('Unavailable · choose a language',profile))
    select.value=profile
   }
@@ -1389,7 +1389,7 @@ function startTimer(seconds){
  let handle=setTimeout(ring,Math.min(seconds*1000,60000))
  timers.add(handle)
 }
-let clearHint,choiceTimer,appOptions=[]
+let clearHint,choiceTimer,appOptions=[],speechSuggestion=false
 function listeningHint(text){
  clearTimeout(clearHint)
  feedback(text)
@@ -2821,6 +2821,7 @@ window.signal=(name,data)=>{
  }
  if(name==='soundEnd'&&mic==='on'&&!review&&!running){if(standby&&handsFree)return feedback(standbyHint);listeningHint('Recognizing…');return}
  if(name==='soundStart'){
+  if(speechSuggestion)report()
   ++utterance
   if(handsFree&&$('duplex').checked&&performance.now()<echoUntil)overlap=true
   if(waitingVoice&&handsFree&&(!stream||$('duplex').checked)){
@@ -2894,7 +2895,18 @@ window.signal=(name,data)=>{
  }
  if(name==='uncertain'&&mic==='on'&&!running&&!review){
   if(/^(?:stop|cancel|stop listening)[.!?]?$/i.test(data.trim()))return cancel()
-  // A recognized phrase is not evidence of acoustic confidence.
+  // Never display arbitrary low-confidence text, including private drafts.
+  const idea=Desktop.translate(data).trim().toLowerCase().replace(/[.!?।]+$/,'')
+  if(handsFree&&!stream&&!standby&&!appOptions.length&&/^(?:open (?:calculator|chrome|notepad)|scroll (?:up|down)|(?:new|next|previous) tab|zoom (?:in|out))$/.test(idea)){
+   prepared=null
+   const turn=utterance,session=micSession,id=epoch
+   report('Unclear · “'+idea+'”? Repeat or edit.','Listening')
+   speechSuggestion=true
+   const current=()=>speechSuggestion&&turn===utterance&&id===epoch&&session===micSession&&mic==='on'&&!running&&!review
+   controls([['Edit suggestion',()=>{if(current())editDraft(idea)}]])
+   choiceTimer=setTimeout(()=>{if(current())report()},5000)
+   return
+  }
   return repeatSpeech()
  }
  if(name==='micError'&&mic==='on'){cancel();report(data,'Microphone');return}

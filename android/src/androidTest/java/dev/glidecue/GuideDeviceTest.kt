@@ -18,6 +18,20 @@ import org.junit.Test
 class GuideDeviceTest {
     @get:Rule val ui = createEmptyComposeRule()
 
+    @Test fun multilingualSearchPreservesBrowserAndQuery() {
+        for (words in listOf("Chrome kholo aur YouTube pe Red Pandas search karo",
+                "क्रोम में यूट्यूब पर Red Pandas खोजो।", "క్రోమ్ లో యూట్యూబ్ లో Red Pandas వెతుకు")) {
+            val phrase = scopedCommand(englishVoiceTurn(words))
+            val task = requireNotNull(siteSearch(phrase))
+            assertEquals("chrome", task.browser)
+            assertEquals("youtube", task.provider)
+            assertEquals("Red Pandas", task.value)
+        }
+        for (words in listOf("Chrome mein Google pe search karo cats then click Pay",
+                "YouTube pe cats mat search karo", "Type YouTube pe search karo hello"))
+            assertEquals(words, mixedLocalCommand(words))
+    }
+
     @Test fun scopedSiteQueriesStayInTheRequestedBrowser() {
         for ((browser, pkg) in browserPackages) {
             val words = "Open $browser and go to github.com and search for SkyGlide"
@@ -39,6 +53,27 @@ class GuideDeviceTest {
         assertNull(siteSearch("In Chrome go to github.com.evil and search for SkyGlide"))
         assertEquals(Command("type", "One then two"), panelCommand("Dictate One then two", 0))
         assertFalse(panelCommand("Dictate One then two", 0)!!.windowRoutine())
+    }
+
+    @Test fun multilingualRecognitionIsLocalAndDegradesToCurrentLanguage() {
+        val languages = SpeechLanguages("", "en-IN")
+        val request = languages.request(true)
+        assertTrue(request.getBooleanExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, false))
+        if (Build.VERSION.SDK_INT >= 34) {
+            val mode = android.speech.RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH
+            assertEquals(android.speech.RecognizerIntent.LANGUAGE_SWITCH_HIGH_PRECISION, request.getStringExtra(mode))
+            assertEquals(listOf("en-IN", "hi-IN", "te-IN"), request.getStringArrayListExtra(
+                android.speech.RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES))
+            assertTrue(languages.advance(android.speech.SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE))
+            assertEquals("en-IN", languages.current)
+            assertFalse(languages.request(true).hasExtra(mode))
+            assertFalse(SpeechLanguages("hi-IN").request(true).hasExtra(mode))
+            assertFalse(SpeechLanguages("", "te-IN").request(false).hasExtra(mode))
+        }
+        assertEquals("scroll down", englishVoiceTurn("नीचे स्क्रॉल करें।"))
+        assertEquals("scroll up", englishVoiceTurn("పైకి స్క్రోల్ చేయండి"))
+        assertEquals("open chrome", englishVoiceTurn("క్రోమ్ తెరవండి"))
+        assertEquals("type క్రోమ్ తెరవండి", englishVoiceTurn("type క్రోమ్ తెరవండి"))
     }
 
     @Test fun automaticLanguageFallbackIsBoundedAndHonoursPins() {

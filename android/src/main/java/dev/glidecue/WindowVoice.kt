@@ -10,7 +10,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.view.Gravity
 import android.view.ViewGroup
@@ -279,10 +278,7 @@ class WindowVoice : Service() {
                         results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull())
                 }
             })
-            recognizer.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtras(localSpeechRequest(languages.current, true))
-                if (route == GuideSpeech.SYSTEM) removeExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE)
-            })
+            recognizer.startListening(languages.request(route != GuideSpeech.SYSTEM))
         } catch (_: SecurityException) {
             end()
         } catch (_: RuntimeException) {

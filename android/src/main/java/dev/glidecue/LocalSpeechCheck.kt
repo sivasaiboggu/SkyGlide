@@ -15,8 +15,35 @@ internal class SpeechLanguages(selected: String, locale: String = java.util.Loca
     private val choices = if (selected.isNotBlank()) listOf(selected)
         else listOf(locale, "en-IN", "en-US").filter { it.isNotBlank() }.distinctBy { it.lowercase() }
     private var index = 0
+    private var maySwitch = selected.isBlank() && android.os.Build.VERSION.SDK_INT >= 34
+    private var switching = false
+    fun request(onDevice: Boolean): Intent {
+        val intent = localSpeechRequest(current, true)
+        switching = false
+        if (!onDevice) {
+            intent.removeExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE)
+            return intent
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 34 && maySwitch &&
+            current.substringBefore('-').lowercase() in setOf("en", "hi", "te")) {
+            switching = true
+            val languages = arrayListOf(current, "en-IN", "hi-IN", "te-IN").distinctBy { it.lowercase() }
+            intent.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_HIGH_PRECISION)
+            intent.putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, ArrayList(languages))
+        }
+        return intent
+    }
     val current: String get() = choices[index]
     fun advance(error: Int): Boolean {
+        // A provider can reject the optional switch or a secondary pack.
+        // Retry this same locale once before considering another language.
+        if (switching && (error == SpeechRecognizer.ERROR_CLIENT ||
+                error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED ||
+                error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)) {
+            switching = false
+            maySwitch = false
+            return true
+        }
         if (error != SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED &&
             error != SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) return false
         if (index >= choices.lastIndex) return false

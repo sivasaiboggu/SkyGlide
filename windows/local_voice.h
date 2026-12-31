@@ -55,6 +55,7 @@ struct Decoder {
  HMODULE library=nullptr;
  void* ctx=nullptr;
  Decode decode=nullptr,partial=nullptr;
+ bool automaticLanguage=false;
  Close close=nullptr;
  mutex exclusive;
  atomic<int> revision{0};
@@ -98,6 +99,25 @@ struct Decoder {
   const auto recognize=preview&&partial?partial:decode;
   int state=recognize(ctx,(const short*)pcm.data(),int(pcm.size()/2),language.c_str(),
                    text,sizeof text,stale,&turn);
+  // Whisper normally uses the Windows locale. Only after a weak short
+  // final, try its local language detector once, without a vocabulary hint.
+  // Never dispatch the second hypothesis. Discard all free-form guesses.
+  if(!stale(&turn)&&VoiceCapture::tryLanguageDetection(automaticLanguage,preview,state,pcm.size()/2)){
+   auto first=VoiceCapture::shortcutText(wide(text));
+   if(first.empty()){
+    char candidate[4096]{};
+    int retry=decode(ctx,(const short*)pcm.data(),int(pcm.size()/2),"auto",candidate,sizeof candidate,stale,&turn);
+    if(retry==2&&!stale(&turn)){
+     auto action=VoiceCapture::shortcutText(wide(candidate));
+     if(VoiceCapture::publicSuggestion(action)){
+      auto safe=utf(action);
+      SecureZeroMemory(text,sizeof text);
+      memcpy(text,safe.data(),safe.size());
+     }
+    }
+    SecureZeroMemory(candidate,sizeof candidate);
+   }
+  }
   guard.unlock();
   // Decoding may overlap the last part of a pause. Only the capture
   // thread can commit a final transcript, after checking the entire clip.

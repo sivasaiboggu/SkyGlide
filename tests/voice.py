@@ -56,7 +56,7 @@ try:
     if probes.exists():
         def probe_model(model, variant):
             rows = []
-            for lang in ('en', 'hi', 'te'):
+            for lang in ('en', 'hi', 'te', 'auto'):
                 assert engine.sky_decode(model, bytes(64000), 32000, lang.encode(), result, len(result), None, None) == 0
                 assert not result.value
             for path in sorted(probes.glob('*.wav')):
@@ -67,6 +67,13 @@ try:
                 assert state >= 0
                 rows.append([path.stem, state, result.value.decode().strip()])
                 print('Language probe', variant, path.stem, state, ascii(rows[-1][2]), round(time.monotonic()-start, 3))
+                if variant == "base" and state == 1 and 4800 <= len(block)//2 <= 64000:
+                    start = time.monotonic()
+                    retry = engine.sky_decode(model, block, len(block)//2, b'auto', result, len(result), None, None)
+                    assert retry in (0, 1, 2)
+                    # A second guess must never replace the replay's actual primary state.
+                    print('Detector draft only', path.stem, retry, ascii(result.value.decode().strip()),
+                          round(time.monotonic()-start, 3))
             assert len(rows) == 9
             (fixtures / (variant + "-language.json")).write_text(json.dumps(rows), encoding='utf-8')
         probe_model(ctx, "base")

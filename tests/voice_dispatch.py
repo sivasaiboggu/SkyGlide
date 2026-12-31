@@ -17,6 +17,7 @@ with sync_playwright() as pw:
         stopTimes.push(performance.now()-stopStart)
         window.stopStart=null
       }
+      if(op==='arm'&&window.pauseArm)await new Promise(done=>window.finishArm=done)
       if(op==='mic'&&arg!=='off')captures++
       if(op==='account'||(op==='look'&&arg==='image'))cloudCalls++
       if(op==='sketch'){window.sketchRequest=JSON.parse(kind);return true}
@@ -292,6 +293,18 @@ with sync_playwright() as pw:
         print('Controller replay of synthetic Windows speech',totals)
         assert len(cases)>=32 and totals['exact action']>=18
     # Cancel a delayed launch repeatedly to catch late actions.
+    reset()
+    p.evaluate("signal('stop','');window.pauseArm=true")
+    p.fill("#command","Open Calculator then snap right")
+    p.press("#command","Enter")
+    p.wait_for_function("typeof window.finishArm==='function'")
+    p.click("#planPause")
+    assert p.locator("#planPause").inner_text()=="Resume"
+    p.evaluate("window.pauseArm=false;window.finishArm()")
+    p.get_by_text("Input cancelled during pause.",exact=False).wait_for()
+    assert not steps()
+    reset()
+    print("PASS pause during arm prevents native input")
     p.evaluate("window.stopTimes=[]")
     for trial in range(20):
         reset()

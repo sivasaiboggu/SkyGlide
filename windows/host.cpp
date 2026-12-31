@@ -1532,7 +1532,8 @@ void bridge(const char* id,const char* raw,void*){
   reduced=a[7]=="still"||(SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION,0,&effects,0)&&!effects);
   sheet=a[4]=="sheet";
   userSize=sheet?(a[5]=="setup"?&setupSize:&settingsSize):nullptr;
-  panelWidth=userSize&&userSize->width?userSize->width:clamp(atoi(a[3].c_str()),280,740);
+  const bool collapsed=!sheet&&inlineBar&&arg=="52"&&a[3]=="52";
+  panelWidth=collapsed?52:userSize&&userSize->width?userSize->width:clamp(atoi(a[3].c_str()),280,740);
   resizeBar(userSize&&userSize->height?userSize->height:clamp(atoi(arg.c_str()),52,740));
  }
  if(op=="micSettings"){done((INT_PTR)ShellExecuteW(bar,L"open",L"ms-settings:privacy-microphone",nullptr,nullptr,SW_SHOW)>32?"true":"false");return;}

@@ -143,6 +143,18 @@ with sync_playwright() as pw:
     page.set_viewport_size(dict(width=560, height=66))
     expect(el("command")).to_be_visible()
     shot("bar")
+    page.set_viewport_size(dict(width=440,height=56))
+    expect(el("route")).to_be_hidden()
+    for control in ("handle","command","gear","mic"):
+        box=el(control).bounding_box()
+        assert box and box["x"]>=0 and box["x"]+box["width"]<=440 and box["y"]>=0 and box["y"]+box["height"]<=56, (control,box)
+    el("handle").click()
+    expect(el("command")).to_be_hidden()
+    page.set_viewport_size(dict(width=52,height=52))
+    el("handle").click()
+    page.set_viewport_size(dict(width=440,height=56))
+    expect(el("command")).to_be_visible()
+    print("PASS compact bar and collapsed logo round trip")
     if "--gallery" in sys.argv:
         submit("Queue open Calculator")
         submit("Queue snap left")

@@ -22,7 +22,28 @@ let handsFree=false,resumeTimer,waitingVoice=false,device='',output='',heardSoun
 let page='setup',step=0,prefs={},epoch=0,review=null,deadline,mic='',timeout,running=false
 const error=e=>String(e?.message||e||'Please try again.')
 const compact=()=>$('barStyle').value==='inline'
-const layout=()=>call('size',page==='bar'?(compact()?0:76)+($('details').hidden?66:Math.min(440,($('preview').hidden?92:$('preview').alt==='One-time phone code'?318:266)+$('message').scrollHeight+$('choices').scrollHeight+56)):page==='setup'?578:695,page==='bar'?(compact()?560:mic==='on'&&$('details').hidden?326:406):page==='setup'?668:552,page==='bar'?'bar':'sheet',page,compact()?'inline':'orb',$('reduce').checked?'still':'animate')
+let folded=false,dragOrigin=null
+function layout(){
+ const small=compact(),bar=page==='bar'
+ if(!bar||!small||mic||running||review||!$('details').hidden||$('bar').classList.contains('listening'))folded=false
+ $('bar').classList.toggle('folded',folded)
+ $('handle').setAttribute('aria-label',folded?'Expand SkyGlide':'Collapse SkyGlide')
+ const detail=Math.min(440,($('preview').hidden?92:$('preview').alt==='One-time phone code'?318:266)+$('message').scrollHeight+$('choices').scrollHeight+56)
+ const h=folded?52:(small?0:76)+($('details').hidden?(small?56:66):detail)
+ const w=folded?52:small?440:mic==='on'&&$('details').hidden?326:406
+ return call('size',bar?h:page==='setup'?578:695,bar?w:page==='setup'?668:552,bar?'bar':'sheet',page,small?'inline':'orb',$('reduce').checked?'still':'animate')
+}
+function toggleFold(){
+ if(page!=='bar'||!compact()||mic||handsFree||running||review||waitingVoice||!$('details').hidden)return
+ folded=!folded
+ layout()
+}
+$('handle').addEventListener('pointerdown',e=>{dragOrigin=[e.screenX,e.screenY]})
+$('handle').onclick=e=>{
+ if(e.detail&&(!dragOrigin||Math.hypot(e.screenX-dragOrigin[0],e.screenY-dragOrigin[1])>4))return
+ toggleFold()
+}
+$('handle').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleFold()}}
 function view(id){
  if(id!=="settings"){$('geminiKey').value='';$('geminiSettings').open=false}
  page=id
@@ -32,7 +53,7 @@ function view(id){
 }
 function stageLabel(){
  const bar=$('bar'),state=bar.dataset.state
- const next=review?'Confirming':bar.classList.contains('paused')?'Paused':
+ const next=review?'Confirming':(flight?.blocked||bar.classList.contains('paused'))?'Paused':
   state==='error'||bar.classList.contains('limit')?'Error':
   bar.classList.contains('sharingVoice')?'Listening':
   running?(state==='thinking'||state==='guide'?'Thinking':'Acting'):
@@ -69,6 +90,7 @@ function report(text='',label=''){
  $('cancel').textContent=review?'Cancel':running?'Stop':'Dismiss'
  $('approve').hidden=!review
  $('bar').classList.toggle('busy',running)
+ syncPause()
  const steer=!!guideTurn?.task&&guideTurn.submitted&&!guideTurn.listening
  $('command').disabled=running&&!flight&&!steer
  if(steer)$('command').placeholder='Type to stop and change task'
@@ -354,7 +376,7 @@ async function listen(test=false,again=false,probe='',hold=false){
  if(!again&&(running||review))return
  $('setupAutoSpeech').hidden=$('autoSpeech').hidden=true
  attempts=0
- if(!test&&!again){standby=false;pushToTalk=hold;handsFree=!hold&&($('continuous').checked||!!$('temporary').value);retries=0;report();$('command').value='';call('say','')}
+ if(!test&&!again){folded=false;standby=false;pushToTalk=hold;handsFree=!hold&&($('continuous').checked||!!$('temporary').value);retries=0;report();$('command').value='';call('say','')}
  if(test&&!probe&&!practice)VoiceDoctor.begin(!!device)
  const session=++micSession
  mic=test?'test':'on';heardSound=false;levelTest=probe;peak=0
@@ -1073,10 +1095,24 @@ async function shareOnce(question,id,watch=false){
  report('Send this image and question to '+model+'?\n'+review.question,'Private preview')
 }
 // Every step uses a fresh ticket. A review suspends just this continuation.
+function syncPause(){
+ const button=$('planPause')
+ button.hidden=!running||!flight||!!review
+ button.textContent=flight?.blocked?'Resume':'Pause'
+ button.setAttribute('aria-pressed',String(!!flight?.blocked))
+ stageLabel()
+}
+$('planPause').onclick=()=>{
+ if(!running||!flight||review)return
+ if(flight.blocked)steerPlan('resume')
+ else pausePlan()
+}
 function pausePlan(){
  const f=flight
  if(!f||f.blocked||review)return
+ f.revision=(f.revision||0)+1
  f.blocked=new Promise(resolve=>{f.release=resolve})
+ syncPause()
  f.timer=setTimeout(()=>{if(f===flight&&f.blocked){cancel(false);report('That request timed out.','Stopped')}},15000)
 }
 function steerPlan(raw){
@@ -1115,6 +1151,7 @@ function steerPlan(raw){
  }else if(q!=='continue'&&q!=='resume')return false
  }
  clearTimeout(f.timer);f.release?.();f.blocked=f.release=null
+ syncPause()
  return true
 }
 async function sequence(actions,request,id,initial='',queue=null){
@@ -2479,11 +2516,17 @@ async function apply(item){
   const delay={Deliberate:450,Balanced:flight?.pending>1&&!navigation?80:0,Fast:0}[$('pace').value]
   if(delay)await new Promise(resolve=>setTimeout(resolve,delay))
   if(item.id!==epoch)return
-  if(flight?.blocked)await flight.blocked
+  while(item.id===epoch&&flight?.blocked)await flight.blocked
   if(item.id!==epoch)return
   const acknowledged=VoiceMetrics.dispatch()
+  const plan=flight,revision=plan?.revision
   await call('arm')
   if(item.id!==epoch)return
+  if(plan&&(plan!==flight||plan.blocked||revision!==plan.revision)){
+   cancel(false)
+   report('Input cancelled during pause. Repeat the step to recheck the target.','Stopped')
+   return
+  }
   const result=item.draft?await call('writeEmptyNote',item.draft):await call('act',...item.args)
   if(item.id===epoch)acknowledged()
   if(item.id===epoch&&item.reference)setGuide(item.reference)
@@ -2603,7 +2646,7 @@ window.signal=(name,data)=>{
  if(name==='target'&&(review||running)&&$('label').textContent!=='Working'){cancel(false);report('Active window changed. Ask again.','Stopped');resume();return}
  if(name==='preferences'&&page==='bar')return $('gear').click()
  if(name==='layout'){layout();return}
- if(name==='focus'){if(page==='settings'||(page==='setup'&&step===2))inputs();if(page==='bar')layout();if(page==='bar')$('command').focus();return}
+ if(name==='focus'){folded=false;if(page==='settings'||(page==='setup'&&step===2))inputs();if(page==='bar')layout();if(page==='bar')$('command').focus();return}
  if(name==='inputsChanged'&&(page==='settings'||(page==='setup'&&step===2)))return inputs()
  if(name==='holdVoice'){
   if(page==='bar'&&!running&&!review&&!mic&&!waitingVoice)listen(false,false,'',true)

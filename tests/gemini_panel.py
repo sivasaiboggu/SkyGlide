@@ -85,7 +85,9 @@ def check_gemini(browser):
     assert page.evaluate("sent.filter(x=>x[1]==='save').length===1 && sent.some(x=>x[1]==='forget')")
     passed("store and forget isolated fixture")
     for route,words,scope in [("task","click Search","geminiTask"),("guide","Gemini task click Search","gemini"),("task","show me Search","gemini")]:
+        page.click("#gear")
         page.select_option("#route",route)
+        page.click("#done")
         submit(words)
         expect(page.locator("#approve")).to_be_visible()
         assert page.evaluate("scope=>sent.filter(x=>x[0]==='look').at(-1)[2]===scope && !sent.some(x=>x[1]==='start')",scope)

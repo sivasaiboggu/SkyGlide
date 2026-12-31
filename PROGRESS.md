@@ -133,3 +133,13 @@ Reproduced with fake WebSocket events and a virtual clock. After commit, a missi
 - node --check ui/glide.js passed.
 - node --test tests/realtime.test.js tests/gemini-live.test.js passed 10/10 after two new cases failed on the baseline.
 - Native and live tests remain open. Review docs/REDESIGN.md and docs/REBUILD-CHECKS.md before UI implementation and task trials.
+
+### Doctor · platform instrumentation pending native validation
+
+Windows first. The separate .NET utility lists WinMM input names and indices, fails on zero devices and queues twelve 250 ms PCM buffers. It reports a peak and signal class for each returned block. A device name may be identifying. Do not post it publicly. The installed controller uses a different path. No key or network checks were attempted.
+
+Android MicTest checks the negotiated format and separates missing audio from interrupted capture. The English check requests partial callbacks and reports readiness, speech onset, first nonempty partial and total time. A dash means missing data. Interim results never leave the diagnostic or authorize a task. Some recognizers omit callbacks. The timing measures callback delivery, not acoustic latency.
+
+Ran the four C++17 fixtures with g++ -std=c++17 -Wall -Wextra -pedantic for tests/endpoints.cpp, tests/audio_frames.cpp, tests/duplex.cpp and tests/capture_watch.cpp. All four passed on Linux. Echo residual power in synthetic tests was 7.51142% at 16 kHz and 7.51481% at 24 kHz. These tests do not compile the C# or Kotlin changes. Local .NET, Android SDK and Gradle unavailable. No physical audio or paid traffic. No milestone sign-off.
+
+Next gate on the working branch. Run dotnet run --project windows/Doctor -c Release -- --self-test, repeat without --self-test to list inputs, then pass --mic with the displayed index. Compare against the installed Local test and typed Open Calculator. After Windows, test Android Record and replay then Check English speech using Open Calculator. Keep keys and personal content out of reports.

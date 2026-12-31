@@ -38,7 +38,7 @@ class MicTest : Activity() {
             checking = running
             record.isEnabled = !running
             checkSpeech.text = if (running) "Stop English check" else "Check English speech"
-            if (detail.isNotEmpty()) status.text = "$detail · ${SystemClock.elapsedRealtime() - started} ms"
+            if (detail.isNotEmpty()) status.text = "$detail · total ${SystemClock.elapsedRealtime() - started} ms"
         }
     }
 
@@ -82,8 +82,8 @@ class MicTest : Activity() {
         status = line("Ready")
         status.accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
         record = action("Record and replay") {
-            if (checking) doctor.stop("English check stopped when SkyGlide lost focus.")
-        if (busy) stop("Test stopped")
+            if (checking) return@action
+            if (busy) stop("Test stopped")
             else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
                 requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 8)
             else begin()
@@ -170,12 +170,19 @@ class MicTest : Activity() {
                         if (session.get() != id) return@execute
                         input.startRecording()
                         check(input.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+                        if (input.sampleRate != 16000 || input.channelCount != 1 ||
+                            input.audioFormat != AudioFormat.ENCODING_PCM_16BIT)
+                            return@execute update { stop("Unexpected input format. Reconnect a microphone supporting 16 kHz mono PCM16.") }
                         var route = input.routedDevice?.id
                         val captureStart = SystemClock.elapsedRealtime()
                         val deadline = captureStart + 5200
                         var pos = 0
                         while (pos < pcm.size && session.get() == id) {
-                            check(SystemClock.elapsedRealtime() < deadline)
+                            if (SystemClock.elapsedRealtime() >= deadline)
+                                return@execute update {
+                                    stop(if (pos == 0) "Microphone opened but returned no audio. Check privacy settings and reconnect the input."
+                                        else "Audio stopped during capture. Check the headset connection and retry.")
+                                }
                             if (Build.VERSION.SDK_INT >= 29 && input.activeRecordingConfiguration?.isClientSilenced == true)
                                 return@execute update { stop("Android silenced the microphone. Close other recording apps or turn microphone access on.") }
                             val currentRoute = input.routedDevice?.id

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -35,25 +36,50 @@ internal class LocalSpeechCheck(
     private val report: (checking: Boolean, detail: String) -> Unit
 ) {
     private var recognizer: SpeechRecognizer? = null
+    private var startedAt = 0L
+    private var readyAt: Long? = null
+    private var speechAt: Long? = null
+    private var partialAt: Long? = null
+    private var ended = false
+    private fun elapsed() = SystemClock.elapsedRealtime() - startedAt
     private val deadline = Runnable {
-        stop("No speech detected. Check Android’s microphone access and the selected language, then try again.")
+        stop(when {
+            ended || speechAt != null || partialAt != null ->
+                "Speech started but no final result arrived. Retry with a shorter phrase or check the offline language pack."
+            readyAt != null ->
+                "Recognizer ready but no speech detected. Check Record and replay and the microphone privacy switch."
+            else -> "No recognizer response. Check the on-device speech service and installed language pack."
+        })
     }
 
     fun start(language: String) {
         if (recognizer != null) return
+        startedAt = SystemClock.elapsedRealtime()
+        readyAt = null
+        speechAt = null
+        partialAt = null
+        ended = false
         report(true, "Starting the on-device recognizer…")
         try {
             val local = GuideSpeech.LOCAL.create(context)
             recognizer = local
             local.setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) {
-                    if (recognizer === local) report(true, if (doctor) "Listening. Say Open Calculator." else "Listening. Say a few words in the selected language.")
+                    if (recognizer !== local) return
+                    if (readyAt == null) readyAt = elapsed()
+                    report(true, if (doctor) "Listening. Say Open Calculator." else "Listening. Say a few words in the selected language.")
                 }
-                override fun onBeginningOfSpeech() = Unit
+                override fun onBeginningOfSpeech() {
+                    if (recognizer !== local || speechAt != null) return
+                    speechAt = elapsed()
+                    if (doctor) report(true, "Speech detected. Waiting for recognition…")
+                }
                 override fun onRmsChanged(rmsdB: Float) = Unit
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
                 override fun onEndOfSpeech() {
-                    if (recognizer === local) report(true, "Checking what Android heard…")
+                    if (recognizer !== local) return
+                    ended = true
+                    report(true, "Checking what Android heard…")
                 }
                 override fun onError(error: Int) {
                     if (recognizer !== local) return
@@ -78,11 +104,18 @@ internal class LocalSpeechCheck(
                     stop(if (heard) "Speech recognized on this phone. No words were saved."
                         else "No words recognized. Check your microphone and language, then try again.")
                 }
-                override fun onPartialResults(partialResults: Bundle?) = Unit
+                override fun onPartialResults(partialResults: Bundle?) {
+                    if (!doctor || recognizer !== local || partialAt != null) return
+                    if (partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                            .orEmpty().any { it.isNotBlank() }) {
+                        partialAt = elapsed()
+                        report(true, "First partial received. Waiting for final words…")
+                    }
+                }
                 override fun onEvent(eventType: Int, params: Bundle?) = Unit
             })
             handler.postDelayed(deadline, 12_000)
-            local.startListening(localSpeechRequest(language, false))
+            local.startListening(localSpeechRequest(language, doctor))
         } catch (_: RuntimeException) {
             stop("Android could not start local speech. Check the microphone permission and installed speech service.")
         }
@@ -93,6 +126,13 @@ internal class LocalSpeechCheck(
         val local = recognizer
         recognizer = null
         try { local?.destroy() } catch (_: RuntimeException) { }
-        report(false, detail)
+        // A missing optional callback is unknown, never a zero-latency result.
+        val timing = if (doctor && startedAt != 0L && detail.isNotEmpty()) {
+            val latency = speechAt?.let { start -> partialAt?.let { it - start } }?.takeIf { it >= 0 }
+            "\nFrom start (ms) · ready ${readyAt ?: "—"} · speech ${speechAt ?: "—"} · first partial ${partialAt ?: "—"}" +
+                "\nSpeech to partial (ms) · ${latency ?: "—"}"
+        } else ""
+        startedAt = 0L
+        report(false, detail + timing)
     }
 }

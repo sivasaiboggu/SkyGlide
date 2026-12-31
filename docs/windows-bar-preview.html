@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SkyGlide · Windows bar preview</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 95% 12%,#b8f2fc,transparent 50%),radial-gradient(ellipse at 12% 95%,#c1c7ff,transparent 55%),#e4eeff;color:#152342;font:15px "Segoe UI",Arial,sans-serif}
+main{max-width:660px;margin:auto;padding:36px 16px}
+header,.row,.bar,.text,button,footer{display:flex;align-items:center}
+header{gap:12px;margin-bottom:26px}
+h1{font-size:23px;letter-spacing:-.7px;margin:0}
+small{font-size:12px;color:#445777}
+header button{margin-left:auto}
+.row{justify-content:center;min-height:84px}
+button,input{font:inherit;color:inherit;background:none;border:none}
+button{cursor:pointer;justify-content:center;border-radius:50%;width:36px;height:36px;flex:none;padding:0}
+button:hover{background:#8099c52b}
+button:focus-visible,input:focus-visible{outline:2px solid #5dabff;outline-offset:2px}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.brand{width:100%;height:100%;stroke:none;filter:drop-shadow(0 3px 5px #122d6630)}
+.orb{width:48px;height:48px;box-shadow:0 0 0 3px #ffffffaa,0 8px 24px #23539938}
+.bar{--ink:#f4f7ff;--bg:#121928;--sub:#bdc9de;--blue:#86c5ff;--green:#74e8bf;--grey:#cad4e2;--red:#ff999c;--violet:#cbafff;--amber:#ffcf7b;
+ width:min(100%,440px);height:56px;padding:8px 10px;gap:6px;border-radius:32px;color:var(--ink);background:linear-gradient(120deg,#ffffff09,transparent),var(--bg);box-shadow:inset 0 0 0 1px #ffffff30,0 9px 24px -6px #14265255,0 2px 4px #23376017;transition:width .18s}
+.light .bar{--ink:#121d32;--bg:#ffffff;--sub:#516380;--blue:#135bc0;--green:#08714d;--grey:#515e72;--red:#b72b3c;--violet:#7538b7;--amber:#934e00}
+.text{flex:1;min-width:0;align-items:flex-start;flex-direction:column;gap:2px;margin:0 5px}
+.text span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+b{font-size:12px;color:var(--accent);font-weight:600}
+input{min-width:0;flex:1;margin:0 6px;width:0}
+input::placeholder{color:var(--sub)}
+.mic{background:#2369ee;color:white}
+.mic:hover{background:#1456ca}
+.stop{color:var(--red);background:#ff62721b}
+.wave{display:flex;align-items:center;justify-content:center;gap:3px;width:38px;flex:none;color:var(--accent)}
+.wave i{width:3px;border-radius:4px;background:currentColor}
+.line{height:19px;width:1px;background:currentColor;opacity:.18}
+footer{justify-content:center;gap:6px;flex-wrap:wrap;margin:20px auto 0}
+footer button,header button,.choice{border-radius:22px;width:auto;padding:0 12px;font-size:13px;background:#ffffff78}
+footer button[aria-pressed=true]{background:#193660;color:white}
+p{font-size:13px;text-align:center;color:#425575;line-height:1.6}
+.choice{color:var(--ink);background:#839fc628}
+#panel{margin:4px auto;max-width:400px;background:white;border-radius:18px;padding:14px;box-shadow:0 8px 18px #303d6620}
+#panel button{width:100%;border-radius:9px;justify-content:flex-start;padding:10px}
+@media(max-width:400px){.bar{gap:2px;padding:6px}.text span{font-size:13px}main{padding:22px 10px}.row{min-height:76px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main>
+<header><h1>SkyGlide</h1><small>Windows preview</small><button id="theme">Light bars</button></header>
+<div id="stage"></div>
+<div id="panel" hidden></div>
+<footer id="nav"></footer>
+<p>Preview only. No microphone, screen access or actions.<br>Try the icon, type a command, or switch states below.</p>
+</main>
+<script>
+const logo=`<svg class="brand" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <defs>
+    <radialGradient id="wash" gradientUnits="userSpaceOnUse" cx="11.33" cy="-4" r="55.33">
+      <stop stop-color="#8befff"/><stop offset=".27" stop-color="#37abff"/>
+      <stop offset=".55" stop-color="#206df3"/><stop offset=".82" stop-color="#163daf"/>
+      <stop offset="1" stop-color="#102578"/>
+    </radialGradient>
+    <radialGradient id="pearl" cx=".28" cy=".25" r=".76">
+      <stop stop-color="white"/><stop offset=".55" stop-color="#e7ebfc"/><stop offset="1" stop-color="#a4afdd"/>
+    </radialGradient>
+  </defs>
+  <rect width="48" height="48" rx="24" fill="url(#wash)"/>
+  <g transform="translate(9 9) scale(1.333)">
+    <path fill="url(#pearl)" d="M1.4 5.5C.7 2 2.5 .5 5.4 1.2C10 2.3 17.8 5.2 21.4 7.1C24 8.4 24.3 11.5 21.4 12.5L16.2 14C15 14.3 14.4 14.8 13.9 15.8L11.5 21.1C10.2 23.8 7.3 24.1 6 20.9C4.3 16.8 2.4 10.2 1.4 5.5Z"/>
+    <ellipse cx="7.3" cy="10" rx="1.2" ry="1.9" fill="#161522"/>
+    <ellipse cx="12.3" cy="10" rx="1.2" ry="1.9" fill="#161522"/>
+  </g>
+</svg>
+`
+const icons={
+Mic:'<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+Stop:'<rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" stroke="none"/>',
+Pause:'<path d="M8 6v12m8-12v12" stroke-width="3"/>',
+Resume:'<path d="M7 4l12 8-12 8z"/>',
+More:'<path d="M5 12h.1m6.9 0h.1m6.9 0h.1" stroke-width="3.5"/>',
+Send:'<path d="M12 20V4M5 11l7-7 7 7"/>',
+Acting:'<path d="M4 3l15 7-7 2-2 7zM13 13l6 6"/>',
+Thinking:'<path d="M20 12a8 8 0 1 1-8-8M17 3v6m-3-3h6"/>',
+Confirm:'<path d="M12 2l8 3v7q0 5-8 10-8-5-8-10V5zM9 12l2 2 4-4"/>',
+Error:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5m0 4h.01"/>',
+Done:'<path d="M4 12l5 5L20 6"/>'}
+const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+icons[k]+'</svg>'
+const states={Listening:['blue','Open Notes and type hello'],Thinking:['violet','Finding a blank note'],Acting:['green','Opening Notepad'],Paused:['grey','Notepad is open'],Confirm:['amber','Send draft to Alex?'],Error:['red','No audio. Check microphone access.'],Done:['green','Verified “hello” in Notepad']}
+const $=id=>document.getElementById(id)
+const button=(name,action,klass='',body=icon(name))=>'<button title="'+name+'" aria-label="'+name+'" class="'+klass+'" data-action="'+action+'">'+body+'</button>'
+let mode='Overview',previous='Acting',route='Local',text=''
+function row(state){
+ if(state==='Idle')return button('Open SkyGlide','Ready','orb',logo)
+ let html='',color='blue'
+ if(state==='Ready'){
+ html=button('Collapse','Idle','',logo)+'<input aria-label="Type a command" placeholder="Ask SkyGlide" maxlength="500">'+button('More','menu')+'<div class="line"></div>'+button('Mic','Listening','mic')
+ }else{
+ let message;[color,message]=states[state]
+ const symbol=state==='Listening'?[9,18,28,13,22,10].map(h=>'<i style="height:'+h+'px"></i>').join(''):icon(state==='Paused'?'Pause':state)
+ html='<div class="wave">'+symbol+'</div><div class="text" role="status"><b>'+(state==='Confirm'?'Confirm':state)+'</b><span>'+message+'</span></div>'
+ if(state==='Confirm')html+=button('Review','review','choice','Review')
+ else if(state==='Done'||state==='Error')html+=button('Return','Ready','choice','Back')
+ else html+=state==='Paused'?button('Resume',previous):button('Pause','Paused')
+ if(state!=='Done'&&state!=='Error')html+=button('Stop','Idle','stop')
+ }
+ return '<div class="bar" style="--accent:var(--'+color+')">'+html+'</div>'
+}
+function show(next){
+ mode=next
+ $('panel').hidden=true
+ const list=mode==='Overview'?['Idle','Ready','Listening','Acting','Paused','Confirm']:[mode]
+ $('stage').innerHTML=list.map(s=>'<div class="row" data-state="'+s+'">'+row(s)+'</div>').join('')
+ $('nav').innerHTML=['Overview','Idle','Ready',...Object.keys(states)].map(s=>'<button aria-pressed="'+(mode===s)+'" data-action="'+s+'">'+s+'</button>').join('')
+ const field=document.querySelector('input')
+ if(field){field.value=text;field.placeholder=route==='Local'?'Ask SkyGlide':route+' · Type a command';field.oninput=()=>{
+ text=field.value
+ const mic=field.parentElement.lastElementChild
+ mic.outerHTML=text.trim()?button('Send','Thinking','mic'):button('Mic','Listening','mic')
+ };field.oninput()}
+}
+document.addEventListener('click',e=>{
+ const el=e.target.closest('button')
+ if(!el)return
+ if(el.id==='theme'){el.textContent=document.body.classList.toggle('light')?'Dark bars':'Light bars';return}
+ const a=el.dataset.action
+ if(a==='menu'||a==='review'){
+ $('panel').hidden=false
+ $('panel').innerHTML=a==='menu'?['Local','Guide','Task'].map(r=>button(r,'route'+r,'',r+(r===route?' ✓':''))).join(''):'<strong>Review before sending</strong><p>To Alex · “I’ll be there at 4.”</p>'+button('Cancel','Idle','','Cancel')+button('Close preview','Ready','','Close preview')
+ return
+ }
+ if(a.startsWith('route')){route=a.slice(5);show('Ready');return}
+ if(a==='Paused')previous=el.closest('.row')?.dataset.state||'Acting'
+ if(a==='Idle'||a==='Thinking')text=''
+ show(a)
+})
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){text='';show('Idle')}
+ if(e.key==='Enter'&&e.target.matches('input')&&text.trim()){text='';show('Thinking')}
+})
+show(mode)
+</script></html>

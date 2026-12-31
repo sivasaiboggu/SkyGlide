@@ -175,3 +175,7 @@ See [install instructions, feature matrix and device steps](docs/COMPACT-CONTROL
 ### Physical trial scoring · companion tools for 1c5cbe1
 
 The legacy Windows Stop check accepted up to 499 ms. Tightened to 200 ms inclusive. Added tools/device_trials.py for the independent 20 × 3 matrix on each platform. Blank trials prevent acceptance. Unsupported tasks count against the target. A single unsafe result blocks the suite. SHA-256 binds each sheet to one package. See docs/REBUILD-CHECKS.md. Native Chrome and Edge, clipboard restoration and exact blank Notepad readback passed in run 52946059774. Local Python discovery passed 13 tests with synthetic scoring inputs. No physical trials were counted.
+
+### Emulator handoff
+
+Run 52946059774 passed 148 JS checks, native browser/Notepad probes and Android 8 (49/49). Android 15 passed 48/49 including the repaired review path. FocusDeviceTest aborted with no Compose root. During its bounded wait only, allow zero roots between activities and require exactly one matching node before interaction. Keep all action, draft, cancellation and permission assertions. Include the trial scorer with the test fix. Recheck both emulator suites.

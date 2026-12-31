@@ -123,3 +123,13 @@ The hosted run for 9920610 passed the packaged panel, voice dispatch and route a
 For the OpenAI one-session WebSocket path, use gpt-transcribe after server VAD commit. The [transcription guide](https://developers.openai.com/api/docs/guides/realtime-transcription) excludes server VAD for gpt-live-transcribe. A change of model alone would break the speech-start and commit protocol. Reject malformed or duplicate final messages. Align the optional [Gemini ephemeral session](https://ai.google.dev/gemini-api/docs/ephemeral-tokens) with gemini-4-live. Interim captions can update the preview and stop work, never authorize input. Sessions still require explicit activation. The API key screen-task route is separate. No provider traffic was used.
 
 Local checks passed 143 JavaScript tests. The next release must include the main changes before updating preview links. Do not infer live model access, capture quality or device speed from mocks.
+
+### 31 December 2026 · bounded Windows realtime turns
+
+Verified main and backup/pre-bar-77f4fbb both at 77f4fbb. Reviewed the MIT [BlueSki Windows entry](https://github.com/gvbytes/BlueSki/blob/b31f2147db828785e66545f478df1b819bfda8b1/windows/src/app.rs) and its separate readiness checks. Retain the current host during diagnosis so a rewrite cannot hide regressions. No upstream code or assets imported. Root LICENSE checks agree with the reference table in docs/REDESIGN.md. No third-party binaries run this session.
+
+Reproduced with fake WebSocket events and a virtual clock. After commit, a missing final transcript or command check left a pending command dispatchable even at 12,001 ms. Expire that turn at 12 s, report the missing stage, keep listening and cancel the timer on redirection, completion or Stop. This addresses the optional OpenAI session only. No provider traffic. The limit is a safety timeout, not the latency target.
+
+- node --check ui/glide.js passed.
+- node --test tests/realtime.test.js tests/gemini-live.test.js passed 10/10 after two new cases failed on the baseline.
+- Native and live tests remain open. Review docs/REDESIGN.md and docs/REBUILD-CHECKS.md before UI implementation and task trials.

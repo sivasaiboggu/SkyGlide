@@ -391,6 +391,7 @@ async function listen(test=false,again=false,probe='',hold=false){
      if((waitingVoice||performance.now()<echoUntil)&&$('duplex').checked)window.signal('soundStart','')
      window.signal(words?'heard':'unclear',words)
     },
+    timeout:message=>{if(session===micSession&&stream===live)feedback(message)},
     error:fail
    })
    stream=live

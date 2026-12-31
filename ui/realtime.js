@@ -6,8 +6,12 @@ function openVoice(secret, hooks, Socket=WebSocket){
  let phase='connecting',turn=null,watch=setTimeout(()=>fail('Realtime did not start. Check your connection and use a fresh client secret.'),12000)
  const desktop=typeof module==='undefined'?Desktop:require('./desktop')
  const isStop=text=>desktop.translate(text)==='stop'
+ function discard(){
+  clearTimeout(turn?.timer)
+  turn=null
+ }
  function close(){
-  phase='closed';turn=null;clearTimeout(watch)
+  phase='closed';discard();clearTimeout(watch)
   socket.onmessage=socket.onerror=socket.onclose=null
   socket.close()
  }
@@ -20,7 +24,7 @@ function openVoice(secret, hooks, Socket=WebSocket){
  function deliver(){
   if(!turn?.result||turn.words===undefined)return
   const {words,result}=turn
-  turn=null
+  discard()
   const canonical=s=>s.trim().toLowerCase().replace(/[.!?]+$/,'').replace(/\s+/g,' ')
   let command
   try{command=JSON.parse(result.arguments).command}catch{}
@@ -33,6 +37,7 @@ function openVoice(secret, hooks, Socket=WebSocket){
   if(phase==='closed')return
   let e
   try{e=JSON.parse(data)}catch{return fail('Invalid Realtime response.')}
+  if(!e||typeof e.type!=='string')return fail('Invalid Realtime response. Check the connection and restart.')
   if(e.type==='error'||e.response?.status==='failed'){
    const code=e.error?.code||e.response?.status_details?.error?.code||''
    return fail(/quota|rate_limit/.test(code)?'Realtime API limit reached. Check your API usage.':'Realtime session failed. Check model access and start with a fresh client secret.')
@@ -51,34 +56,43 @@ function openVoice(secret, hooks, Socket=WebSocket){
   }
   if(phase!=='live')return
   if(e.type==='input_audio_buffer.speech_started'&&e.item_id){
+   discard()
    turn={id:e.item_id};hooks.interrupt();return
   }
   if(!turn)return
   if(e.type==='input_audio_buffer.committed'&&e.item_id===turn.id&&!turn.committed){
    turn.committed=true
+   const pending=turn
+   pending.timer=setTimeout(()=>{
+    if(turn!==pending)return
+    const stage=pending.words===undefined?'transcript':'command check'
+    discard()
+    if(hooks.timeout)hooks.timeout('No '+stage+' in 12 seconds. Please repeat or type the command.')
+    else hooks.heard('')
+   },12000)
    return send('response.create',{response:{conversation:'none',metadata:{utterance:turn.id},input:[{type:'item_reference',id:turn.id}]}})
   }
   // A partial can revoke the current turn, never authorize an action.
   if(e.type==='conversation.item.input_audio_transcription.delta'&&e.item_id===turn.id&&typeof e.delta==='string'){
    turn.draft=((turn.draft||'')+e.delta).slice(0,256)
-   if(isStop(turn.draft)){turn=null;hooks.heard('stop')}
+   if(isStop(turn.draft)){discard();hooks.heard('stop')}
    else hooks.partial?.(turn.draft)
    return
   }
-  if(e.type==='conversation.item.input_audio_transcription.failed'&&e.item_id===turn.id){turn=null;hooks.heard('');return}
+  if(e.type==='conversation.item.input_audio_transcription.failed'&&e.item_id===turn.id){discard();hooks.heard('');return}
   if(e.type==='conversation.item.input_audio_transcription.completed'&&e.item_id===turn.id){
-   if(typeof e.transcript!=='string'||turn.words!==undefined){turn=null;hooks.heard('');return}
+   if(typeof e.transcript!=='string'||turn.words!==undefined){discard();hooks.heard('');return}
    turn.words=e.transcript
-   if(isStop(turn.words)){turn=null;hooks.heard('stop');return}
+   if(isStop(turn.words)){discard();hooks.heard('stop');return}
    deliver()
   }
   if(e.type==='response.done'&&turn?.committed&&e.response?.metadata?.utterance===turn.id){
    const r=e.response,item=r.output?.[0]
-   if(r.status!=='completed'||r.output?.length!==1||item?.type!=='function_call'||item.name!=='control'||!item.call_id){turn=null;hooks.heard('');return}
-   if(turn.result){turn=null;hooks.heard('');return}
+   if(r.status!=='completed'||r.output?.length!==1||item?.type!=='function_call'||item.name!=='control'||!item.call_id){discard();hooks.heard('');return}
+   if(turn.result){discard();hooks.heard('');return}
    turn.result=item;deliver()
   }
  }
- return {close,discard(){turn=null},append(audio){if(phase==='live'&&audio.length===2560)send('input_audio_buffer.append',{audio})}}
+ return {close,discard,append(audio){if(phase==='live'&&audio.length===2560)send('input_audio_buffer.append',{audio})}}
 }
 if(typeof module!=='undefined')module.exports=openVoice

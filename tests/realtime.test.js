@@ -3,7 +3,7 @@ const assert=require('node:assert/strict')
 const openVoice=require('../ui/realtime')
 function setup(){
  let socket
- const sent=[],heard=[],errors=[]
+ const sent=[],heard=[],errors=[],timeouts=[]
  let starts=0,interrupts=0
  class Mock{
   constructor(url,protocols){
@@ -14,7 +14,7 @@ function setup(){
   send(data){sent.push(JSON.parse(data))}
   close(){this.readyState=3}
  }
- const live=openVoice('ek_dummy_session',{ready(){starts++},interrupt(){interrupts++},heard:v=>heard.push(v),error:v=>errors.push(v)},Mock)
+ const live=openVoice('ek_dummy_session',{ready(){starts++},interrupt(){interrupts++},heard:v=>heard.push(v),timeout:v=>timeouts.push(v),error:v=>errors.push(v)},Mock)
  const emit=(type,fields)=>socket.onmessage?.({data:JSON.stringify({type,...fields})})
  const frame='A'.repeat(2560)
  live.append(frame)
@@ -33,7 +33,7 @@ function setup(){
  }
  const words=(item_id,transcript)=>emit('conversation.item.input_audio_transcription.completed',{item_id,transcript})
  const done=(utterance,command,status='completed')=>emit('response.done',{response:{metadata:{utterance},status,output:[{type:'function_call',name:'control',call_id:'one',arguments:JSON.stringify({command})}]}})
- return {live,frame,socket,sent,heard,errors,begin,done,words,emit,interrupts:()=>interrupts}
+ return {live,frame,socket,sent,heard,errors,timeouts,begin,done,words,emit,interrupts:()=>interrupts}
 }
 test('live audio starts after negotiation, stops on overload and never retries',()=>{
  const {live,frame,socket,sent,errors}=setup()
@@ -87,4 +87,38 @@ test('reject duplicate and malformed final transcripts before any tool can run',
  begin('c');done('c','Open Notes');done('c','Click Pay');words('c','Click Pay')
  assert.deepEqual(heard,['','',''])
  live.close()
+})
+test('expired speech cannot dispatch late or cancel a replacement turn', t=>{
+ t.mock.timers.enable({apis:['setTimeout']})
+ const {begin,words,done,heard,timeouts,live}=setup()
+ begin('a');words('a','Open Notes')
+ t.mock.timers.tick(12001)
+ done('a','Open Notes')
+ assert.deepEqual(heard,[])
+ assert.equal(timeouts.length,1)
+ assert.match(timeouts[0],/command check/)
+ begin('b');words('b','Open Calculator');done('b','Open Calculator')
+ assert.deepEqual(heard,['Open Calculator'])
+ live.close()
+})
+test('replacement and discarded turns revoke pending deadlines', t=>{
+ t.mock.timers.enable({apis:['setTimeout']})
+ const {begin,words,done,heard,timeouts,live}=setup()
+ begin('a');t.mock.timers.tick(11000)
+ begin('b');t.mock.timers.tick(1500)
+ words('b','Open Notes');done('b','Open Notes')
+ begin('c');live.discard();t.mock.timers.tick(30000)
+ assert.deepEqual(heard,['Open Notes'])
+ assert.deepEqual(timeouts,[])
+ live.close()
+})
+test('missing speech and malformed events fail with actionable diagnostics', t=>{
+ t.mock.timers.enable({apis:['setTimeout']})
+ const a=setup()
+ a.begin('a');a.done('a','Open Notes')
+ t.mock.timers.tick(12001)
+ assert.match(a.timeouts[0],/transcript/)
+ const b=setup()
+ b.socket.onmessage({data:'null'})
+ assert.match(b.errors[0],/Invalid/)
 })

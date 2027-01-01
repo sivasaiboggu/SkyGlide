@@ -16,7 +16,9 @@ test('Gemini Live rejects permanent keys and isolates final mic transcripts',()=
   partial:s=>partial.push(s),heard:s=>heard.push(s),error:m=>errors.push(m)},Mock)
  socket.onopen()
  assert.ok(packets[0].setup.inputAudioTranscription)
- assert.equal(packets[0].setup.model,'models/gemini-4-live')
+ assert.equal(packets[0].setup.model,'models/gemini-transcribe-live-1')
+ assert.deepEqual(packets[0].setup.generationConfig.responseModalities,['TEXT'])
+ assert.deepEqual(packets[0].setup.inputAudioTranscription,{languageCodes:[]})
  const send=o=>socket.onmessage({data:JSON.stringify(o)})
  const speech=part=>send({serverContent:part})
  const audio='A'.repeat(1708)
@@ -42,6 +44,17 @@ test('Gemini Live rejects permanent keys and isolates final mic transcripts',()=
  speech({inputTranscription:{text:'Open Paint',finished:true}})
  speech({inputTranscription:{text:'type stop',finished:true}})
  assert.deepEqual(heard,['open Calculator','stop','type stop'])
+ for(const text of ['नीचे स्क्रॉल करो','పైకి స్క్రోల్ చేయి','Chrome లో search చేయి']){
+  speech({interimInputTranscription:{text:'partial'}})
+  speech({inputTranscription:{text}})
+  speech({generationComplete:true})
+  speech({turnComplete:true})
+ }
+ assert.deepEqual(heard.slice(3),['नीचे स्क्रॉल करो','పైకి స్క్రోల్ చేయి','Chrome లో search చేయి'])
+ speech({inputTranscription:{text:'Click'}})
+ speech({interrupted:true})
+ speech({inputTranscription:{text:' Send'},turnComplete:true})
+ assert.equal(heard.length,6)
  socket.bufferedAmount=65536
  client.append(audio)
  assert.equal(errors.length,1);assert.equal(socket.readyState,3)

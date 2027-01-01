@@ -19,19 +19,19 @@ function geminiVoice(secret,hooks,Socket=WebSocket){
   if(socket.readyState!==1||socket.bufferedAmount>16384)return fail('Gemini Live is too slow. Listening stopped.')
   try{socket.send(JSON.stringify(data))}catch{fail('Gemini Live disconnected.')}
  }
- socket.onopen=()=>send({setup:{model:'models/gemini-4-live',generationConfig:{responseModalities:['AUDIO']},
-   inputAudioTranscription:{},systemInstruction:{parts:[{text:'Acknowledge each turn briefly. Do not act on requests.'}]}}})
+ socket.onopen=()=>send({setup:{model:'models/gemini-transcribe-live-1',generationConfig:{responseModalities:['TEXT']},
+   inputAudioTranscription:{languageCodes:[]}}})
  socket.onerror=socket.onclose=()=>fail('Gemini Live disconnected. Use a new temporary token.')
  socket.onmessage=({data})=>{
   if(closed)return
   let msg
   try{msg=JSON.parse(typeof data==='string'?data:new TextDecoder().decode(data))}
   catch{return fail('Unreadable Gemini Live response.')}
-  if(msg.error||msg.goAway)return fail('Gemini Live session ended. Check the token, model and quota.')
+  if(!msg||typeof msg!=='object'||msg.error||msg.goAway)return fail('Gemini Live session ended. Check the token, model and quota.')
   if(msg.setupComplete&&!live){clearTimeout(timeout);live=true;hooks.ready();return}
   const content=msg.serverContent
   if(!live||!content)return
-  if(content.interrupted){words='';hooks.interrupt()}
+  if(content.interrupted){words='';discarded=true;hooks.interrupt();return}
   // Interim text is a replacement, never a fragment of the final transcript.
   const interim=content.interimInputTranscription?.text
   if(!discarded&&typeof interim==='string'&&interim.length<=500){
@@ -48,7 +48,7 @@ function geminiVoice(secret,hooks,Socket=WebSocket){
    }
    if(discarded)words=''
   }
-  if(transcript?.finished||content.turnComplete){
+  if(transcript?.finished||content.turnComplete||content.generationComplete){
    const value=words.trim(),skip=discarded
    words='';discarded=false
    if(value&&!skip)hooks.heard(value)

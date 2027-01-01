@@ -26,7 +26,7 @@ private val transport = OkHttpClient.Builder().followRedirects(false).followSslR
 private val meter = Mutex()
 private fun day() = LocalDate.now(ZoneId.of("America/Los_Angeles")).toString()
 private fun Context.usage() = getSharedPreferences("googleAttempts",Context.MODE_PRIVATE)
-internal fun Context.attemptCounts() = GeminiConfig.models.associateWith {
+internal fun Context.attemptCounts() = GeminiConfig.metered.associateWith {
     if (usage().getString("day","")==day()) usage().getInt(it,0) else 0
 }
 
@@ -40,7 +40,7 @@ internal fun monthAttempts(savedDay: String, savedAttempts: Int, today: String):
 
 internal fun Context.monthlyAttempts(today: String = day()): Int {
     val data = usage()
-    val baseline = GeminiConfig.models.sumOf { data.getInt(it, 0) }
+    val baseline = GeminiConfig.metered.sumOf { data.getInt(it, 0) }
     return monthAttempts(data.getString("day","").orEmpty(), data.getInt("monthCount", baseline), today)
 }
 
@@ -101,7 +101,7 @@ internal class GeminiClient(private val app: Context) {
         if (limit == 0) throw AccountFailure("Gemini requests are off. Set a monthly request limit in Models or use Local.")
         if (monthCount >= limit) throw AccountFailure("Monthly Gemini request limit reached. Use Local.")
         val sameDay = usage.getString("day","") == today
-        if (sameDay && GeminiConfig.models.sumOf { usage.getInt(it,0) } >= 100)
+        if (sameDay && GeminiConfig.metered.sumOf { usage.getInt(it,0) } >= 100)
             throw AccountFailure("Daily usage limit reached. Use local commands until midnight Pacific.")
         val key = GeminiKey(app).read()
         val edit = usage.edit()
@@ -112,6 +112,13 @@ internal class GeminiClient(private val app: Context) {
             throw AccountFailure("Could not save usage. Check device storage. No request sent.")
         try { block(key) }
         finally { usage.edit().putLong("last",System.currentTimeMillis()).apply() }
+    }
+
+    suspend fun dictate(selected:String, report:suspend (String,Boolean)->Unit) {
+        attempt(GeminiConfig.transcription) { key ->
+            if (app.activeModel()!=selected) throw AccountFailure("Choose Gemini again.")
+            transcribeSession(app, selected, transport, key, report)
+        }
     }
 
     suspend fun phone(model: String, goal: String): PhoneResult {

@@ -219,7 +219,7 @@ async function enter(){
   $('command').placeholder=$('geminiTaskNext').checked?'Mic → Review Gemini task':'Mic → Review Gemini preview'
  }
  const pending=$('temporary').value.trim()
- if(pending)$('command').placeholder=pending.startsWith('auth_tokens/')?'Mic → Gemini Live':pending.startsWith('ek_')?'Mic → OpenAI Realtime':'Check voice token'
+ if(pending)$('command').placeholder=pending.startsWith('auth_tokens/')?'Mic → Gemini Transcribe':pending.startsWith('ek_')?'Mic → OpenAI Realtime':'Check voice token'
  $('command').focus()
 }
 $('instant').onclick=async()=>{

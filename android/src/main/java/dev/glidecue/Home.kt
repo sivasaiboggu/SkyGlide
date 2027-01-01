@@ -74,6 +74,7 @@ internal fun Home(host: Main) {
     fun silence() { speaker.stop(); answering = false }
     var phoneSpeech by remember { mutableStateOf(prefs.getBoolean("phoneSpeech", false)) }
     var continuous by remember { mutableStateOf(prefs.getBoolean("continuous", true)) }
+    var askDictation by remember { mutableStateOf(false) }
     var askSpeech by remember { mutableStateOf(false) }
     var pendingSource by remember { mutableStateOf(GuideSpeech.LOCAL) }
     val focus = LocalFocusManager.current
@@ -392,6 +393,42 @@ internal fun Home(host: Main) {
             feedback = "Microphone access is off. Allow it in App info or keep typing."
         }
     }
+    fun dictate() {
+        if (inFlight!=null || command.isNotBlank() || voice.running || model !in GeminiConfig.models) return
+        if (host.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED) {
+            setupPermission.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        clear()
+        val selectedModel=model
+        val ticket=generation
+        feedback="Connecting for speech only…"
+        inFlight=scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    GeminiClient(host.applicationContext).dictate(selectedModel) { text, final ->
+                        withContext(Dispatchers.Main) {
+                            if (ticket==generation) {
+                                if (final) command=text
+                                feedback=when {
+                                    final -> "Review the transcript above. Nothing has run."
+                                    text.isBlank() -> "Listening · tap Stop to cancel"
+                                    else -> speechCaption(text)
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch(e:AccountFailure) {
+                if (ticket==generation) feedback=e.notice
+            } catch(e:kotlinx.coroutines.TimeoutCancellationException) {
+                if (ticket==generation) feedback="Speech session expired. Tap Live transcription again."
+            } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+            catch(_:Exception) {
+                if(ticket==generation) feedback="Could not transcribe. Check the microphone, internet and model access."
+            } finally { if(ticket==generation) inFlight=null }
+        }
+    }
     fun mic() {
         if (answering || voice.running || inFlight != null) { clear(); return }
         clear()
@@ -469,6 +506,12 @@ internal fun Home(host: Main) {
         }
     }
     MaterialTheme(colorScheme = if (page == Page.TOOLS) colors else daylight) {
+        if (askDictation) AlertDialog(
+            onDismissRequest={ askDictation=false },
+            title={ Text("Stream microphone audio to Google?") },
+            text={ Text("English, Hindi, Telugu or mixed speech. Google may use free-tier audio to improve products and human reviewers may see it. Only use public speech and a project with billing disabled. No screen is shared. Stop cancels. One final phrase becomes an editable draft.") },
+            confirmButton={ TextButton({ askDictation=false; dictate() }) { Text("Start transcription") } },
+            dismissButton={ TextButton({ askDictation=false }) { Text("Cancel") } })
         if (askSpeech) AlertDialog(
             onDismissRequest = { askSpeech = false },
             title = { Text("Use your phone’s speech service?") },
@@ -514,6 +557,10 @@ internal fun Home(host: Main) {
                                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 if (page == Page.HOME && newerVersion(release, releaseTag) && !voice.running) {
                                     TextButton({ releases() }) { Text("Update available · $release ↗") }
+                                }
+                                if (page==Page.HOME && model in GeminiConfig.models && command.isBlank() &&
+                                    inFlight==null && pending==null && !voice.running && !answering) {
+                                    TextButton({ askDictation=true }) { Text("Live transcription · English / हिन्दी / తెలుగు") }
                                 }
                                 if (page != Page.SETTINGS) {
 

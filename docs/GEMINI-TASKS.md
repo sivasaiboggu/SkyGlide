@@ -102,3 +102,11 @@ git worktree add --detach ../SkyGlide-single b32e29600675ad767e5f047e03db1ecab86
 ### Short rate limits during a task
 
 After a completed action, a short provider throttle can pause the next planning request. Wait for Resume and click it once within 30 seconds to authorize a new observation from the same window. The app does not replay the last input. A changed window or stale state stops the task. A daily limit, a long wait or another throttle stops it. No automatic quota fallback or audio replay. On Android a rejection before the first frame also stops the task.
+
+### Speech without screen sharing
+
+The optional speech-only route uses [Gemini Transcribe Live 1](https://aistudio.google.com/docs/live-api/live-transcribe) in verbatim mode with automatic language detection. Check [pricing](https://aistudio.google.com/docs/pricing) and [unpaid service terms](https://aistudio.google.com/docs/terms) before use. Use only a project with billing disabled. Audio is transmitted to Google. Google may use it for product improvement and human reviewers may see it. Keep all test content public. SkyGlide does not save this audio.
+
+- Windows · The optional realtime microphone token must allow Transcribe Live 1 with text output and automatic languages. Old tokens locked to Gemini 4 Live do not match. The local default and screen-task model selection are unchanged. The unmetered-provider lock still takes precedence.
+- Android · With Gemini configured, select Live transcription on Home and review the audio-only disclosure. Allow microphone access if requested and then tap again. Wait for the editable phrase. Check the words before submitting. Editing, Stop and leaving the foreground cancel the stream. One session counts toward daily and monthly requests. No cloud fallback is automatic.
+- This path has no 12-second packet limit. Google documents a ten-minute session maximum. The separate voice-plus-screen task recorder still has a 12-second limit.

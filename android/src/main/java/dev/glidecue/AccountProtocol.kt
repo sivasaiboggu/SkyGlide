@@ -14,6 +14,8 @@ internal object GeminiConfig {
     const val spacing = 4000L
     const val maxBytes = 131072L
     val models = listOf(live,flash,backup,manual)
+    const val transcription = "gemini-transcribe-live-1"
+    val metered = models + transcription
     fun route(model: String, screen: Boolean) = when(model) {
         manual, backup -> listOf(model)
         flash -> listOf(flash,backup)

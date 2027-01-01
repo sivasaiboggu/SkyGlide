@@ -295,7 +295,7 @@ def check_gemini(browser):
     assert page.evaluate("sent.some(x=>x[0]==='stop') && !sent.some(([op,a])=>['act','arm','say','ask'].includes(op)||a==='dot')")
     assert page.evaluate("sent.some(x=>x[1]==='listen')")
     passed("stop during capture and discard late reply")
-    assert len(set(completed))==20, completed
+    assert len(set(completed))==22, completed
     for event in ("micRetry", "geminiEnd"):
         page.evaluate("window.voiceTask=true;window.steps=[{type:'zoom_in',text:''},{type:'none'}];sent.length=0")
         page.click("#gear")

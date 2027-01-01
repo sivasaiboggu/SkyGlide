@@ -211,3 +211,9 @@ Both platforms recognize browser and site names in Hindi, Telugu and mixed Engli
 ### 2027-01-01 • Windows recognition benchmark and follow-up
 
 Run 53023593236 on afce518 passed all seven active jobs. 152 JS tests and 54 tests per Android emulator passed. The 20 synthetic English scroll replays measured 853.5 ms median and 930 ms maximum from speech end. All six Hindi and Telugu navigation clips were uncertain. Automatic language detection recovered zero of six and added about 1.3–1.9 seconds. Removed this second decode from production and kept the comparison in the benchmark only. Editable suggestions and cancellation at speech onset remain. Mixed-language command parsing passed separately. Speech recognition remains open for those languages. Check the PR for the follow-up build results.
+
+### English command coverage and multilingual vocabulary
+
+Starting point 415c196, saved on backup/before-english-415c196. Run 53025956217 passed 152 JS checks, 54 per emulator, six confident chained English phrases and 20/20 subsecond synthetic scroll replays. None of the six Hindi or Telugu navigation probes acted. Inspection showed unrelated words or blank output before routing.
+
+Added explicit English Note and browser lookup forms plus Hindi and Telugu note and search variants. Android automatic switching now supplies public vocabulary for all three languages. Windows keeps an exact alternate navigation phrase for manual editing only. Added controller and emulator coverage and raised the chained English recognition gate from one matching transcript to five confident matches out of six. Local checks passed 20 JS, 13 Python and the C++ audio suite. Hosted results go in PR 18. Do not infer physical speech accuracy from text trials.

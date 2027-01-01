@@ -6,6 +6,10 @@
 #include <iostream>
 using D=VoiceCapture::Detector;
 int main(){
+ assert(VoiceCapture::navigationDraft(" नीचे स्क्रॉल करो।"));
+ assert(VoiceCapture::navigationDraft("పైకి స్క్రోల్ చేయండి!"));
+ for(auto text:{"don't scroll up","scroll down then pay","నోట్ పైకి స్క్రోల్ చేయి","stop","", "click send"})
+  assert(!VoiceCapture::navigationDraft(text));
  assert(VoiceCapture::shortcutText(L"नीचे स्क्रॉल करें")==L"scroll down");
  assert(VoiceCapture::shortcutText(L"పైకి స్క్రోల్ చేయండి")==L"scroll up");
  assert(VoiceCapture::shortcutText(L"क्रोम खोलें")==L"open chrome");

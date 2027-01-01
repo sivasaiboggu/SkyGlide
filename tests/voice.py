@@ -109,6 +109,8 @@ try:
         def transcript(value):
             return value.lower().strip().rstrip(".!?").replace("skyglide", "sky glide")
         exact = sum(transcript(actual) == transcript(expected) for expected, _, actual in replay)
+        print("English confident exact / total", sum(state == 2 and transcript(actual) == transcript(expected)
+              for expected, state, actual in replay), len(clips))
         print("Normalized transcript matches including review-only drafts", exact, "of", len(replay))
         assert exact >= 29, "Transcript regression"
         wakes = {"hey glide", "hey sky glide"}
@@ -137,7 +139,7 @@ try:
             confident += status == 2 and words == path.stem
             print("English turn", path.stem, status, ascii(words))
         print("English chained transcripts / confident / total", matches, confident, len(turns))
-        assert matches > 0
+        assert matches >= 5 and confident >= 5, "English multi-step speech accuracy regressed"
         abort = c.CFUNCTYPE(c.c_bool, c.c_void_p)(lambda _: True)
         assert engine.sky_decode(ctx, clip, len(clip)//2, b'en', result, len(result), abort, None) == -1
         assert not result.value

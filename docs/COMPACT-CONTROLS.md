@@ -4,7 +4,7 @@
 
 Use a disposable local profile with public test content. Leave cloud providers disconnected. Check the exact GitHub Actions revision on the download page before comparing builds. Download the Windows installer archive or Android candidate archive, extract it and compare the included SHA-256 checksum with the executable or APK. A matching checksum checks the download. It does not establish publisher trust.
 
-On Windows, open the extracted installer only if you trust the project. The unsigned build lacks trusted publisher identity. Do not add a development certificate to your trusted roots. Choose Local, select your microphone and test the input. Click the logo to collapse an idle bar and click again to expand it. Drag the logo to move the bar. The three dots open Settings, including Next request. Local multi-step plans can pause for up to 15 seconds. If the input was already being prepared, the controller may cancel and ask for a fresh task. Stop or press Esc twice to cancel. Elevated and secure desktops are outside normal control.
+On Windows, open the extracted installer only if you trust the project. The unsigned build lacks trusted publisher identity. Do not add a development certificate to your trusted roots. Choose Start now. The default microphone and built-in commands are ready without device selection. Tap the mic to begin. Click the logo to collapse an idle bar and click again to expand it. Drag the logo to move the bar. The three dots open Settings, including Next request. Local multi-step plans can pause for up to 15 seconds. If the input was already being prepared, the controller may cancel and ask for a fresh task. Stop or press Esc twice to cancel. Elevated and secure desktops are outside normal control.
 
 On Android, open the extracted SkyGlide-rc.apk in Files on a test profile. Review Android's installation prompt. A temporary signature may conflict with an existing installation. Keep existing app data and use another test profile if this happens. Review Microphone and Accessibility separately. For sideload restrictions, see App info → More → Allow restricted settings only on a trusted build. Respect administrator or Advanced Protection blocks. In the floating panel, the settings icon exposes available modes and Fastest step pacing. With text present the action button runs the draft. During capture or review it becomes Stop.
 
@@ -72,3 +72,11 @@ Try these first by typing, then speaking. All three request a YouTube search for
 - క్రోమ్ లో యూట్యూబ్ లో Red Pandas వెతుకు
 
 A typed success verifies routing. Check the actual transcript and destination separately when speaking.
+
+### Everyday commands
+
+- “Could you please take a note saying Red Pandas” opens a blank Notes editor for a draft. Windows uses Notepad. Android needs a supported Notes app.
+- “Open up Google Chrome and look up SkyGlide on GitHub” targets the named browser. A search shares the query with the site.
+- “नोट्स में लिखो Red Pandas” and “నోట్స్ లో రాయి Red Pandas” request a draft. Try these as text first to check the editor independently of speech.
+
+On supported Android devices, automatic language switching includes vocabulary for all three languages. The vocabulary contains no personal data. Windows uses the device language by default. A second, vocabulary-assisted reading in Hindi or Telugu can suggest an exact navigation command for editing. A different reading cannot execute automatically.

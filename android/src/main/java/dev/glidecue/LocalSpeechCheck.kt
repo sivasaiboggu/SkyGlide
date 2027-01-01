@@ -27,6 +27,11 @@ internal class SpeechLanguages(selected: String, locale: String = java.util.Loca
         if (android.os.Build.VERSION.SDK_INT >= 34 && maySwitch &&
             current.substringBefore('-').lowercase() in setOf("en", "hi", "te")) {
             switching = true
+            // The base locale can be English even when the user switches
+            // language mid-session. Only supply static, public vocabulary.
+            val hints = intent.getStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS).orEmpty()
+            intent.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS,
+                ArrayList((hints + hindiHints + teluguHints).distinct()))
             val languages = arrayListOf(current, "en-IN", "hi-IN", "te-IN").distinctBy { it.lowercase() }
             intent.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_HIGH_PRECISION)
             intent.putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, ArrayList(languages))
@@ -52,6 +57,9 @@ internal class SpeechLanguages(selected: String, locale: String = java.util.Loca
     }
 }
 
+private val hindiHints = listOf("रुको", "नया टैब", "नीचे स्क्रॉल करो", "ऊपर स्क्रॉल करो", "क्रोम खोलो", "नोट्स में लिखो", "यूट्यूब", "गूगल", "गिटहब")
+private val teluguHints = listOf("ఆపు", "కొత్త ట్యాబ్", "కిందకి స్క్రోల్ చేయి", "పైకి స్క్రోల్ చేయి", "క్రోమ్ తెరువు", "నోట్స్ లో రాయి", "యూట్యూబ్", "గూగుల్", "గిట్‌హబ్")
+
 internal fun localSpeechRequest(language: String, partial: Boolean) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
     putExtra(RecognizerIntent.EXTRA_LANGUAGE, language.ifBlank { java.util.Locale.getDefault().toLanguageTag() })
@@ -61,10 +69,11 @@ internal fun localSpeechRequest(language: String, partial: Boolean) = Intent(Rec
     if (android.os.Build.VERSION.SDK_INT >= 33) {
         val terms = arrayListOf("SkyGlide", "Hey SkyGlide", "Stop", "Calculator", "Chrome", "Firefox",
             "new tab", "Search", "scroll down", "scroll up", "set a timer",
-            "Google Keep", "open notes", "search YouTube", "open Chrome", "fill city", "tap search")
+            "Google Keep", "open notes", "search YouTube", "open Chrome", "fill city", "tap search",
+            "open the notes app", "take a note", "GitHub", "search GitHub", "Microsoft Edge", "Google Chrome")
         when (getStringExtra(RecognizerIntent.EXTRA_LANGUAGE)?.take(2)?.lowercase()) {
-            "hi" -> terms.addAll(listOf("रुको", "नया टैब", "नीचे स्क्रॉल करो", "ऊपर स्क्रॉल करो"))
-            "te" -> terms.addAll(listOf("ఆపు", "కొత్త ట్యాబ్", "కిందకి స్క్రోల్ చేయి", "పైకి స్క్రోల్ చేయి"))
+            "hi" -> terms.addAll(hindiHints)
+            "te" -> terms.addAll(teluguHints)
         }
         putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, terms)
     }

@@ -162,13 +162,21 @@ static int transcribe(bool preview, whisper_context* ctx, const short* samples, 
             // agreement with the unbiased pass before accepting any action.
             p.audio_ctx = n <= 40000 ? 384 : 640;
             p.initial_prompt = !strcmp(language, "hi")
-                ? "स्काईग्लाइड, क्रोम, नोटपैड, कैलकुलेटर, खोज, स्क्रॉल, नीचे, ऊपर, खोलो, वापस, रुको।"
-                : "స్కైగ్లైడ్, క్రోమ్, నోట్స్, క్యాలిక్యులేటర్, స్క్రోల్, కిందకి, పైకి, తెరువు, వెనక్కి, ఆపు.";
+                ? "स्काईग्लाइड। क्रोम खोलो। नीचे स्क्रॉल करो। ऊपर स्क्रॉल करो। नया टैब खोलो। वापस जाओ। रुको।"
+                : "స్కైగ్లైడ్. క్రోమ్ తెరువు. కిందకి స్క్రోల్ చేయి. పైకి స్క్రోల్ చేయి. కొత్త ట్యాబ్ తెరువు. వెనక్కి వెళ్ళు. ఆపు.";
             pcm.resize(pcm.size() + 4800, 0.f);
             n += 4800;
             const int second = decode();
             if (second < 0 || (cancel && cancel(turn))) { result[0] = 0; return -1; }
             const bool agrees = second == 2 && normalized(first) == normalized(result);
+            // A useful second reading used to be discarded. Surface only a
+            // complete public direction, never dictation or a new action.
+            const auto original = normalized(first);
+            const bool stopping = original.find("stop") != std::string::npos ||
+                original.find("cancel") != std::string::npos || original.find("रुक") != std::string::npos ||
+                original.find("ఆప") != std::string::npos;
+            if (!agrees && !stopping && second > 0 && !VoiceCapture::navigationDraft(first) &&
+                VoiceCapture::navigationDraft(result)) return 1;
             memcpy(result, first.c_str(), first.size() + 1);
             return agrees ? 2 : 1;
         }

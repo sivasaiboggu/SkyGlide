@@ -8,6 +8,19 @@
 #include <string>
 
 namespace VoiceCapture {
+// Only public navigation phrases can surface as alternate drafts.
+// The result is always uncertain, even if the hinted pass was confident.
+inline bool navigationDraft(std::string text){
+ text.erase(0,text.find_first_not_of(" "));
+ while(!text.empty()&&std::strchr(" .!?",text.back()))text.pop_back();
+ if(text.size()>=3&&text.compare(text.size()-3,3,"।")==0)text.resize(text.size()-3);
+ for(auto phrase:{"scroll down","scroll up","नीचे स्क्रॉल करो","ऊपर स्क्रॉल करो",
+                  "नीचे स्क्रॉल करें","ऊपर स्क्रॉल करें","नीचे scroll करो","ऊपर scroll करो",
+                  "కిందకి స్క్రోల్ చేయి","పైకి స్క్రోల్ చేయి","కిందకి స్క్రోల్ చేయండి","పైకి స్క్రోల్ చేయండి",
+                  "scroll down చేయి","scroll up చేయి"})
+  if(text==phrase)return true;
+ return false;
+}
 // A tentative local transcript can change the length of a pause, never
 // authorize input. Keep ordinary endings conservative, especially for drafts.
 inline int pauseFrames(std::string text,bool confident){

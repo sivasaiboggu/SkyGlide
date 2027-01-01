@@ -18,6 +18,37 @@ import org.junit.Test
 class GuideDeviceTest {
     @get:Rule val ui = createEmptyComposeRule()
 
+    @Test fun spokenNotesPreserveCaseAndStopAtTheEditor() {
+        for (words in listOf("Could you please take a note saying Red Pandas",
+                "Open up the notes app. Then, type Red Pandas", "नोट्स में लिखो Red Pandas", "నోట్స్ లో రాయి Red Pandas")) {
+            val stage = requireNotNull(phoneStages(englishVoiceTurn(words))).single()
+            assertEquals(Command("fill", "Red Pandas", "note body"), stage.actions.single())
+        }
+        for (words in listOf("Never take a note saying hello", "Take a note saying password", "నోట్స్ లో రాయి ఓటీపీ"))
+            assertEquals(words, mixedLocalCommand(words))
+    }
+
+    @Test fun spokenBrowserLookupPreservesTheDestination() {
+        for (app in listOf("Google Chrome", "Microsoft Edge", "Firefox", "Brave")) {
+            val words = "Could you please open up $app and look up Red Pandas on GitHub"
+            val task = requireNotNull(siteSearch(englishVoiceTurn(words)))
+            assertEquals(app.substringAfter(' ').lowercase(), task.browser)
+            assertEquals("github", task.provider)
+            assertEquals("Red Pandas", task.value)
+        }
+    }
+
+    @Test fun languageHintsFollowTheSession() {
+        if (Build.VERSION.SDK_INT >= 34) {
+            val key = android.speech.RecognizerIntent.EXTRA_BIASING_STRINGS
+            val session = SpeechLanguages("", "en-IN")
+            val hints = requireNotNull(session.request(true).getStringArrayListExtra(key))
+            assertTrue(hints.containsAll(listOf("take a note", "नोट्स में लिखो", "నోట్స్ లో రాయి")))
+            assertTrue(session.advance(android.speech.SpeechRecognizer.ERROR_CLIENT))
+            assertFalse(requireNotNull(session.request(true).getStringArrayListExtra(key)).contains("నోట్స్ లో రాయి"))
+        }
+    }
+
     @Test fun multilingualSearchPreservesBrowserAndQuery() {
         for (words in listOf("Chrome kholo aur YouTube pe Red Pandas search karo",
                 "क्रोम में यूट्यूब पर Red Pandas खोजो।", "క్రోమ్ లో యూట్యూబ్ లో Red Pandas వెతుకు")) {

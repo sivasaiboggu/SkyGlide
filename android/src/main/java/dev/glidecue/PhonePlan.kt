@@ -16,13 +16,21 @@ private val fieldTail = Regex("""(?i)(?:put|type|write|enter) (.{1,120}?) (?:in|
 private val appAndStep = Regex("""(?i)(?:open|launch|start|in) (?:the )?(chrome|firefox|edge|brave|youtube|spotify|settings|maps|clock|calculator)(?: app)?,? (?:and then |and |then )?((?:scroll |tap |click |select |focus |fill |put |type |enter |write |new tab\b|open a new tab\b).*)""")
 private val mixedNote = Regex("""(?i)(?:notes(?: app)?|नोटपैड|నోట్స్) (?:kholo|खोलो|open (?:karo|cheyi|చేయి)|తెరువు) (?:aur|और|phir|tarvata|తర్వాత|and) (?:type|write|लिखो|టైప్ చేయి) (.+)""")
 private val browserPrefix = Regex("""(?i)(chrome|edge|firefox|brave|क्रोम|క్రోమ్) (?:mein|में|lo|లో|kholo aur|खोलो और|open cheyi tarvata|తెరువు తర్వాత) (.+)""")
-private val mixedWeb = Regex("""(?i)(youtube|google|github|wikipedia|यूट्यूब|गूगल|గూగుల్|యూట్యూబ్) (?:pe|par|पर|lo|లో) (.+)""")
-private val verbFirst = Regex("""(?i)(?:search (?:karo|करो|cheyi|చేయి)|ढूंढो|खोजो|వెతుకు) (.+)""")
+private val mixedWeb = Regex("""(?i)(youtube|google|github|wikipedia|यूट्यूब|गूगल|గూగుల్|యూట్యూబ్|गिटहब|గిట్‌హబ్|विकिपीडिया|వికీపీడియా) (?:pe|par|पर|lo|లో) (.+)""")
+private val verbFirst = Regex("""(?i)(?:search (?:karo|करो|cheyi|చేయి)|ढूंढो|खोजो|खोजें|सर्च कीजिए|వెతుకు|వెతకండి|సెర్చ్ చేయండి) (.+)""")
 private val verbLast = Regex("""(?i)(.+?) (?:search (?:karo|करो|cheyi|చేయి)|सर्च करो|खोजो|खोजें|వెతుకు|వెతకండి|సెర్చ్ చేయి)""")
-private val unsupportedQuery = Regex("""(?i)\b(?:then|never|don't|do not|mat|nahi|vaddu|kaadu|password|otp|token|pin|send|pay|delete|submit|install|click|tap|open|type|approve|allow|go to|scroll|switch|zoom|in a new tab)\b|मत |नहीं|వద్దు|చేయకు|@|://|\d{5}|[\u202a-\u202e\u2066-\u2069]""")
+private val unsupportedQuery = Regex("""(?i)\b(?:then|never|don't|do not|mat|nahi|vaddu|kaadu|password|otp|token|pin|send|pay|delete|submit|install|click|tap|open|type|approve|allow|go to|scroll|switch|zoom|in a new tab)\b|मत |नहीं|भेजो|हटाओ|पासवर्ड|क्लिक|చేయకు|వద్దు|పంపు|తొలగించు|పాస్‌వర్డ్|క్లిక్|@|://|\d{5}|[\u202a-\u202e\u2066-\u2069]""")
 
 private fun spokenSearch(phrase: String): String? {
     val clean = phrase.trimEnd('।', '.', '!', '?')
+    Regex("""(?i)(?:open(?: up)?|launch|start|using|in) (?:the )?(google chrome|chrome|firefox|microsoft edge|edge|brave)(?: browser)?[,.]? (?:and then |then |and |to )?(?:look up|find|search for) (.{1,140}?) (?:on|in) (you ?tube|google|git ?hub|reddit)[.!?]?""").matchEntire(clean)?.let {
+        val (app, words, provider) = it.destructured
+        val query = words.trim()
+        if (query.isBlank() || unsupportedQuery.containsMatchIn(query) || privateText(query)) return null
+        val browser = app.substringAfter(' ')
+        val request = "In $browser, Search " + provider.replace(" ", "") + " for $query"
+        return request.takeIf { siteSearch(it) != null }
+    }
     val scope = browserPrefix.matchEntire(clean)
     val target = mixedWeb.matchEntire(scope?.groupValues?.get(2) ?: clean) ?: return null
     val (provider, body) = target.destructured
@@ -31,6 +39,8 @@ private fun spokenSearch(phrase: String): String? {
     val site = when (provider) {
         "यूट्यूब", "యూట్యూబ్" -> "YouTube"
         "गूगल", "గూగుల్" -> "Google"
+        "गिटहब", "గిట్‌హబ్" -> "GitHub"
+        "विकिपीडिया", "వికీపీడియా" -> "Wikipedia"
         else -> provider
     }
     val browser = when (val app = scope?.groupValues?.get(1)) {
@@ -51,6 +61,11 @@ private fun namedFieldIntent(request: String): String? {
 internal fun mixedLocalCommand(raw: String): String {
     if (raw.length > 200 || raw.any { it.isISOControl() }) return raw
     val phrase = raw.trim().replaceFirst(Regex("""(?i)^(?:(?:can|could|would) you )?(?:please )?"""), "")
+    Regex("""(?i)(?:(?:take|make|create|write) (?:a )?(?:new )?note(?: in (?:the )?notes app)?(?: (?:saying|that says|that reads)|[:,])|(?:open(?: up)?|launch|start|in) (?:the )?notes(?: app)?(?:[,.]? (?:and then|and|then|after that)[,]?|[:,.]) (?:please )?(?:type|write|enter|draft)[:,]?|(?:नोट्स|नोटपैड) में (?:लिखो|लिखें|लिखिए)|నోట్స్ లో (?:రాయి|రాయండి|టైప్ చేయండి)) (.{1,120})""").matchEntire(phrase)?.let {
+        val value = it.groupValues[1]
+        if (!Regex("पासवर्ड|पिन कोड|ओटीपी|పాస్‌వర్డ్|ఓటీపీ|పిన్ కోడ్").containsMatchIn(value) && noteDraft(value) != null) return "Open notes then type $value"
+        return raw
+    }
     mixedNote.matchEntire(phrase)?.let { return "Open notes then type " + it.groupValues[1] }
     spokenSearch(phrase)?.let { return it }
     namedFieldIntent(phrase)?.let { return it }

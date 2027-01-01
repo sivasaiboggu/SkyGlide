@@ -36,14 +36,16 @@ const Desktop=(()=>{
  // request into another browser step or an implicit approval.
  function spokenSearch(phrase){
   const clean=phrase.replace(/[।.!?]+$/,'')
+  const lookup=clean.match(/^(?:open(?: up)?|launch|start|using|in) (?:the )?(google chrome|chrome|firefox|microsoft edge|edge|brave)(?: browser)?[,.]? (?:and then |then |and |to )?(?:look up|find|search for) (.{1,140}?) (?:on|in) (you ?tube|google|git ?hub|reddit)[.!?]?$/iu)
   const scope=clean.match(/^(chrome|edge|firefox|brave|क्रोम|క్రోమ్) (?:mein|में|lo|లో|kholo aur|खोलो और|open cheyi tarvata|తెరువు తర్వాత) (.+)$/iu)
-  const target=(scope?scope[2]:clean).match(/^(youtube|google|github|wikipedia|यूट्यूब|गूगल|గూగుల్|యూట్యూబ్) (?:pe|par|पर|lo|లో) (.+)$/iu)
-  if(!target)return ''
-  const body=target[2]
-  const query=(body.match(/^(?:search (?:karo|करो|cheyi|చేయి)|ढूंढो|खोजो|వెతుకు) (.+)$/iu)||
+  const target=(scope?scope[2]:clean).match(/^(youtube|google|github|wikipedia|यूट्यूब|गूगल|గూగుల్|యూట్యూబ్|गिटहब|గిట్‌హబ్|विकिपीडिया|వికీపీడియా) (?:pe|par|पर|lo|లో) (.+)$/iu)
+  if(!target&&!lookup)return ''
+  const body=target?.[2]||''
+  const query=lookup?.[2]?.trim()||(body.match(/^(?:search (?:karo|करो|cheyi|చేయి)|ढूंढो|खोजो|खोजें|सर्च कीजिए|వెతుకు|వెతకండి|సెర్చ్ చేయండి) (.+)$/iu)||
     body.match(/^(.+?) (?:search (?:karo|करो|cheyi|చేయి)|सर्च करो|खोजो|खोजें|వెతుకు|వెతకండి|సెర్చ్ చేయి)$/iu))?.[1]?.trim()
-  if(!query||query.length>140||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]|\b(?:then|never|don't|do not|mat|nahi|vaddu|kaadu|password|otp|token|pin|send|pay|delete|submit|install|click|tap|open|type|approve|allow|go to|scroll|switch|zoom|in a new tab)\b|मत |नहीं|వద్దు|చేయకు|@|:\/\/|\d{5}/iu.test(query))return ''
-  const site=({'यूट्यूब':'YouTube','गूगल':'Google','గూగుల్':'Google','యూట్యూబ్':'YouTube'})[target[1]]||target[1]
+  if(!query||query.length>140||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]|\b(?:then|never|don't|do not|mat|nahi|vaddu|kaadu|password|otp|token|pin|send|pay|delete|submit|install|click|tap|open|type|approve|allow|go to|scroll|switch|zoom|in a new tab)\b|मत |नहीं|भेजो|हटाओ|पासवर्ड|क्लिक|చేయకు|వద్దు|పంపు|తొలగించు|పాస్‌వర్డ్|క్లిక్|@|:\/\/|\d{5}/iu.test(query))return ''
+  if(lookup)return 'In '+lookup[1].replace(/^(google|microsoft) /i,'')+', Search '+lookup[3].replace(' ','')+' for '+query
+  const site=({'गिटहब':'GitHub','గిట్‌హబ్':'GitHub','विकिपीडिया':'Wikipedia','వికీపీడియా':'Wikipedia','यूट्यूब':'YouTube','गूगल':'Google','గూగుల్':'Google','యూట్యూబ్':'YouTube'})[target[1]]||target[1]
   const browser=scope&&(/^(क्रोम|క్రోమ్)$/u.test(scope[1])?'Chrome':scope[1])
   return (browser?'In '+browser+', ':'')+'Search '+site+' for '+query
  }
@@ -57,6 +59,9 @@ const Desktop=(()=>{
    const phrase=text.trim().replace(/^(?:(?:hey[, ]+)?sky *glide|hey[, ]+glide)[,!. ]+/i,'').replace(/^(?:(?:can|could|would) you )?(?:please )?/i,'')
    // Literal values only flow to a named field, note, or a site search.
    // No generic translation of page content or recursive plan generation.
+   // Consume an explicit draft as a single literal before plan splitting.
+   const draft=phrase.match(/^(?:(?:take|make|create|write) (?:a )?(?:new )?note(?: in (?:the )?notes app)?(?: (?:saying|that says|that reads)|[:,])|(?:open(?: up)?|launch|start|in) (?:the )?(?:notes(?: app)?|note pad|notepad)(?:[,.]? (?:and then|and|then|after that)[,]?|[:,.]) (?:please )?(?:type|write|enter|draft)[:,]?|(?:नोट्स|नोटपैड) में (?:लिखो|लिखें|लिखिए)|నోట్స్ లో (?:రాయి|రాయండి|టైప్ చేయండి)) (.{1,120})$/iu)
+   if(draft&&!/पासवर्ड|पिन कोड|ओटीपी|పాస్‌వర్డ్|ఓటీపీ|పిన్ కోడ్/u.test(draft[1])&&!/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(phrase))return 'Open Notepad then type '+draft[1]
    const note=phrase.match(/^(?:notes(?: app)?|note ?pad|नोटपैड|నోట్స్) (?:kholo|खोलो|open (?:karo|cheyi|చేయి)|తెరువు) (?:aur|और|phir|tarvata|తర్వాత|and) (?:type|write|लिखो|టైప్ చేయి) (.+)$/iu)
    if(note)return 'Open Notepad then type '+note[1]
    const search=spokenSearch(phrase)

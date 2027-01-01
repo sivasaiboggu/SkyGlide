@@ -43,3 +43,17 @@ test('Hindi and Telugu site commands preserve the requested browser and search t
  for(const words of ['Chrome mein Google pe search karo cats then click Pay','YouTube pe cats mat search karo','Type YouTube pe search karo hello','గూగుల్ లో password వెతుకు'])
   assert.equal(translate(words),words)
 })
+test('spoken note verbs preserve literal words and never split a draft',()=>{
+ for(const prefix of ['Could you please take a note saying','Make a new note:', 'Open up the notes app. Then, type','नोट्स में लिखो','నోట్స్ లో రాయి']){
+  const value='Red Pandas then open Chrome'
+  assert.deepEqual(requests.parse(translate(prefix+' '+value)),{kind:'note',value})
+ }
+ for(const s of ['Never take a note saying hi','Take a note saying\nhi','నోట్స్ లో రాయి ఓటీపీ','नोट्स में लिखो पासवर्ड'])assert.equal(translate(s),s)
+})
+test('natural lookups preserve the browser, site and case',()=>{
+ for(const app of ['Google Chrome','Microsoft Edge','Firefox','Brave']){
+  const words='Could you please open up '+app+' and look up Red Pandas on GitHub'
+  assert.deepEqual(browser.parse(translate(words)),[{kind:'open',value:app.split(' ').pop().toLowerCase()},{kind:'browse',provider:'github',value:'Red Pandas'}])
+ }
+ for(const s of ['open up Chrome and find password on Google','Open Chrome and look up cats then click Pay on GitHub','गूगल पर पासवर्ड खोजो','గూగుల్ లో పాస్‌వర్డ్ వెతుకు'])assert.equal(translate(s),s)
+})

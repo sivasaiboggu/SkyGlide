@@ -93,9 +93,12 @@ with sync_playwright() as pw:
     for samples in sorted(build.glob("*-language.json")):
         for name, state, words in json.loads(samples.read_text()):
             actions.clear()
+            panel.evaluate("signal('soundStart','')")
             panel.evaluate("([k,w])=>signal(k,w)", ["heard" if state == 2 else "uncertain", words])
             allowed = [] if name.endswith("neutral") or state != 2 else [["scroll", "up" if name.endswith("up") else "down"]]
             print("Probe controller", samples.stem, name, state, actions)
             assert not actions or actions == allowed, name
+            print("Editable navigation suggestion", samples.stem, name,
+                  panel.get_by_text("Edit suggestion", exact=True).is_visible())
             assert not panel.is_visible("#approve")
     browser.close()

@@ -158,10 +158,20 @@ with sync_playwright() as pw:
             assert p.evaluate("trialNote")=={'writes':1,'value':'hello'}
             assert steps()==['notepad']
         print('PASS',mode,'5/5 Notes controller to simulated blank field')
-    reset()
-    p.evaluate('window.trialNote=null')
     p.click('#mic')
     p.evaluate("signal('micReady','')")
+    for command in ['Could you please take a note saying Red Pandas',
+                    'Open up the notes app. Then, type Red Pandas',
+                    'नोट्स में लिखो Red Pandas', 'నోట్స్ లో రాయి Red Pandas']:
+        reset()
+        p.evaluate("window.trialNote={writes:0,value:''}")
+        say(command)
+        p.get_by_text('Verified the draft in the field. Nothing submitted.',exact=True).wait_for()
+        assert p.evaluate("trialNote")=={'writes':1,'value':'Red Pandas'},command
+        assert steps()==['notepad']
+    print('PASS spoken draft aliases through controller and blank editor')
+    reset()
+    p.evaluate('window.trialNote=null')
     samples=[say('scroll down') for i in range(31)]
     print('Final event to completion with fake host, scroll median ms',round(statistics.median(samples),2))
     reset()
@@ -246,6 +256,7 @@ with sync_playwright() as pw:
     p.evaluate("window.names[1]='GitHub - SkyGlide'")
     for words,expected in [
         ('In Chrome, open a new tab then search GitHub for SkyGlide then click Issues then scroll down',['chrome','new tab','SkyGlide','Issues','down']),
+        ('Could you please open up Google Chrome and look up SkyGlide on GitHub',['chrome','SkyGlide']),
         ('Search GitHub for SkyGlide then zoom in',['SkyGlide','zoom in']),
         ('Switch to the GitHub tab then find Releases on this page',['GitHub - SkyGlide','Releases']),
         ('go to tab two',['GitHub - SkyGlide']),

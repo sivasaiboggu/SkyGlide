@@ -16,16 +16,16 @@ Use the floating bar over the [delayed Edit exercise](https://skyglide.pages.dev
 
 ## Download SkyGlide
 
-**[RC48 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.48)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/53110530549)
+**[RC49 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.49)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/53115168427)
 
 | Platform | Preview | Requirements |
 | --- | --- | --- |
-| Windows | [Development-signed installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.48/SkyGlide-Setup-x64-development-signed.exe) · [Unsigned build](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.48/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
-| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.48/SkyGlide-rc.apk) | Android 8 or newer |
+| Windows | [Development-signed installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.49/SkyGlide-Setup-x64-development-signed.exe) · [Unsigned build](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.49/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
+| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.49/SkyGlide-rc.apk) | Android 8 or newer |
 
-[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.48/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.48)
+[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.49/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.49)
 
-**Download didn’t start?** Try the [Windows link](https://skyglide.pages.dev/download/windows) or [Android link](https://skyglide.pages.dev/download/android). In an in-app browser, open [GitHub Assets](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.48) in your regular browser and select `SkyGlide-Setup-x64-development-signed.exe` or `SkyGlide-rc.apk`. Keep browser security checks enabled.
+**Download didn’t start?** Try the [Windows link](https://skyglide.pages.dev/download/windows) or [Android link](https://skyglide.pages.dev/download/android). In an in-app browser, open [GitHub Assets](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.49) in your regular browser and select `SkyGlide-Setup-x64-development-signed.exe` or `SkyGlide-rc.apk`. Keep browser security checks enabled.
 
 **For testing only.** The Windows test certificate is self-signed, so Windows may warn about an unknown publisher. Never add it to your trusted roots. Check the SHA-256 hash and GitHub build attestation before installing. [Read the verification steps and test report](docs/RC47.md).
 
@@ -38,6 +38,14 @@ A temporary Android signing key can prevent an in-place upgrade. Use a separate 
 3. Return to the bar, tap the mic, wait for **Listening** and repeat the command. Use Stop before switching microphones.
 
 On Windows, drag the logo to reposition the bar. On Android, tap the bubble to type, hold to start a voice request or drag onto **Hide Glide**. Hiding the bubble leaves Accessibility enabled.
+
+### Change a running task
+
+**Windows** — While SkyGlide is waiting for an empty City field, type **Pause task**. Enter **Actually set City to Pune** to change the pending draft and continue. If the field has already been written, SkyGlide leaves it alone. Use Stop to discard the remaining steps.
+
+**Android** — In the floating bar, enable **Quick navigation** and choose **Hands-free navigation** on a phone with local recognition. Try **Tap Library then scroll down** in a public test app. Speaking pauses a running sequence. Say **Resume** to continue or **Instead scroll up** to replace the remaining steps. The pause budget is 15 seconds. Use the visible Stop control if the microphone misses you.
+
+Hands-free sequences accept up to six scrolls and supported navigation taps inside the original window. They need matching recognition alternatives and a confidence score of at least 0.80. Some speech services omit that score. Use the foreground bar on those devices.
 
 ### Setup by device
 
@@ -90,7 +98,7 @@ The Windows screen worker and Android Gemini client stop on a quota response and
 
 ## Verification
 
-[RC48 verification](https://github.com/sivasaiboggu/SkyGlide/actions/runs/53110530549) · [Latest builds](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml) · [Device checklist](docs/DEVICE-VERIFICATION.md) · [Comparison methodology](SKYDIVE-COMPARISON.md)
+[RC49 verification](https://github.com/sivasaiboggu/SkyGlide/actions/runs/53115168427) · [Latest builds](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml) · [Device checklist](docs/DEVICE-VERIFICATION.md) · [Comparison methodology](SKYDIVE-COMPARISON.md)
 
 Automated tests use simulated speech, disposable browser profiles and Android emulators. Read the [20-task checklist](docs/GEMINI-TASKS.md#twenty-trials-per-physical-platform) before comparing real microphones, devices or model response times.
 

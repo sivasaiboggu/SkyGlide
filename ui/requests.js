@@ -170,9 +170,15 @@ const Requests=(()=>{
   if(text.length>220||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(text))return null
   const scope=context(text)
   if(!scope||/^(?:(?:google )?chrome|(?:microsoft )?edge|firefox|brave|comet|browser)$/i.test(scope.app))return null
-  const query=scope.action.match(/^(?:search for|look up) (.{1,120})$/i)
+  // Resolve navigation only before a terminal search. Never split its value.
+  const route=scope.action.match(/^((?:(?:(?:click|tap|select) (?:the )?(?:library|filters?|search|browse|settings|home)(?: button)?|scroll (?:down|up)),? (?:and then|then|and) ){1,4})(?:search for|look up) (.{1,120})$/i)
+  const query=route?[null,route[2]]:scope.action.match(/^(?:search for|look up) (.{1,120})$/i)
   if(!query||parse(text)?.kind==='site'||/\b(?:then|after that|click|tap|submit|press enter|open|launch|type|pay|send|delete|install|approve|password|otp|pin|token|secret|never|don't|do not)\b|@|:\/\/|\d{5}/i.test(query[1]))return null
-  return {app:scope.app,action:'fill Search with '+query[1]}
+  const action=(route?route[1]:'')+'fill Search with '+query[1]
+  const plan=formPlan(action)
+  if(!plan)return null
+  const clicks=plan.actions.filter(a=>a.kind==='click').map(a=>a.label)
+  return clicks.length===new Set(clicks).size?{app:scope.app,action}:null
  }
  return {notebook,parse,math,context,field,fields,formPlan,taskIntent,appLookup}
 })()

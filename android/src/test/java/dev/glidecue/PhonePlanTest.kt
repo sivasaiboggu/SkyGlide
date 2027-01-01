@@ -27,6 +27,15 @@ class PhonePlanTest {
             assertEquals(words, mixedLocalCommand(words))
     }
 
+    @Test fun appNavigationEndsInOneVerifiedEditor() {
+        for (request in listOf("In this app tap Library then search for Red and Blue",
+                "Open Photos and tap Library then look up Red and Blue")) {
+            val route = scopedCommand(englishVoiceTurn(request))
+            val plan = requireNotNull(phoneStages(route)).single()
+            assertEquals(listOf(Command("tap","Library"), Command("fill","Red and Blue","search")), plan.actions)
+        }
+    }
+
     @Test fun englishVoicePreservesLiteralTextAndUsesExistingPlanGuards() {
         val q = englishVoiceTurn("Could you please, open Settings. Then, scroll down, after that, open Clock")
         assertEquals("open Settings then scroll down then open Clock", q)

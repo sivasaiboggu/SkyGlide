@@ -73,3 +73,11 @@ test('polite and code-switched directions are whole utterances only',()=>{
  for(const s of ['नीचे scroll मत करो','పైకి స్క్రోల్ చేయకు','type pai ki scroll cheyyi','never scroll up करो'])
   assert.equal(translate(s),s)
 })
+test('named navigation and search draft stay in one window and preserve the query',()=>{
+ for(const text of ['In this app tap Library then search for Red and Blue','Open Photos and click Library then look up Red and Blue']){
+  const route=requests.appLookup(text)
+  assert.deepEqual(requests.formPlan(route.action),{name:'search',text:'Red and Blue',actions:[{kind:'click',label:'library'}]})
+ }
+ for(const text of ['In this app click Send then search for Blue','In this app tap Library then search for Blue then submit','In this app tap Library then tap Library then search for Blue'])
+  assert.equal(requests.appLookup(text),null)
+})

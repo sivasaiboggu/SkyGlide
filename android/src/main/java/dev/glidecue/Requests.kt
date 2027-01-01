@@ -121,6 +121,18 @@ internal fun scopedCommand(raw: String): String {
         }
         return (if (app.isBlank()) "" else "Open $app then ") + List(times) { "scroll $direction" }.joinToString(" then ")
     }
+    // Compile a bounded navigation prefix into existing, revalidated steps.
+    val lookup = Regex("""(?i)(?:in|on|open|launch|start) (?:the )?([\p{L}\d][\p{L}\d .+&'()-]{0,48}?),? (?:and then |and |then )?((?:(?:(?:click|tap|select) (?:the )?(?:library|filters?|search|browse|settings|home)(?: button)?|scroll (?:up|down)),? (?:and then|then|and) ){1,4})(?:search for|look up) (.{1,120})""").matchEntire(text)
+    if (lookup != null) {
+        val (name, steps, queryText) = lookup.destructured
+        if (Regex("""(?i)\b(and|then|or|send|run|type|click|execute|tap|scroll)\b""").containsMatchIn(name) ||
+            Regex("""(?i)\b(then|tap|click|after that|open|type|install|send|pay|submit|delete|never|not|press enter)\b""").containsMatchIn(queryText) ||
+            namedDraft("fill Search with $queryText") == null) return text
+        val current = Regex("""(?i)(?:this |current )?(?:app|page|website|window)""").matches(name)
+        val navigation = steps.replace(Regex("""(?i),? (?:and then|then|and) """), " then ")
+        val result = (if (current) "" else "Open $name then ") + navigation + "fill Search with $queryText"
+        return if (phonePlan(result) != null) result else text
+    }
     val query = Regex("""(?i)(?:in|on|open|launch|start) (?:the )?([\p{L}\d][\p{L}\d .+&'()-]{0,48}?)(?:,? (?:and then |and |then |to )?)(?:search for|look up) (.{1,120})""").matchEntire(text)
     if (query != null && !Regex("""(?i)\b(and|then|or|send|run|type|click|execute)\b""").containsMatchIn(query.groupValues[1])) {
         val name = query.groupValues[1]

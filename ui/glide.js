@@ -660,6 +660,8 @@ async function finishAction(turn,p,status,receipt){
  }
 }
 async function stageAction(turn,p){
+ if(p.status!=='continue'&&turn.task&&GeminiGuide.visibleGoal(turn.command))
+  return finishAction(turn,p,'Stopped','The requested control could not be verified.')
  if(p.status!=='continue')return finishAction(turn,p,p.status==='done'?(turn.completed?.length?'Review the result · '+turn.completed.length+' steps':'No input requested'):'No action taken')
  const a=p.action
  const labels=a.text&&GeminiGuide.pointer(a.type)?await call('gemini','labels',turn.view):[]
@@ -721,6 +723,20 @@ async function executeAction(turn,approved){
    }
    await new Promise(resolve=>setTimeout(resolve,700))
    if(guideTurn!==turn)return
+   // Verify a named terminal condition before any further provider call.
+   const target=GeminiGuide.visibleGoal(turn.command)
+   if(target){
+    const labels=await call('gemini','observe',turn.view)
+    if(guideTurn!==turn)return
+    if(GeminiGuide.observed(target,labels)){
+     await new Promise(resolve=>setTimeout(resolve,150))
+     if(guideTurn!==turn)return
+     const checked=await call('gemini','observe',turn.view)
+     if(guideTurn!==turn)return
+     if(GeminiGuide.observed(target,checked))
+      return await finishAction(turn,turn.proposal,'Visible control verified','The requested control is visible. No further input sent.')
+    }
+   }
    const raw=await call('gemini','next',turn.view,turn.goal)
    if(guideTurn!==turn)return
    const followUp=JSON.parse(raw)

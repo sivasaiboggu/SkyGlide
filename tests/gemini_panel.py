@@ -38,6 +38,7 @@ def check_gemini(browser):
           if(op==='look'&&arg==='labels')return {id:42,title:'Sample',labels:[['Edit',310,410]]}
           if(op==='look')return {id:31,title:'Sample',image:arg==='image'?'/9j/2Q==':''}
           if(op==='gemini'&&arg==='labels')return [['Save',234,432],['Search',310,410],['Send',340,550]]
+          if(op==='gemini'&&arg==='observe')return [['Next section',200,450]]
           if(op==='gemini'&&arg==='stage')return {label:window.actualLabel||'Search',review:false}
           if(op==='gemini'&&['commit','tick'].includes(arg)){
             if(arg==='tick')document.body.dataset.ticked='true'
@@ -296,6 +297,15 @@ def check_gemini(browser):
     assert page.evaluate("sent.some(x=>x[1]==='listen')")
     passed("stop during capture and discard late reply")
     assert len(set(completed))==22, completed
+    page.evaluate("window.steps=[{type:'zoom_in',text:''}];sent.length=0;document.querySelector('#speak').checked=false")
+    submit('Gemini task zoom in until "Next section" is visible')
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("Allow zoom")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("Visible control verified")
+    assert page.evaluate("sent.filter(x=>x[1]==='observe').length===2 && !sent.some(x=>x[1]==='next')")
+    page.click("#cancel")
+    print("PASS observed control stops before another upload")
     for event in ("micRetry", "geminiEnd"):
         page.evaluate("window.voiceTask=true;window.steps=[{type:'zoom_in',text:''},{type:'none'}];sent.length=0")
         page.click("#gear")

@@ -29,6 +29,19 @@ internal fun pixel(value: Int, size: Int): Int {
     return (value / 1000.0 * (size-1)).roundToInt()
 }
 
+internal fun visibleGoal(command: String): String? {
+    if (command.length > 500 || Regex("""(?i)^(type|write|enter|dictate)\b""").containsMatchIn(command.trim())) return null
+    val match = Regex("""(?i)\buntil\s+(?:"([^"]{1,80})"|“([^”]{1,80})”)\s+(?:appears|is visible|is shown)[.!?]?$""")
+        .find(command) ?: return null
+    return (match.groups[1] ?: match.groups[2])?.value?.trim()?.takeIf { it.isNotEmpty() }
+}
+
+internal fun observedControl(goal: String, labels: List<String>): Boolean {
+    fun key(s:String) = java.text.Normalizer.normalize(s.trim(), java.text.Normalizer.Form.NFC)
+        .lowercase().replace(Regex("""\s+"""), " ")
+    return goal.isNotBlank() && labels.count { key(it)==key(goal) }==1
+}
+
 internal class GeminiHistory {
     private val previous = mutableListOf<String>()
     var total = 0

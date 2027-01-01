@@ -240,6 +240,7 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
             val client=GeminiClient(applicationContext)
             val history=GeminiHistory()
             var goal=typed
+            val targetLabel=if(preview) null else visibleGoal(typed)
             var quotaUsed=false
             var resumeTree:Int?=null
             delay(450)
@@ -297,7 +298,11 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                         throw AccountFailure("No clear action requested. Stopped.")
                     checkTarget(id)
                     if (step.status!="continue") {
-                        val summary=if (preview) step.speech else history.outcome(step.status)
+                        val summary=when {
+                            preview -> step.speech
+                            targetLabel!=null -> "The requested control could not be verified."
+                            else -> history.outcome(step.status)
+                        }
                         ui.label.text=summary
                         withTimeoutOrNull(8000) { suspendCancellableCoroutine<Unit> { c -> speech.speak(summary){if(c.isActive)c.resume(Unit)} } }
                         return@withTimeout
@@ -313,6 +318,16 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                     speech.speak(progress) {}
                     if(preview || step.kind=="home" || step.kind=="back") { delay(1900);return@withTimeout }
                     delay(950)
+                    if (targetLabel!=null) {
+                        fun seen()=observedControl(targetLabel,inspect(checkTarget(id)).second.map { it.label })
+                        if (seen()) {
+                            delay(150)
+                            if (seen()) {
+                                notice("The requested control is visible. No further input sent.")
+                                return@withTimeout
+                            }
+                        }
+                    }
                 }
             }
         } catch (_:TimeoutCancellationException) { notice("Session expired. Start a new task.") }

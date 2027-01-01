@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AccountProtocolTest {
+    @Test fun terminalLabelMustBeExplicitAndUnique() {
+        val target=requireNotNull(visibleGoal("Browse until “Public archive” appears"))
+        assertTrue(observedControl(target,listOf("Public Archive")))
+        assertFalse(observedControl(target,listOf("Public Archive","Public archive")))
+        assertFalse(observedControl(target,listOf("Public archive copy")))
+        assertNull(visibleGoal("Type until “Public archive” appears"))
+    }
     @Test fun modelCannotPromoteDeliveryToVerifiedSuccess() {
         val history = GeminiHistory()
         assertTrue(history.outcome("done").startsWith("No input"))

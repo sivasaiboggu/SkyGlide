@@ -274,6 +274,12 @@ void handle(const char* id,vector<string>& a){
   }
   done(op=="stage"?result:quote(result));return;
  }
+ if(op=="observe"&&task&&Action::enabled&&Action::spent&&!active&&!Action::pending&&Action::idle()){
+  const auto labels=visibleLabels();
+  if(current()&&Action::idle()&&labels!="null")done(labels);
+  else bad("Window changed before the result could be checked.");
+  return;
+ }
  if(op=="labels"&&markerAllowed){
   string labels;
   if(allDisplays){

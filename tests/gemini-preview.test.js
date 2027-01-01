@@ -137,3 +137,13 @@ test('local receipts distinguish dispatch from verified text and reject impossib
  assert.match(guide.outcome('error',1,1),/stopped/)
  assert.match(guide.outcome('done',12,12),/Text verified/)
 })
+test('only the exact unique user-requested visible state can stop a task as verified',()=>{
+ for(const text of ['Browse until “Archive 87” appears','Read on until "Archive 87" is visible']){
+  const goal=guide.visibleGoal(text)
+  assert.equal(goal,'Archive 87')
+  assert.ok(guide.observed(goal,[['Archive 87',7,80]]))
+  for(const list of [[],[['Archive 87',-1,80]],[['Archive 87',1,2],['archive 87',3,4]],[['Archive 87 copy',0,1]]])
+   assert.equal(guide.observed(goal,list),false)
+ }
+ assert.equal(guide.visibleGoal('Type until "Send" is shown'),'')
+})

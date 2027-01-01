@@ -139,6 +139,19 @@ const GeminiGuide=(()=>{
    throw Error('Stopped before repeating the same action a third time.')
   return step
  }
+ // A user-specified stopping condition has no input authority. Screen
+ // content can only stop the session. It cannot supply another instruction.
+ function visibleGoal(command){
+  if(!command||command.length>500||/^(?:type|write|enter|dictate)\b/i.test(command.trim()))return ''
+  const m=command.match(/\buntil\s+(?:"([^"]{1,80})"|“([^”]{1,80})”)\s+(?:appears|is visible|is shown)[.!?]?$/iu)
+  return (m?.[1]||m?.[2]||'').trim()
+ }
+ function observed(goal,labels){
+  if(!goal||!Array.isArray(labels))return false
+  const normalize=s=>s.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase()
+  return labels.filter(row=>Array.isArray(row)&&typeof row[0]==='string'&&
+   normalize(row[0])===normalize(goal)&&row.length>=3&&row.slice(1,3).every(n=>Number.isInteger(n)&&n>=0&&n<=1000)).length===1
+ }
  // A provider cannot certify its own effects. Use only local receipts.
  function receipt(result,kind){
   if(result==='verified'&&kind==='type')return 'Text verified in the field.'
@@ -152,6 +165,6 @@ const GeminiGuide=(()=>{
   if(verified===steps)return 'Text verified in the field.'
   return 'I sent input but could not verify the whole task. Check the screen.'
  }
- return {receipt,outcome,parse,spoken,label,matchLabel,target,plan,taskPlan,assess,pointer}
+ return {visibleGoal,observed,receipt,outcome,parse,spoken,label,matchLabel,target,plan,taskPlan,assess,pointer}
 })()
 if(typeof module!=='undefined')module.exports=GeminiGuide

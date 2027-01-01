@@ -249,3 +249,5 @@ PR 19 · f9e3969 hosted Windows native Chrome and Edge document drafts, stale ta
 ### Dedicated multilingual streaming speech
 
 Run 53120867160 passed both new quota panel cases and the 360/1024 preview interaction smoke test. Overall panel assertion still expected 20 cases after 22 passed. Corrected the count. Added a speech-only Gemini Transcribe Live 1 route on Windows (ephemeral token) and Android (consented Home draft). Verified model ID, languages, pricing and limits against Google documentation linked from docs/GEMINI-TASKS.md. No keys or provider requests used. Local tests passed 15 Node and 28 Python/native checks. Live transcription and acoustic accuracy are unmeasured.
+
+Added docs/AGENT-GATES.md with the evidence audit, ten unfamiliar task categories and microphone checks. Added an explicit user-defined terminal condition for visible controls on both platforms. The control must be unique in two successive local reads before stopping. A missing control or planner-only success cannot satisfy it. This check never authorizes input. Local tests passed 16 JavaScript and 28 Python/native checks. Hosted results tracked in PR 19.

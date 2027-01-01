@@ -90,3 +90,11 @@ On supported Android devices, automatic language switching includes vocabulary f
 - “In this app tap Library then search for Red and Blue” opens Library before filling a single empty search box. Inspect the draft before submitting.
 - “In Chrome, search GitHub issues for Red and Blue then scroll down” uses GitHub's issues filter. Repositories, pull requests and discussions also have their own filters.
 - In Android Voice Doctor choose English, Hindi or Telugu and say the displayed phrase. No action runs. On Android 13 or newer check the matching pack first. A separate Request pack button asks Android to download it when supported. Check availability again after the download.
+
+### Navigation and interruption
+
+Try “In this website tap Filters then type Jaipur into City” on a public test page with an empty labelled field. Check the value yourself before submitting. On Windows a small count over the logo previews supported local navigation and draft steps. Editing discards the parse. Nothing is clicked or read from the screen while preparing this preview. The count treats selecting and filling a named field as one step.
+
+On Android, Pause holds a running sequence after it has bound to the target window. Stop remains available. Resume checks the active app, window and password focus. A pause cannot undo an input already sent. The total pause allowance per stage is 15 seconds. Changing windows while paused can cancel the sequence.
+
+Windows Automatic uses a separately installed Whisper Small model for Hindi and Telugu device locales when available. Explicit model choices take priority. On Android 14 and later, automatic local speech can narrow its switching list after the recognizer reports installed packs. This affects subsequent listening turns and does not start a download. Test transcription separately from typed control.

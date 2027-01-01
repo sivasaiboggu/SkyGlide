@@ -41,6 +41,19 @@ class PhonePlanTest {
         assertEquals(listOf("te-IN","en-IN","hi-IN"), SpeechLanguages.allowed("te-IN",null))
     }
 
+    @Test fun pauseFreezesOnlyUnusedTimeAndExpiresAcrossMultipleHolds() {
+        val pause = StepPause()
+        assertFalse(pause.hold(200,200))
+        assertTrue(pause.hold(180,200))
+        assertFalse(pause.hold(181,200))
+        assertEquals(10200L, pause.resume(10180,200))
+        assertNull(pause.resume(10181,10200))
+        assertTrue(pause.hold(10190,10200))
+        assertFalse(pause.expired(15189))
+        assertTrue(pause.expired(15190))
+        assertNull(pause.resume(15190,10200))
+    }
+
     @Test fun navigationThenPlacement() {
         val request = "In this website tap Filters then type Jaipur into City"
         val plan = requireNotNull(phoneStages(scopedCommand(englishVoiceTurn(request)))).single()

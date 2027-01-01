@@ -762,6 +762,7 @@ function guideEvent(turn,name,data){
 }
 
 function cancel(clear=true){
+ invalidateDraft()
  clearGemini()
  abortLinkRequest()
  pairingId=null
@@ -1354,7 +1355,30 @@ async function sequence(actions,request,id,initial='',queue=null){
  }
  return next(0)
 }
-let prepared=null
+let prepared=null,typedPlan=null,parseTimer
+function invalidateDraft(){
+ clearTimeout(parseTimer)
+ typedPlan=null
+ delete $('composer').dataset.steps
+}
+function prepareDraft(){
+ invalidateDraft()
+ if(review||running||mic||guideTurn||$('route').value!=='local')return
+ // Only prepare syntax. No observation, provider call or input before Send.
+ parseTimer=setTimeout(()=>{
+  const raw=$('command').value.trim()
+  if(!raw||raw.length>220||review||running||mic||guideTurn||$('route').value!=='local'||
+    Routing.sensitive.test(raw)||Routing.secrets.test(raw)||Routing.privateView.test(raw)||safetyStop(raw))return
+  const normalized=commandText(raw)
+  const lookup=Requests.placement(normalized)||Requests.appLookup(normalized)
+  if(!lookup)return
+  const field=Requests.formPlan(lookup.action)
+  if(!field)return
+  typedPlan={normalized,lookup,until:performance.now()+3000}
+  $('composer').dataset.steps=String(field.actions.length+1+(lookup.app?1:0))
+  parseTimer=setTimeout(invalidateDraft,3000)
+ },90)
+}
 let previewKey=''
 function previewGuide(words=''){
  const args=words&&handsFree&&!review&&!running&&!waitingVoice&&Engine.previewPoint(words)
@@ -1986,6 +2010,7 @@ async function run(text,spoken=false){
  // cancel() revokes every native capability. Carry over only the matching
  // local parse, never focus, control coordinates, consent or a window ticket.
  const cached=spoken&&prepared?.normalized===commandText(text)&&prepared.until>performance.now()?prepared:null
+ const draftPlan=!spoken&&typedPlan?.normalized===commandText(text)&&typedPlan.until>performance.now()?typedPlan:null
  const priorGuide=guideReference
  setGuide()
  cancel(false);const id=epoch;running=true;startedAt=performance.now()
@@ -2296,7 +2321,7 @@ async function run(text,spoken=false){
   if(seconds){
    startTimer(seconds);running=false;measure();report('Timer · '+seconds+' s','SkyGlide');return
   }
-  const lookup=Requests.placement(normalized)||Requests.appLookup(normalized)
+  const lookup=(draftPlan?.normalized===normalized&&draftPlan.lookup)||Requests.placement(normalized)||Requests.appLookup(normalized)
   const plan=lookup?null:cached?.plan||BrowserTasks.parse(normalized)
   if(plan?.[0].kind==='listTabs'){
    const frame=await call('look','basic')
@@ -2641,6 +2666,7 @@ async function apply(item){
 }
 $('approve').onclick=e=>review?.gemini?(e.isTrusted&&(review.action?executeAction(review.gemini,true):submitGuide(review.gemini))):apply(review)
 $('command').oninput=()=>{
+ prepareDraft()
  if(guideTurn){
   // Revoke before accepting a replacement. Never carry an approval into a new turn.
   const previous=guideTurn

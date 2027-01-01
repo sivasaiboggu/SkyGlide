@@ -616,7 +616,15 @@ with sync_playwright() as pw:
     assert page.evaluate("calls.filter(c=>c[0]==='act').slice(-3).map(c=>c[3])")==["Library","Search box","Red and Blue"]
     page.evaluate("window.targets=[['City',180,340]]")
     page.evaluate("window.targets=[['Filters',140,180],['City',180,340]]")
-    submit("In this website tap Filters then type Jaipur into City")
+    before=act_count()
+    el("command").fill("In this website tap Filters then type Pune into City")
+    expect(el("composer")).to_have_attribute("data-steps","2")
+    assert act_count()==before
+    el("command").fill("In this website tap Filters then type Jaipur into City")
+    assert act_count()==before
+    expect(el("composer")).to_have_attribute("data-steps","2")
+    assert act_count()==before
+    el("command").press("Enter")
     expect(el("message")).to_contain_text("Verified the draft")
     assert page.evaluate("calls.filter(c=>c[0]==='act').slice(-3).map(c=>c[3])")==["Filters","City","Jaipur"]
     page.evaluate("window.targets=[['City',180,340]]")

@@ -27,6 +27,27 @@ internal fun verifiedDraft(expected: String, field: Node): Boolean =
     expected.isNotEmpty() && !field.isPassword && !field.isShowingHintText &&
         field.text?.toString() == expected
 
+// A pause freezes only the remaining observation budget. It cannot grant
+// a fresh timeout for a tap or cause a pending write to be repeated.
+internal class StepPause {
+    private var since: Long? = null
+    private var budget = 15_000L
+    val held get() = since != null
+    fun hold(now: Long, deadline: Long): Boolean {
+        if (held || budget <= 0 || now >= deadline) return false
+        since = now
+        return true
+    }
+    fun expired(now: Long) = since?.let { now - it >= budget } ?: false
+    fun resume(now: Long, deadline: Long): Long? {
+        val start = since ?: return null
+        if (now < start || expired(now)) return null
+        budget -= now - start
+        since = null
+        return deadline + (now - start)
+    }
+}
+
 class Cue : AccessibilityService() {
     companion object {
         private var service = WeakReference<Cue>(null)
@@ -425,13 +446,32 @@ class Cue : AccessibilityService() {
             filterTouchesWhenObscured = true
             setOnClickListener { cancel() }
         }
+        val pause = StepPause()
+        val toggle = TextView(this).apply {
+            text = "Pause"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            minWidth = (78 * resources.displayMetrics.density).toInt()
+            minHeight = panel.minimumHeight
+            setTextColor(0xffa1ebff.toInt())
+            filterTouchesWhenObscured = true
+            visibility = View.GONE
+        }
+        val controls = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            val surface = panel.background
+            panel.background = null
+            background = surface
+            addView(toggle)
+            addView(panel, LinearLayout.LayoutParams(-2, -2, 1f))
+        }
         try {
-            manager.addView(panel, layout(-2, -2).apply {
+            manager.addView(controls, layout(-2, -2).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 flags = flags or WindowManager.LayoutParams.FLAG_SECURE
             })
         } catch (_: RuntimeException) { message("Could not show Stop. Task cancelled."); return }
-        stepPanel = panel
+        stepPanel = controls
         var bound = destination == null
         var index = 0
         var deadline = SystemClock.elapsedRealtime() + if (search == null) 5000L else 8000L
@@ -442,6 +482,23 @@ class Cue : AccessibilityService() {
         var verified = 0
         var scrolls = 0
         fun stop(reason: String) { cancel(); message(reason) }
+        toggle.setOnClickListener {
+            if (token != session || stepPanel !== controls) return@setOnClickListener
+            val now = SystemClock.elapsedRealtime()
+            val root = rootInActiveWindow
+            if (locked() || !bound || root == null || root.windowId != windowId ||
+                root.packageName?.toString() != expected || root.findFocus(Node.FOCUS_INPUT)?.isPassword == true)
+                return@setOnClickListener stop("Window or field changed. Stopped.")
+            if (pause.held) {
+                deadline = pause.resume(now, deadline) ?: return@setOnClickListener stop("Pause expired.")
+                toggle.text = "Pause"
+                panel.text = "Continuing  ·  Stop"
+            } else if (pause.hold(now, deadline)) {
+                toggle.text = "Resume"
+                panel.text = "Paused  ·  Stop"
+                confirmedDocument = null
+            }
+        }
         fun completeStage() {
             val stage = remaining.firstOrNull()
             if (stage == null) {
@@ -476,6 +533,14 @@ class Cue : AccessibilityService() {
             val now = SystemClock.elapsedRealtime()
             val root = rootInActiveWindow
             val pkg = root?.packageName?.toString()
+            if (pause.held) {
+                if (pause.expired(now)) return stop("Pause expired. Task stopped.")
+                if (root == null || pkg != expected || root.windowId != windowId ||
+                    root.findFocus(Node.FOCUS_INPUT)?.isPassword == true)
+                    return stop("Window or field changed. Stopped.")
+                handler.postDelayed({ advance() }, 100)
+                return
+            }
             if (search != null && now >= deadline)
                 return stop(if (sentAt >= 0) "Scroll not confirmed. Check the page." else "Search address not verified. Check the browser tab.")
             if (now >= deadline) return stop(if (written != null) "Check the field. Draft not verified." else if (sentAt >= 0) "No screen change detected. Stopped." else "App or control not ready.")
@@ -487,6 +552,8 @@ class Cue : AccessibilityService() {
             if (!bound) { app = expected; windowId = root.windowId; bound = true }
             if (root.windowId != windowId || root.findFocus(Node.FOCUS_INPUT)?.isPassword == true)
                 return stop("Window or field changed. Stopped.")
+            if (commands.size > 1 || remaining.isNotEmpty() || search != null)
+                toggle.visibility = View.VISIBLE
             if (search != null) {
                 panel.text = "Checking search  ·  Stop"
                 if (sentAt >= 0) {

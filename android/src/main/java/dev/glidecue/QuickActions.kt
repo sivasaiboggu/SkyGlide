@@ -6,7 +6,7 @@ internal fun Command.canNavigate() = when (verb) {
     "up", "down", "home", "back", "recent", "find", "circle", "underline", "note", "headings" -> true
     "type" -> !privateText(label)
     "tap" -> label.lowercase() in setOf("search", "home", "back", "next page", "previous page", "help",
-        "view", "library", "sort", "edit", "file", "new", "new tab", "show tabs", "downloads", "history", "photos", "browse", "next", "previous", "filter", "zoom in", "zoom out", "refresh", "settings", "menu")
+        "view", "library", "sort", "edit", "file", "new", "new tab", "show tabs", "downloads", "history", "photos", "browse", "next", "previous", "filter", "filters", "zoom in", "zoom out", "refresh", "settings", "menu")
     else -> false
 }
 

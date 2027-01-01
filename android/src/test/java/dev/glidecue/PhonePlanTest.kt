@@ -54,6 +54,19 @@ class PhonePlanTest {
         assertNull(pause.resume(15190,10200))
     }
 
+    @Test fun explicitWaitAndLocalizedFieldGoals() {
+        fun plan(text: String) = phoneStages(scopedCommand(englishVoiceTurn(text)))?.single()?.actions
+        assertEquals(listOf(Command("await","Filters"),Command("fill","Jaipur","city")),
+            plan("In this website wait for Filters then tap it and set City to Jaipur"))
+        assertEquals(listOf(Command("tap","Library"),Command("fill","Red and Blue","search")),
+            plan("In this app go to Library and find Red and Blue"))
+        assertEquals(listOf(Command("fill","जयपुर","city")),plan("शहर में जयपुर लिखो"))
+        assertEquals(listOf(Command("fill","హైదరాబాద్","city")),plan("నగరంలో హైదరాబాద్ రాయి"))
+        assertNull(plan("शहर में पासवर्ड लिखो"))
+        assertNull(plan("In this app wait for Pay then tap it and set City to Jaipur"))
+        assertNull(plan("In this app wait for Filters then set City to Jaipur"))
+    }
+
     @Test fun navigationThenPlacement() {
         val request = "In this website tap Filters then type Jaipur into City"
         val plan = requireNotNull(phoneStages(scopedCommand(englishVoiceTurn(request)))).single()

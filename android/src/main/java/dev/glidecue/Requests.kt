@@ -133,6 +133,27 @@ internal fun scopedCommand(raw: String): String {
         }
         return (if (app.isBlank()) "" else "Open $app then ") + List(times) { "scroll $direction" }.joinToString(" then ")
     }
+    // Only the user's explicit navigation and field names enter the plan.
+    val guided = Regex("""(?i)(?:in|on|inside) (?:the )?([\p{L}\d][\p{L}\d .+&'()-]{0,48}?),? (go to|open|wait for) (?:the )?(library|filters?|browse|home|menu|view|edit|search)(?: section| button| tab)?,? (?:and then|then|and) (.+)""").matchEntire(text)
+    if (guided != null) {
+        val (name, verb, label, tail) = guided.destructured
+        val wait = verb.equals("wait for",true)
+        val goal = if (wait) tail.replaceFirst(Regex("""(?i)^(?:click|tap|select) it,? (?:and then|then|and) """), "") else tail
+        if (wait && goal == tail) return text
+        val query = Regex("""(?i)(?:look for|find|search for|look up) (.{1,120})""").matchEntire(goal)
+        val place = Regex("""(?i)set (?:the )?(city|country|first name|last name|title|subject|company|filter) to (.{1,110})""").matchEntire(goal)
+        val last = when {
+            query != null -> "search for " + query.groupValues[1]
+            place != null -> "type " + place.groupValues[2] + " into " + place.groupValues[1]
+            else -> return text
+        }
+        val request = "In $name tap $label then $last"
+        if (request.length > 200 || Regex("""(?i)\b(open|go to|wait for|then|and|tap|click|type|run|execute|or)\b""").containsMatchIn(name)) return text
+        val route = scopedCommand(request)
+        val plan = phonePlan(route) ?: return text
+        if (plan.actions.size != 2 || plan.actions.first() != Command("tap",label) || plan.actions.last().verb != "fill") return text
+        return if (wait) route.replaceFirst("tap $label then ", "await $label then ") else route
+    }
     // Compile a bounded navigation prefix into existing, revalidated steps.
     val placement = Regex("""(?i)(?:in|on|open|launch|start) (?:the )?([\p{L}\d][\p{L}\d .+&'()-]{0,48}?),? (?:and then |and |then )?((?:(?:(?:click|tap|select) (?:the )?(?:menu|edit|filters?|search|browse|settings|library|home|view|more options)(?: button)?|scroll (?:up|down)),? (?:and then|then|and) ){1,4})((?:put|type|enter|write) .+)""").matchEntire(text)
     if (placement != null) {

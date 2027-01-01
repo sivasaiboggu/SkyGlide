@@ -64,6 +64,12 @@ const Desktop=(()=>{
    if(draft&&!/पासवर्ड|पिन कोड|ओटीपी|పాస్‌వర్డ్|ఓటీపీ|పిన్ కోడ్/u.test(draft[1])&&!/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(phrase))return 'Open Notepad then type '+draft[1]
    const note=phrase.match(/^(?:notes(?: app)?|note ?pad|नोटपैड|నోట్స్) (?:kholo|खोलो|open (?:karo|cheyi|చేయి)|తెరువు) (?:aur|और|phir|tarvata|తర్వాత|and) (?:type|write|लिखो|టైప్ చేయి) (.+)$/iu)
    if(note)return 'Open Notepad then type '+note[1]
+   const named=phrase.match(/^(शहर|देश|शीर्षक|सर्च बॉक्स) में (.{1,100}) (?:लिखो|लिखिए|टाइप करो)$/u)||
+     phrase.match(/^(నగరం|దేశం|శీర్షిక|సెర్చ్ బాక్స్) ?లో (.{1,100}) (?:రాయి|రాయండి|టైప్ చేయి|టైప్ చేయండి)$/u)
+   if(named&&!/[\x00-\x1f\u202a-\u202e\u2066-\u2069@]|पासवर्ड|पिन|ओटीपी|भेजो|పాస్‌వర్డ్|ఓటీపీ|పిన్|పంపు|\d{5}|\b(?:then|password|otp|pin|send|submit|click|tap)\b/iu.test(named[2])){
+    const fields={'शहर':'City','देश':'Country','शीर्षक':'Title','सर्च बॉक्स':'Search','నగరం':'City','దేశం':'Country','శీర్షిక':'Title','సెర్చ్ బాక్స్':'Search'}
+    return 'fill '+fields[named[1]]+' with '+named[2]
+   }
    const search=spokenSearch(phrase)
    if(search)return search
    const launch=local.match(/^(?:please )?(calculator|chrome|notepad|notes|notes app|paint|कैलकुलेटर|క్యాలిక్యులేటర్|नोटपैड|నోట్‌ప్యాడ్) (?:ko |को |ని )?(?:kholo|khol do|खोलो|खोल दो|open (?:karo|करो|cheyi|chey|చేయి|చేయండి)|తెరువు)$/u)

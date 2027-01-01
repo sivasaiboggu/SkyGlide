@@ -165,6 +165,23 @@ const Requests=(()=>{
   if(op.startsWith('forget'))return {message:'Entry removed.',updated:rows.filter(r=>r!==row)}
   return {message:op==='finish task'?'Task completed.':'Task reopened.',updated:rows.map(r=>r===row?[op==='finish task'?'done':'todo',key,key]:r)}
  }
+ // Resolve a user-named destination and a terminal goal without treating
+ // arbitrary page text as instructions. Preserve the entire value.
+ function guided(text){
+  if(text.length>200||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(text))return null
+  const m=text.match(/^(?:in|on|inside) (?:the )?([\p{L}\d][\p{L}\d .+&'()-]{0,48}?),? (go to|open|wait for) (?:the )?(library|filters?|browse|home|menu|view|edit|search)(?: section| button| tab)?,? (?:and then|then|and) (.+)$/iu)
+  if(!m)return null
+  const [,name,verb,label,tail]=m
+  const wait=verb.toLowerCase()==='wait for'
+  const goal=wait?tail.replace(/^(?:click|tap|select) it,? (?:and then|then|and) /i,''):tail
+  if(wait&&goal===tail)return null
+  const prefix='In '+name+' tap '+label+' then '
+  const query=goal.match(/^(?:look for|find|search for|look up) (.{1,120})$/i)
+  const place=goal.match(/^set (?:the )?(city|country|first name|last name|title|subject|company|filter) to (.{1,110})$/i)
+  const route=query?appLookup(prefix+'search for '+query[1]):place?placement(prefix+'type '+place[2]+' into '+place[1]):null
+  if(!route)return null
+  return {...route,wait}
+ }
  // A terminal placement is compiled before browser shortcuts. Only parse
  // the navigation prefix. Never split or dispatch words within the value.
  function placement(text){
@@ -196,6 +213,6 @@ const Requests=(()=>{
   const clicks=plan.actions.filter(a=>a.kind==='click').map(a=>a.label)
   return clicks.length===new Set(clicks).size?{app:scope.app,action}:null
  }
- return {notebook,parse,math,context,field,fields,formPlan,taskIntent,appLookup,placement}
+ return {notebook,parse,math,context,field,fields,formPlan,taskIntent,appLookup,placement,guided}
 })()
 if(typeof module!=='undefined')module.exports=Requests

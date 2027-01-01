@@ -1292,13 +1292,13 @@ async function sequence(actions,request,id,initial='',queue=null){
    }
    if(a.label){
     // Retry observation only. No second invocation on ambiguous outcomes.
-    const until=performance.now()+2600
+    const until=performance.now()+(a.waitForName?8000:2600)
     let pause=65
     const exact=row=>a.fieldTarget&&a.label==='search'
      ?/^search(?: box| field| bar)?$/i.test(row[0]):Engine.norm(row[0])===a.label
     const available=()=>a.required?a.required.every(name=>frame.labels.filter(r=>Engine.norm(r[0])===name).length===1):matches().some(exact)
     while(i<actions.length&&!available()&&performance.now()<until){
-     if(!a.fieldTarget&&!a.exactTarget&&matches().length&&pause>=260){
+     if(!a.namedNavigation&&!a.fieldTarget&&!a.exactTarget&&matches().length&&pause>=260){
       try{Engine.locate({...a,invoke:true},matches());break}catch{}
      }
      await new Promise(resolve=>setTimeout(resolve,pause))
@@ -1309,6 +1309,20 @@ async function sequence(actions,request,id,initial='',queue=null){
      pause=Math.min(380,pause*2)
     }
     if(i>=actions.length)return next(actions.length)
+    if(a.namedNavigation){
+     if(Routing.privateView.test(frame.title||'')||Routing.challenge.test(frame.title||'')||
+        frame.labels.some(row=>Routing.challenge.test(row[0]))||matches().filter(exact).length!==1)
+      throw Error('Choose one visible '+a.label+' control. Nothing clicked.')
+     if(a.waitForName){
+      const title=frame.title
+      await new Promise(resolve=>setTimeout(resolve,120))
+      if(!await checkpoint())return
+      frame=await inspect()
+      if(!active())return
+      if(key(frame)!==expected||frame.title!==title||matches().filter(exact).length!==1||
+          frame.labels.some(row=>Routing.challenge.test(row[0])))throw Error('Control changed. Nothing clicked.')
+     }
+    }
     if(a.required&&!available())throw Error('Show one visible field for each requested name. Check the form.')
     if(a.fieldTarget&&(Routing.privateView.test(frame.title||'')||Routing.sensitive.test(frame.title||'')||frame.labels.filter(exact).length!==1))throw Error('Choose one visible '+a.label+' field. Nothing entered.')
     if(a.exactTarget&&(!frame.browser||frame.title!==a.waitTitle||
@@ -1370,7 +1384,7 @@ function prepareDraft(){
   if(!raw||raw.length>220||review||running||mic||guideTurn||$('route').value!=='local'||
     Routing.sensitive.test(raw)||Routing.secrets.test(raw)||Routing.privateView.test(raw)||safetyStop(raw))return
   const normalized=commandText(raw)
-  const lookup=Requests.placement(normalized)||Requests.appLookup(normalized)
+  const lookup=Requests.guided(normalized)||Requests.placement(normalized)||Requests.appLookup(normalized)
   if(!lookup)return
   const field=Requests.formPlan(lookup.action)
   if(!field)return
@@ -2321,7 +2335,7 @@ async function run(text,spoken=false){
   if(seconds){
    startTimer(seconds);running=false;measure();report('Timer · '+seconds+' s','SkyGlide');return
   }
-  const lookup=(draftPlan?.normalized===normalized&&draftPlan.lookup)||Requests.placement(normalized)||Requests.appLookup(normalized)
+  const lookup=(draftPlan?.normalized===normalized&&draftPlan.lookup)||Requests.guided(normalized)||Requests.placement(normalized)||Requests.appLookup(normalized)
   const plan=lookup?null:cached?.plan||BrowserTasks.parse(normalized)
   if(plan?.[0].kind==='listTabs'){
    const frame=await call('look','basic')
@@ -2359,7 +2373,8 @@ async function run(text,spoken=false){
    if(Tasks.blocked.test(check)||Assisted.blocked(check)||Routing.sensitive.test(check)||/@|\d{5,}/.test(check))
     throw Error('Keep sensitive data out of automatic drafts.')
    const values=field.fields||[field]
-   const write=[...field.actions,...values.flatMap((v,i)=>[
+   const navigation=field.actions.map(a=>a.kind==='click'?{...a,namedNavigation:true,waitForName:!!lookup?.wait}:a)
+   const write=[...navigation,...values.flatMap((v,i)=>[
     {kind:'click',label:v.name,fieldTarget:true,required:values.length>1?values.slice(i).map(r=>r.name):null},
     {...Engine.check({kind:'type',value:v.text}),fieldName:v.name}
    ])]

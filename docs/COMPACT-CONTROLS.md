@@ -98,3 +98,14 @@ Try “In this website tap Filters then type Jaipur into City” on a public tes
 On Android, Pause holds a running sequence after it has bound to the target window. Stop remains available. Resume checks the active app, window and password focus. A pause cannot undo an input already sent. The total pause allowance per stage is 15 seconds. Changing windows while paused can cancel the sequence.
 
 Windows Automatic uses a separately installed Whisper Small model for Hindi and Telugu device locales when available. Explicit model choices take priority. On Android 14 and later, automatic local speech can narrow its switching list after the recognizer reports installed packs. This affects subsequent listening turns and does not start a download. Test transcription separately from typed control.
+
+### RC48 task examples
+
+Use an app or website with accessible labels and empty fields. These commands prepare drafts without submitting them.
+
+- In this app go to Library and find Red and Blue
+- In this website wait for Filters then tap it and set City to Jaipur
+- शहर में जयपुर लिखो
+- నగరంలో హైదరాబాద్ రాయి
+
+Wait checks the named control again before tapping. Only the named control can trigger the requested navigation. Several matching controls, an occupied field or a changed window can prevent completion. Type first to check routing separately from the microphone. Recognition of Hindi and Telugu remains experimental.

@@ -126,3 +126,18 @@ test('named placement keeps navigation separate from the draft',()=>{
  for(const value of ['tap Send','12345','password','Blue then click Home'])
   assert.equal(R.placement('In this app tap Library then type '+value+' into City'),null)
 })
+test('guided app routes wait only for an explicitly requested tap',()=>{
+ const route=R.guided('In this website wait for Filters then tap it and set City to Jaipur')
+ assert.equal(route.wait,true)
+ assert.equal(R.formPlan(route.action).text,'Jaipur')
+ const library=R.guided('In this app go to Library and find Red and Blue')
+ assert.equal(R.formPlan(library.action).text,'Red and Blue')
+ for(const q of ['wait for Filters then set City to Jaipur','open Library and find birds then click Send','open Pay and find Blue','go to Library then set Password to foo'])
+  assert.equal(R.guided('In this app '+q),null)
+})
+test('Indic field goals preserve the literal and exclude private values',()=>{
+ const D=require('../ui/desktop')
+ assert.equal(D.translate('शहर में जयपुर लिखो'),'fill City with जयपुर')
+ assert.equal(D.translate('నగరంలో హైదరాబాద్ రాయి'),'fill City with హైదరాబాద్')
+ assert.equal(D.translate('शहर में पासवर्ड लिखो'),'शहर में पासवर्ड लिखो')
+})

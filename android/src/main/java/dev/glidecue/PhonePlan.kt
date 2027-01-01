@@ -70,6 +70,19 @@ internal fun mixedLocalCommand(raw: String): String {
         if (!Regex("पासवर्ड|पिन कोड|ओटीपी|పాస్‌వర్డ్|ఓటీపీ|పిన్ కోడ్").containsMatchIn(value) && noteDraft(value) != null) return "Open notes then type $value"
         return raw
     }
+    val localizedField = Regex("""(शहर|देश|शीर्षक|सर्च बॉक्स) में (.{1,100}) (?:लिखो|लिखिए|टाइप करो)""").matchEntire(phrase)
+        ?: Regex("""(నగరం|దేశం|శీర్షిక|సెర్చ్ బాక్స్) ?లో (.{1,100}) (?:రాయి|రాయండి|టైప్ చేయి|టైప్ చేయండి)""").matchEntire(phrase)
+    localizedField?.let {
+        val (name,value) = it.destructured
+        val field = when (name) {
+            "शहर","నగరం" -> "City"
+            "देश","దేశం" -> "Country"
+            "शीर्षक","శీర్షిక" -> "Title"
+            else -> "Search"
+        }
+        val draft = "fill $field with $value"
+        return if (!Regex("""(?i)पासवर्ड|पिन|ओटीपी|भेजो|పాస్‌వర్డ్|ఓటీపీ|పిన్|పంపు|\b(then|click|tap)\b""").containsMatchIn(value) && namedDraft(draft) != null) draft else raw
+    }
     mixedNote.matchEntire(phrase)?.let { return "Open notes then type " + it.groupValues[1] }
     spokenSearch(phrase)?.let { return it }
     namedFieldIntent(phrase)?.let { return it }
@@ -143,6 +156,8 @@ internal fun formDrafts(raw: String): List<Command>? {
 // Only the visible local runner may request a named draft. Stored shortcuts,
 // model replies and the background speech service cannot grant this ability.
 internal fun Command.planStep() = windowRoutine() ||
+    (verb == "await" && label.lowercase() in setOf("library","filter","filters","browse","home","menu","view","edit","search")
+        && Command("tap", label).windowRoutine()) ||
     (verb == "fill" && field == "note body" && noteDraft(label) == this) ||
     (verb == "fill" && namedDraft("fill $field with $label") == this)
 
@@ -211,13 +226,15 @@ internal fun phonePlan(text: String): PhonePlan? {
         else -> return null
     }
     val actions = parts.drop(if (app == null) 0 else 1).flatMap {
-        formDrafts(it) ?: listOf(namedDraft(it) ?: findByScrolling(it) ?: panelCommand(canonicalTap(it), 0) ?: return null)
+        if (it.startsWith("await ", true)) listOf(Command("await", it.substringAfter(' ')))
+        else formDrafts(it) ?: listOf(namedDraft(it) ?: findByScrolling(it) ?: panelCommand(canonicalTap(it), 0) ?: return null)
     }
     if (actions.isEmpty() || actions.size > MAX_PHONE_STEPS || actions.any { !it.planStep() }) return null
+    if (actions.any { it.verb == "await" } && (actions.size != 2 || actions.first().verb != "await" || actions.last().verb != "fill")) return null
     val taps = actions.filter { it.verb == "tap" }.map { it.label.lowercase() }
     if (taps.size > 4 || taps.distinct().size != taps.size) return null
     val navigation = actions.dropLastWhile { it.verb == "fill" }
-    if (actions.last().verb == "fill" && navigation.any { it.verb !in setOf("up","down","tap") }) return null
+    if (actions.last().verb == "fill" && navigation.any { it.verb !in setOf("up","down","tap","await") }) return null
     if (navigation.dropLast(1).any { it.verb !in setOf("up", "down", "find", "circle", "underline", "tap") }) return null
     return PhonePlan(app, actions)
 }

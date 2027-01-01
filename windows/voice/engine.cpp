@@ -159,6 +159,20 @@ static int transcribe(bool preview, whisper_context* ctx, const short* samples, 
         // A preview is disposable. Do not make a final wait for retries
         // on an earlier, incomplete phrase.
         if (preview) return state;
+        // An empty short Indic decode can be an endpoint alignment miss.
+        // Retry with a different audio window, without a vocabulary prompt.
+        // Only a whole navigation phrase is eligible for an editable hint.
+        if (indic && state == 0 && n >= 6400 && n <= 48000) {
+            pcm.insert(pcm.begin(), 3200, 0.f);
+            pcm.resize(pcm.size() + 6400, 0.f);
+            n = static_cast<int>(pcm.size());
+            p.audio_ctx = 448;
+            const int retry = decode();
+            if (retry < 0 || (cancel && cancel(turn))) { result[0] = 0; return -1; }
+            if (retry > 0 && VoiceCapture::navigationDraft(result)) return 1;
+            result[0] = 0;
+            return 0;
+        }
         // Hindi/Telugu have no English vocabulary prompt. Recheck an
         // uncertain short turn with more context and trailing silence.
         // Never promote a different transcript or execute a silent retry.

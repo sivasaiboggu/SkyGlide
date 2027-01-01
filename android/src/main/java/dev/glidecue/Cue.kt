@@ -474,7 +474,8 @@ class Cue : AccessibilityService() {
         stepPanel = controls
         var bound = destination == null
         var index = 0
-        var deadline = SystemClock.elapsedRealtime() + if (search == null) 5000L else 8000L
+        var deadline = SystemClock.elapsedRealtime() + if (search == null && commands.firstOrNull()?.verb != "await") 5000L else 8000L
+        var stableTarget: Node? = null
         var confirmedDocument: Node? = null
         var sentAt = -1L
         var awaitingTap = false
@@ -497,6 +498,7 @@ class Cue : AccessibilityService() {
                 toggle.text = "Resume"
                 panel.text = "Paused  ·  Stop"
                 confirmedDocument = null
+                stableTarget = null
             }
         }
         fun completeStage() {
@@ -602,7 +604,8 @@ class Cue : AccessibilityService() {
                 awaitingTap = false
                 if (index == commands.size) return completeStage()
             }
-            val action = commands[index]
+            val pending = commands[index]
+            val action = if (pending.verb == "await") Command("tap", pending.label) else pending
             if (action.verb == "fill") {
                 val drafts = commands.drop(index)
                 if (remaining.isNotEmpty() || drafts.any { it.verb != "fill" || !it.planStep() })
@@ -651,7 +654,18 @@ class Cue : AccessibilityService() {
             if (scrolling) lastScroll = 0L
             if (action.verb == "tap") lastChange = 0L
             var attempted = false
-            if (!perform(action, root) { attempted = true }) {
+            var observed = false
+            val ready: (Node) -> Boolean = { node ->
+                observed = true
+                if (pending.verb != "await") true else {
+                    val previous = stableTarget
+                    stableTarget = node
+                    previous != null && previous == node && previous.refresh() && previous.isVisibleToUser
+                }
+            }
+            if (!perform(action, root, ready) { attempted = true }) {
+                if (!observed) stableTarget = null
+                if (pending.verb == "await") panel.text = "Waiting for ${pending.label}  ·  Stop"
                 // A slow page may need new observations. Never dispatch a second time.
                 if (attempted || action.verb !in setOf("find", "circle", "underline", "tap", "up", "down"))
                     return stop("Could not confirm action. Check the app.")
@@ -729,7 +743,7 @@ class Cue : AccessibilityService() {
     private fun editNamed(node: Node, name: String) = DraftEditors(app, windowId).editNamed(node, name)
     private fun namedEditors(root: Node, names: List<String>) = DraftEditors(app, windowId).namedEditors(root, names)
 
-    private fun perform(command: Command, root: Node, beforeInput: () -> Unit = {}): Boolean {
+    private fun perform(command: Command, root: Node, ready: (Node) -> Boolean = { true }, beforeInput: () -> Unit = {}): Boolean {
         voiceStopReason(command.label)?.let { message(it); return false }
         if (command.verb == "tap" && !safeToInvoke(command.label)) {
             message("Complete this sensitive step yourself in the app.")
@@ -838,6 +852,7 @@ class Cue : AccessibilityService() {
             return showHighlight(bounds, command.verb)
         }
         if (!scrolling) {
+            if (!ready(target)) return false
             var parents = 3
             while (!target.isClickable && parents-- > 0) {
                 target = target.parent ?: return false

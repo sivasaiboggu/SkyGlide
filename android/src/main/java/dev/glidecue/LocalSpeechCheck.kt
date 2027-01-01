@@ -82,8 +82,8 @@ internal class SpeechLanguages(selected: String, locale: String = java.util.Loca
     }
 }
 
-private val hindiHints = listOf("रुको", "नया टैब", "नीचे स्क्रॉल करो", "ऊपर स्क्रॉल करो", "क्रोम खोलो", "नोट्स में लिखो", "यूट्यूब", "गूगल", "गिटहब")
-private val teluguHints = listOf("ఆపు", "కొత్త ట్యాబ్", "కిందకి స్క్రోల్ చేయి", "పైకి స్క్రోల్ చేయి", "క్రోమ్ తెరువు", "నోట్స్ లో రాయి", "యూట్యూబ్", "గూగుల్", "గిట్‌హబ్")
+private val hindiHints = listOf("रुको", "नया टैब", "नीचे स्क्रॉल करो", "ऊपर स्क्रॉल करो", "क्रोम खोलो", "नोट्स में लिखो", "यूट्यूब", "गूगल", "गिटहब", "शहर में", "सर्च बॉक्स में", "लिखो", "टाइप करो")
+private val teluguHints = listOf("ఆపు", "కొత్త ట్యాబ్", "కిందకి స్క్రోల్ చేయి", "పైకి స్క్రోల్ చేయి", "క్రోమ్ తెరువు", "నోట్స్ లో రాయి", "యూట్యూబ్", "గూగుల్", "గిట్‌హబ్", "నగరంలో", "సెర్చ్ బాక్స్ లో", "రాయి", "టైప్ చేయి")
 
 internal fun localSpeechRequest(language: String, partial: Boolean) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
@@ -94,7 +94,7 @@ internal fun localSpeechRequest(language: String, partial: Boolean) = Intent(Rec
     if (android.os.Build.VERSION.SDK_INT >= 33) {
         val terms = arrayListOf("SkyGlide", "Hey SkyGlide", "Stop", "Calculator", "Chrome", "Firefox",
             "new tab", "Search", "scroll down", "scroll up", "set a timer",
-            "Google Keep", "open notes", "search YouTube", "open Chrome", "fill city", "tap search",
+            "Google Keep", "open notes", "search YouTube", "open Chrome", "fill city", "tap search", "wait for Filters", "go to Library", "set City to",
             "open the notes app", "take a note", "GitHub", "search GitHub", "Microsoft Edge", "Google Chrome")
         when (getStringExtra(RecognizerIntent.EXTRA_LANGUAGE)?.take(2)?.lowercase()) {
             "hi" -> terms.addAll(hindiHints)

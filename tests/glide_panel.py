@@ -628,7 +628,18 @@ with sync_playwright() as pw:
     expect(el("message")).to_contain_text("Verified the draft")
     assert page.evaluate("calls.filter(c=>c[0]==='act').slice(-3).map(c=>c[3])")==["Filters","City","Jaipur"]
     page.evaluate("window.targets=[['City',180,340]]")
-    print("PASS navigation before verified search and city drafts")
+    before=act_count()
+    page.evaluate("window.targets=[];setTimeout(()=>window.targets=[['Filters',140,180],['City',180,340]],500)")
+    submit("In this website wait for Filters then tap it and set City to Pune")
+    page.wait_for_function("calls.filter(c=>c[0]==='act').at(-1)[3]==='Pune'")
+    expect(el("message")).to_contain_text("Verified the draft")
+    assert act_count()==before+3
+    page.evaluate("window.targets=[['Library',140,180],['Library',150,200],['Search',180,340]]")
+    submit("In this app go to Library and find Blue")
+    expect(el("message")).to_contain_text("Choose one visible")
+    assert act_count()==before+3
+    page.evaluate("window.targets=[['City',180,340]]")
+    print("PASS delayed control, ambiguous control and verified drafts")
     before=act_count()
     page.evaluate("window.form=false")
     submit("Fill City with London")

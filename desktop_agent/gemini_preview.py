@@ -71,6 +71,12 @@ class PreviewError(Exception):
     """Only fixed, local messages can cross the process boundary."""
 
 
+class PauseForQuota(PreviewError):
+    def __init__(self, seconds):
+        super().__init__("Usage limit reached. Task paused. No retry sent.")
+        self.seconds = seconds
+
+
 class Failure(Exception):
     def __init__(self, code, body=b"", headers=None):
         self.code = code
@@ -414,6 +420,11 @@ def run(request, meter, source):
             if code == 400:
                 raise PreviewError("Google rejected the request format or model. Try Gemini flash on a public window.")
             if code == 429:
+                # The user may explicitly resume an existing task. Never
+                # switch providers or replay audio on quota exhaustion.
+                if (request.get("history") and not failure.daily and
+                        0 < failure.delay <= cfg.MAX_RETRY_WAIT):
+                    raise PauseForQuota(max(4, math.ceil(failure.delay)))
                 raise PreviewError("Usage limit reached. Wait or use Local. No model retry was sent.")
             if code == 404 or 500 <= code < 600:
                 continue
@@ -448,6 +459,8 @@ def main():
             result["usage"] = meter.counts()
     except PreviewError as exc:
         result = {"error": str(exc)}
+        if isinstance(exc, PauseForQuota):
+            result["retryAfter"] = exc.seconds
         if meter:
             try:
                 result["usage"] = meter.counts()

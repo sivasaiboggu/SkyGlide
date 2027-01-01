@@ -65,6 +65,11 @@ internal class Refused(code: Int,body: String="",header: String?=null) : IOExcep
         ?: Regex(""""retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"""").find(body)?.groupValues?.get(1)?.toDoubleOrNull())
         ?.let { kotlin.math.ceil(it).toInt() }
 }
+internal class QuotaPause(val seconds: Int) : Exception()
+
+internal fun Refused.pauseSeconds(): Int? = if (code != 429 || daily) null
+    else (seconds ?: 4).takeIf { it in 1..15 }?.coerceAtLeast(4)
+
 internal fun encoded(bytes: ByteArray): String = Base64.encodeToString(bytes,Base64.NO_WRAP)
 internal fun media(type: String, bytes: ByteArray) = JSONObject().put("mimeType",type).put("data",encoded(bytes))
 
@@ -150,7 +155,11 @@ internal class GeminiClient(private val app: Context) {
             catch (e: Refused) {
                 when(e.code) {
                     400,401,403 -> throw AccountFailure(accountNotice(e.code))
-                    429 -> throw AccountFailure(accountNotice(429))
+                    429 -> {
+                        val seconds = e.pauseSeconds()
+                        if (schema != null && voice == null && seconds != null) throw QuotaPause(seconds)
+                        throw AccountFailure(accountNotice(429))
+                    }
                     404, in 500..599 -> continue
                     else -> throw AccountFailure("Google refused this request.")
                 }

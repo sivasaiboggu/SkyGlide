@@ -240,6 +240,8 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
             val client=GeminiClient(applicationContext)
             val history=GeminiHistory()
             var goal=typed
+            var quotaUsed=false
+            var resumeTree:Int?=null
             delay(450)
             withTimeout(4000) { while(voiceWindow(id)==null) delay(100) }
             val end={ scope.cancel();detachVoice(id) }
@@ -257,17 +259,35 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                     // A tree hash is local and diagnostic only. A changing
                     // caret or animation cannot certify goal completion.
                     var guidance = ""
-                    val raw=withContext(Dispatchers.IO) {
+                    var capturedTree:Int?=null
+                    val raw=try { withContext(Dispatchers.IO) {
                         client.ask(selected,input,screenPolicy,phoneSchema,if(index==0) audio else null, observation={ guidance }) {
                             withContext(Dispatchers.Main) {
                                 if (activeModel()!=selected) changed()
                                 frame=this@googleSession.frame(id)
-                                val hint=history.guidance(frame.tree.hashCode())
+                                val treeId=frame.tree.hashCode()
+                                if (resumeTree!=null && resumeTree!=treeId) changed()
+                                capturedTree=treeId
+                                val hint=history.guidance(treeId)
                                 guidance=if(hint.isEmpty()) "" else "\nLocal observation: $hint"
                                 frame.jpeg
                             }
                         }
+                    } } catch (pause:QuotaPause) {
+                        if (index==0 || quotaUsed || capturedTree==null)
+                            throw AccountFailure(accountNotice(429))
+                        quotaUsed=true
+                        resumeTree=capturedTree
+                        ui.label.text="Quota pause · waiting ${pause.seconds} seconds. No input will run."
+                        delay(pause.seconds*1000L)
+                        checkTarget(id)
+                        ui.approve.text="Resume"
+                        try { ui.review("Retry planning from this app? Earlier inputs will not be replayed.") }
+                        finally { ui.approve.text="Allow once" }
+                        checkTarget(id)
+                        continue
                     }
+                    resumeTree=null
                     ensureActive()
                     if (selected!=activeModel()) changed()
                     history.observe(frame.tree.hashCode())

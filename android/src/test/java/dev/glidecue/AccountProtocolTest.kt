@@ -84,6 +84,13 @@ class AccountProtocolTest {
         assertTrue(validGeminiGoal("tap Edit then type Hyderabad",false))
         assertTrue(validGeminiGoal(List(11){"tap Edit"}.joinToString(" then "),false))
     }
+    @Test fun quotaPauseOnlyForShortThrottles() {
+        assertEquals(4, Refused(429, "", "1").pauseSeconds())
+        assertEquals(8, Refused(429, "", "7.5").pauseSeconds())
+        assertNull(Refused(429, "QuotaPerDay", "2").pauseSeconds())
+        assertNull(Refused(429, "", "20").pauseSeconds())
+        assertNull(Refused(401).pauseSeconds())
+    }
     @Test fun providerRetryAdvice() {
         assertEquals(8,Refused(429,"""{"retryDelay":"7.5s"}""").seconds)
         assertEquals(10,Refused(429,"""{"retryDelay":"1s"}""","10").seconds)

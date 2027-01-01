@@ -98,3 +98,7 @@ Stop, choose **Forget key** on each device, and revoke the key in AI Studio if n
 ~~~sh
 git worktree add --detach ../SkyGlide-single b32e29600675ad767e5f047e03db1ecab86030e3
 ~~~
+
+### Short rate limits during a task
+
+After a completed action, a short provider throttle can pause the next planning request. Wait for Resume and click it once within 30 seconds to authorize a new observation from the same window. The app does not replay the last input. A changed window or stale state stops the task. A daily limit, a long wait or another throttle stops it. No automatic quota fallback or audio replay. On Android a rejection before the first frame also stops the task.

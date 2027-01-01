@@ -4,6 +4,22 @@ from playwright.sync_api import expect
 
 
 def check_gemini(browser):
+    preview = browser.new_page(reduced_motion="reduce")
+    preview.goto((Path(__file__).resolve().parents[1] / "docs" / "SkyGlide-controls.html").as_uri())
+    for width in [360, 1024]:
+        preview.set_viewport_size({"width": width, "height": 800})
+        preview.get_by_role("button",name="Listening",exact=True).click()
+        expect(preview.locator(".state").first).to_have_text("Listening")
+        preview.locator(".pause").first.click()
+        expect(preview.locator(".state").first).to_have_text("Paused")
+        preview.locator("input").first.fill("Find a public document")
+        preview.locator("input").first.press("Enter")
+        expect(preview.locator(".state").first).to_have_text("Thinking")
+        preview.keyboard.press("Escape")
+        expect(preview.locator(".bubble").last).to_be_visible()
+        assert preview.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    preview.close()
+    print("PASS simulated Windows and Android controls at 360 and 1024 pixels")
     page = browser.new_page(viewport={"width": 406, "height": 680}, reduced_motion="reduce")
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
@@ -29,7 +45,11 @@ def check_gemini(browser):
             return window.inFlight?'pending':'sent'
           }
           if(op==='gemini'&&arg==='usage')return '{"usage":{"gemini-4-live":0}}'
-          if(op==='gemini'&&(arg==='next'||args.at(-1)==='acceptTask18')){
+          if(op==='gemini'&&arg==='next'&&window.quota){
+            window.quota=false
+            return JSON.stringify({error:'Usage limit reached',retryAfter:1})
+          }
+          if(op==='gemini'&&(arg==='next'||arg==='retry'||args.at(-1)==='acceptTask18')){
             if(arg==='start'&&window.voiceTask)await new Promise(resolve=>window.endVoice=resolve)
             const action=window.steps.shift()
             return JSON.stringify({model:'Fixture',proposal:{action,transcribed_command:window.voiceTask?'zoom in':'Click Send',
@@ -211,6 +231,23 @@ def check_gemini(browser):
     assert page.evaluate("sent.filter(x=>x[1]==='commit').length===2&&sent.filter(x=>x[1]==='next'&&x[3]==='zoom in then zoom out').length===2")
     assert page.evaluate("sent.filter(x=>x[0]==='say'&&x[1]==='Input sent. Checking the window.').length===2&&!sent.some(x=>x[0]==='say'&&x[1]==='Checked.')")
     passed("two-step zoom and follow-up")
+    page.evaluate("signal('quiet','');document.querySelector('#speak').checked=false;sent.length=0;window.quota=true;window.steps=[{type:'zoom_in',text:''},{type:'none'}]")
+    submit("Gemini task zoom in")
+    page.click("#approve")
+    expect(page.locator("#approve")).to_have_text("Resume")
+    assert page.evaluate("!sent.some(x=>x[1]==='retry')")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("could not verify the whole task")
+    assert page.evaluate("sent.filter(x=>x[1]==='commit').length===1&&sent.filter(x=>x[1]==='retry').length===1")
+    passed("quota pause without replaying input")
+    page.evaluate("sent.length=0;window.quota=true;window.steps=[{type:'zoom_in',text:''}]")
+    submit("Gemini task zoom in")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("Quota pause")
+    page.click("#cancel")
+    page.wait_for_timeout(1200)
+    assert page.evaluate("!sent.some(x=>x[1]==='retry') && document.getElementById('approve').hidden")
+    passed("Stop invalidates quota countdown")
     page.evaluate("signal('quiet','');document.querySelector('#speak').checked=false;sent.length=0;window.steps=[{type:'zoom_in',text:''}]")
     submit("Gemini task zoom in")
     page.click("#approve")

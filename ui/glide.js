@@ -680,6 +680,21 @@ async function stageAction(turn,p){
  report('Allow '+step.kind.replace('_',' ')+' '+value+' in '+turn.title+'?\nTarget · '+where,'Review')
  $('approve').textContent='Allow once'
 }
+async function resumeQuota(turn){
+ if(turn!==guideTurn||review?.gemini!==turn||!review.quota||turn.id!==epoch||
+    performance.now()>=review.expires||turn.quotaUsed)return
+ clearTimeout(deadline);review=null;running=true;turn.quotaUsed=true
+ report('Rechecking the window and remaining task…','Working')
+ try{
+  const raw=await call('gemini','retry',turn.view,turn.goal)
+  if(turn!==guideTurn)return
+  const next=JSON.parse(raw)
+  showUsage(next.usage)
+  if(next.error)throw Error(next.error)
+  turn.dispatching=false
+  return await stageAction(turn,next.proposal)
+ }catch(e){guideFail(turn,e)}
+}
 async function executeAction(turn,approved){
  if(guideTurn!==turn||turn.dispatching)return
  if(approved&&(review?.gemini!==turn||!review.action||performance.now()>=review.expires||policyFor(review.risks)==='Never'))return cancel()
@@ -710,7 +725,19 @@ async function executeAction(turn,approved){
    if(guideTurn!==turn)return
    const followUp=JSON.parse(raw)
    showUsage(followUp.usage)
-   if(followUp.error)throw Error(followUp.error)
+   if(followUp.error){
+    const seconds=followUp.retryAfter
+    if(turn.quotaUsed||!Number.isInteger(seconds)||seconds<1||seconds>15)throw Error(followUp.error)
+    report('Quota pause · retaining the task for '+seconds+' seconds. No input will run.','Paused')
+    await new Promise(resolve=>setTimeout(resolve,seconds*1000))
+    if(guideTurn!==turn||epoch!==turn.id)return
+    running=false
+    review={gemini:turn,quota:true,id:epoch,expires:performance.now()+30000}
+    deadline=setTimeout(()=>guideFail(turn,'Resume expired. No retry sent.'),30000)
+    report('Retry planning from the current window? Earlier inputs will not be replayed.','Paused')
+    $('approve').textContent='Resume'
+    return
+   }
    turn.dispatching=false
    return await stageAction(turn,followUp.proposal)
   }
@@ -2698,7 +2725,7 @@ async function apply(item){
  }catch(e){if(item.id===epoch){flight=null;running=false;report(error(e),'Stopped')}}
  finally{if(item.id===epoch)resume()}
 }
-$('approve').onclick=e=>review?.gemini?(e.isTrusted&&(review.action?executeAction(review.gemini,true):submitGuide(review.gemini))):apply(review)
+$('approve').onclick=e=>review?.gemini?(e.isTrusted&&(review.quota?resumeQuota(review.gemini):review.action?executeAction(review.gemini,true):submitGuide(review.gemini))):apply(review)
 $('command').oninput=()=>{
  prepareDraft()
  if(guideTurn){

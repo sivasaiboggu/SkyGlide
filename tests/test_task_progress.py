@@ -15,6 +15,7 @@ int main(){
  TaskProgress p;
  for(int i=0;i<50;++i)assert(p.observe(std::to_string(i)));
  assert(p.stalled==0);
+ assert(p.same("49") && !p.same("48") && p.stalled==0);
  assert(p.observe("49") && p.stalled==1);
  assert(p.observe("49") && p.stalled==2);
  assert(!p.observe("49"));

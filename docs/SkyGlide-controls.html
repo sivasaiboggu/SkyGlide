@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SkyGlide · Control preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.4 system-ui,sans-serif;color:#1b2b46;background:#f3f6fb}main{max-width:1020px;margin:auto;padding:5vw 18px}header,nav,.bar,button,.wave,.toolbar{display:flex;align-items:center}header{gap:12px}h1{font-size:22px;letter-spacing:-1px}h2{font-weight:580;letter-spacing:-1px;font-size:26px;margin:0 0 20px}small{font-size:12px}header small{margin-left:auto}section{display:grid;grid-template-columns:minmax(0,1.72fr) minmax(300px,1fr);gap:16px}
+article{position:relative;min-height:440px;overflow:hidden;border-radius:26px;background:linear-gradient(145deg,#d0dfef,#aac7ef 52%,#e5ddff);padding:40px 24px}.app{padding:30px;border:1px solid #fff;background:#ffffffe0;border-radius:16px;min-height:240px}.phone{background:linear-gradient(150deg,#cedaf2,#9aaadc 45%,#bfc4f3)}.phone .app{padding:22px;min-height:344px}.toolbar{justify-content:space-between;margin:0 0 20px;font-size:12px;font-weight:650}.item{padding:12px 0;border-top:1px solid #ccd8ee}strong{font-weight:600}
+button,input{font:inherit;color:inherit;border:0;background:transparent;min-width:0}button{cursor:pointer;border-radius:99px;justify-content:center;width:40px;height:40px;flex:none}button:hover{background:#718fff30}button:focus-visible,input:focus-visible{outline:2px solid #287bff;outline-offset:1px}nav{gap:6px;flex-wrap:wrap;margin:20px 0}nav button{font-size:13px;background:white;width:auto;padding:0 14px}nav [aria-pressed=true]{background:#192945;color:white}
+.bar,.bubble{background:#11192df7;color:white;box-shadow:0 10px 30px #243b7950,0 2px 4px #11142c42;position:absolute;bottom:26px;border:1px solid #ffffff30;transition:all .2s}.bar{padding:6px;left:50%;transform:translateX(-50%);width:min(440px,96%);height:58px;border-radius:32px;gap:4px}.bar.light,.light .bar{background:#fffffff5;color:#192945}.orb{background:radial-gradient(circle at 24% 8%,#93fbfa,#337aff 52%,#323195);color:white;border-radius:50%;width:40px;height:40px;display:grid;place-items:center;flex:none}.orb svg{width:72%;height:72%}.bubble{width:56px;height:56px;right:6px;bottom:100px}.phone .bar{bottom:100px;height:64px}.phone .bar button{width:48px;height:48px}.text{flex:1;min-width:0;padding-left:4px}.state{display:block;font-size:11px;font-weight:700;color:var(--tone)}input{width:100%;padding:1px 0;font-size:14px;text-overflow:ellipsis}.wave{gap:3px;height:34px}.wave i{border-radius:3px;background:var(--tone);width:3px;height:6px;animation:pulse .8s infinite alternate ease-in-out;animation-delay:calc(-.17s * var(--i))}@keyframes pulse{to{height:26px}}.halt{color:#ff676c;background:#ff676c17;font-size:19px}.cursor{position:absolute;top:185px;left:68%;width:27px;height:31px;filter:drop-shadow(0 3px 3px #31497c4a);animation:move 2s ease-in-out infinite alternate}@keyframes move{to{transform:translate(-24px,-34px)}}.target{border:2px solid #4775ff;border-radius:12px;padding:10px 12px;box-shadow:0 0 0 5px #4384ff1f}.review{position:absolute;bottom:94px;left:50%;width:min(330px,96%);transform:translateX(-50%);background:white;color:#192945;box-shadow:0 8px 20px #1b234c18;padding:14px;border-radius:18px}.phone .review{bottom:170px}.review button{min-height:48px;width:auto;padding:0 18px;background:#ffe4a3;display:inline-flex;margin:8px 4px 0 0}.review button:first-of-type{background:#edf2ff}.phone .wave{display:none}[hidden]{display:none!important}footer{color:#556680;font-size:13px;margin-top:16px}body.light .state{color:#214578}body.light .wave i{background:#357dff}
+@media(max-width:820px){section{grid-template-columns:minmax(0,1fr)}article{padding:20px 12px;min-height:390px}.phone{max-width:390px;width:100%;justify-self:center}.bar{gap:0}.bar .wave{display:none}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<main><header><span class="orb" id="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="white" d="M3 18 29 4 18 29l-3-10 8-9-11 8z"/></svg></span><h1>SkyGlide</h1><small>Interaction preview</small></header>
+<nav aria-label="Preview state"></nav><section></section>
+<footer>Try the microphone, pause or stop. Edit the command and press Enter to redirect. Escape stops both views. This simulation uses sample content and never opens the microphone, sends data or controls your device.</footer></main>
+<template><article><div class="toolbar"></div><div class="app"><small>TRAVEL NOTES</small><h2>Weekend in Jaipur</h2><div class="item">Trip dates</div><div class="item location">City</div><div class="item">Itinerary</div></div>
+<svg class="cursor" viewBox="0 0 28 32" aria-hidden="true"><path d="M2 2 25 17 15 19 10 29Z" fill="#3676ff" stroke="white" stroke-width="2.5"/></svg>
+<div class="review" hidden>Send itinerary to Maya?<br><button>Cancel</button><button>Allow once</button></div>
+<div class="bar"><button class="orb talk" aria-label="Simulate voice"></button><div class="text"><span role="status" class="state"></span><input aria-label="Redirect task" maxlength="120"></div><span class="wave"></span><button class="pause" aria-label="Pause">Ⅱ</button><button class="halt" aria-label="Stop">■</button></div>
+<button class="orb bubble" aria-label="Expand"></button></article></template>
+<script>
+const states={Idle:['#b8c3da','Ask SkyGlide'],Listening:['#75caff','Fill in the city with Jaipur'],Thinking:['#c4a4ff','Looking for the City field'],Acting:['#73efb4','Entering Jaipur'],Review:['#ffd176','Waiting for your approval'],Paused:['#c5cedd','Edit the task to redirect'],Teaching:['#8bcaff','Choose the highlighted field'],Error:['#ff8989','City is hidden. Open the form.']}
+const nav=document.querySelector('nav'),panels=[]
+let mode,previous='Acting',redirect=''
+function action(title,fn){let b=document.createElement('button');b.textContent=title;b.onclick=fn;nav.append(b);return b}
+const options=Object.keys(states).map(s=>action(s,()=>{redirect='';show(s)}))
+action('Light / dark',()=>document.body.classList.toggle('light'))
+for(const device of ['Windows','Android']){
+ const el=document.querySelector('template').content.firstElementChild.cloneNode(true),q=s=>el.querySelector(s)
+ if(device==='Android')el.className='phone'
+ q('.toolbar').textContent=device
+ for(let b of el.querySelectorAll('.orb'))b.innerHTML=document.querySelector('#brand').innerHTML
+ q('.wave').innerHTML=Array.from({length:9},(_,i)=>'<i style="--i:'+i+'"></i>').join('')
+ q('.talk').onclick=()=>show(mode==='Listening'?'Thinking':'Listening')
+ q('.bubble').onclick=()=>{q('.bar').hidden=false;q('.bubble').hidden=true;q('input').focus()}
+ q('.pause').onclick=()=>show(mode==='Paused'?previous:'Paused')
+ q('.halt').onclick=()=>show('Idle')
+ q('input').onkeydown=e=>{if(e.key==='Enter'&&e.target.value.trim()){redirect=e.target.value.trim();show('Thinking')}}
+ q('.review button').onclick=()=>show('Idle')
+ q('.review button:last-child').onclick=()=>{redirect='Preview only · nothing sent';show('Thinking')}
+ panels.push({el,q,device});document.querySelector('section').append(el)
+}
+function show(s){
+ if(s==='Paused'&&mode!=='Paused')previous=mode||'Acting'
+ mode=s
+ if(s==='Idle')redirect=''
+ options.forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===s)))
+ for(const {el,q,device} of panels){
+ const idle=s==='Idle'&&device==='Android',highlight=['Teaching','Acting'].includes(s)
+ el.style.setProperty('--tone',states[s][0])
+ q('.bubble').hidden=!idle;q('.bar').hidden=idle
+ q('.state').textContent=s;q('input').value=s==='Idle'?'':s==='Thinking'&&redirect?redirect:states[s][1];q('input').placeholder='Ask SkyGlide'
+ q('.wave').hidden=s!=='Listening';q('.review').hidden=s!=='Review'
+ q('.cursor').hidden=!highlight;q('.location').classList.toggle('target',highlight)
+ q('.pause').textContent=s==='Paused'?'▶':'Ⅱ';q('.pause').setAttribute('aria-label',s==='Paused'?'Resume':'Pause')
+ }
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')show('Idle')})
+show('Acting')
+</script></html>

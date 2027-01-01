@@ -36,13 +36,14 @@ bool unchanged(DesktopFrames::View& view){
         view.windows==DesktopFrames::session.windows;
 }
 namespace Action {void reset();extern bool enabled;}
-bool task=false;
+bool task=false,quotaUsed=false;
+ULONGLONG retryAt=0;
 string taskGoal,taskModel;
 vector<string> history;
 size_t taskSteps=0;
 TaskProgress progress;
 void stop(){
- task=false;taskGoal.clear();taskModel.clear();history.clear();taskSteps=0;progress={};
+ task=false;quotaUsed=false;retryAt=0;taskGoal.clear();taskModel.clear();history.clear();taskSteps=0;progress={};
  Action::reset();
  if(viewId>=0&&viewId==ticket)++ticket;
  if(allDisplays)DesktopFrames::clear();
@@ -132,6 +133,17 @@ void launch(string seq,string request,bool usage){
     if(ok&&allDisplays){DesktopFrames::View view;ok=unchanged(view);}
     if(voice){++micEpoch;listening=false;meter={};voice=false;}
     active.reset();markerAllowed=ok&&!p->data.empty();
+    retryAt=0;
+    // Only accept the worker's fixed top-level quota response. Text inside
+    // a proposal cannot grant another upload or allow an action.
+    if(ok&&task&&!history.empty()&&!quotaUsed){
+     const string prefix=R"json({"error": "Usage limit reached. Task paused. No retry sent.", "retryAfter": )json";
+     if(p->data.compare(0,prefix.size(),prefix)==0){
+      markerAllowed=false;
+      const int seconds=atoi(p->data.c_str()+prefix.size());
+      if(seconds>=4&&seconds<=15)retryAt=GetTickCount64()+seconds*1000;
+     }
+    }
    }
    if(ok&&!p->data.empty())reply(web,p->seq.c_str(),0,quote(p->data).c_str());
    else reply(web,p->seq.c_str(),1,quote(ok?"Preview unavailable. Check the Windows installation.":"Window changed or preview stopped.").c_str());
@@ -206,8 +218,16 @@ void handle(const char* id,vector<string>& a){
   active=make_shared<BundledPlan::PreviewStream>();
   launch(id,std::move(request),false);return;
  }
- if(op=="next"&&task&&Action::enabled&&Action::spent&&!Action::pending&&!active&&!markerAllowed){
+ const bool retry=op=="retry"&&task&&retryAt&&GetTickCount64()>=retryAt&&!markerAllowed&&!quotaUsed&&!Action::spent&&!history.empty();
+ if(task&&Action::enabled&&!Action::pending&&!active&&
+    ((op=="next"&&Action::spent&&!markerAllowed)||retry)){
   auto abortTask=[&](){stop();bad("Window, input or task changed. Stopped.");};
+  // A trusted Resume click renews the input timestamp, not the task
+  // authority. Require the same target and a fresh capture below.
+  if(retry){
+   if(!GetLastInputInfo(&Action::consent)){abortTask();return;}
+   quotaUsed=true;retryAt=0;markerAllowed=false;
+  }
   if(history.empty()||a[4].empty()||a[4].size()>2000||
      (!taskGoal.empty()&&taskGoal!=a[4])||!Action::idle()){abortTask();return;}
   taskGoal=a[4];
@@ -220,7 +240,8 @@ void handle(const char* id,vector<string>& a){
      !Action::idle()||!current()){abortTask();return;}
   auto key=readKey();
   if(key.empty()){abortTask();return;}
-  if(!progress.observe(jpeg)){
+  if(retry&&!progress.same(jpeg)){abortTask();return;}
+  if(!retry&&!progress.observe(jpeg)){
    stop();bad("Three attempts returned to the same screen. Check the target or redirect the task.");return;
   }
   string recent;

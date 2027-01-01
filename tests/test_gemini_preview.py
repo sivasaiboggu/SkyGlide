@@ -83,6 +83,20 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(self.live.call_count, 2)
         self.rest.assert_not_called()
 
+    def test_pause_only_for_short_quota_on_existing_tasks(self):
+        history = [["zoom_in", "zoom in", 12, "sent"]]
+        self.live.side_effect = g.Failure(429, '{"error":{"details":[{"retryDelay":"7.5s"}]}}')
+        with self.assertRaises(g.PauseForQuota) as pause:
+            self.ask(history=history)
+        self.assertEqual(pause.exception.seconds, 8)
+        for reason in ['{"error":{"message":"QuotaPerDay"}}', '{"error":{"details":[{"retryDelay":"20s"}]}}']:
+            self.live.side_effect = g.Failure(429, reason)
+            with self.assertRaises(g.PreviewError) as result:
+                self.ask(history=history)
+            self.assertNotIsInstance(result.exception, g.PauseForQuota)
+        self.rest.assert_not_called()
+        self.assertEqual(self.live.call_count, 3)
+
     def test_device_cap(self):
         meter = g.Meter(":memory:")
         meter.db.execute("INSERT INTO usage VALUES(?,?,?,?)", (c.FLASH, meter.day(),100,0))

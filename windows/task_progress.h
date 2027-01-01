@@ -10,6 +10,9 @@ struct TaskProgress {
  std::array<size_t,6> recent{};
  size_t count=0,cursor=0;
  unsigned stalled=0;
+ bool same(const std::string& jpeg) const{
+  return count&&recent[(cursor+recent.size()-1)%recent.size()]==std::hash<std::string>{}(jpeg);
+ }
  bool observe(const std::string& jpeg){
   const auto stamp=std::hash<std::string>{}(jpeg);
   const auto end=recent.begin()+count;

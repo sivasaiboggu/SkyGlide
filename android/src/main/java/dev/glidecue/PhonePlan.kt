@@ -61,6 +61,9 @@ private fun namedFieldIntent(request: String): String? {
 internal fun mixedLocalCommand(raw: String): String {
     if (raw.length > 200 || raw.any { it.isISOControl() }) return raw
     val phrase = raw.trim().replaceFirst(Regex("""(?i)^(?:(?:can|could|would) you )?(?:please )?"""), "")
+    // Existing "open Notes. Then, type …" turns already preserve the
+    // user's spelling and the entire literal via englishVoiceTurn.
+    if (Regex("""(?i)^(?:open|launch) (?:the )?notes(?: app)?[,.]? (?:and then|then|after that),? (?:type|write) """).containsMatchIn(phrase)) return raw
     Regex("""(?i)(?:(?:take|make|create|write) (?:a )?(?:new )?note(?: in (?:the )?notes app)?(?: (?:saying|that says|that reads)|[:,])|(?:open(?: up)?|launch|start|in) (?:the )?notes(?: app)?(?:[,.]? (?:and then|and|then|after that)[,]?|[:,.]) (?:please )?(?:type|write|enter|draft)[:,]?|(?:नोट्स|नोटपैड) में (?:लिखो|लिखें|लिखिए)|నోట్స్ లో (?:రాయి|రాయండి|టైప్ చేయండి)) (.{1,120})""").matchEntire(phrase)?.let {
         val value = it.groupValues[1]
         if (!Regex("पासवर्ड|पिन कोड|ओटीपी|పాస్‌వర్డ్|ఓటీపీ|పిన్ కోడ్").containsMatchIn(value) && noteDraft(value) != null) return "Open notes then type $value"

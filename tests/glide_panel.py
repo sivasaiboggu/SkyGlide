@@ -44,12 +44,13 @@ with sync_playwright() as pw:
         if(op==='speechProfiles')return [['en-IN','English (India)'],['en-US','English (United States)']]
         if(op==='calcDisplay')return window.calcScreen||'Display is 0'
         if(op==='act'&&rest[0]==='calcKey')window.calcScreen=rest[1]==='='?'Display is '+(window.product||13):'Display is 0'
+        if(op==='browserResults')return '9:42'
         if(op==='launched')return window.waitLaunch?false:'9:42'
         if(op==='placed')return true
         if(op==='appNames')return ['My Editor','Telegram Desktop','WhatsApp Desktop','Zoom Workplace','Studio Lite','Studio Pro','Uninstall Studio']
         if(op==='mark'&&window.form&&rest.includes('form'))return 'draft'
         if(op==='act'&&rest[0]==='nyx')return JSON.stringify({status:'done',answer:'External check'})
-        if(op==='act'&&['city','first name','country'].includes(rest.at(-1)))return 'verifiedField'
+        if(op==='act'&&['city','first name','country','search box'].includes(rest.at(-1)))return 'verifiedField'
         if(op==='look'&&arg==='fields'&&window.slowFields-->0)return {id:4,windowId:'9',pid:42,labels:[],title:'Draft'}
         if(op==='emptyNote')return window.blank?81:0
         if(op==='recordingOutputs')return [['speaker','USB headphones']]
@@ -598,6 +599,17 @@ with sync_playwright() as pw:
     page.wait_for_function("calls.filter(c=>c[0]==='act').at(-1)[3]==='Jaipur'")
     assert page.evaluate("calls.filter(c=>c[0]==='act').slice(-2).map(c=>c[3])")==["City","Jaipur"]
     print("PASS named field click and literal input routed through verified draft")
+    page.evaluate("window.targets=[['Search box',180,340]]")
+    submit("In this app search for Red and Blue")
+    expect(el("message")).to_contain_text("Verified the draft")
+    assert page.evaluate("calls.filter(c=>c[0]==='act').slice(-2).map(c=>c[3])")==["Search box","Red and Blue"]
+    before=act_count()
+    page.evaluate("window.targets=[['Search',180,340],['Search box',190,350]]")
+    submit("In this app look up Ambiguous")
+    expect(el("message")).to_contain_text("Choose one visible")
+    assert act_count()==before
+    page.evaluate("window.targets=[['City',180,340]]")
+    print("PASS verified in-app search and ambiguous alias refusal")
     before=act_count()
     page.evaluate("window.form=false")
     submit("Fill City with London")
@@ -840,7 +852,7 @@ with sync_playwright() as pw:
         assert page.evaluate("calls.filter(c=>c[0]==='emptyNote').at(-1)[2]==='Pick up milk'")
         assert page.evaluate("calls.filter(c=>c[0]==='writeEmptyNote').length")==i+1
         submit("Open wikipedia.org, search for Ada Lovelace")
-        expect(el("message")).to_contain_text("Opening search results")
+        expect(el("message")).to_contain_text("Verified the search URL on wikipedia")
         assert page.evaluate("calls.filter(c=>c[0]==='act').at(-1).slice(2,5)")==["site","Ada Lovelace","wikipedia"]
     submit("Remember routine study as open Notepad then snap left")
     expect(el("message")).to_contain_text("Saved on this PC")

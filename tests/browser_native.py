@@ -22,6 +22,10 @@ async def check(pw, channel):
                     <div role="tablist"><button role="tab">SG-Fixture-Outlook</button></div>
                     <button onclick="document.body.dataset.checked='yes'">SG Fixture Preview</button>
                     <button onclick="document.body.dataset.actions=1+Number(document.body.dataset.actions||0)">SG Action Target</button>
+                    <form onsubmit="document.body.dataset.submitted='yes';return false">
+                      <input aria-label="Search box" id="lookup">
+                      <input type="password" aria-label="Secret fixture" autocomplete="off">
+                    </form>
                     <h2 style="margin-top:2500px">Fixture heading</h2>""", encoding="utf-8")
                 await page.goto(file.as_uri())
                 return page
@@ -40,6 +44,9 @@ async def check(pw, channel):
                 const r = document.querySelector('h2').getBoundingClientRect()
                 return {top:r.top, height:innerHeight, scroll:scrollY, visible:r.top<innerHeight && r.bottom>0}
             }""")
+            assert await home.input_value("#lookup") == "Red and Blue"
+            assert await home.evaluate("!document.body.dataset.submitted")
+            print(channel, "PASS document draft observed without submission", flush=True)
             print(channel, "heading", position, flush=True)
             # Same title set and count after reordering. Keep the original
             # requested page alive while its index moves from three to two.

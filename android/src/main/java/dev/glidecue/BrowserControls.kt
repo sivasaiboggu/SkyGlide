@@ -103,3 +103,40 @@ internal fun uniqueToolbarRow(root: Node, app: String, windowId: Int, accepts: (
     }
     return if (walk(root, 0)) found else null
 }
+
+// Compare the full encoded request. A title, matching text in the page,
+// duplicate parameters or an edited address are never proof of navigation.
+internal fun searchAddressMatches(request: PhoneResult.Preview, address: String): Boolean {
+    val expected = siteIntent(request)?.dataString ?: return false
+    if (request.browser !in browserPackages || !address.startsWith("https://")) return false
+    return expected == address || expected.replace("%20", "+") == address &&
+        expected.contains('?') && !expected.substringBefore('?').contains("%20")
+}
+
+// Inspect browser chrome only. Never read text in a web subtree or a
+// password field. Both the address and the visible document must be unique.
+internal fun searchDocument(root: Node, pkg: String, task: PhoneResult.Preview): Node? {
+    if (browserPackages[task.browser] != pkg || root.packageName?.toString() != pkg) return null
+    var budget = 500
+    var found = false
+    var document: Node? = null
+    fun visit(node: Node, depth: Int): Boolean {
+        if (--budget < 0 || depth > 30 || node.windowId != root.windowId ||
+            node.packageName?.toString() != pkg || node.isPassword) return false
+        if (node.isWebContent()) {
+            if (!node.isVisibleToUser) return true
+            if (document != null) return false
+            document = node
+            return true
+        }
+        if (node.isVisibleToUser && node.viewIdResourceName in setOf(
+                "$pkg:id/url_bar", "$pkg:id/mozac_browser_toolbar_url_view", "$pkg:id/toolbar_url_view")) {
+            if (found || node.isFocused || node.isShowingHintText || !node.isEnabled ||
+                !searchAddressMatches(task, node.text?.toString().orEmpty())) return false
+            found = true
+        }
+        for (i in 0 until node.childCount) if (!visit(node.getChild(i) ?: return false, depth + 1)) return false
+        return true
+    }
+    return if (visit(root, 0) && found) document else null
+}

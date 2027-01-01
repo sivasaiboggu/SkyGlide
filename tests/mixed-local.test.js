@@ -57,3 +57,11 @@ test('natural lookups preserve the browser, site and case',()=>{
  }
  for(const s of ['open up Chrome and find password on Google','Open Chrome and look up cats then click Pay on GitHub','गूगल पर पासवर्ड खोजो','గూగుల్ లో పాస్‌వర్డ్ వెతుకు'])assert.equal(translate(s),s)
 })
+test('app lookups stay inside the named editor, separate from website searches',()=>{
+ for(const [text,app] of [['In this app search for Red and Blue',''],['Open My Editor and look up Red and Blue','My Editor'],['In this website search for Red and Blue','']]){
+  const scoped=requests.appLookup(text)
+  assert.equal(scoped?.app,app)
+  assert.deepEqual(requests.formPlan(scoped.action),{name:'search',text:'Red and Blue',actions:[]})
+ }
+ for(const s of ['In this app search for token','In this app look up A then click Send','Open Chrome and search for Coffee','Open Spotify and search for Coffee','Never open My Editor and search for test'])assert.equal(requests.appLookup(s),null)
+})

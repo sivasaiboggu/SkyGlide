@@ -65,10 +65,17 @@ internal fun siteSearch(text: String): PhoneResult.Preview? {
     val first = before.matchEntire(request.replace(Regex("""(?i)^(open |launch |use )?wikipedia\.org(?=[, ])"""), "Wikipedia")) ?: named.matchEntire(request)
     val match = first ?: after.matchEntire(request) ?: return null
     val provider = launcherKey(match.groupValues[if (first != null) 1 else 2])
-    val query = match.groupValues[if (first != null) 2 else 1].trim()
+    val words = match.groupValues[if (first != null) 2 else 1].trim()
+    // A follow-up must name a browser. Never promote a phrase buried in
+    // quoted text, a negation or an earlier chain into a navigation step.
+    val movement = Regex("""(?i)(.{1,140}?),? (?:and )?then scroll down(?: the results)?[.!?]?""").matchEntire(words)
+    val scroll = browser.isNotEmpty() && movement != null &&
+        !Regex("""(?i)\b(then|never|no|not|don['’]t|stop|cancel|tap|click|type|open|submit|pay|send|delete)\b|["“”]""").containsMatchIn(movement.groupValues[1])
+    val query = if (scroll) requireNotNull(movement).groupValues[1].trim() else words
     if (provider !in searchSites || query.length !in 1..160 || query.any { it.isISOControl() }) return null
     val suffix = if (browser.isEmpty()) "" else " in $browser"
-    return PhoneResult.Preview(Destination.SITE, query, "Search $provider for “$query”$suffix", provider, browser)
+    val action = if (scroll) " then scroll down once" else ""
+    return PhoneResult.Preview(Destination.SITE, query, "Search $provider for “$query”$suffix$action", provider, browser, scroll)
 }
 
 internal fun mathWords(text: String): String {

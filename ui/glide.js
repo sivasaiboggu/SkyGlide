@@ -1257,7 +1257,7 @@ async function sequence(actions,request,id,initial='',queue=null){
    // Keep browser actions inside the embedded document, including retries.
    // A requested role never falls back to a same-name control of another type.
    const inspect=()=>a.kind==='waitControl'||a.pageTarget?call('look','labels','planner'):call('look',mode)
-   const matches=()=>a.role?frame.labels.filter(r=>r[3]===a.role):frame.labels
+   const matches=()=>a.role&&!a.fieldTarget?frame.labels.filter(r=>r[3]===a.role):frame.labels
    frame=await inspect()
    if(id!==epoch)return
    if(i>=actions.length)return next(actions.length)
@@ -1291,7 +1291,8 @@ async function sequence(actions,request,id,initial='',queue=null){
     // Retry observation only. No second invocation on ambiguous outcomes.
     const until=performance.now()+2600
     let pause=65
-    const exact=row=>Engine.norm(row[0])===a.label
+    const exact=row=>a.fieldTarget&&a.label==='search'
+     ?/^search(?: box| field| bar)?$/i.test(row[0]):Engine.norm(row[0])===a.label
     const available=()=>a.required?a.required.every(name=>frame.labels.filter(r=>Engine.norm(r[0])===name).length===1):matches().some(exact)
     while(i<actions.length&&!available()&&performance.now()<until){
      if(!a.fieldTarget&&!a.exactTarget&&matches().length&&pause>=260){
@@ -1312,6 +1313,12 @@ async function sequence(actions,request,id,initial='',queue=null){
      throw Error('The requested control changed. Remaining steps stopped.')
     if(a.pageTarget&&(a.role&&!frame.browser||Routing.challenge.test(frame.title)||
        frame.labels.some(row=>Routing.challenge.test(row[0]))))throw Error('Choose a public browser page without a verification challenge.')
+    if(a.fieldTarget){
+     const nativeName=frame.labels.find(exact)[0].toLowerCase()
+     if(actions[i+1]?.fieldName!==a.label)throw Error('Field plan changed. Nothing entered.')
+     actions[i+1]={...actions[i+1],fieldName:nativeName}
+     a={...a,label:Engine.norm(nativeName),role:'field'}
+    }
     const role=a.role
     a=Engine.locate({...a,invoke:true},matches())
     if(role)a.role=role
@@ -1811,6 +1818,25 @@ function safetyReview(item){
  report('Approve '+action+'? '+(item.summary||'')+' You can cancel for three seconds after approval.','Review')
 }
 let echoUntil=0,lastSpokenAnswer='',utterance=0
+async function verifySite(item){
+ const [,kind,query,provider]=item.args
+ if(kind!=='site')return
+ const onset=utterance,deadline=performance.now()+6000
+ const live=()=>item.id===epoch&&utterance===onset&&!running&&!review&&page==='bar'
+ let delay=90
+ while(live()&&performance.now()<deadline){
+  await new Promise(resolve=>setTimeout(resolve,delay))
+  if(!live())return
+  const result=await call('browserResults',provider,query)
+  if(!live())return
+  if(typeof result==='string'&&/^\d+:\d+$/.test(result)){
+   report('Verified the search URL on '+provider+'.','SkyGlide')
+   return
+  }
+  delay=Math.min(500,delay*2)
+ }
+ if(live())report('Search URL not verified. Check the active browser tab.','SkyGlide')
+}
 async function verifySpokenLaunch(item){
  const [,kind,name]=item.args
  if(!handsFree||!$('duplex').checked||!$('speak').checked||mic!=='on'||!['open','installed'].includes(kind))return
@@ -2268,7 +2294,8 @@ async function run(text,spoken=false){
   if(seconds){
    startTimer(seconds);running=false;measure();report('Timer · '+seconds+' s','SkyGlide');return
   }
-  const plan=cached?.plan||BrowserTasks.parse(normalized)
+  const lookup=Requests.appLookup(normalized)
+  const plan=lookup?null:cached?.plan||BrowserTasks.parse(normalized)
   if(plan?.[0].kind==='listTabs'){
    const frame=await call('look','basic')
    if(id!==epoch)return
@@ -2298,7 +2325,7 @@ async function run(text,spoken=false){
    if(Tasks.blocked.test(intent.value))throw Error('Keep sensitive information out of voice drafts.')
    return await sequence([{kind:'open',value:'notepad'},Engine.check({kind:'type',value:intent.value})],normalized,id)
   }
-  const scoped=Requests.context(normalized)
+  const scoped=lookup||Requests.context(normalized)
   const field=Requests.formPlan(scoped?.action||normalized)
   if(field){
    const check=field.fields?normalized.replace(/[, ]+(?:do not|don['’]t) submit[.!]?$/i,''):normalized
@@ -2327,7 +2354,7 @@ async function run(text,spoken=false){
     // Find the app's own search control. Do not replace an app search
     // with a global web search or submit the field with Enter.
     if(query&&['chrome','edge','brave','firefox','browser'].includes(launch?.value))tail=['search for '+query[1]]
-    else if(query)tail=['click search','type '+query[1]]
+    else if(query)throw Error('Name a public Search field and a single short query. Nothing entered.')
     if(tail.every(x=>Engine.direct(x))){
      const perform=async (name,ticket)=>{
       const command='open '+name+' then '+tail.join(' then ')
@@ -2604,6 +2631,7 @@ async function apply(item){
   if(item.id===epoch&&item.after)return await item.after(result)
   if(item.id===epoch&&result==='verifiedField'){measure();running=false;report('Verified the draft in the field. Nothing submitted.','SkyGlide');return}
   if(item.id===epoch){measure();running=false;report(item.args[1]==='site'?'Opening search results on '+item.args[3]+'…':item.args[1]==='folder'?'Created '+item.args[2]+' in '+item.args[3]+'.':['installed','open'].includes(item.args[1])?'Opening '+item.args[2]+'…':'Input sent.','SkyGlide')
+   if(item.args[1]==='site')verifySite(item).catch(()=>{if(item.id===epoch&&!running&&!review)listeningHint('Check the browser tab. Search URL not verified.')})
    verifySpokenLaunch(item).catch(()=>{if(item.id===epoch)listeningHint('Could not verify the active app')})
   }
  }catch(e){if(item.id===epoch){flight=null;running=false;report(error(e),'Stopped')}}

@@ -80,3 +80,9 @@ A typed success verifies routing. Check the actual transcript and destination se
 - “नोट्स में लिखो Red Pandas” and “నోట్స్ లో రాయి Red Pandas” request a draft. Try these as text first to check the editor independently of speech.
 
 On supported Android devices, automatic language switching includes vocabulary for all three languages. The vocabulary contains no personal data. Windows uses the device language by default. A second, vocabulary-assisted reading in Hindi or Telugu can suggest an exact navigation command for editing. A different reading cannot execute automatically.
+
+### Verify a website or search inside an app
+
+- Use “In this app search for Red and Blue” to draft a query in an empty public Search field without pressing Enter. Use the floating bar over the target on Android. Multiple Search fields or an occupied editor stop the write.
+- Use “In Chrome, search GitHub for Red Pandas then scroll down” for a website. Android needs Accessibility, a named browser and a visible native address with the full matching HTTPS URL. If a browser hides the scheme, redirects, omits the address or cannot expose one scrollable document, check the page yourself. SkyGlide does not retry a dispatched scroll.
+- Windows reads the active browser document URL. Android checks a native toolbar address in the named package. Neither proves the quality or contents of a result. A URL match never authorizes sending a form.

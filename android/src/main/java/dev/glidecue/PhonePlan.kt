@@ -147,7 +147,7 @@ internal fun sameControl(wanted: String, raw: String): Boolean {
     if (wanted.equals(raw, true)) return true
     if (!Command("tap", wanted).windowRoutine()) return false
     val name = raw.trim().lowercase().removeSuffix(" button")
-    return name == wanted.lowercase() || (wanted.equals("search", true) && name in setOf("search box","search field"))
+    return name == wanted.lowercase() || (wanted.equals("search", true) && name in setOf("search box","search field","search bar"))
 }
 
 private fun canonicalTap(text: String): String {

@@ -165,6 +165,15 @@ const Requests=(()=>{
   if(op.startsWith('forget'))return {message:'Entry removed.',updated:rows.filter(r=>r!==row)}
   return {message:op==='finish task'?'Task completed.':'Task reopened.',updated:rows.map(r=>r===row?[op==='finish task'?'done':'todo',key,key]:r)}
  }
- return {notebook,parse,math,context,field,fields,formPlan,taskIntent}
+ // Explicit in-app lookups never use a web provider or a keyboard shortcut.
+ function appLookup(text){
+  if(text.length>220||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(text))return null
+  const scope=context(text)
+  if(!scope||/^(?:(?:google )?chrome|(?:microsoft )?edge|firefox|brave|comet|browser)$/i.test(scope.app))return null
+  const query=scope.action.match(/^(?:search for|look up) (.{1,120})$/i)
+  if(!query||parse(text)?.kind==='site'||/\b(?:then|after that|click|tap|submit|press enter|open|launch|type|pay|send|delete|install|approve|password|otp|pin|token|secret|never|don't|do not)\b|@|:\/\/|\d{5}/i.test(query[1]))return null
+  return {app:scope.app,action:'fill Search with '+query[1]}
+ }
+ return {notebook,parse,math,context,field,fields,formPlan,taskIntent,appLookup}
 })()
 if(typeof module!=='undefined')module.exports=Requests

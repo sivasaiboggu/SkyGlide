@@ -63,6 +63,25 @@ class GuideDeviceTest {
             assertEquals(words, mixedLocalCommand(words))
     }
 
+    @Test fun browserSearchRequiresTheExactDestinationBeforeScrolling() {
+        for ((browser, pkg) in browserPackages) {
+            val text = "In $browser, search GitHub for Red Pandas then scroll down"
+            val request = PhoneCommands.parse(scopedCommand(englishVoiceTurn(text)), emptyList(), null) as PhoneResult.Preview
+            assertTrue(request.scrollAfterSearch)
+            assertEquals("Red Pandas", request.value)
+            assertEquals(pkg, siteIntent(request)?.getPackage())
+            val expected = "https://github.com/search?q=Red%20Pandas"
+            assertTrue(searchAddressMatches(request, expected))
+            assertTrue(searchAddressMatches(request, expected.replace("%20", "+")))
+            for (wrong in listOf(expected.replace("https:", "http:"), expected.replace(".com", ".com.example"),
+                    expected + "&q=Other", expected + "#other", expected.replace("Red", "Blue"), "Red Pandas"))
+                assertFalse(searchAddressMatches(request, wrong))
+        }
+        assertFalse(requireNotNull(siteSearch("Search GitHub for cats then scroll down")).scrollAfterSearch)
+        assertFalse(requireNotNull(siteSearch("In Chrome search GitHub for cats then click Send then scroll down")).scrollAfterSearch)
+        assertFalse(requireNotNull(siteSearch("In Chrome search GitHub for cats")).scrollAfterSearch)
+    }
+
     @Test fun scopedSiteQueriesStayInTheRequestedBrowser() {
         for ((browser, pkg) in browserPackages) {
             val words = "Open $browser and go to github.com and search for SkyGlide"

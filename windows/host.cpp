@@ -620,7 +620,7 @@ string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false,IUI
  FAILED(ua->CreatePropertyCondition(UIA_IsOffscreenPropertyId,v,&cond.p))||
  FAILED(root->FindAllBuildCache(TreeScope_Descendants,cond.p,cache.p,&list.p))||!list.p)return "[]";
  int n=0;
- if(FAILED(list->get_Length(&n))||(guide&&n>400))return "null";
+ if(FAILED(list->get_Length(&n))||((guide||fields)&&n>400))return "null";
  string s="[";
  for(int i=0;i<min(n,400);++i){
  Com<IUIAutomationElement> el;BOOL secret=TRUE;RECT r{};BSTR name=nullptr;
@@ -628,7 +628,7 @@ string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false,IUI
  FAILED(el->get_CachedBoundingRectangle(&r))||r.right<=r.left||r.bottom<=r.top)continue;
  int x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;
  const char* role="";
- if(document){
+ if(document&&!fields){
   // Do not export edit values or static document text as controls.
   CONTROLTYPEID type{};BOOL enabled=FALSE;
   if(FAILED(el->get_CachedControlType(&type))||FAILED(el->get_CachedIsEnabled(&enabled))||!enabled||
@@ -1735,10 +1735,11 @@ void bridge(const char* id,const char* raw,void*){
  }
  const bool guideLabels=arg=="labels"&&(a[3]=="watchLabel"||a[3]=="guideRepeat");
  Browser::View pageView;
- if(arg=="labels"&&a[3]=="planner"&&browserWindow(bound)&&(!pageView.read(bound)||!pageView.document)){
+ if(((arg=="labels"&&a[3]=="planner")||arg=="fields")&&browserWindow(bound)&&(!pageView.read(bound)||!pageView.document)){
   bad("No unique browser document. Close split view or focus the page and try again.");return;
  }
  string names=arg=="basic"||arg=="layout"||arg=="image"?"[]":controls(bound,arg=="buttons",arg=="fields",guideLabels,pageView.document.get());
+ if(arg=="fields"&&names=="null"){bad("Too many controls to identify a unique field. Narrow the view and retry.");return;}
  if(pageView.document&&(!same()||GetForegroundWindow()!=bound||protectedFocus())){
   bad("The browser changed while reading. Ask again.");return;
  }

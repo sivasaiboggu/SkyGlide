@@ -10,7 +10,7 @@ import java.time.format.FormatStyle
 /** No arbitrary intents, code evaluation, URL handlers or model-generated actions. */
 internal sealed interface PhoneResult {
     data class Answer(val text: String) : PhoneResult
-    data class Preview(val target: Destination, val value: String, val description: String, val provider: String = "", val browser: String = "") : PhoneResult
+    data class Preview(val target: Destination, val value: String, val description: String, val provider: String = "", val browser: String = "", val scrollAfterSearch: Boolean = false) : PhoneResult
     data class Practice(val name: String, val open: Boolean) : PhoneResult
     data object Unknown : PhoneResult
 }

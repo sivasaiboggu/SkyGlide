@@ -76,8 +76,15 @@ internal fun Activity.executePhoneAction(task: PhoneResult.Preview, selected: La
                 Intent.makeMainActivity(selected.component)
             }
         }
+        val browser = if (task.target == Destination.SITE) browserPackages[task.browser] else null
+        val service = Cue.active
+        if (task.scrollAfterSearch && (browser == null || service == null))
+            return "Enable Accessibility and name the browser to verify a search before scrolling."
         startActivity(launch)
-        "Handed off to Android."
+        if (browser != null && service != null) {
+            service.runSteps(browser, emptyList(), search = task)
+            "Checking the browser address…"
+        } else "Handed off to Android."
     } catch (_: RuntimeException) {
         "No compatible app opened. Check your installed apps and try again."
     }

@@ -54,6 +54,44 @@ static bool readyForTest(){
    indexOfFixture("SG-Fixture-Spare")&&indexOfFixture("SG-Fixture-Outlook")&&
    Browser::snapshot[indexOfFixture("SG-Fixture-Home")-1].selected;
 }
+// Exercise the same document-only edit lookup, role proof, empty check
+// and UI Automation value provider as the named draft path.
+static bool searchDraftFixture(){
+ Browser::View browser;
+ if(!browser.read(bound)||!browser.document)return false;
+ auto data=controls(bound,false,true,false,browser.document.get());
+ const string label="Search box";
+ auto at=data.find(quote(label)+",");
+ if(at==string::npos||data.find(quote(label),at+1)!=string::npos||data.find("Secret fixture")!=string::npos)return false;
+ int x=0,y=0;
+ if(sscanf(data.c_str()+at+quote(label).size(),",%d,%d",&x,&y)!=2)return false;
+ auto pt=xy(x,y);
+ AccessibleAction first,second;
+ bool ok=Browser::unchanged()&&hit(pt)&&buttonPattern(pt,label,true,first,"field")&&
+   buttonPattern(pt,label,false,second,"field")&&second.field.p&&Browser::unchanged()&&SUCCEEDED(second.run());
+ forgetInvoke();
+ if(!ok)return false;
+ for(int i=0;i<20;i++){
+  Sleep(40);
+  Com<IUIAutomationElement> focused;
+  Com<IUIAutomationValuePattern> edit;
+  BOOL sameField=FALSE;
+  if(!Browser::unchanged())return false;
+  if(FAILED(ua->GetFocusedElement(&focused.p))||!focused.p||
+      FAILED(ua->CompareElements(focused.p,second.field.p,&sameField))||!sameField||
+      !emptyField(focused.p,edit,"search box"))continue;
+  BSTR draft=SysAllocString(L"Red and Blue");
+  bool written=draft&&Browser::unchanged()&&SUCCEEDED(edit->SetValue(draft));
+  SysFreeString(draft);
+  BSTR actual=nullptr;
+  bool verified=written&&SUCCEEDED(edit->get_CurrentValue(&actual))&&actual&&
+      wstring(actual,SysStringLen(actual))==L"Red and Blue";
+  SysFreeString(actual);
+  Com<IUIAutomationValuePattern> occupied;
+  return verified&&!emptyField(focused.p,occupied,"search box");
+ }
+ return false;
+}
 static bool clickFixture(){
  Browser::View browser;
  if(!browser.read(bound)||!browser.document)return false;
@@ -319,6 +357,9 @@ int main(int argc,char** argv){
  int index=indexOfFixture("SG-Fixture-Outlook");
  auto label=Browser::snapshot[index-1].name;
  if(!armNow())return 3;
+ if(!searchDraftFixture()){fprintf(stderr,"Search field verification failed\n");return 51;}
+ fprintf(stderr,"PASS native browser field readback, password exclusion and overwrite refusal\n");
+ if(!armNow())return 52;
  bool clicked=clickFixture();
  fprintf(stderr,"UIA fixture invoke=%d\n",clicked);
  bool found=Browser::findText("Fixture heading");

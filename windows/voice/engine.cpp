@@ -72,7 +72,13 @@ static int transcribe(bool preview, whisper_context* ctx, const short* samples, 
         if(!scale)return 0;
         for(int i=0;i<n;i++)pcm[i]=std::clamp(samples[i]*scale,-1.f,1.f);
 
-        auto p = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
+        // Word pieces in Indic scripts often have several plausible
+        // continuations. Search a small beam on short finals only. Keep
+        // English and transient previews on the low-latency path.
+        const bool indic = language && (!strcmp(language, "hi") || !strcmp(language, "te"));
+        const bool compare = indic && !preview && n <= 64000;
+        auto p = whisper_full_default_params(compare ? WHISPER_SAMPLING_BEAM_SEARCH : WHISPER_SAMPLING_GREEDY);
+        if (compare) p.beam_search.beam_size = 3;
         // A full worker team on a small CPU can starve the capture callback
         // and WebView. Respect process affinity in constrained sessions.
         DWORD_PTR available = 0, system = 0;
@@ -153,8 +159,9 @@ static int transcribe(bool preview, whisper_context* ctx, const short* samples, 
         // Hindi/Telugu have no English vocabulary prompt. Recheck an
         // uncertain short turn with more context and trailing silence.
         // Never promote a different transcript or execute a silent retry.
-        if (!p.initial_prompt && state == 1 && n <= 96000 && language &&
-            (!strcmp(language, "hi") || !strcmp(language, "te"))) {
+        if (indic && state == 1 && n <= 96000) {
+            p.strategy = WHISPER_SAMPLING_GREEDY;
+            p.greedy.best_of = 1;
             const std::string first(result);
             // Bound the second encoder pass for short clips. The full
             // 30-second context caused a multi-second stall on laptop CPUs.

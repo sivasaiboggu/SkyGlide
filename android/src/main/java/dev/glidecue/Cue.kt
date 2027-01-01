@@ -398,9 +398,11 @@ class Cue : AccessibilityService() {
         stepPanel = null
     }
 
-    internal fun runSteps(destination: String?, commands: List<Command>, remaining: List<PhoneStage> = emptyList()) {
+    internal fun runSteps(destination: String?, commands: List<Command>, remaining: List<PhoneStage> = emptyList(), search: PhoneResult.Preview? = null) {
         if (locked() || (commands.isEmpty() && destination == null) || commands.size > MAX_PHONE_STEPS ||
             commands.any { !it.planStep() } || remaining.size > 2) return
+        if (search != null && (destination == null || destination != browserPackages[search.browser] ||
+                commands.isNotEmpty() || remaining.isNotEmpty() || siteIntent(search) == null)) return
         if (commands.any { it.field == "note body" } &&
             (destination == null || destination !in notesPackages || remaining.isNotEmpty() || commands.size != 1)) return
         cancel()
@@ -426,7 +428,8 @@ class Cue : AccessibilityService() {
         stepPanel = panel
         var bound = destination == null
         var index = 0
-        var deadline = SystemClock.elapsedRealtime() + 5000
+        var deadline = SystemClock.elapsedRealtime() + if (search == null) 5000L else 8000L
+        var confirmedDocument: Node? = null
         var sentAt = -1L
         var awaitingTap = false
         var written: Node? = null
@@ -467,6 +470,8 @@ class Cue : AccessibilityService() {
             val now = SystemClock.elapsedRealtime()
             val root = rootInActiveWindow
             val pkg = root?.packageName?.toString()
+            if (search != null && now >= deadline)
+                return stop(if (sentAt >= 0) "Scroll not confirmed. Check the page." else "Search address not verified. Check the browser tab.")
             if (now >= deadline) return stop(if (written != null) "Check the field. Draft not verified." else if (sentAt >= 0) "No screen change detected. Stopped." else "App or control not ready.")
             if (root == null || pkg != expected) {
                 if (bound && (index > 0 || (pkg != null && pkg != packageName))) return stop("Window changed. Stopped.")
@@ -476,6 +481,33 @@ class Cue : AccessibilityService() {
             if (!bound) { app = expected; windowId = root.windowId; bound = true }
             if (root.windowId != windowId || root.findFocus(Node.FOCUS_INPUT)?.isPassword == true)
                 return stop("Window or field changed. Stopped.")
+            if (search != null) {
+                panel.text = "Checking search  ·  Stop"
+                if (sentAt >= 0) {
+                    if (lastScroll >= sentAt) return stop("Search address verified. Scroll detected.")
+                    handler.postDelayed({ advance() }, 90)
+                    return
+                }
+                val document = searchDocument(root, expected, search)
+                if (document == null || document != confirmedDocument) {
+                    confirmedDocument = document
+                    handler.postDelayed({ advance() }, 220)
+                    return
+                }
+                if (!search.scrollAfterSearch) return stop("Verified the search address in " + search.browser + ".")
+                if (!document.refresh() || !document.isVisibleToUser || document.isPassword ||
+                    document.windowId != windowId || !document.isScrollable ||
+                    document.actionList.none { it.id == Node.ACTION_SCROLL_FORWARD } ||
+                    rootInActiveWindow != root || locked() || token != session ||
+                    searchDocument(root, expected, search) != document)
+                    return stop("No verified scrollable results page. Check the browser.")
+                lastScroll = 0L
+                sentAt = SystemClock.uptimeMillis()
+                if (!document.performAction(Node.ACTION_SCROLL_FORWARD)) return stop("The browser declined scrolling.")
+                deadline = now + 2200
+                handler.postDelayed({ advance() }, 90)
+                return
+            }
             if (commands.isEmpty()) return completeStage()
             val field = written
             if (field != null) {

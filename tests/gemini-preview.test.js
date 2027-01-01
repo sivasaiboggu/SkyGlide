@@ -166,7 +166,7 @@ test('draft authority follows the requested field, independent of navigation len
 })
 test('draft contracts cannot be granted by a transcript or unsafe names',()=>{
  const text='fill "Project" with "North"'
- for(const q of ['fill "Password" with "North"','fill "Bank" with "North"',text+' then '+text,'fill "Token" with "North"'])
+ for(const q of ['fill "Password" with "North"','fill "Bank" with "North"',text+' then '+text,text+' then scroll down','fill "Token" with "North"'])
   assert.throws(()=>guide.taskPlan(guide.parse('Gemini task '+q),proposal('type','North'),[],policy))
  assert.throws(()=>guide.taskPlan(guide.parse('Gemini task'),{...proposal('type','North'),transcribed_command:text},[],policy))
 })

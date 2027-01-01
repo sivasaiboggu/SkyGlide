@@ -119,7 +119,7 @@ const GeminiGuide=(()=>{
    const match=clause.match(/^(?:please )?(?:fill|set) (?:the )?(?:field )?"([^"\\]{1,60})" (?:with|to) "([^"\\]{1,120})"[.!]?$/iu)
    const reverse=clause.match(/^(?:please )?(?:put|type|enter|write) "([^"\\]{1,120})" (?:in|into) (?:the )?(?:field )?"([^"\\]{1,60})"[.!]?$/iu)
    if(!match&&!reverse){
-    if(drafts.length)return []
+    if(drafts.length)throw Error('Keep the draft at the end of this task.')
     continue
    }
    const field=match?match[1]:reverse[2],value=match?match[2]:reverse[1]

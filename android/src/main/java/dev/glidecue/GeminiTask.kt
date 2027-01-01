@@ -134,7 +134,7 @@ private class Controls(val cue:Cue) {
 }
 
 private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:GeminiStep,goal:String,
-                                      preview:Boolean,history:GeminiHistory):String {
+                                      preview:Boolean,history:GeminiHistory,draft:FieldDraft?):String {
     val root=checkTarget(id)
     val (tree,hits)=inspect(root)
     if (tree!=frame.tree) changed()
@@ -155,6 +155,11 @@ private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:Gemin
             if (names.isNotEmpty()) start=Point(hit.rect.centerX(),hit.rect.centerY())
             hit
         }
+        step.kind=="type" && draft!=null -> {
+            if (draft.value!=step.text) throw AccountFailure("The proposed text differs from the requested value.")
+            val field=draft.resolve(root) ?: throw AccountFailure("Show one empty, public field matching your label.")
+            Hit(field,draft.field,Rect().also(field::getBoundsInScreen))
+        }
         step.kind=="type" -> hits.singleOrNull { it.node.isFocused && it.node.isEditable } ?: changed()
         else -> null
     }
@@ -169,11 +174,11 @@ private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:Gemin
         return "Preview only · ${step.kind} $name"
     }
     val clause=goal.split(Regex("""(?i)\s+(?:and\s+)?then\s+""")).getOrNull(history.total).orEmpty()
-    if (step.kind=="type" && (step.text.isBlank() || !target?.node?.text.isNullOrEmpty() ||
+    if (step.kind=="type" && draft==null && (step.text.isBlank() || !target?.node?.text.isNullOrEmpty() ||
             !Regex("""(?i)^(type|write) """).containsMatchIn(clause) || clause.substringAfter(' ')!=step.text))
         throw AccountFailure("Specify literal text and focus an empty field.")
     val action=step.kind+" "+when(step.kind) {
-        "type" -> "“${step.text}” into the empty field"
+        "type" -> "“${step.text}” into " + (draft?.field ?: "the empty field")
         "swipe" -> "$start to $end"
         else -> name.ifBlank { if (tap) start.toString() else "" }
     }
@@ -207,11 +212,22 @@ private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:Gemin
         }
         "type" -> {
             val field=target!!.node
-            if (!field.isFocused || !field.isEditable || !field.text.isNullOrEmpty()) changed()
+            if (draft!=null) {
+                if (!draft.write(checkTarget(id),field)) changed()
+                var confirmed=false
+                for (poll in 0..8) {
+                    currentCoroutineContext().ensureActive()
+                    if (draft.verified(checkTarget(id),field)) { confirmed=true; break }
+                    delay(50)
+                }
+                confirmed
+            } else {
+            if (!field.isFocused || !field.isEditable || field.isPassword || !field.text.isNullOrEmpty()) changed()
             field.performAction(Node.ACTION_SET_TEXT,Bundle().apply {
                 putCharSequence(Node.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,step.text)
             }) && field.refresh() && !field.isPassword && field.isVisibleToUser &&
                 field.windowId==root.windowId && field.packageName==root.packageName && field.text?.toString()==step.text
+            }
         }
         "swipe" -> { indicateAt(start.x,start.y);gesture(start,end,360) }
         "back" -> performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
@@ -240,6 +256,8 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
             val client=GeminiClient(applicationContext)
             val history=GeminiHistory()
             var goal=typed
+            val drafts=if(preview) emptyList() else fieldDrafts(typed)
+            var written=0
             val targetLabel=if(preview) null else visibleGoal(typed)
             var quotaUsed=false
             var resumeTree:Int?=null
@@ -300,6 +318,7 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                     if (step.status!="continue") {
                         val summary=when {
                             preview -> step.speech
+                            written<drafts.size -> "Only $written of ${drafts.size} requested fields were verified."
                             targetLabel!=null -> "The requested control could not be verified."
                             else -> history.outcome(step.status)
                         }
@@ -307,7 +326,12 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                         withTimeoutOrNull(8000) { suspendCancellableCoroutine<Unit> { c -> speech.speak(summary){if(c.isActive)c.resume(Unit)} } }
                         return@withTimeout
                     }
-                    val result=performGemini(id,ui,frame,step,goal,preview,history)
+                    val draft=if (step.kind=="type") drafts.getOrNull(written) else null
+                    val result=performGemini(id,ui,frame,step,goal,preview,history,draft)
+                    if (draft!=null && result=="verified" && ++written==drafts.size) {
+                        notice("Verified $written requested fields. Nothing submitted.")
+                        return@withTimeout
+                    }
                     val progress=when {
                         preview -> "$result · ${step.speech}"
                         result=="verified" -> "Text verified in the field."

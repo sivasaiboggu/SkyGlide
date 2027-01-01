@@ -4,6 +4,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AccountProtocolTest {
+    @Test fun orderedFieldDraftsAreBoundOnlyToUserAssignments() {
+        val first="fill \"Survey group\" with \"North Trail\""
+        assertEquals(listOf(FieldDraft("Survey group","North Trail"),FieldDraft("Planning zone","East")),
+            fieldDrafts("find the trail form then $first then enter \"East\" into \"Planning zone\""))
+        assertTrue(fieldDrafts("").isEmpty())
+        for (unsafe in listOf("$first then $first","$first then scroll down",
+            "fill \"Token\" with \"North\"","fill \"Password\" with \"North\"")) {
+            try { fieldDrafts(unsafe);fail("Accepted unsafe draft") } catch (_:AccountFailure) {}
+        }
+    }
+
     @Test fun terminalLabelMustBeExplicitAndUnique() {
         val target=requireNotNull(visibleGoal("Browse until “Public archive” appears"))
         assertTrue(observedControl(target,listOf("Public Archive")))

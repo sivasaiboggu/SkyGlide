@@ -9,6 +9,8 @@ Keep the entire original request in transcribed_command, including all steps in 
 Follow only the original spoken or typed command. Check the latest image. A delivery result is not proof of success.
 Return status done or error with none when finished or unsure. For continue choose one action.
 Use 0 to 1000 coordinates from top left, x horizontal. Use exact visible control name for tap and long_press text.
+For quoted field assignments, navigate until the named field is visible and propose type with the exact
+literal value. Follow assignment order without tapping the editor or submitting the form.
 Type only a literal user draft into a blank field. Never type secrets. Flag sending, paying, deleting, settings and purchases.
 Never claim execution. Keep speak_text short. Use empty keys, zero unused coordinates and scroll_direction none."""
 

@@ -52,6 +52,7 @@ class NotesDeviceTest {
             assertEquals("search", draft.field)
             val names = listOf(draft.field)
             assertNull(editors.namedEditors(initial, names))
+            assertNull(FieldDraft("Search bar","North").resolve(initial))
             scenario.onActivity { other.visibility = android.view.View.GONE }
             val field = requireNotNull(editors.namedEditors(root(1), names)).getValue("search")
             assertTrue(field.refresh() && editors.validEdit(field) && editors.editNamed(field, "search"))
@@ -64,6 +65,23 @@ class NotesDeviceTest {
             scenario.onActivity {
                 assertEquals("Red and Blue", box.text.toString())
                 assertEquals("", other.text.toString())
+            }
+            val label="Section "+List(6){ ('a'..'z').random() }.joinToString("")
+            scenario.onActivity {
+                other.hint=label
+                other.visibility=android.view.View.VISIBLE
+                box.requestFocus()
+            }
+            val assignment=fieldDrafts("find project then fill \"$label\" with \"North Trail\"").single()
+            val intended=requireNotNull(assignment.resolve(root(2)))
+            assertFalse(assignment.write(root(2),field))
+            assertTrue(assignment.write(root(2),intended))
+            val after=root(2)
+            assertTrue(assignment.verified(after,intended))
+            assertNull(assignment.resolve(after))
+            scenario.onActivity {
+                assertEquals("Red and Blue", box.text.toString())
+                assertEquals("North Trail", other.text.toString())
             }
         }
     }

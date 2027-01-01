@@ -282,7 +282,10 @@ string advance(bool begin,const string& authority){
    if(!s.fieldName.empty()){
     Com<IUIAutomationValuePattern> field;
     if(!namedEditor(s,false,field))return {};
-    s.delivered=SUCCEEDED(field->SetValue(s.text.c_str()));
+    BSTR literal=SysAllocStringLen(s.text.data(),static_cast<UINT>(s.text.size()));
+    if(!literal)return {};
+    s.delivered=SUCCEEDED(field->SetValue(literal));
+    SysFreeString(literal);
     return s.delivered?"pending":"";
    }
    if(!s.clip.begin(s.text)||!s.clip.owns()||!inspect(s,false)||!s.clip.owns())return {};

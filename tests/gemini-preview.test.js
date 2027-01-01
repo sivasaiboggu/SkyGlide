@@ -72,7 +72,7 @@ test('task remains bound to the original commands despite new transcripts',()=>{
  assert.ok(next.routine)
  assert.throws(()=>guide.taskPlan(turn,proposal('type','replace'),controls,policy))
  turn.completed=Array(10).fill('different')
- assert.throws(()=>guide.taskPlan(turn,proposal('wait'),[],policy),/10/)
+ assert.equal(guide.taskPlan(turn,proposal('wait'),[],policy).kind,'wait')
 })
 test('stop before third duplicate in a task',()=>{
  const turn=guide.parse('Gemini task scroll down then scroll down then scroll down')
@@ -135,5 +135,5 @@ test('local receipts distinguish dispatch from verified text and reject impossib
  assert.match(guide.outcome('done',2,1),/could not verify/)
  assert.match(guide.outcome('done',1,1),/Text verified/)
  assert.match(guide.outcome('error',1,1),/stopped/)
- assert.match(guide.outcome('done',10,10),/limit/)
+ assert.match(guide.outcome('done',12,12),/Text verified/)
 })

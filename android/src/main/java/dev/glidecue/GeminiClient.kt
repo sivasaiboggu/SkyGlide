@@ -116,13 +116,13 @@ internal class GeminiClient(private val app: Context) {
     }
 
     suspend fun ask(selected: String, goal: String, policy: String, schema: JSONObject?,
-                    voice: GeminiAudio?, fresh: (suspend ()->ByteArray)?=null): String {
+                    voice: GeminiAudio?, observation: () -> String = { "" }, fresh: (suspend ()->ByteArray)?=null): String {
         for (model in GeminiConfig.route(selected,schema!=null)) {
             try {
                 return attempt(model) { key ->
                     if (app.activeModel()!=selected) throw AccountFailure("Model changed. Ask again.")
                     val output = if (model==GeminiConfig.live)
-                        live(key,goal,policy,requireNotNull(schema),voice,requireNotNull(fresh))
+                        live(key,goal,policy,requireNotNull(schema),voice,observation,requireNotNull(fresh))
                     else {
                         val parts = JSONArray()
                         // Finish the same utterance before collecting the REST image.
@@ -134,7 +134,7 @@ internal class GeminiClient(private val app: Context) {
                         if (image!=null) parts.put(JSONObject().put("inlineData",media("image/jpeg",image)))
                         if (voice!=null) {
                             parts.put(JSONObject().put("inlineData",media("audio/wav",voice.wav())))
-                        } else parts.put(JSONObject().put("text",goal))
+                        } else parts.put(JSONObject().put("text",goal + observation()))
                         val config = JSONObject().put("responseMimeType","application/json")
                             .put("thinkingConfig",JSONObject().put("thinkingLevel",GeminiConfig.thinking))
                         if (schema!=null) config.put("responseJsonSchema",schema)
@@ -179,7 +179,7 @@ internal class GeminiClient(private val app: Context) {
     }
 
     private suspend fun live(key:String,goal:String,policy:String,schema:JSONObject,
-                             voice:GeminiAudio?,fresh:suspend ()->ByteArray):String {
+                             voice:GeminiAudio?,observation:()->String,fresh:suspend ()->ByteArray):String {
         val inbox = Channel<String>(32)
         val socket = transport.newWebSocket(HttpRequest.Builder()
             .url("wss://$host/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent")
@@ -227,7 +227,7 @@ internal class GeminiClient(private val app: Context) {
             if (app.activeModel()!=GeminiConfig.live) throw AccountFailure("Model changed. Ask again.")
             if (voice!=null) emit("activityStart",JSONObject())
             emit("video",media("image/jpeg",frame))
-            if (voice==null) emit("text",goal) else {
+            if (voice==null) emit("text",goal + observation()) else {
                 var last=android.os.SystemClock.elapsedRealtime()
                 var disconnected=false
                 voice.collect { bytes ->

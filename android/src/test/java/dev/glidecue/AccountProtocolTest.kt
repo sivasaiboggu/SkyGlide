@@ -50,13 +50,22 @@ class AccountProtocolTest {
         }
         assertThrows(IllegalArgumentException::class.java) { pixel(-1,100) }
     }
-    @Test fun repeatAndStepCap() {
+    @Test fun boundedMemoryAndRecovery() {
         val history = GeminiHistory()
         assertTrue(history.allow("tap Search"))
         assertTrue(history.allow("tap Search"))
         assertFalse(history.allow("tap Search"))
         repeat(8) { assertTrue(history.allow("step $it")); history.record("$it") }
-        assertFalse(history.allow("step 11"))
+        repeat(40) { assertTrue(history.allow("move $it")) }
+        assertEquals(50,history.total)
+        repeat(50) { history.observe(it) }
+        repeat(5) { assertTrue(history.guidance(49).contains("different visible route")) }
+        history.observe(49)
+        history.observe(48)
+        history.observe(50)
+        history.observe(50)
+        history.observe(50)
+        assertThrows(AccountFailure::class.java) { history.observe(50) }
         assertEquals(listOf("3","4","5","6","7"),history.results)
     }
     @Test fun twentyLocalPolicyCases() {
@@ -73,7 +82,7 @@ class AccountProtocolTest {
         assertTrue(validGeminiGoal("guide me to Edit",true))
         assertFalse(validGeminiGoal("guide me to Edit",false))
         assertTrue(validGeminiGoal("tap Edit then type Hyderabad",false))
-        assertFalse(validGeminiGoal(List(11){"tap Edit"}.joinToString(" then "),false))
+        assertTrue(validGeminiGoal(List(11){"tap Edit"}.joinToString(" then "),false))
     }
     @Test fun providerRetryAdvice() {
         assertEquals(8,Refused(429,"""{"retryDelay":"7.5s"}""").seconds)

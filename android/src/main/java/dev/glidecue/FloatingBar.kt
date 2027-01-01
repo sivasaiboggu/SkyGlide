@@ -237,11 +237,11 @@ class Request : ComponentActivity() {
             return
         }
         val scope=if (android.os.Build.VERSION.SDK_INT>=34) "this app window" else "your full display, including notifications"
-        val mode=if (preview) "Mark only. No input." else "Run up to 10 steps in this app. Sensitive actions need review."
+        val mode=if (preview) "Mark only. No input." else "Run in this app until stopped or 3 stalled attempts. Sensitive actions need review."
         val media=if (goal.isEmpty()) "your microphone for up to 12 seconds" else "“$goal”"
         val expiry=SystemClock.elapsedRealtime()+30000
         val chosen=model
-        review="I am 18+. Send $media, images of $scope and recent results to Google ($model)? People may review data to improve products. Public content only. Charges may apply. $mode"
+        review="I am 18+. Send $media, images of $scope and recent results to Google ($model)? Google may use free-tier data to improve products. Human reviewers may see it. Public content only. Use a project with billing disabled. $mode"
         accept={
             val service=Cue.active
             if (!resumed || !hasWindowFocus() || SystemClock.elapsedRealtime()>=expiry ||

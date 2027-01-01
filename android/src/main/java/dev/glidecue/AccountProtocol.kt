@@ -12,7 +12,6 @@ internal object GeminiConfig {
     const val manual = "gemini-helium"
     const val thinking = "MINIMAL"
     const val spacing = 4000L
-    const val maxSteps = 10
     const val maxBytes = 131072L
     val models = listOf(live,flash,backup,manual)
     fun route(model: String, screen: Boolean) = when(model) {
@@ -30,18 +29,37 @@ internal fun pixel(value: Int, size: Int): Int {
 
 internal class GeminiHistory {
     private val previous = mutableListOf<String>()
-    val total get() = previous.size
+    var total = 0
+        private set
+    private val views = mutableListOf<Int>()
+    private var stalled = 0
+
+    // Check a candidate without consuming a step. A transport retry or a
+    // live microphone refresh must never count as an additional action.
+    fun guidance(view: Int): String {
+        if (view !in views) return ""
+        if (stalled >= 2) throw AccountFailure("Three attempts returned to the same screen. Check the target or redirect the task.")
+        return "The app returned to a recent state. Avoid repeating the failed input. Try a different visible route to the same goal or return error."
+    }
+
+    fun observe(view: Int) {
+        guidance(view)
+        stalled = if (view in views) stalled + 1 else 0
+        if (views.size == 6) views.removeAt(0)
+        views += view
+    }
     val results = mutableListOf<String>()
     private var readbacks = 0
     fun outcome(status: String): String = when {
         status != "done" -> "Task stopped. Check the screen before retrying."
         total == 0 -> "No input was sent. Check the target and try again."
-        total >= GeminiConfig.maxSteps -> "Step limit reached. Check the screen before continuing."
         total == readbacks -> "Text verified in the field."
         else -> "I sent input but could not verify the whole task. Check the screen."
     }
     fun allow(signature: String): Boolean {
-        if (previous.size >= GeminiConfig.maxSteps || previous.count { it == signature } >= 2) return false
+        if (previous.count { it == signature } >= 2) return false
+        if (previous.size == 6) previous.removeAt(0)
+        total++
         previous += signature
         return true
     }
@@ -83,7 +101,7 @@ internal fun geminiBarRequest(raw: String): Pair<String,Boolean>? {
 internal fun validGeminiGoal(goal:String, preview:Boolean):Boolean {
     if (goal.isBlank() || goal.length>500) return false
     val clauses=goal.split(Regex("""(?i)\s+(?:and\s+)?then\s+"""))
-    return clauses.size<=GeminiConfig.maxSteps && clauses.all { part ->
+    return clauses.all { part ->
         val words=part.trim().lowercase().replace(Regex("""[^\p{L}\p{N}]+""")," ").trim()
         words.isNotEmpty() && !Regex("""(?:hey |ok |okay )?(?:sky ?)?glide""").matches(words) &&
             !Regex("""\b(stop|cancel|never|without|do not|don t|dont|avoid)\b""").containsMatchIn(words) &&

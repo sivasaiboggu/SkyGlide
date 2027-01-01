@@ -1,3 +1,4 @@
+#include "task_progress.h"
 // UI thread owns each grant. Only an explicit, single-window action turn may stage input.
 namespace GeminiPreview {
 wchar_t credential[]=L"SkyGlide/GeminiPreview";
@@ -38,8 +39,10 @@ namespace Action {void reset();extern bool enabled;}
 bool task=false;
 string taskGoal,taskModel;
 vector<string> history;
+size_t taskSteps=0;
+TaskProgress progress;
 void stop(){
- task=false;taskGoal.clear();taskModel.clear();history.clear();
+ task=false;taskGoal.clear();taskModel.clear();history.clear();taskSteps=0;progress={};
  Action::reset();
  if(viewId>=0&&viewId==ticket)++ticket;
  if(allDisplays)DesktopFrames::clear();
@@ -194,7 +197,7 @@ void handle(const char* id,vector<string>& a){
            quote(a[5])+",\"image\":"+quote(image)+"}";
    SecureZeroMemory(key.data(),key.size());
    if(task){
-    taskGoal=a[5];taskModel=mode;
+    taskGoal=a[5];taskModel=mode;progress.observe(image);
     request.pop_back();request+=",\"history\":[]}";
    }
    voice=a[5].empty();
@@ -205,7 +208,7 @@ void handle(const char* id,vector<string>& a){
  }
  if(op=="next"&&task&&Action::enabled&&Action::spent&&!Action::pending&&!active&&!markerAllowed){
   auto abortTask=[&](){stop();bad("Window, input or task changed. Stopped.");};
-  if(history.empty()||history.size()>=10||a[4].empty()||a[4].size()>2000||
+  if(history.empty()||a[4].empty()||a[4].size()>2000||
      (!taskGoal.empty()&&taskGoal!=a[4])||!Action::idle()){abortTask();return;}
   taskGoal=a[4];
   unmark();DwmFlush();
@@ -217,13 +220,16 @@ void handle(const char* id,vector<string>& a){
      !Action::idle()||!current()){abortTask();return;}
   auto key=readKey();
   if(key.empty()){abortTask();return;}
+  if(!progress.observe(jpeg)){
+   stop();bad("Three attempts returned to the same screen. Check the target or redirect the task.");return;
+  }
   string recent;
   for(size_t i=history.size()>5?history.size()-5:0;i<history.size();++i){
    if(!recent.empty())recent+=",";
    recent+=history[i];
   }
   string request="{\"mode\":"+quote(taskModel)+",\"key\":"+quote(key)+",\"approved18\":true,\"command\":"+
-                 quote(taskGoal)+",\"image\":"+quote(jpeg)+",\"history\":["+recent+"]}";
+                 quote(taskGoal)+",\"stalled\":"+to_string(progress.stalled)+",\"image\":"+quote(jpeg)+",\"history\":["+recent+"]}";
   SecureZeroMemory(key.data(),key.size());
   Action::spent=false;expires=GetTickCount64()+76000;
   active=make_shared<BundledPlan::PreviewStream>();
@@ -237,8 +243,9 @@ void handle(const char* id,vector<string>& a){
   if(op!="stage"&&result!="pending"){
    if(task){
     auto& s=*Action::pending;
+    if(history.size()==5)history.erase(history.begin());
     history.push_back("["+quote(s.kind)+","+quote(s.kind=="type"?"":s.value)+","+
-      to_string(history.size()+1)+","+quote(result)+"]");
+      to_string(++taskSteps)+","+quote(result)+"]");
     if(!GetLastInputInfo(&Action::consent)){stop();bad("Check input before continuing.");return;}
     expires=GetTickCount64()+30000;
    }

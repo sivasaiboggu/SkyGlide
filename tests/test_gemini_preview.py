@@ -354,6 +354,15 @@ class TaskContext(unittest.TestCase):
         self.assertEqual(body["contents"][0]["parts"][-1]["inlineData"]["mimeType"], "audio/wav")
 
 
+    def test_long_tasks_and_recovery(self):
+        history = [["scroll", "down", i, "sent"] for i in range(40,45)]
+        turn = g.Turn(request(history=history, stalled=2), iter(()))
+        self.assertIn("another visible route", turn.prompt)
+        self.assertIn("Find Save", turn.prompt)
+        for bad in (-1, True, 3, "1"):
+            with self.assertRaises(g.PreviewError):
+                g.Turn(request(history=history, stalled=bad), iter(()))
+
     def test_goal_and_five_recent_results(self):
         rows = [["scroll", "down", i, "sent"] for i in range(5,10)]
         turn = g.Turn(request(history=rows), iter(()))

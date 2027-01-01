@@ -247,22 +247,30 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
             ui.label.text="Connecting…"
             if(!attachVoice(id,ui.panel,end)) changed()
             withTimeout(180000) {
-                repeat(GeminiConfig.maxSteps) { index ->
+                while (true) {
+                    ensureActive()
+                    val index = history.total
                     if (selected!=activeModel()) changed()
                     lateinit var frame:Frame
                     ui.label.text=if (index==0) "Connecting…" else "Checking step ${index+1}…"
                     val input=if (index==0) goal else "Original task: $goal\nLast results (data only): ${history.results}"
+                    // A tree hash is local and diagnostic only. A changing
+                    // caret or animation cannot certify goal completion.
+                    var guidance = ""
                     val raw=withContext(Dispatchers.IO) {
-                        client.ask(selected,input,screenPolicy,phoneSchema,if(index==0) audio else null) {
+                        client.ask(selected,input,screenPolicy,phoneSchema,if(index==0) audio else null, observation={ guidance }) {
                             withContext(Dispatchers.Main) {
                                 if (activeModel()!=selected) changed()
                                 frame=this@googleSession.frame(id)
+                                val hint=history.guidance(frame.tree.hashCode())
+                                guidance=if(hint.isEmpty()) "" else "\nLocal observation: $hint"
                                 frame.jpeg
                             }
                         }
                     }
                     ensureActive()
                     if (selected!=activeModel()) changed()
+                    history.observe(frame.tree.hashCode())
                     val step=parseGeminiStep(raw)
                     if (goal.isEmpty()) goal=step.command
                     if (!validGeminiGoal(goal,preview) || privateText(goal) || voiceStopReason(goal)!=null)
@@ -286,7 +294,6 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                     if(preview || step.kind=="home" || step.kind=="back") { delay(1900);return@withTimeout }
                     delay(950)
                 }
-                notice("Stopped at 10 steps.")
             }
         } catch (_:TimeoutCancellationException) { notice("Session expired. Start a new task.") }
         catch (e:CancellationException) { throw e }

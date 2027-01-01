@@ -608,7 +608,7 @@ async function beginGuide(request){
   const scope=turn.desktop?'visible apps across ALL displays':'this window'
   const media=turn.command?scope+' and “'+turn.command+'”':'your mic and '+scope+' (up to 1 image/s for 12 s)'
   const provider={live:'Gemini Live with Flash-Lite fallback',flash:'Flash-Lite with backup',helium:'Gemini Helium'}[turn.mode]
-  report('Send '+media+' to Google for '+provider+'? People may review it to improve products. No personal, sensitive or confidential data. Only approve with project billing disabled. '+(turn.task?'Run up to 10 steps. Share a new image of this window and the last five action results after each step. Sensitive actions need approval.':turn.execute?'Run one action in this window. Sensitive actions need separate approval.':'Preview only.'),'Guide')
+  report('Send '+media+' to Google for '+provider+'? Google may use free-tier data to improve products. Human reviewers may see it. No personal, sensitive or confidential data. Only approve with project billing disabled. '+(turn.task?'Stop after 3 stalled attempts or press Stop at any time. Share a new image of this window and the last five action results after each step. Sensitive actions need approval.':turn.execute?'Run one action in this window. Sensitive actions need separate approval.':'Preview only.'),'Guide')
   $('approve').textContent='18+ · Free project · Share'
   deadline=setTimeout(()=>guideFail(turn,'Consent expired. Image discarded.'),30000)
  }catch(e){guideFail(turn,e)}
@@ -698,9 +698,8 @@ async function executeAction(turn,approved){
   const status=result==='verified'?'Text verified':result==='waited'?'Wait complete':'Input sent · '+turn.step.kind.replace('_',' ')
   if(turn.task){
    turn.completed.push(turn.step.signature)
-   if(turn.completed.length>=10)return await finishAction(turn,turn.proposal,'Stopped at 10 steps')
    const line=result==='sent'?'Input sent. Checking the window.':receipt
-   report(status+' · step '+turn.completed.length+' of 10. Checking the window…\n'+line,'Working')
+   report(status+' · step '+turn.completed.length+'. Checking the window…\n'+line,'Working')
    if($('speak').checked&&!Routing.secrets.test(line)){
     await call('say',line,output,'gemini')
     if(guideTurn!==turn)return

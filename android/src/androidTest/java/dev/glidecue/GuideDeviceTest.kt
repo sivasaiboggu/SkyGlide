@@ -256,7 +256,24 @@ class GuideDeviceTest {
     @Test fun launchAndReviewDoNotOpenTheMicrophone() {
         val app = ApplicationProvider.getApplicationContext<Context>()
         val before = app.checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-        ActivityScenario.launch(Main::class.java).use {
+        ActivityScenario.launch(Main::class.java).use { scenario ->
+            // On API 26 Espresso can pump a second layout during the first draw.
+            // Wait outside the UI thread for a completed frame before querying semantics.
+            val drawn = java.util.concurrent.CountDownLatch(1)
+            scenario.onActivity { activity ->
+                val decor = activity.window.decorView
+                val listener = object : android.view.ViewTreeObserver.OnDrawListener {
+                    override fun onDraw() {
+                        decor.post {
+                            if (decor.viewTreeObserver.isAlive) decor.viewTreeObserver.removeOnDrawListener(this)
+                            drawn.countDown()
+                        }
+                    }
+                }
+                decor.viewTreeObserver.addOnDrawListener(listener)
+                decor.postInvalidateOnAnimation()
+            }
+            assertTrue("Home never drew", drawn.await(10, java.util.concurrent.TimeUnit.SECONDS))
             ui.onNodeWithText("Set up Glide").assertExists()
         }
         val request = Intent(app, Request::class.java).putExtra("package","test.reader")

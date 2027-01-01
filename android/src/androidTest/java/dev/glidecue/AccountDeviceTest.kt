@@ -97,6 +97,12 @@ class OfflineScreenScenarios {
     @Test fun rejectWake() = assertFalse(validGeminiGoal("Hey SkyGlide",false))
     @Test fun rejectStop() = assertFalse(validGeminiGoal("scroll then stop",false))
     @Test fun rejectNegation() = assertFalse(validGeminiGoal("do not tap",false))
+    @Test fun allowLongDistinctPlan() {
+        assertTrue(validGeminiGoal(List(12){"tap Item $it"}.joinToString(" then "),false))
+        val history=GeminiHistory()
+        repeat(12) { history.observe(it); assertTrue(history.allow("tap Item $it")) }
+        assertEquals(12, history.total)
+    }
     @Test fun rejectLongPlan() = assertFalse(validGeminiGoal(List(11){"scroll"}.joinToString(" then "),false))
     @Test fun guideOnly() = assertFalse(validGeminiGoal("where is Search",false))
     @Test fun allowGuide() = assertTrue(validGeminiGoal("where is Search",true))

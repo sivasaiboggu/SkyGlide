@@ -116,6 +116,10 @@ internal fun geminiBarRequest(raw: String): Pair<String,Boolean>? {
 internal fun validGeminiGoal(goal:String, preview:Boolean):Boolean {
     if (goal.isBlank() || goal.length>500) return false
     val clauses=goal.split(Regex("""(?i)\s+(?:and\s+)?then\s+"""))
+    // Catch decoder loops in the request itself without limiting distinct
+    // clauses. The rolling runtime guard independently checks actual actions.
+    val commands=clauses.map { it.trim().lowercase().replace(Regex("""[.!,?]+$"""),"").replace(Regex("""\s+""")," ") }
+    if (commands.windowed(3).any { (a,b,c) -> a==b && b==c }) return false
     return clauses.all { part ->
         val words=part.trim().lowercase().replace(Regex("""[^\p{L}\p{N}]+""")," ").trim()
         words.isNotEmpty() && !Regex("""(?:hey |ok |okay )?(?:sky ?)?glide""").matches(words) &&

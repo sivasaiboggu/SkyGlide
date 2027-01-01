@@ -89,7 +89,8 @@ class AccountProtocolTest {
         assertTrue(validGeminiGoal("guide me to Edit",true))
         assertFalse(validGeminiGoal("guide me to Edit",false))
         assertTrue(validGeminiGoal("tap Edit then type Hyderabad",false))
-        assertTrue(validGeminiGoal(List(11){"tap Edit"}.joinToString(" then "),false))
+        assertTrue(validGeminiGoal(List(12){"tap Item $it"}.joinToString(" then "),false))
+        assertFalse(validGeminiGoal("Scroll then scroll! then SCROLL",false))
     }
     @Test fun quotaPauseOnlyForShortThrottles() {
         assertEquals(4, Refused(429, "", "1").pauseSeconds())

@@ -160,12 +160,16 @@ test('draft authority follows the requested field, independent of navigation len
  assert.throws(()=>guide.taskPlan(t,proposal('type','Change this'),[],policy))
  t.written++
  assert.throws(()=>guide.taskPlan(t,proposal('type','North Trail'),[],policy))
+ for(const action of ['hotkey','click','double_click','right_click','zoom_in'])
+  assert.throws(()=>guide.taskPlan(t,proposal(action),[],policy),/unrelated action/)
+ assert.equal(guide.taskPlan(t,proposal('wait'),[],policy).kind,'wait')
  assert.equal(guide.taskPlan(t,proposal('type','East'),[],policy).field,'Planning zone')
  t.written++
  assert.throws(()=>guide.taskPlan(t,proposal('type','East'),[],policy))
 })
 test('draft contracts cannot be granted by a transcript or unsafe names',()=>{
  const text='fill "Project" with "North"'
+ assert.throws(()=>guide.taskPlan(guide.parse('Gemini task '+text),proposal('click'),[],policy),/unrelated action/)
  for(const q of ['fill "Password" with "North"','fill "Bank" with "North"',text+' then '+text,text+' then scroll down','fill "Token" with "North"'])
   assert.throws(()=>guide.taskPlan(guide.parse('Gemini task '+q),proposal('type','North'),[],policy))
  assert.throws(()=>guide.taskPlan(guide.parse('Gemini task'),{...proposal('type','North'),transcribed_command:text},[],policy))

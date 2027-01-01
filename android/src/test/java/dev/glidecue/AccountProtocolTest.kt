@@ -9,6 +9,13 @@ class AccountProtocolTest {
         assertEquals(listOf(FieldDraft("Survey group","North Trail"),FieldDraft("Planning zone","East")),
             fieldDrafts("find the trail form then $first then enter \"East\" into \"Planning zone\""))
         assertTrue(fieldDrafts("").isEmpty())
+        val goal="find the form then $first"
+        assertTrue(draftActionAllowed(goal,1,0,"tap"))
+        for (kind in listOf("tap","long_press","back","home","swipe")) {
+            assertFalse(draftActionAllowed(first,1,0,kind))
+            assertFalse(draftActionAllowed(goal,1,1,kind))
+        }
+        assertTrue(draftActionAllowed(first,1,0,"type"))
         for (unsafe in listOf("$first then $first","$first then scroll down",
             "fill \"Token\" with \"North\"","fill \"Password\" with \"North\"")) {
             try { fieldDrafts(unsafe);fail("Accepted unsafe draft") } catch (_:AccountFailure) {}

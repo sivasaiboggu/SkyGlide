@@ -36,6 +36,13 @@ private val valueFirst=Regex("""(?i)(?:please )?(?:put|type|enter|write) "([^"\\
 private val fieldName=Regex("""[\p{L}\p{M}][\p{L}\p{M}\p{N} ._()-]*""")
 private val protectedField=Regex("""(?i)\b(card|bank|key|pin|cvv|verification|token|account|login|payment|address|phone|secret|credentials|install|upload|submit|send|pay|delete)\b|://""")
 
+// A swipe could move a slider or dismiss the form. A plain draft does
+// not authorize gestures, and navigation ends once the first write occurs.
+internal fun draftActionAllowed(goal:String, count:Int, written:Int, kind:String):Boolean {
+    if (count==0 || kind=="type" || kind=="wait") return true
+    return written==0 && goal.trim().split(Regex("""(?i)\s+(?:and\s+)?then\s+""")).size>count
+}
+
 internal fun fieldDrafts(typed:String):List<FieldDraft> {
     if (typed.isBlank() || typed.length>500) return emptyList()
     val assignments=mutableListOf<FieldDraft>()

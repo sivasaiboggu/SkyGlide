@@ -260,7 +260,7 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
             var written=0
             val targetLabel=if(preview) null else visibleGoal(typed)
             var quotaUsed=false
-            var resumeTree:Int?=null
+            var resumeTree:List<String>?=null
             delay(450)
             withTimeout(4000) { while(voiceWindow(id)==null) delay(100) }
             val end={ scope.cancel();detachVoice(id) }
@@ -278,22 +278,22 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                     // A tree hash is local and diagnostic only. A changing
                     // caret or animation cannot certify goal completion.
                     var guidance = ""
-                    var capturedTree:Int?=null
+                    var capturedTree:List<String>?=null
                     val raw=try { withContext(Dispatchers.IO) {
                         client.ask(selected,input,screenPolicy,phoneSchema,if(index==0) audio else null, observation={ guidance }) {
                             withContext(Dispatchers.Main) {
                                 if (activeModel()!=selected) changed()
                                 frame=this@googleSession.frame(id)
                                 val treeId=frame.tree.hashCode()
-                                if (resumeTree!=null && resumeTree!=treeId) changed()
-                                capturedTree=treeId
+                                if (resumeTree!=null && resumeTree!=frame.tree) changed()
+                                capturedTree=frame.tree
                                 val hint=history.guidance(treeId)
                                 guidance=if(hint.isEmpty()) "" else "\nLocal observation: $hint"
                                 frame.jpeg
                             }
                         }
                     } } catch (pause:QuotaPause) {
-                        if (index==0 || quotaUsed || capturedTree==null)
+                        if (preview || goal.isBlank() || quotaUsed || capturedTree==null)
                             throw AccountFailure(accountNotice(429))
                         quotaUsed=true
                         resumeTree=capturedTree
@@ -326,10 +326,12 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                         withTimeoutOrNull(8000) { suspendCancellableCoroutine<Unit> { c -> speech.speak(summary){if(c.isActive)c.resume(Unit)} } }
                         return@withTimeout
                     }
+                    if (!draftActionAllowed(typed,drafts.size,written,step.kind))
+                        throw AccountFailure("Stopped before an unrelated action in a draft. Check the form.")
                     val draft=if (step.kind=="type") drafts.getOrNull(written) else null
                     val result=performGemini(id,ui,frame,step,goal,preview,history,draft)
                     if (draft!=null && result=="verified" && ++written==drafts.size) {
-                        notice("Verified $written requested fields. Nothing submitted.")
+                        notice("Verified $written requested fields. SkyGlide did not press Submit.")
                         return@withTimeout
                     }
                     val progress=when {

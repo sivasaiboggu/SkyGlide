@@ -624,6 +624,7 @@ async function submitGuide(turn){
   if(turn!==guideTurn)return
   const result=JSON.parse(output)
   showUsage(result.usage)
+  if(result.error&&turn.task&&turn.command)return await pauseQuota(turn,result)
   if(result.error)throw Error(result.error)
   const p=result.proposal,a=p.action
   if(turn.execute)return await stageAction(turn,p)
@@ -684,13 +685,25 @@ async function stageAction(turn,p){
  report('Allow '+step.kind.replace('_',' ')+' '+value+' in '+turn.title+'?\nTarget · '+where,'Review')
  $('approve').textContent='Allow once'
 }
+async function pauseQuota(turn,result){
+ const seconds=result.retryAfter
+ if(turn.quotaUsed||!Number.isInteger(seconds)||seconds<1||seconds>15)throw Error(result.error)
+ report('Quota pause · retaining the task for '+seconds+' seconds. No input will run.','Paused')
+ await new Promise(resolve=>setTimeout(resolve,seconds*1000))
+ if(guideTurn!==turn||epoch!==turn.id)return
+ running=false
+ review={gemini:turn,quota:true,id:epoch,expires:performance.now()+30000}
+ deadline=setTimeout(()=>guideFail(turn,'Resume expired. No retry sent.'),30000)
+ report('Retry planning from the current window? Earlier inputs will not be replayed.','Paused')
+ $('approve').textContent='Resume'
+}
 async function resumeQuota(turn){
  if(turn!==guideTurn||review?.gemini!==turn||!review.quota||turn.id!==epoch||
     performance.now()>=review.expires||turn.quotaUsed)return
  clearTimeout(deadline);review=null;running=true;turn.quotaUsed=true
  report('Rechecking the window and remaining task…','Working')
  try{
-  const raw=await call('gemini','retry',turn.view,turn.goal)
+  const raw=await call('gemini','retry',turn.view,turn.goal||turn.command)
   if(turn!==guideTurn)return
   const next=JSON.parse(raw)
   showUsage(next.usage)
@@ -720,7 +733,7 @@ async function executeAction(turn,approved){
    if(turn.step.field){
     if(result!=='verified')throw Error('Field readback failed. Check the draft before retrying.')
     if(++turn.written===turn.drafts.length)
-     return await finishAction(turn,turn.proposal,'Draft verified','Verified '+turn.written+' requested fields. Nothing submitted.')
+     return await finishAction(turn,turn.proposal,'Draft verified','Verified '+turn.written+' requested fields. SkyGlide did not press Submit.')
    }
    const line=result==='sent'?'Input sent. Checking the window.':receipt
    report(status+' · step '+turn.completed.length+'. Checking the window…\n'+line,'Working')
@@ -748,19 +761,7 @@ async function executeAction(turn,approved){
    if(guideTurn!==turn)return
    const followUp=JSON.parse(raw)
    showUsage(followUp.usage)
-   if(followUp.error){
-    const seconds=followUp.retryAfter
-    if(turn.quotaUsed||!Number.isInteger(seconds)||seconds<1||seconds>15)throw Error(followUp.error)
-    report('Quota pause · retaining the task for '+seconds+' seconds. No input will run.','Paused')
-    await new Promise(resolve=>setTimeout(resolve,seconds*1000))
-    if(guideTurn!==turn||epoch!==turn.id)return
-    running=false
-    review={gemini:turn,quota:true,id:epoch,expires:performance.now()+30000}
-    deadline=setTimeout(()=>guideFail(turn,'Resume expired. No retry sent.'),30000)
-    report('Retry planning from the current window? Earlier inputs will not be replayed.','Paused')
-    $('approve').textContent='Resume'
-    return
-   }
+   if(followUp.error)return await pauseQuota(turn,followUp)
    turn.dispatching=false
    return await stageAction(turn,followUp.proposal)
   }

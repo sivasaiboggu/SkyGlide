@@ -99,9 +99,17 @@ Stop, choose **Forget key** on each device, and revoke the key in AI Studio if n
 git worktree add --detach ../SkyGlide-single b32e29600675ad767e5f047e03db1ecab86030e3
 ~~~
 
+### Draft public form fields on the development branch
+
+Use a disposable form with two blank text fields. Check that their accessible labels match exactly. Use plain double quotes and type the request in the bar.
+
+`Gemini task fill "Survey group" with "North Trail" then enter "East" into "Planning zone"`
+
+The task checks each field locally and stops after verifying the last write. A duplicate, occupied or missing field stops the write. Previous writes remain. SkyGlide blocks taps and clicks between these writes. A site can still autosave or respond to a text change. Use only non-sensitive test data. An intermediate observation may share the first draft with Google.
+
 ### Short rate limits during a task
 
-After a completed action, a short provider throttle can pause the next planning request. Wait for Resume and click it once within 30 seconds to authorize a new observation from the same window. The app does not replay the last input. A changed window or stale state stops the task. A daily limit, a long wait or another throttle stops it. No automatic quota fallback or audio replay. On Android a rejection before the first frame also stops the task.
+In the development branch, a short provider throttle can pause planning even on the first typed task request after capture. Wait for Resume and click it once within 30 seconds to authorize a new observation from the same window. The app does not replay the last input. A changed window or stale state stops the task. A daily limit, a long wait or another throttle stops it. No automatic quota fallback or audio replay. On Android a rejection before the first frame also stops the task.
 
 ### Speech without screen sharing
 

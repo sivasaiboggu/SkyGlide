@@ -51,6 +51,10 @@ def check_gemini(browser):
             return window.inFlight?'pending':'sent'
           }
           if(op==='gemini'&&arg==='usage')return '{"usage":{"gemini-4-live":0}}'
+          if(op==='gemini'&&arg==='start'&&window.firstQuota){
+            window.firstQuota=false
+            return JSON.stringify({error:'Usage limit reached',retryAfter:1})
+          }
           if(op==='gemini'&&arg==='next'&&window.quota){
             window.quota=false
             return JSON.stringify({error:'Usage limit reached',retryAfter:1})
@@ -302,6 +306,16 @@ def check_gemini(browser):
     assert page.evaluate("sent.some(x=>x[1]==='listen')")
     passed("stop during capture and discard late reply")
     assert len(set(completed))==22, completed
+    page.evaluate("window.firstQuota=true;sent.length=0;window.steps=[{type:'zoom_in',text:''},{type:'none'}];document.querySelector('#speak').checked=false")
+    submit("Gemini task zoom in")
+    page.click("#approve")
+    expect(page.locator("#approve")).to_have_text("Resume")
+    assert page.evaluate("!sent.some(x=>['commit','retry','stage'].includes(x[1]))")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("could not verify the whole task")
+    assert page.evaluate("sent.filter(x=>x[1]==='commit').length===1 && sent.filter(x=>x[1]==='retry'&&x.at(-1)==='zoom in').length===1")
+    page.click("#cancel")
+    print("PASS initial quota pause retains a typed task")
     page.evaluate("window.steps=[{type:'zoom_in',text:''}];sent.length=0;document.querySelector('#speak').checked=false")
     submit('Gemini task zoom in until "Next section" is visible')
     page.click("#approve")

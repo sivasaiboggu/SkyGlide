@@ -97,6 +97,15 @@ class PreviewTests(unittest.TestCase):
         self.rest.assert_not_called()
         self.assertEqual(self.live.call_count, 3)
 
+    def test_initial_typed_task_throttle_keeps_the_goal_without_retry(self):
+        self.live.side_effect = g.Failure(429, '{"error":{"details":[{"retryDelay":"5s"}]}}')
+        with self.assertRaises(g.PauseForQuota) as pause:
+            self.ask(history=[])
+        self.assertEqual(pause.exception.seconds, 5)
+        self.assertEqual(self.live.call_count, 1)
+        self.rest.assert_not_called()
+        self.sleep.assert_not_called()
+
     def test_device_cap(self):
         meter = g.Meter(":memory:")
         meter.db.execute("INSERT INTO usage VALUES(?,?,?,?)", (c.FLASH, meter.day(),100,0))

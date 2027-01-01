@@ -424,7 +424,7 @@ def run(request, meter, source):
             if code == 429:
                 # The user may explicitly resume an existing task. Never
                 # switch providers or replay audio on quota exhaustion.
-                if (request.get("history") and not failure.daily and
+                if ("history" in request and request.get("command") and not failure.daily and
                         0 < failure.delay <= cfg.MAX_RETRY_WAIT):
                     raise PauseForQuota(max(4, math.ceil(failure.delay)))
                 raise PreviewError("Usage limit reached. Wait or use Local. No model retry was sent.")

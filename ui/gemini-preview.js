@@ -149,6 +149,11 @@ const GeminiGuide=(()=>{
    turn.completed=[]
   }
   const n=turn.completed.length
+  // A draft alone grants no navigation. After the first write, even a
+  // previously permitted navigation could submit or abandon this form.
+  if(turn.drafts.length&&(turn.written||turn.parts.length===turn.drafts.length)&&
+     !['type','wait','scroll'].includes(p.action.type))
+   throw Error('Stopped before an unrelated action in a draft. Check the form.')
   if(turn.drafts.length&&p.action.type==='type'){
    const draft=turn.drafts[turn.written]
    if(!draft||draft.value!==p.action.text)throw Error('The proposed draft does not match the next requested value. Nothing entered.')

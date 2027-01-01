@@ -136,7 +136,7 @@ void launch(string seq,string request,bool usage){
     retryAt=0;
     // Only accept the worker's fixed top-level quota response. Text inside
     // a proposal cannot grant another upload or allow an action.
-    if(ok&&task&&!history.empty()&&!quotaUsed){
+    if(ok&&task&&!taskGoal.empty()&&!quotaUsed){
      const string prefix=R"json({"error": "Usage limit reached. Task paused. No retry sent.", "retryAfter": )json";
      if(p->data.compare(0,prefix.size(),prefix)==0){
       markerAllowed=false;
@@ -218,7 +218,7 @@ void handle(const char* id,vector<string>& a){
   active=make_shared<BundledPlan::PreviewStream>();
   launch(id,std::move(request),false);return;
  }
- const bool retry=op=="retry"&&task&&retryAt&&GetTickCount64()>=retryAt&&!markerAllowed&&!quotaUsed&&!Action::spent&&!history.empty();
+ const bool retry=op=="retry"&&task&&retryAt&&GetTickCount64()>=retryAt&&!markerAllowed&&!quotaUsed&&!Action::spent&&!taskGoal.empty();
  if(task&&Action::enabled&&!Action::pending&&!active&&
     ((op=="next"&&Action::spent&&!markerAllowed)||retry)){
   auto abortTask=[&](){stop();bad("Window, input or task changed. Stopped.");};
@@ -228,7 +228,7 @@ void handle(const char* id,vector<string>& a){
    if(!GetLastInputInfo(&Action::consent)){abortTask();return;}
    quotaUsed=true;retryAt=0;markerAllowed=false;
   }
-  if(history.empty()||a[4].empty()||a[4].size()>2000||
+  if((history.empty()&&!retry)||a[4].empty()||a[4].size()>2000||
      (!taskGoal.empty()&&taskGoal!=a[4])||!Action::idle()){abortTask();return;}
   taskGoal=a[4];
   unmark();DwmFlush();

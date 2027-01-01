@@ -652,44 +652,9 @@ class Cue : AccessibilityService() {
         handler.postDelayed({ checkDraft() }, 80L)
     }
 
-    private fun validEdit(node: Node) = node.windowId == windowId && node.packageName?.toString() == app &&
-        !node.isPassword && node.isEnabled && node.isVisibleToUser && node.isEditable &&
-        node.actionList.any { it.id == Node.ACTION_SET_TEXT }
-
-    private fun editNamed(node: Node, name: String): Boolean {
-        val labels = listOfNotNull(node.hintText, node.contentDescription, node.labeledBy?.takeUnless { it.isPassword }?.text)
-            .map { it.toString().trim() }.filter { it.isNotBlank() }
-        if (name == "note body") return app in notesPackages && noteBodyLabel(labels)
-        return labels.any { sameControl(name, it) } &&
-            labels.none { privateText(it) || !safeToInvoke(it) || Regex("""(?i)\b(send|submit|otp|cvv|card|login|code)\b""").containsMatchIn(it) }
-    }
-
-    // Search just this app. A truncated tree cannot prove uniqueness.
-    private fun namedEditors(root: Node, names: List<String>): Map<String, Node>? {
-        if (Regex("""(?i)bank|wallet|payment|terminal|termux|password|authenticator""").containsMatchIn(app)) return null
-        val queue = java.util.ArrayDeque<Node>()
-        queue.add(root)
-        var budget = 2000
-        val matches = mutableMapOf<String, Node>()
-        while (queue.isNotEmpty()) {
-            val node = queue.removeFirst()
-            if (node.packageName?.toString() != app || node.isPassword) continue
-            if (validEdit(node)) {
-                val keys = names.filter { editNamed(node, it) }
-                if (keys.size > 1) return null
-                val key = keys.singleOrNull()
-                if (key != null) {
-                    if (key in matches || (!node.isShowingHintText && !node.text.isNullOrEmpty())) return null
-                    matches[key] = node
-                }
-            }
-            for (i in 0 until node.childCount) {
-                if (--budget <= 0) return null
-                queue.add(node.getChild(i) ?: return null)
-            }
-        }
-        return matches.takeIf { it.size == names.size }
-    }
+    private fun validEdit(node: Node) = DraftEditors(app, windowId).validEdit(node)
+    private fun editNamed(node: Node, name: String) = DraftEditors(app, windowId).editNamed(node, name)
+    private fun namedEditors(root: Node, names: List<String>) = DraftEditors(app, windowId).namedEditors(root, names)
 
     private fun perform(command: Command, root: Node, beforeInput: () -> Unit = {}): Boolean {
         voiceStopReason(command.label)?.let { message(it); return false }
@@ -1051,5 +1016,60 @@ class Cue : AccessibilityService() {
         button?.let { manager.removeView(it) }
         button = null
         super.onDestroy()
+    }
+}
+
+internal class DraftEditors(private val app: String, private val windowId: Int) {
+    fun validEdit(node: Node) = node.windowId == windowId && node.packageName?.toString() == app &&
+        !node.isPassword && node.isEnabled && node.isVisibleToUser && node.isEditable &&
+        node.actionList.any { it.id == Node.ACTION_SET_TEXT }
+
+    fun editNamed(node: Node, name: String): Boolean {
+        if (app in browserPackages.values) {
+            // A browser toolbar can expose the same Search hint as the page.
+            // Only the document may receive an automatic named draft.
+            var ancestor = node.parent
+            var depth = 0
+            while (ancestor != null && depth++ < 32) {
+                if (ancestor.windowId != windowId || ancestor.packageName?.toString() != app || ancestor.isPassword)
+                    return false
+                if (ancestor.isWebContent()) break
+                ancestor = ancestor.parent
+            }
+            if (ancestor == null || depth > 32 || !ancestor.isWebContent()) return false
+        }
+        val labels = listOfNotNull(node.hintText, node.contentDescription, node.labeledBy?.takeUnless { it.isPassword }?.text)
+            .map { it.toString().trim() }.filter { it.isNotBlank() }
+        if (name == "note body") return app in notesPackages && noteBodyLabel(labels)
+        return labels.any { sameControl(name, it) } &&
+            labels.none { privateText(it) || !safeToInvoke(it) || Regex("""(?i)\b(send|submit|otp|cvv|card|login|code)\b""").containsMatchIn(it) }
+    }
+
+    // Search just this app. A truncated tree cannot prove uniqueness.
+    fun namedEditors(root: Node, names: List<String>): Map<String, Node>? {
+        if (root.windowId != windowId || root.packageName?.toString() != app) return null
+        if (Regex("""(?i)bank|wallet|payment|terminal|termux|password|authenticator""").containsMatchIn(app)) return null
+        val queue = java.util.ArrayDeque<Node>()
+        queue.add(root)
+        var budget = 2000
+        val matches = mutableMapOf<String, Node>()
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            if (node.packageName?.toString() != app || node.isPassword) continue
+            if (validEdit(node)) {
+                val keys = names.filter { editNamed(node, it) }
+                if (keys.size > 1) return null
+                val key = keys.singleOrNull()
+                if (key != null) {
+                    if (key in matches || (!node.isShowingHintText && !node.text.isNullOrEmpty())) return null
+                    matches[key] = node
+                }
+            }
+            for (i in 0 until node.childCount) {
+                if (--budget <= 0) return null
+                queue.add(node.getChild(i) ?: return null)
+            }
+        }
+        return matches.takeIf { it.size == names.size }
     }
 }

@@ -11,6 +11,7 @@ namespace VoiceCapture {
 // Only public navigation phrases can surface as alternate drafts.
 // The result is always uncertain, even if the hinted pass was confident.
 inline bool navigationDraft(std::string text){
+ for(auto& c:text)if(c>='A'&&c<='Z')c=char(c-'A'+'a');
  text.erase(0,text.find_first_not_of(" "));
  while(!text.empty()&&std::strchr(" .!?",text.back()))text.pop_back();
  if(text.size()>=3&&text.compare(text.size()-3,3,"।")==0)text.resize(text.size()-3);

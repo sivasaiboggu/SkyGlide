@@ -9,6 +9,51 @@ import org.junit.Test
 
 /** A real disposable Android widget. No third-party app or microphone. */
 class NotesDeviceTest {
+    @Test fun aRealSearchEditorIsUniqueAndCannotBeOverwritten() {
+        val instrumentation = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+        val automation = instrumentation.uiAutomation
+        ActivityScenario.launch(Main::class.java).use { scenario ->
+            lateinit var box: EditText
+            lateinit var other: EditText
+            scenario.onActivity { activity ->
+                val layout = android.widget.LinearLayout(activity).apply { orientation = android.widget.LinearLayout.VERTICAL }
+                fun search() = EditText(activity).apply {
+                    hint = "Search bar"
+                    isSaveEnabled = false
+                    showSoftInputOnFocus = false
+                    layout.addView(this)
+                }
+                box = search()
+                other = search()
+                activity.setContentView(layout)
+            }
+            fun root(): AccessibilityNodeInfo {
+                instrumentation.waitForIdleSync()
+                automation.waitForIdle(200, 5000)
+                return requireNotNull(automation.rootInActiveWindow)
+            }
+            val initial = root()
+            val editors = DraftEditors(instrumentation.targetContext.packageName, initial.windowId)
+            val draft = requireNotNull(phoneStages(scopedCommand("In this app search for Red and Blue"))).single().actions.single()
+            assertEquals("search", draft.field)
+            val names = listOf(draft.field)
+            assertNull(editors.namedEditors(initial, names))
+            scenario.onActivity { other.visibility = android.view.View.GONE }
+            val field = requireNotNull(editors.namedEditors(root(), names)).getValue("search")
+            assertTrue(field.refresh() && editors.validEdit(field) && editors.editNamed(field, "search"))
+            assertTrue(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, draft.label)
+            }))
+            val updated = root()
+            assertTrue(field.refresh() && verifiedDraft("Red and Blue", field))
+            assertNull(editors.namedEditors(updated, names))
+            scenario.onActivity {
+                assertEquals("Red and Blue", box.text.toString())
+                assertEquals("", other.text.toString())
+            }
+        }
+    }
+
     @Test fun fiveTypedAndFiveRecognizedDrafts() {
         ActivityScenario.launch(Main::class.java).use { scenario ->
             scenario.onActivity { activity ->

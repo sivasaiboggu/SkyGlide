@@ -38,6 +38,15 @@ class GuideDeviceTest {
         }
     }
 
+    @Test fun wholeSpokenDirectionsRespectNegationAndDictation() {
+        for (words in listOf("कृपया ऊपर स्क्रोल कीजिए", "pai ki scroll cheyyi", "స్క్రోల్ అప్ చేయండి"))
+            assertEquals("scroll up", englishVoiceTurn(words))
+        for (words in listOf("नीचे scroll करें", "క్రిందకు స్క్రోల్ చేయండి", "Scroll down చేయి"))
+            assertEquals("scroll down", englishVoiceTurn(words))
+        for (words in listOf("नीचे scroll मत करो", "పైకి స్క్రోల్ చేయకు", "type pai ki scroll cheyyi"))
+            assertEquals(words, englishVoiceTurn(words))
+    }
+
     @Test fun languageHintsFollowTheSession() {
         if (Build.VERSION.SDK_INT >= 34) {
             val key = android.speech.RecognizerIntent.EXTRA_BIASING_STRINGS

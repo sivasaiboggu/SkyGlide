@@ -65,3 +65,11 @@ test('app lookups stay inside the named editor, separate from website searches',
  }
  for(const s of ['In this app search for token','In this app look up A then click Send','Open Chrome and search for Coffee','Open Spotify and search for Coffee','Never open My Editor and search for test'])assert.equal(requests.appLookup(s),null)
 })
+test('polite and code-switched directions are whole utterances only',()=>{
+ for(const s of ['कृपया ऊपर स्क्रोल कीजिए','pai ki scroll cheyyi','స్క్రోల్ అప్ చేయండి'])
+  assert.equal(translate(s),'scroll up')
+ for(const s of ['नीचे scroll करें','క్రిందకు స్క్రోల్ చేయండి','Scroll down చేయి'])
+  assert.equal(translate(s),'scroll down')
+ for(const s of ['नीचे scroll मत करो','పైకి స్క్రోల్ చేయకు','type pai ki scroll cheyyi','never scroll up करो'])
+  assert.equal(translate(s),s)
+})

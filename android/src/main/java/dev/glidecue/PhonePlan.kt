@@ -7,7 +7,8 @@ internal const val MAX_PHONE_STEPS = 64
 // Applied only to final recognizer output after Stop, wake and confidence
 // checks. Never split or rewrite the user's literal draft or search terms.
 private val mixedLaunch = Regex("""(?:please )?(calculator|chrome|notes|notes app|कैलकुलेटर|క్యాలిక్యులేటర్) (?:ko |को |ని )?(?:kholo|khol do|खोलो|खोल दो|open (?:karo|करो|cheyi|chey|చేయి|చేయండి)|తెరువు)""")
-private val mixedScroll = Regex("""(neeche|niche|kinda|नीचे|కిందకి|upar|paiki|ऊपर|పైకి) scroll (?:karo|cheyi|chey|करो|చేయి|చేయండి)""")
+private val mixedScroll = Regex("""(?:(?:please|कृपया|దయచేసి) )?(?:((?:upar|oopar|paiki|pai ki|ऊपर|పైకి|పై కి))|(?:neeche|niche|neechey|kinda|kindaki|kindaku|kinda ki|krindaki|नीचे|కిందకి|కిందకు|క్రిందకి|క్రిందకు)) (?:scroll|स्क्रॉल|स्क्रोल|స్క్రోల్) (?:karo|kijiye|karein|cheyi|chey|cheyyi|cheyandi|करो|करें|कीजिए|చేయి|చెయ్యి|చేయండి)""")
+private val mixedDirection = Regex("""(?:(?:please|कृपया|దయచేసి) )?(?:scroll|स्क्रॉल|स्क्रोल|స్క్రోల్) (up|down|अप|डाउन|అప్|డౌన్) (?:karo|kijiye|karein|cheyi|chey|cheyyi|cheyandi|करो|करें|कीजिए|చేయి|చెయ్యి|చేయండి)""")
 
 // Match only a named public field. The captured value is consumed once by
 // namedDraft, which checks sensitivity and never emits an Enter action.
@@ -94,7 +95,10 @@ internal fun mixedLocalCommand(raw: String): String {
         }
     }
     mixedScroll.matchEntire(words)?.let {
-        return if (it.groupValues[1] in setOf("upar","paiki","ऊपर","పైకి")) "scroll up" else "scroll down"
+        return if (it.groupValues[1].isNotEmpty()) "scroll up" else "scroll down"
+    }
+    mixedDirection.matchEntire(words)?.let {
+        return if (it.groupValues[1] in setOf("up","अप","అప్")) "scroll up" else "scroll down"
     }
     return raw
 }

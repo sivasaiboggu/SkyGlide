@@ -72,8 +72,10 @@ const Desktop=(()=>{
     if(/^(?:notes|notepad|नोट|నోట్)/u.test(name))return 'open notepad'
     return 'open '+(['chrome','paint'].includes(name)?name:'calculator')
    }
-   const scroll=local.match(/^(neeche|niche|kinda|नीचे|కిందకి|upar|paiki|ऊपर|పైకి) scroll (?:karo|cheyi|chey|करो|చేయి|చేయండి)$/u)
-   if(scroll)return /^(upar|paiki|ऊपर|పైకి)$/u.test(scroll[1])?'scroll up':'scroll down'
+   const scroll=local.match(/^(?:(?:please|कृपया|దయచేసి) )?(?:((?:upar|oopar|paiki|pai ki|ऊपर|పైకి|పై కి))|(?:neeche|niche|neechey|kinda|kindaki|kindaku|kinda ki|krindaki|नीचे|కిందకి|కిందకు|క్రిందకి|క్రిందకు)) (?:scroll|स्क्रॉल|स्क्रोल|స్క్రోల్) (?:karo|kijiye|karein|cheyi|chey|cheyyi|cheyandi|करो|करें|कीजिए|చేయి|చెయ్యి|చేయండి)$/u)
+   if(scroll)return scroll[1]?'scroll up':'scroll down'
+   const direction=local.match(/^(?:(?:please|कृपया|దయచేసి) )?(?:scroll|स्क्रॉल|स्क्रोल|స్క్రోల్) (up|down|अप|डाउन|అప్|డౌన్) (?:karo|kijiye|karein|cheyi|chey|cheyyi|cheyandi|करो|करें|कीजिए|చేయి|చెయ్యి|చేయండి)$/u)
+   if(direction)return ['up','अप','అప్'].includes(direction[1])?'scroll up':'scroll down'
   }
   return commands.get(local)||text
  }

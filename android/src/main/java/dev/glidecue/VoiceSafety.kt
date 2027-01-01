@@ -22,11 +22,8 @@ internal enum class Risk(val label: String, private val pattern: String) {
 
 internal fun approvalMode(prefs: android.content.SharedPreferences, risks: List<Risk>): String {
     val modes = risks.map { prefs.getString("risk_" + it.name, "Ask") }
-    return when {
-        modes.contains("Never") -> "Never"
-        modes.isNotEmpty() && modes.all { it == "Go ahead" } -> "Go ahead"
-        else -> "Ask"
-    }
+    // Preserve explicit denials. Legacy automatic approval must require review.
+    return if ("Never" in modes) "Never" else "Ask"
 }
 
 internal fun PhoneResult.Preview.risks(): List<Risk> = when (target) {

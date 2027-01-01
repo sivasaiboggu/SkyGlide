@@ -4,6 +4,87 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PhonePlanTest {
+    @Test fun privateSpeechIsNotShownInTransientCaptions() {
+        assertEquals("Open Calculator", speechCaption("Open Calculator"))
+        for (words in listOf("enter my password", "my OTP is 123456", "foo@example.test", "x".repeat(71)+" secret"))
+            assertEquals("Private speech hidden", speechCaption(words))
+    }
+
+    @Test fun monthlyGeminiAttemptsSurviveMidnightAndRejectClockRollback() {
+        assertEquals(4, monthAttempts("2026-12-01",4,"2026-12-31"))
+        assertEquals(0, monthAttempts("2026-12-31",4,"2027-01-01"))
+        assertEquals(0, monthAttempts("",0,"2027-01-01"))
+        assertTrue(runCatching { monthAttempts("2027-01-01",4,"2026-12-01") }.isFailure)
+        assertTrue(runCatching { monthAttempts("2027-01-01",-1,"2027-01-01") }.isFailure)
+    }
+
+    @Test fun mixedLanguageCommandsRequireTheWholeUtterance() {
+        for (words in listOf("Calculator ko kholo", "calculator खोल दो", "calculator open చేయి", "క్యాలిక్యులేటర్ open cheyi!"))
+            assertEquals("open calculator", englishVoiceTurn(words))
+        assertEquals("scroll up", mixedLocalCommand("పైకి scroll cheyi"))
+        assertEquals("scroll down", mixedLocalCommand("neeche scroll करो"))
+        for (words in listOf("type Chrome kholo", "never calculator kholo", "chrome kholo then pay", "search for notes open karo"))
+            assertEquals(words, mixedLocalCommand(words))
+    }
+
+    @Test fun languageChecksDoNotAcceptAnOppositeOrUncertainDirection() {
+        assertTrue(checkPhraseResult("hi-IN", "नीचे स्क्रॉल करो।", .97f).startsWith("Phrase matched"))
+        assertTrue(checkPhraseResult("te-IN", "పైకి స్క్రోల్ చేయి", .97f).startsWith("Phrase matched"))
+        assertFalse(checkPhraseResult("te-IN", "కిందకి స్క్రోల్ చేయి", .97f).startsWith("Phrase matched"))
+        assertFalse(checkPhraseResult("hi-IN", "नीचे स्क्रॉल करो", .1f).startsWith("Phrase matched"))
+        assertFalse(checkPhraseResult("hi-IN", "personal phrase", .98f).contains("personal phrase"))
+    }
+
+    @Test fun missingLanguagePacksAreExcludedFromSwitching() {
+        assertEquals(listOf("en-IN","te-IN"), SpeechLanguages.allowed("en-IN",setOf("te-in")))
+        assertEquals(listOf("hi-IN"), SpeechLanguages.allowed("hi-IN",emptySet()))
+        assertEquals(listOf("te-IN","en-IN","hi-IN"), SpeechLanguages.allowed("te-IN",null))
+    }
+
+    @Test fun pauseFreezesOnlyUnusedTimeAndExpiresAcrossMultipleHolds() {
+        val pause = StepPause()
+        assertFalse(pause.hold(200,200))
+        assertTrue(pause.hold(180,200))
+        assertFalse(pause.hold(181,200))
+        assertEquals(10200L, pause.resume(10180,200))
+        assertNull(pause.resume(10181,10200))
+        assertTrue(pause.hold(10190,10200))
+        assertFalse(pause.expired(15189))
+        assertTrue(pause.expired(15190))
+        assertNull(pause.resume(15190,10200))
+    }
+
+    @Test fun explicitWaitAndLocalizedFieldGoals() {
+        fun plan(text: String) = phoneStages(scopedCommand(englishVoiceTurn(text)))?.single()?.actions
+        assertEquals(listOf(Command("await","Filters"),Command("fill","Jaipur","city")),
+            plan("In this website wait for Filters then tap it and set City to Jaipur"))
+        assertEquals(listOf(Command("tap","Library"),Command("fill","Red and Blue","search")),
+            plan("In this app go to Library and find Red and Blue"))
+        assertEquals(listOf(Command("fill","जयपुर","city")),plan("शहर में जयपुर लिखो"))
+        assertEquals(listOf(Command("fill","హైదరాబాద్","city")),plan("నగరంలో హైదరాబాద్ రాయి"))
+        assertNull(plan("शहर में पासवर्ड लिखो"))
+        assertNull(plan("In this app wait for Pay then tap it and set City to Jaipur"))
+        assertNull(plan("In this app wait for Filters then set City to Jaipur"))
+    }
+
+    @Test fun navigationThenPlacement() {
+        val request = "In this website tap Filters then type Jaipur into City"
+        val plan = requireNotNull(phoneStages(scopedCommand(englishVoiceTurn(request)))).single()
+        assertEquals(listOf(Command("tap","Filters"), Command("fill","Jaipur","city")), plan.actions)
+        for (bad in listOf("then tap Send", "then click Home", "password")) {
+            assertFalse(scopedCommand(request.replace("Jaipur",bad)).contains("fill City"))
+        }
+    }
+
+    @Test fun appNavigationEndsInOneVerifiedEditor() {
+        for (request in listOf("In this app tap Library then search for Red and Blue",
+                "Open Photos and tap Library then look up Red and Blue")) {
+            val route = scopedCommand(englishVoiceTurn(request))
+            val plan = requireNotNull(phoneStages(route)).single()
+            assertEquals(listOf(Command("tap","Library"), Command("fill","Red and Blue","search")), plan.actions)
+        }
+    }
+
     @Test fun englishVoicePreservesLiteralTextAndUsesExistingPlanGuards() {
         val q = englishVoiceTurn("Could you please, open Settings. Then, scroll down, after that, open Clock")
         assertEquals("open Settings then scroll down then open Clock", q)

@@ -34,7 +34,7 @@ const Requests=(()=>{
   const a=String(Number(m[2])),b=String(Number(m[4]))
   return {kind:'math',value:a+op+b}
  }
- const providers='you ?tube|google maps|maps|google|git ?hub|wikipedia|reddit|bing|duck ?duck ?go|spotify|amazon|stack ?overflow|hacker ?news|mdn|arxiv|x'
+ const providers='you ?tube|google maps|maps|google|git ?hub(?: issues| repositories| pull requests| discussions)?|wikipedia|reddit|bing|duck ?duck ?go|spotify|amazon|stack ?overflow|hacker ?news|mdn|arxiv|x'
  const before=new RegExp('^(?:(?:on|in|open|launch|go to|use) )?('+providers+')[,. ]+ *(?:(?:and then|then|and|to) )?(?:search(?: for)?|look up|find) (.+)$','i')
  const after=new RegExp('^(?:search(?: for)?|look up|find) (.+) (?:on|in|using) ('+providers+')[.!?]*$','i')
  const site=new RegExp('^search ('+providers+') for (.+)$','i')
@@ -78,6 +78,10 @@ const Requests=(()=>{
  }
  // A form value stays literal even if it contains a conjunction. No Enter.
  function reverseField(text){
+  // Resolve the field by its accessible name instead of typing wherever
+  // focus happens to land. No Enter or implicit form submission.
+  const named=text.match(/^(?:click|tap|select|focus)(?: on)? (?:the )?(city|title|first name|last name|company|country|subject|search|filter)(?: box| field| bar)?,? (?:and then|then|and) (?:type|enter|write) (.{1,120})$/i)
+  if(named)return 'fill '+named[1]+' with '+named[2]
   const match=text.match(/^(?:put|type|enter|write) (.{1,110}?) (?:in|into) (?:the )?(city|title|first name|last name|company|country|subject|search|filter)(?: field| box)?[.!?]?$/i)
   return match?'fill '+match[2]+' with '+match[1]:text
  }
@@ -161,6 +165,54 @@ const Requests=(()=>{
   if(op.startsWith('forget'))return {message:'Entry removed.',updated:rows.filter(r=>r!==row)}
   return {message:op==='finish task'?'Task completed.':'Task reopened.',updated:rows.map(r=>r===row?[op==='finish task'?'done':'todo',key,key]:r)}
  }
- return {notebook,parse,math,context,field,fields,formPlan,taskIntent}
+ // Resolve a user-named destination and a terminal goal without treating
+ // arbitrary page text as instructions. Preserve the entire value.
+ function guided(text){
+  if(text.length>200||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(text))return null
+  const m=text.match(/^(?:in|on|inside) (?:the )?([\p{L}\d][\p{L}\d .+&'()-]{0,48}?),? (go to|open|wait for) (?:the )?(library|filters?|browse|home|menu|view|edit|search)(?: section| button| tab)?,? (?:and then|then|and) (.+)$/iu)
+  if(!m)return null
+  const [,name,verb,label,tail]=m
+  const wait=verb.toLowerCase()==='wait for'
+  const goal=wait?tail.replace(/^(?:click|tap|select) it,? (?:and then|then|and) /i,''):tail
+  if(wait&&goal===tail)return null
+  const prefix='In '+name+' tap '+label+' then '
+  const query=goal.match(/^(?:look for|find|search for|look up) (.{1,120})$/i)
+  const place=goal.match(/^set (?:the )?(city|country|first name|last name|title|subject|company|filter) to (.{1,110})$/i)
+  const route=query?appLookup(prefix+'search for '+query[1]):place?placement(prefix+'type '+place[2]+' into '+place[1]):null
+  if(!route)return null
+  return {...route,wait}
+ }
+ // A terminal placement is compiled before browser shortcuts. Only parse
+ // the navigation prefix. Never split or dispatch words within the value.
+ function placement(text){
+  if(text.length>220||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(text))return null
+  const scope=context(text)
+  const route=scope?.action.match(/^((?:(?:(?:click|tap|select) (?:the )?(?:menu|edit|filters?|search|browse|settings|library|home|view|more options)(?: button)?|scroll (?:down|up)),? (?:and then|then|and) ){1,4})((?:put|type|enter|write) .+)$/i)
+  if(!route)return null
+  const tail=reverseField(route[2])
+  const value=field(tail)
+  if(!value||/\b(?:then|click|tap|submit|press|open|launch|pay|send|delete|install|approve|password|otp|pin|token|secret|never|don't|do not)\b|@|:\/\/|\d{5}/i.test(value.text))return null
+  const action=route[1]+tail
+  const plan=formPlan(action)
+  if(!plan)return null
+  const labels=plan.actions.filter(a=>a.kind==='click').map(a=>a.label)
+  return labels.length===new Set(labels).size?{app:scope.app,action}:null
+ }
+ // Explicit in-app lookups never use a web provider or a keyboard shortcut.
+ function appLookup(text){
+  if(text.length>220||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(text))return null
+  const scope=context(text)
+  if(!scope||/^(?:(?:google )?chrome|(?:microsoft )?edge|firefox|brave|comet|browser)$/i.test(scope.app))return null
+  // Resolve navigation only before a terminal search. Never split its value.
+  const route=scope.action.match(/^((?:(?:(?:click|tap|select) (?:the )?(?:library|filters?|search|browse|settings|home)(?: button)?|scroll (?:down|up)),? (?:and then|then|and) ){1,4})(?:search for|look up) (.{1,120})$/i)
+  const query=route?[null,route[2]]:scope.action.match(/^(?:search for|look up) (.{1,120})$/i)
+  if(!query||parse(text)?.kind==='site'||/\b(?:then|after that|click|tap|submit|press enter|open|launch|type|pay|send|delete|install|approve|password|otp|pin|token|secret|never|don't|do not)\b|@|:\/\/|\d{5}/i.test(query[1]))return null
+  const action=(route?route[1]:'')+'fill Search with '+query[1]
+  const plan=formPlan(action)
+  if(!plan)return null
+  const clicks=plan.actions.filter(a=>a.kind==='click').map(a=>a.label)
+  return clicks.length===new Set(clicks).size?{app:scope.app,action}:null
+ }
+ return {notebook,parse,math,context,field,fields,formPlan,taskIntent,appLookup,placement,guided}
 })()
 if(typeof module!=='undefined')module.exports=Requests

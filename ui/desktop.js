@@ -5,7 +5,11 @@ const Desktop=(()=>{
   'कैलकुलेटर खोलो':'open calculator','कैलकुलेटर खोलें':'open calculator','कैलकुलेटर खोलिए':'open calculator',
   'नोटपैड खोलो':'open notepad','नोटपैड खोलें':'open notepad','पेंट खोलो':'open paint',
   'नीचे स्क्रॉल करो':'scroll down','ऊपर स्क्रॉल करो':'scroll up','नीचे जाओ':'scroll down','ऊपर जाओ':'scroll up',
-  'पिछला टैब':'previous tab','अगला टैब':'next tab','नया टैब खोलो':'new tab','वापस जाओ':'go back',
+  'नीचे स्क्रॉल करें':'scroll down','नीचे स्क्रोल करो':'scroll down','ऊपर स्क्रॉल करें':'scroll up','ऊपर स्क्रोल करो':'scroll up',
+  'కిందకు స్క్రోల్ చేయండి':'scroll down','కిందకి స్క్రోల్ చేయండి':'scroll down','పైకి స్క్రోల్ చేయండి':'scroll up',
+  'క్యాలిక్యులేటర్ తెరవండి':'open calculator','క్రోమ్ తెరవండి':'open chrome','क्रोम खोलें':'open chrome',
+  'नया टैब खोलें':'new tab','కొత్త ట్యాబ్ తెరవండి':'new tab',
+  'पिछला टैब':'previous tab','अगला टैब':'next tab','नया टैब खोलो':'new tab','नई टैब खोलो':'new tab','nayi tab kholo':'new tab','वापस जाओ':'go back',
   'रुको स्काईग्लाइड':'stop','ruko':'stop','aapu':'stop','aagu':'stop','ఆగు':'stop','వినడం ఆపు':'stop',
   'new tab kholo':'new tab','naya tab kholo':'new tab','new tab open cheyi':'new tab',
   'కొత్త ట్యాబ్ తెరువు':'new tab','తదుపరి ట్యాబ్':'next tab','మునుపటి ట్యాబ్':'previous tab',
@@ -28,10 +32,57 @@ const Desktop=(()=>{
   if(key==='wake up')return {standby:false}
   return {standby:true,text:body}
  }
+ // A named site is mandatory. Never turn the tail of a translated
+ // request into another browser step or an implicit approval.
+ function spokenSearch(phrase){
+  const clean=phrase.replace(/[।.!?]+$/,'')
+  const lookup=clean.match(/^(?:open(?: up)?|launch|start|using|in) (?:the )?(google chrome|chrome|firefox|microsoft edge|edge|brave)(?: browser)?[,.]? (?:and then |then |and |to )?(?:look up|find|search for) (.{1,140}?) (?:on|in) (you ?tube|google|git ?hub|reddit)[.!?]?$/iu)
+  const scope=clean.match(/^(chrome|edge|firefox|brave|क्रोम|క్రోమ్) (?:mein|में|lo|లో|kholo aur|खोलो और|open cheyi tarvata|తెరువు తర్వాత) (.+)$/iu)
+  const target=(scope?scope[2]:clean).match(/^(youtube|google|github|wikipedia|यूट्यूब|गूगल|గూగుల్|యూట్యూబ్|गिटहब|గిట్‌హబ్|विकिपीडिया|వికీపీడియా) (?:pe|par|पर|lo|లో) (.+)$/iu)
+  if(!target&&!lookup)return ''
+  const body=target?.[2]||''
+  const query=lookup?.[2]?.trim()||(body.match(/^(?:search (?:karo|करो|cheyi|చేయి)|ढूंढो|खोजो|खोजें|सर्च कीजिए|వెతుకు|వెతకండి|సెర్చ్ చేయండి) (.+)$/iu)||
+    body.match(/^(.+?) (?:search (?:karo|करो|cheyi|చేయి)|सर्च करो|खोजो|खोजें|వెతుకు|వెతకండి|సెర్చ్ చేయి)$/iu))?.[1]?.trim()
+  if(!query||query.length>140||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]|\b(?:then|never|don't|do not|mat|nahi|vaddu|kaadu|password|otp|token|pin|send|pay|delete|submit|install|click|tap|open|type|approve|allow|go to|scroll|switch|zoom|in a new tab)\b|मत |नहीं|भेजो|हटाओ|पासवर्ड|क्लिक|చేయకు|వద్దు|పంపు|తొలగించు|పాస్‌వర్డ్|క్లిక్|@|:\/\/|\d{5}/iu.test(query))return ''
+  if(lookup)return 'In '+lookup[1].replace(/^(google|microsoft) /i,'')+', Search '+lookup[3].replace(' ','')+' for '+query
+  const site=({'गिटहब':'GitHub','గిట్‌హబ్':'GitHub','विकिपीडिया':'Wikipedia','వికీపీడియా':'Wikipedia','यूट्यूब':'YouTube','गूगल':'Google','గూగుల్':'Google','యూట్యూబ్':'YouTube'})[target[1]]||target[1]
+  const browser=scope&&(/^(क्रोम|క్రోమ్)$/u.test(scope[1])?'Chrome':scope[1])
+  return (browser?'In '+browser+', ':'')+'Search '+site+' for '+query
+ }
  function translate(text){
   const key=text.normalize('NFC').trim().replace(/[।.!?]+$/,'').replace(/\s+/g,' ')
   const local=key.toLowerCase().replace(/^(?:(?:hey[, ]+)?sky *glide|hey[, ]+glide)[,!. ]+/,'')
   if(/^(?:please )?(?:stop|stop listening|cancel)$/.test(local))return 'stop'
+  // Only complete allowlisted requests. Never rewrite a quoted value or
+  // treat the tail of a search, a negation or a draft as a command.
+  if(text.length<=200&&!/[\r\n\0]/.test(text)){
+   const phrase=text.trim().replace(/^(?:(?:hey[, ]+)?sky *glide|hey[, ]+glide)[,!. ]+/i,'').replace(/^(?:(?:can|could|would) you )?(?:please )?/i,'')
+   // Literal values only flow to a named field, note, or a site search.
+   // No generic translation of page content or recursive plan generation.
+   // Consume an explicit draft as a single literal before plan splitting.
+   const draft=phrase.match(/^(?:(?:take|make|create|write) (?:a )?(?:new )?note(?: in (?:the )?notes app)?(?: (?:saying|that says|that reads)|[:,])|(?:open(?: up)?|launch|start|in) (?:the )?(?:notes(?: app)?|note pad|notepad)(?:[,.]? (?:and then|and|then|after that)[,]?|[:,.]) (?:please )?(?:type|write|enter|draft)[:,]?|(?:नोट्स|नोटपैड) में (?:लिखो|लिखें|लिखिए)|నోట్స్ లో (?:రాయి|రాయండి|టైప్ చేయండి)) (.{1,120})$/iu)
+   if(draft&&!/पासवर्ड|पिन कोड|ओटीपी|పాస్‌వర్డ్|ఓటీపీ|పిన్ కోడ్/u.test(draft[1])&&!/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(phrase))return 'Open Notepad then type '+draft[1]
+   const note=phrase.match(/^(?:notes(?: app)?|note ?pad|नोटपैड|నోట్స్) (?:kholo|खोलो|open (?:karo|cheyi|చేయి)|తెరువు) (?:aur|और|phir|tarvata|తర్వాత|and) (?:type|write|लिखो|టైప్ చేయి) (.+)$/iu)
+   if(note)return 'Open Notepad then type '+note[1]
+   const named=phrase.match(/^(शहर|देश|शीर्षक|सर्च बॉक्स) में (.{1,100}) (?:लिखो|लिखिए|टाइप करो)$/u)||
+     phrase.match(/^(నగరం|దేశం|శీర్షిక|సెర్చ్ బాక్స్) ?లో (.{1,100}) (?:రాయి|రాయండి|టైప్ చేయి|టైప్ చేయండి)$/u)
+   if(named&&!/[\x00-\x1f\u202a-\u202e\u2066-\u2069@]|पासवर्ड|पिन|ओटीपी|भेजो|పాస్‌వర్డ్|ఓటీపీ|పిన్|పంపు|\d{5}|\b(?:then|password|otp|pin|send|submit|click|tap)\b/iu.test(named[2])){
+    const fields={'शहर':'City','देश':'Country','शीर्षक':'Title','सर्च बॉक्स':'Search','నగరం':'City','దేశం':'Country','శీర్షిక':'Title','సెర్చ్ బాక్స్':'Search'}
+    return 'fill '+fields[named[1]]+' with '+named[2]
+   }
+   const search=spokenSearch(phrase)
+   if(search)return search
+   const launch=local.match(/^(?:please )?(calculator|chrome|notepad|notes|notes app|paint|कैलकुलेटर|క్యాలిక్యులేటర్|नोटपैड|నోట్‌ప్యాడ్) (?:ko |को |ని )?(?:kholo|khol do|खोलो|खोल दो|open (?:karo|करो|cheyi|chey|చేయి|చేయండి)|తెరువు)$/u)
+   if(launch){
+    const name=launch[1]
+    if(/^(?:notes|notepad|नोट|నోట్)/u.test(name))return 'open notepad'
+    return 'open '+(['chrome','paint'].includes(name)?name:'calculator')
+   }
+   const scroll=local.match(/^(?:(?:please|कृपया|దయచేసి) )?(?:((?:upar|oopar|paiki|pai ki|ऊपर|పైకి|పై కి))|(?:neeche|niche|neechey|kinda|kindaki|kindaku|kinda ki|krindaki|नीचे|కిందకి|కిందకు|క్రిందకి|క్రిందకు)) (?:scroll|स्क्रॉल|स्क्रोल|స్క్రోల్) (?:karo|kijiye|karein|cheyi|chey|cheyyi|cheyandi|करो|करें|कीजिए|చేయి|చెయ్యి|చేయండి)$/u)
+   if(scroll)return scroll[1]?'scroll up':'scroll down'
+   const direction=local.match(/^(?:(?:please|कृपया|దయచేసి) )?(?:scroll|स्क्रॉल|स्क्रोल|స్క్రోల్) (up|down|अप|डाउन|అప్|డౌన్) (?:karo|kijiye|karein|cheyi|chey|cheyyi|cheyandi|करो|करें|कीजिए|చేయి|చెయ్యి|చేయండి)$/u)
+   if(direction)return ['up','अप','అప్'].includes(direction[1])?'scroll up':'scroll down'
+  }
   return commands.get(local)||text
  }
  function percent(q){

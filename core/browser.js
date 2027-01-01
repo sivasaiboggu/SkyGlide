@@ -5,6 +5,8 @@ const BrowserTasks=((engine,requests,tasks,routing)=>{
  const numbers='one two three four five six seven eight nine ten'.split(' ')
  function destination(step){
   if(!/^(?:go to|visit|open) /i.test(step))return null
+  const domain=step.match(/^(?:go to|visit|open) (?:www\.)?(github|google|youtube|reddit)\.com\/?$/i)
+  if(domain)return domain[1].toLowerCase()
   const a=engine.direct(step.replace(/^(?:go to|visit) /i,'open '))
   return a?.kind==='open'&&engine.webApps.includes(a.value)?a.value:null
  }

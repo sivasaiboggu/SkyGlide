@@ -44,16 +44,17 @@ with sync_playwright() as pw:
         if(op==='speechProfiles')return [['en-IN','English (India)'],['en-US','English (United States)']]
         if(op==='calcDisplay')return window.calcScreen||'Display is 0'
         if(op==='act'&&rest[0]==='calcKey')window.calcScreen=rest[1]==='='?'Display is '+(window.product||13):'Display is 0'
+        if(op==='browserResults')return '9:42'
         if(op==='launched')return window.waitLaunch?false:'9:42'
         if(op==='placed')return true
         if(op==='appNames')return ['My Editor','Telegram Desktop','WhatsApp Desktop','Zoom Workplace','Studio Lite','Studio Pro','Uninstall Studio']
         if(op==='mark'&&window.form&&rest.includes('form'))return 'draft'
         if(op==='act'&&rest[0]==='nyx')return JSON.stringify({status:'done',answer:'External check'})
-        if(op==='act'&&['city','first name','country'].includes(rest.at(-1)))return 'verifiedField'
+        if(op==='act'&&['city','first name','country','search box'].includes(rest.at(-1)))return 'verifiedField'
         if(op==='look'&&arg==='fields'&&window.slowFields-->0)return {id:4,windowId:'9',pid:42,labels:[],title:'Draft'}
         if(op==='emptyNote')return window.blank?81:0
         if(op==='recordingOutputs')return [['speaker','USB headphones']]
-        if(op==='recordingInputs')return [[0,'Headset'],[1,'USB mic']]
+        if(op==='recordingInputs')return window.testInputs||[[0,'Headset'],[1,'USB mic']]
         if(op==='savePersonal')prefs=arg
         if(op==='look'&&arg==='ocr')return 'Open Calculator'
         if(op==='look'&&window.noFocus)throw Error('Select a window first.')
@@ -89,6 +90,17 @@ with sync_playwright() as pw:
         el("command").press("Enter")
     expect(el("title")).to_have_text("Welcome to SkyGlide")
     shot("welcome")
+    el("instant").click()
+    expect(el("mic")).to_be_visible()
+    assert page.evaluate("!calls.some(c=>c[0]==='mic'&&c[1]!=='off')")
+    assert page.evaluate("JSON.parse(calls.filter(c=>c[0]==='savePersonal').at(-1)[1]).glide.budgetLock")
+    el("mic").click()
+    assert page.evaluate("calls.filter(c=>c[0]==='mic').at(-1).slice(1,6)")==["on","windows","","continuous",""]
+    page.evaluate("signal('micReady',''); signal('heard','Stop')")
+    assert act_count()==0
+    print("PASS automatic first run, no microphone before tap, local continuous capture and stop")
+    page.reload()
+    expect(el("title")).to_have_text("Welcome to SkyGlide")
     el("next").click()
     expect(el("next")).to_be_enabled()
     shot("account")
@@ -143,6 +155,18 @@ with sync_playwright() as pw:
     page.set_viewport_size(dict(width=560, height=66))
     expect(el("command")).to_be_visible()
     shot("bar")
+    page.set_viewport_size(dict(width=440,height=56))
+    expect(el("route")).to_be_hidden()
+    for control in ("handle","command","gear","mic"):
+        box=el(control).bounding_box()
+        assert box and box["x"]>=0 and box["x"]+box["width"]<=440 and box["y"]>=0 and box["y"]+box["height"]<=56, (control,box)
+    el("handle").click()
+    expect(el("command")).to_be_hidden()
+    page.set_viewport_size(dict(width=52,height=52))
+    el("handle").click()
+    page.set_viewport_size(dict(width=440,height=56))
+    expect(el("command")).to_be_visible()
+    print("PASS compact bar and collapsed logo round trip")
     if "--gallery" in sys.argv:
         submit("Queue open Calculator")
         submit("Queue snap left")
@@ -570,6 +594,52 @@ with sync_playwright() as pw:
     submit("In this website fill City with Hyderabad")
     expect(el("message")).to_contain_text("Verified the draft")
     assert page.evaluate("calls.filter(c=>c[0]==='act').slice(-2).map(c=>c[3])")==["City","Hyderabad"]
+    submit("Click the City field then type Jaipur")
+    expect(el("message")).to_contain_text("Verified the draft")
+    page.wait_for_function("calls.filter(c=>c[0]==='act').at(-1)[3]==='Jaipur'")
+    assert page.evaluate("calls.filter(c=>c[0]==='act').slice(-2).map(c=>c[3])")==["City","Jaipur"]
+    print("PASS named field click and literal input routed through verified draft")
+    page.evaluate("window.targets=[['Search box',180,340]]")
+    submit("In this app search for Red and Blue")
+    expect(el("message")).to_contain_text("Verified the draft")
+    assert page.evaluate("calls.filter(c=>c[0]==='act').slice(-2).map(c=>c[3])")==["Search box","Red and Blue"]
+    before=act_count()
+    page.evaluate("window.targets=[['Search',180,340],['Search box',190,350]]")
+    submit("In this app look up Ambiguous")
+    expect(el("message")).to_contain_text("Choose one visible")
+    assert act_count()==before
+    page.evaluate("window.targets=[['City',180,340]]")
+    print("PASS verified in-app search and ambiguous alias refusal")
+    page.evaluate("window.targets=[['Library',140,180],['Search box',180,340]]")
+    submit("In this app tap Library then search for Red and Blue")
+    expect(el("message")).to_contain_text("Verified the draft")
+    assert page.evaluate("calls.filter(c=>c[0]==='act').slice(-3).map(c=>c[3])")==["Library","Search box","Red and Blue"]
+    page.evaluate("window.targets=[['City',180,340]]")
+    page.evaluate("window.targets=[['Filters',140,180],['City',180,340]]")
+    before=act_count()
+    el("command").fill("In this website tap Filters then type Pune into City")
+    expect(el("composer")).to_have_attribute("data-steps","2")
+    assert act_count()==before
+    el("command").fill("In this website tap Filters then type Jaipur into City")
+    assert act_count()==before
+    expect(el("composer")).to_have_attribute("data-steps","2")
+    assert act_count()==before
+    el("command").press("Enter")
+    expect(el("message")).to_contain_text("Verified the draft")
+    assert page.evaluate("calls.filter(c=>c[0]==='act').slice(-3).map(c=>c[3])")==["Filters","City","Jaipur"]
+    page.evaluate("window.targets=[['City',180,340]]")
+    before=act_count()
+    page.evaluate("window.targets=[];setTimeout(()=>window.targets=[['Filters',140,180],['City',180,340]],500)")
+    submit("In this website wait for Filters then tap it and set City to Pune")
+    expect(el("message")).to_contain_text("Verified the draft",timeout=10000)
+    assert page.evaluate("calls.filter(c=>c[0]==='act').at(-1)[3]")=="Pune"
+    assert act_count()==before+3
+    page.evaluate("window.targets=[['Library',140,180],['Library',150,200],['Search',180,340]]")
+    submit("In this app go to Library and find Blue")
+    expect(el("message")).to_contain_text("Choose one visible")
+    assert act_count()==before+3
+    page.evaluate("window.targets=[['City',180,340]]")
+    print("PASS delayed control, ambiguous control and verified drafts")
     before=act_count()
     page.evaluate("window.form=false")
     submit("Fill City with London")
@@ -812,7 +882,7 @@ with sync_playwright() as pw:
         assert page.evaluate("calls.filter(c=>c[0]==='emptyNote').at(-1)[2]==='Pick up milk'")
         assert page.evaluate("calls.filter(c=>c[0]==='writeEmptyNote').length")==i+1
         submit("Open wikipedia.org, search for Ada Lovelace")
-        expect(el("message")).to_contain_text("Opening search results")
+        expect(el("message")).to_contain_text("Verified the search URL on wikipedia")
         assert page.evaluate("calls.filter(c=>c[0]==='act').at(-1).slice(2,5)")==["site","Ada Lovelace","wikipedia"]
     submit("Remember routine study as open Notepad then snap left")
     expect(el("message")).to_contain_text("Saved on this PC")
@@ -994,6 +1064,23 @@ with sync_playwright() as pw:
     el("done").click()
     submit("/settings")
     expect(el("settings")).to_be_visible()
+    # A matching name alone cannot authorize a different recording endpoint.
+    page.evaluate("window.testInputs=[['{fixture}','Headset']];signal('inputsChanged','')")
+    el("devices").select_option("{fixture}:Headset")
+    el("continuous").check()
+    el("done").click()
+    el("mic").click()
+    page.evaluate("window.testInputs=[['{other}','Headset']];signal('micRetry','Selected microphone unavailable.')")
+    expect(el("message")).to_contain_text("Waiting for the same input")
+    page.wait_for_timeout(1050)
+    assert page.evaluate("calls.filter(x=>x[0]==='mic').at(-1)[1]==='off'")
+    page.evaluate("window.testInputs=[['{fixture}','Headset']]")
+    page.wait_for_function("()=>calls.filter(x=>x[0]==='mic').at(-1)[1]==='on'",timeout=5000)
+    page.evaluate("signal('micRetry','Headset unplugged')")
+    el("cancel").click()
+    page.wait_for_timeout(950)
+    assert page.evaluate("calls.filter(x=>x[0]==='mic').at(-1)[1]==='off'")
+    print("PASS reconnect only to the original endpoint and never after Stop")
     # Exercise the same loopback page without giving it a real key or network access.
     from urllib.parse import unquote
     settings = browser.new_page(viewport=dict(width=376,height=720))

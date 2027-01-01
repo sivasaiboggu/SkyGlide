@@ -6,7 +6,7 @@ internal fun Command.canNavigate() = when (verb) {
     "up", "down", "home", "back", "recent", "find", "circle", "underline", "note", "headings" -> true
     "type" -> !privateText(label)
     "tap" -> label.lowercase() in setOf("search", "home", "back", "next page", "previous page", "help",
-        "view", "library", "sort", "edit", "file", "new", "new tab", "show tabs", "downloads", "history", "photos", "browse", "next", "previous", "filter", "zoom in", "zoom out", "refresh", "settings", "menu")
+        "view", "library", "sort", "edit", "file", "new", "new tab", "show tabs", "downloads", "history", "photos", "browse", "next", "previous", "filter", "filters", "zoom in", "zoom out", "refresh", "settings", "menu")
     else -> false
 }
 
@@ -42,7 +42,7 @@ internal fun panelCommand(words: String, now: Long): Command? {
     }
     val watch = watchLabel(words)
     if (watch != null) return watch
-    val insert = Regex("""^type +(.+)$""", RegexOption.IGNORE_CASE).matchEntire(words)
+    val insert = Regex("""^(?:type|dictate|insert text) +(.+)$""", RegexOption.IGNORE_CASE).matchEntire(words)
     if (insert != null) return Command("type", insert.groupValues[1].trim())
     return Natural().resolve(words, now)
 }

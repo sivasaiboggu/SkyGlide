@@ -20,7 +20,8 @@ class FocusDeviceTest {
     // on the outgoing page, especially on the smaller API 26 emulator.
     private fun activate(label: String) {
         ui.waitUntil(10_000) {
-            ui.onAllNodesWithText(label).fetchSemanticsNodes().size == 1
+            // The outgoing activity can detach before FocusActivity has its first frame.
+            ui.onAllNodesWithText(label).fetchSemanticsNodes(atLeastOneRootRequired = false).size == 1
         }
         ui.onNodeWithText(label).performScrollTo().assertIsEnabled()
             .performSemanticsAction(SemanticsActions.OnClick)
@@ -31,6 +32,10 @@ class FocusDeviceTest {
         val before = app.checkSelfPermission(Manifest.permission.RECORD_AUDIO)
         val scenario: ActivityScenario<Main> = ActivityScenario.launch(Main::class.java)
         try {
+            ui.waitUntil(10_000) {
+                ui.onAllNodesWithContentDescription("Settings")
+                    .fetchSemanticsNodes(atLeastOneRootRequired = false).size == 1
+            }
             ui.onNodeWithContentDescription("Settings").performSemanticsAction(SemanticsActions.OnClick)
             activate("Phone tools")
             activate("Plan a focus session")

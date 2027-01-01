@@ -28,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -91,6 +92,7 @@ class Request : ComponentActivity() {
     private var options by mutableStateOf(false)
     private var drawing by mutableStateOf(false)
     private var quick by mutableStateOf(true)
+    private var fastest by mutableStateOf(false)
     private var model by mutableStateOf("")
     private var route by mutableStateOf("Local")
     private var useModel by mutableStateOf(false)
@@ -138,6 +140,7 @@ class Request : ComponentActivity() {
         }
         Cue.active?.panelVisible(ticket, true)
         quick = prefs.getBoolean("direct", true)
+        fastest = prefs.getBoolean("fastestSteps", false)
         model = activeModel()
         useModel = (model !in GeminiConfig.models || android.os.Build.VERSION.SDK_INT<30) && model.isNotBlank() && prefs.getString("floatingChoice", "") == model
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) denied = false
@@ -262,7 +265,7 @@ class Request : ComponentActivity() {
         }
     }
 
-    private fun propose(title: String, direct: Boolean, risks: List<Risk> = emptyList(), explicit: Boolean = false, execute: () -> Unit) {
+    private fun propose(title: String, direct: Boolean, risks: List<Risk> = emptyList(), execute: () -> Unit) {
         if (risks.isNotEmpty()) {
             voice.stop()
             val mode = approvalMode(prefs, risks)
@@ -283,7 +286,7 @@ class Request : ComponentActivity() {
                     else hint = "Preview expired. Ask again."
                 }
             }
-            if (mode == "Go ahead" && explicit) proceed() else accept = proceed
+            accept = proceed
             return
         }
         if (quick && direct) { execute(); return }
@@ -307,7 +310,7 @@ class Request : ComponentActivity() {
                 }
                 val pkg = app?.component?.packageName.orEmpty()
                 propose(result.description + if (pkg.isEmpty()) "" else " · $pkg",
-                    result.immediate(pkg, explicit), result.risks(), explicit) {
+                    result.immediate(pkg, explicit), result.risks()) {
                     val message = executePhoneAction(result, app)
                     Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
                     finish()
@@ -382,7 +385,7 @@ class Request : ComponentActivity() {
         }
         val routine = localRoutine(raw)
         if (routine != null && routine.plan == null) { hint = routine.message; return }
-        val words = routine?.plan ?: scopedCommand(raw.trim())
+        val words = routine?.plan ?: scopedCommand(mixedLocalCommand(raw.trim()))
         if (words.isEmpty() || words.length > 200) { hint = "Try a shorter request."; return }
         if (endConversation(words)) return finish()
         if (words.equals("draw", true) || words.equals("draw on screen", true)) { voice.stop(); drawing = true; return }
@@ -403,7 +406,7 @@ class Request : ComponentActivity() {
                 return
             }
             val risks = if (screen.verb == "tap") Risk.entries.filter { it.matches(screen.label) } else emptyList()
-            propose(screen.previewLabel(), screen.canNavigate(), risks, true) {
+            propose(screen.previewLabel(), screen.canNavigate(), risks) {
                 val service = Cue.active
                 if (service?.currentPanel(ticket) == true) {
                     if (source != null && quick && voice.running && screen.windowRoutine()) {
@@ -501,6 +504,11 @@ class Request : ComponentActivity() {
                                 if (android.os.Build.VERSION.SDK_INT >= 30) TextButton({ submit("Read this screen") }) {
                                     Text("Read this screen", color = tint)
                                 }
+                                Option("Fastest step pacing", fastest) {
+                                    fastest = it
+                                    prefs.edit { putBoolean("fastestSteps", it) }
+                                }
+                                Text("Shorten pauses between local steps. Screen checks and approvals stay on.", fontSize = 13.sp)
                                 Option("Quick navigation", quick) {
                                     quick = it
                                     prefs.edit { putBoolean("direct", it) }
@@ -525,12 +533,12 @@ class Request : ComponentActivity() {
                     }
                 }
                 val busy = voice.running || speaking || waiting
-                if (!busy && review.isBlank() && !options && model in GeminiConfig.models && android.os.Build.VERSION.SDK_INT>=30) {
+                if (!busy && review.isBlank() && options && model in GeminiConfig.models && android.os.Build.VERSION.SDK_INT>=30) {
                     Row(Modifier.fillMaxWidth().background(Color(0xff101e34),RoundedCornerShape(26.dp)).padding(4.dp),
                         horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                         for (item in listOf("Local","Task","Guide")) {
                             val selected=route==item
-                            TextButton(onClick={ route=item },modifier=Modifier.weight(1f),
+                            TextButton(onClick={ route=item; options=false },modifier=Modifier.weight(1f).heightIn(min=48.dp),
                                 colors=ButtonDefaults.textButtonColors(
                                     containerColor=if (selected) Color(0xff61e5d5) else Color.Transparent,
                                     contentColor=if (selected) Color(0xff101e34) else Color.White)) {
@@ -553,46 +561,56 @@ class Request : ComponentActivity() {
                     "Listening" -> Color(0xff6bbaff)
                     else -> Color(0xff99c7ff)
                 }, androidx.compose.animation.core.tween(190), label = "Voice status")
-                Surface(Modifier.fillMaxWidth().animateContentSize(), shape = RoundedCornerShape(28.dp),
-                    color = Color(0xff10192e), contentColor = Color.White,
+                val lightBar = !isSystemInDarkTheme()
+                val foreground = if (lightBar) Color(0xff14233c) else cream
+                val reviewing = review.isNotBlank()
+                Surface(Modifier.fillMaxWidth().animateContentSize(androidx.compose.animation.core.tween(180)), shape = RoundedCornerShape(30.dp),
+                    color = if (lightBar) Color(0xfff6faff) else Color(0xff10192e), contentColor = foreground,
                     border = BorderStroke(1.dp, accent.copy(alpha=if (busy) .95f else .5f)),
                     shadowElevation = 8.dp) {
-                    Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val wash = accent.copy(alpha = if (busy) .23f else .12f)
+                    Row(Modifier.background(Brush.horizontalGradient(listOf(wash, Color.Transparent,
+                        Color.Transparent, wash))).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Image(painterResource(R.drawable.icon), "SkyGlide",
-                            Modifier.padding(start = 6.dp, end = 4.dp).size(34.dp))
-                        if (busy) {
+                            Modifier.padding(start = 4.dp, end = 2.dp).size(38.dp)
+                                .border(1.dp, accent.copy(alpha = if (busy) .95f else .35f), CircleShape).padding(2.dp))
+                        if (busy && !reviewing) {
                             if (voice.running) {
                                 AndroidView({ voice.meter }, Modifier.size(32.dp, 26.dp))
                             }
                             Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                                Text(stage, color = accent, fontSize = 12.sp, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                                Text(stage, color = if (lightBar) foreground else accent, fontSize = 12.sp, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                                 if (voice.running && voice.caption.isNotBlank())
                                     Text(voice.caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         } else {
-                            BasicTextField(draft, { if (it.length <= 200) { reset(); draft = it; options = false } },
-                                Modifier.weight(1f).padding(horizontal = 6.dp), singleLine = true,
-                                textStyle = MaterialTheme.typography.bodyLarge.copy(color = cream),
-                                cursorBrush = SolidColor(tint), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                                keyboardActions = KeyboardActions(onSend = { focus.clearFocus(); submit(draft) }),
+                            BasicTextField(draft, { if (it.length <= 200) { reset(); draft = it; options = false } else if (reviewing) reset() },
+                                Modifier.weight(1f).padding(horizontal = 6.dp).semantics { contentDescription = "SkyGlide command" }, singleLine = true,
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(color = foreground),
+                                cursorBrush = SolidColor(foreground), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                                keyboardActions = KeyboardActions(onSend = { if (!reviewing) { focus.clearFocus(); submit(draft) } }),
                                 decorationBox = { input ->
-                                    if (draft.isEmpty()) Text("Talk or type…", color = Color(0xffded6ef))
+                                    if (draft.isEmpty()) Text(if (route == "Local") "Talk or type…" else "$route · Review first", color = foreground.copy(alpha=.78f), maxLines=1, overflow=TextOverflow.Ellipsis)
                                     input()
                                 })
-                            if (draft.isNotBlank() && review.isEmpty()) IconButton({ focus.clearFocus(); submit(draft) }) {
-                                Icon(painterResource(R.drawable.sg_send), "Run")
-                            }
+                            if (route != "Local" && draft.isNotBlank()) Text(route, color = foreground, fontSize = 12.sp)
                         }
-                        IconButton({ focus.clearFocus(); reset(); options = !options }) {
-                            Icon(painterResource(R.drawable.sg_tune), "Glide settings", tint = Color(0xffb6cce6))
+                        if (!busy && !reviewing) IconButton({ focus.clearFocus(); reset(); options = !options }, Modifier.size(48.dp)) {
+                            Icon(painterResource(R.drawable.sg_tune), "Glide settings", tint = foreground)
                         }
+                        val stopping = busy || reviewing
+                        val typing = !stopping && draft.isNotBlank()
                         FilledIconButton({
                             focus.clearFocus()
-                            if (busy) reset() else speak()
+                            when {
+                                stopping -> reset()
+                                typing -> submit(draft)
+                                else -> speak()
+                            }
                         }, Modifier.size(48.dp), colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = if (busy) Color(0xffc12a48) else Color(0xff2464df), contentColor = Color.White)) {
-                            Icon(painterResource(if (busy) R.drawable.sg_stop else R.drawable.sg_mic),
-                                if (busy) "Stop" else "Microphone")
+                            containerColor = if (stopping) Color(0xffc12a48) else Color(0xff2464df), contentColor = Color.White)) {
+                            Icon(painterResource(if (stopping) R.drawable.sg_stop else if (typing) R.drawable.sg_send else R.drawable.sg_mic),
+                                if (stopping) "Stop" else if (typing) "Run" else "Microphone")
                         }
                     }
                 }

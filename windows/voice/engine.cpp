@@ -72,8 +72,18 @@ static int transcribe(bool preview, whisper_context* ctx, const short* samples, 
         if(!scale)return 0;
         for(int i=0;i<n;i++)pcm[i]=std::clamp(samples[i]*scale,-1.f,1.f);
 
+        const bool indic = language && (!strcmp(language, "hi") || !strcmp(language, "te"));
         auto p = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
-        p.n_threads = std::clamp(std::thread::hardware_concurrency(), 1u, 4u);
+        // A full worker team on a small CPU can starve the capture callback
+        // and WebView. Respect process affinity in constrained sessions.
+        DWORD_PTR available = 0, system = 0;
+        unsigned cores = 0;
+        if (GetProcessAffinityMask(GetCurrentProcess(), &available, &system)) {
+            while (available) { available &= available - 1; ++cores; }
+        }
+        if (!cores) cores = std::thread::hardware_concurrency();
+        const unsigned workers = cores >= 4 ? cores - 1 : cores;
+        p.n_threads = std::clamp(workers, 1u, preview ? 2u : 4u);
         // Most commands fit in a few seconds. Skip the trailing silence in
         // Whisper's 30-second encoder window on short clips.
         if (n <= 96000) p.audio_ctx = 512;
@@ -104,6 +114,14 @@ static int transcribe(bool preview, whisper_context* ctx, const short* samples, 
             if (!std::isfinite(noise) || noise > .6f) return 0;
             const char* output = whisper_full_get_segment_text(ctx, 0);
             if (!output || !*output || strlen(output) >= size_t(capacity)) return 0;
+            // Decoder confidence includes punctuation. Require lexical
+            // evidence in the actual output before exposing a hypothesis.
+            wchar_t letters[4096];
+            WORD classes[4096];
+            const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, output, -1, letters, 4096);
+            if (length <= 1 || !GetStringTypeW(CT_CTYPE1, letters, length, classes) ||
+                std::none_of(classes, classes + length, [](WORD kind) { return kind & (C1_ALPHA | C1_DIGIT); }))
+                return 0;
             noSpeech=noise;
             const bool greeting = VoiceCapture::standaloneWake(output)!=0;
             int tokens = 0;
@@ -141,6 +159,49 @@ static int transcribe(bool preview, whisper_context* ctx, const short* samples, 
         // A preview is disposable. Do not make a final wait for retries
         // on an earlier, incomplete phrase.
         if (preview) return state;
+        // An empty short Indic decode can be an endpoint alignment miss.
+        // Retry with a different audio window, without a vocabulary prompt.
+        // Only a whole navigation phrase is eligible for an editable hint.
+        if (indic && state == 0 && n >= 6400 && n <= 48000) {
+            pcm.insert(pcm.begin(), 3200, 0.f);
+            pcm.resize(pcm.size() + 6400, 0.f);
+            n = static_cast<int>(pcm.size());
+            p.audio_ctx = 448;
+            const int retry = decode();
+            if (retry < 0 || (cancel && cancel(turn))) { result[0] = 0; return -1; }
+            if (retry > 0 && VoiceCapture::navigationDraft(result)) return 1;
+            result[0] = 0;
+            return 0;
+        }
+        // Hindi/Telugu have no English vocabulary prompt. Recheck an
+        // uncertain short turn with more context and trailing silence.
+        // Never promote a different transcript or execute a silent retry.
+        if (indic && state == 1 && n <= 96000) {
+            const std::string first(result);
+            // Bound the second encoder pass for short clips. The full
+            // 30-second context caused a multi-second stall on laptop CPUs.
+            // Only the retry uses vocabulary hints. Require independent
+            // agreement with the unbiased pass before accepting any action.
+            p.audio_ctx = n <= 40000 ? 384 : 640;
+            p.initial_prompt = !strcmp(language, "hi")
+                ? "स्काईग्लाइड। क्रोम खोलो। नीचे स्क्रॉल करो। ऊपर स्क्रॉल करो। नीचे scroll करो। ऊपर scroll करो। वापस जाओ। रुको।"
+                : "స్కైగ్లైడ్. క్రోమ్ తెరువు. కిందకి స్క్రోల్ చేయి. పైకి స్క్రోల్ చేయి. Scroll down చేయి. Scroll up చేయి. వెనక్కి వెళ్ళు. ఆపు.";
+            pcm.resize(pcm.size() + 4800, 0.f);
+            n += 4800;
+            const int second = decode();
+            if (second < 0 || (cancel && cancel(turn))) { result[0] = 0; return -1; }
+            const bool agrees = second == 2 && normalized(first) == normalized(result);
+            // A useful second reading used to be discarded. Surface only a
+            // complete public direction, never dictation or a new action.
+            const auto original = normalized(first);
+            const bool stopping = original.find("stop") != std::string::npos ||
+                original.find("cancel") != std::string::npos || original.find("रुक") != std::string::npos ||
+                original.find("ఆప") != std::string::npos;
+            if (!agrees && !stopping && second > 0 && !VoiceCapture::navigationDraft(first) &&
+                VoiceCapture::navigationDraft(result)) return 1;
+            memcpy(result, first.c_str(), first.size() + 1);
+            return agrees ? 2 : 1;
+        }
         if (state < 0 || state == 2 || !p.initial_prompt || n > 96000) return state;
         if (quick) {
             const std::string fast(result);

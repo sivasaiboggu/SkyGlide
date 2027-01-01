@@ -54,6 +54,49 @@ static bool readyForTest(){
    indexOfFixture("SG-Fixture-Spare")&&indexOfFixture("SG-Fixture-Outlook")&&
    Browser::snapshot[indexOfFixture("SG-Fixture-Home")-1].selected;
 }
+// Exercise the same document-only edit lookup, role proof, empty check
+// and UI Automation value provider as the named draft path.
+static bool searchDraftFixture(){
+ Browser::View browser;
+ if(!browser.read(bound)||!browser.document)return false;
+ auto data=controls(bound,false,true,false,browser.document.get());
+ const string label="Search box";
+ auto at=data.find(quote(label)+",");
+ fprintf(stderr,"edit discovery bytes=%zu match=%d protected=%d\n",data.size(),int(at!=string::npos),int(data.find("Secret fixture")!=string::npos));
+ if(at==string::npos||data.find(quote(label),at+1)!=string::npos||data.find("Secret fixture")!=string::npos)return false;
+ int x=0,y=0;
+ if(sscanf(data.c_str()+at+quote(label).size(),",%d,%d",&x,&y)!=2)return false;
+ auto pt=xy(x,y);
+ AccessibleAction first,second;
+ bool foreground=Browser::unchanged()&&hit(pt);
+ bool reviewed=foreground&&buttonPattern(pt,label,true,first,"field");
+ bool fresh=reviewed&&buttonPattern(pt,label,false,second,"field")&&second.field.p;
+ bool ok=fresh&&Browser::unchanged()&&SUCCEEDED(second.run());
+ fprintf(stderr,"edit foreground=%d reviewed=%d fresh=%d focus=%d\n",int(foreground),int(reviewed),int(fresh),int(ok));
+ forgetInvoke();
+ if(!ok)return false;
+ for(int i=0;i<20;i++){
+  Sleep(40);
+  Com<IUIAutomationElement> focused;
+  Com<IUIAutomationValuePattern> edit;
+  BOOL sameField=FALSE;
+  if(!Browser::unchanged()){fprintf(stderr,"edit interrupted\n");return false;}
+  if(FAILED(ua->GetFocusedElement(&focused.p))||!focused.p||
+      FAILED(ua->CompareElements(focused.p,second.field.p,&sameField))||!sameField||
+      !emptyField(focused.p,edit,"search box")){
+   if(!i||i==19)fprintf(stderr,"edit focused=%d same=%d writable=%d\n",int(!!focused.p),int(sameField),int(!!edit.p));
+   continue;
+  }
+  BSTR draft=SysAllocString(L"Red and Blue");
+  bool written=draft&&Browser::unchanged()&&SUCCEEDED(edit->SetValue(draft));
+  SysFreeString(draft);
+  bool verified=written&&verifyFieldValue(focused.p,edit.p,L"Red and Blue");
+  fprintf(stderr,"edit write=%d verified=%d\n",int(written),int(verified));
+  Com<IUIAutomationValuePattern> occupied;
+  return verified&&!emptyField(focused.p,occupied,"search box");
+ }
+ return false;
+}
 static bool clickFixture(){
  Browser::View browser;
  if(!browser.read(bound)||!browser.document)return false;
@@ -293,6 +336,12 @@ int main(int argc,char** argv){
  SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
  if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED))||
     FAILED(CoCreateInstance(CLSID_CUIAutomation,nullptr,CLSCTX_INPROC_SERVER,IID_IUIAutomation,(void**)&ua)))return 1;
+ const auto filtered=Browser::destination("githubissues","Red and Blue");
+ if(filtered!=L"https://github.com/search?type=issues&q=Red%20and%20Blue"||
+    !Browser::verifiedSearchURL(filtered,L"https://github.com/search?q=Red+and+Blue&type=issues")||
+    Browser::verifiedSearchURL(filtered,filtered+L"&q=other")||
+    Browser::verifiedSearchURL(filtered,filtered+L"&type=code")||
+    Browser::verifiedSearchURL(filtered,L"https://github.com.evil/search?type=issues&q=Red+and+Blue"))return 61;
  if(argc==2&&string(argv[1])=="--display-dpi")return displayProbe();
  if(argc==2&&string(argv[1])=="--local-desktop-preview")return desktopProbe();
  if(argc==2&&string(argv[1])=="--authorized-api-charge")return apiProbe();
@@ -319,6 +368,9 @@ int main(int argc,char** argv){
  int index=indexOfFixture("SG-Fixture-Outlook");
  auto label=Browser::snapshot[index-1].name;
  if(!armNow())return 3;
+ if(!searchDraftFixture()){fprintf(stderr,"Search field verification failed\n");return 51;}
+ fprintf(stderr,"PASS native browser field readback, password exclusion and overwrite refusal\n");
+ if(!armNow())return 52;
  bool clicked=clickFixture();
  fprintf(stderr,"UIA fixture invoke=%d\n",clicked);
  bool found=Browser::findText("Fixture heading");

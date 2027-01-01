@@ -22,7 +22,28 @@ let handsFree=false,resumeTimer,waitingVoice=false,device='',output='',heardSoun
 let page='setup',step=0,prefs={},epoch=0,review=null,deadline,mic='',timeout,running=false
 const error=e=>String(e?.message||e||'Please try again.')
 const compact=()=>$('barStyle').value==='inline'
-const layout=()=>call('size',page==='bar'?(compact()?0:76)+($('details').hidden?66:Math.min(440,($('preview').hidden?92:$('preview').alt==='One-time phone code'?318:266)+$('message').scrollHeight+$('choices').scrollHeight+56)):page==='setup'?578:695,page==='bar'?(compact()?560:mic==='on'&&$('details').hidden?326:406):page==='setup'?668:552,page==='bar'?'bar':'sheet',page,compact()?'inline':'orb',$('reduce').checked?'still':'animate')
+let folded=false,dragOrigin=null
+function layout(){
+ const small=compact(),bar=page==='bar'
+ if(!bar||!small||mic||running||review||!$('details').hidden||$('bar').classList.contains('listening'))folded=false
+ $('bar').classList.toggle('folded',folded)
+ $('handle').setAttribute('aria-label',folded?'Expand SkyGlide':'Collapse SkyGlide')
+ const detail=Math.min(440,($('preview').hidden?92:$('preview').alt==='One-time phone code'?318:266)+$('message').scrollHeight+$('choices').scrollHeight+56)
+ const h=folded?52:(small?0:76)+($('details').hidden?(small?56:66):detail)
+ const w=folded?52:small?440:mic==='on'&&$('details').hidden?326:406
+ return call('size',bar?h:page==='setup'?578:695,bar?w:page==='setup'?668:552,bar?'bar':'sheet',page,small?'inline':'orb',$('reduce').checked?'still':'animate')
+}
+function toggleFold(){
+ if(page!=='bar'||!compact()||mic||handsFree||running||review||waitingVoice||!$('details').hidden)return
+ folded=!folded
+ layout()
+}
+$('handle').addEventListener('pointerdown',e=>{dragOrigin=[e.screenX,e.screenY]})
+$('handle').onclick=e=>{
+ if(e.detail&&(!dragOrigin||Math.hypot(e.screenX-dragOrigin[0],e.screenY-dragOrigin[1])>4))return
+ toggleFold()
+}
+$('handle').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleFold()}}
 function view(id){
  if(id!=="settings"){$('geminiKey').value='';$('geminiSettings').open=false}
  page=id
@@ -32,7 +53,7 @@ function view(id){
 }
 function stageLabel(){
  const bar=$('bar'),state=bar.dataset.state
- const next=review?'Confirming':bar.classList.contains('paused')?'Paused':
+ const next=review?'Confirming':(flight?.blocked||bar.classList.contains('paused'))?'Paused':
   state==='error'||bar.classList.contains('limit')?'Error':
   bar.classList.contains('sharingVoice')?'Listening':
   running?(state==='thinking'||state==='guide'?'Thinking':'Acting'):
@@ -43,10 +64,12 @@ function stageLabel(){
 new MutationObserver(stageLabel).observe($('bar'),{attributes:true,attributeFilter:['class','data-state']})
 let resizeFrame=0
 function report(text='',label=''){
+ const step=running&&/^Step (\d+) of (\d+)\b/.exec(text)
+ $('bar').style.setProperty('--step',step?Math.min(100,100*Number(step[1])/Number(step[2]))+'%':'0%')
  $('bar').classList.remove('talking')
  $('bar').dataset.state=review?'review':label==='Stopped'||label==='Error'?'error':label==='Guide'?'guide':running?(label==='Thinking'?'thinking':'acting'):/^Verified |· Verified in Calculator/.test(text)?'verified':'idle'
  clearTimeout(collapseTimer)
- clearTimeout(choiceTimer);continuation=null;appOptions=[];$('choices').replaceChildren()
+ clearTimeout(choiceTimer);speechSuggestion=false;continuation=null;appOptions=[];$('choices').replaceChildren()
  const guard=running&&!guideTurn&&!review&&label!=='Drawing'&&label!=='Local changes'
  if(guard!==guarded){
   guarded=guard
@@ -69,6 +92,7 @@ function report(text='',label=''){
  $('cancel').textContent=review?'Cancel':running?'Stop':'Dismiss'
  $('approve').hidden=!review
  $('bar').classList.toggle('busy',running)
+ syncPause()
  const steer=!!guideTurn?.task&&guideTurn.submitted&&!guideTurn.listening
  $('command').disabled=running&&!flight&&!steer
  if(steer)$('command').placeholder='Type to stop and change task'
@@ -113,19 +137,19 @@ $('shortcut').onchange=()=>changeShortcut($('shortcut').value)
 function save(){
  if(provider&&metered(provider)&&page==='settings'){
   try{
-   prefs.textPrices=Spending.settings(provider.id,provider.model,$('dailyLimit').value||'0',$('inputRate').value||'0',$('outputRate').value||'0')
+   prefs.textPrices={...Spending.settings(provider.id,provider.model,$('dailyLimit').value||'0',$('inputRate').value||'0',$('outputRate').value||'0'),monthly:Spending.amount($('monthLimit').value||'0')}
    showMeter()
   }catch(e){$('apiPrices').open=true;$('dayTotal').textContent=error(e);return Promise.reject(e)}
  }
  const guidance=$('guidance').value.trim().slice(0,420)
  if(Routing.secrets.test(guidance)||/ek_\w+/.test(guidance))return Promise.reject(Error('Remove sensitive information from custom instructions.'))
- prefs.glide={shortcut:activeShortcut,barStyle:$('barStyle').value,theme:$('theme').value,reduced:$('reduce').checked,policies:Object.fromEntries([...policyInputs].map(([k,input])=>[k,input.value])),device,output,profile,pace:$('pace').value,guidance,commandsOnly:$('commandsOnly').checked,autoUpdate:$('autoUpdate').checked,stage:$('stage').checked,duplex:$('duplex').checked,interrupt:$('interrupt').checked,speak:$('speak').checked,continuous:$('continuous').checked,ready:step===7}
+ prefs.glide={budgetLock:$('budgetLock').checked,shortcut:activeShortcut,barStyle:$('barStyle').value,theme:$('theme').value,reduced:$('reduce').checked,policies:Object.fromEntries([...policyInputs].map(([k,input])=>[k,input.value])),device,output,profile,pace:$('pace').value,guidance,commandsOnly:$('commandsOnly').checked,autoUpdate:$('autoUpdate').checked,stage:$('stage').checked,duplex:$('duplex').checked,interrupt:$('interrupt').checked,speak:$('speak').checked,continuous:$('continuous').checked,ready:step===7}
  return call('savePersonal',JSON.stringify(prefs)).then(ok=>{if(!ok)throw Error('Could not save settings.')})
 }
 function wizard(n){
  step=n;if(page!=='setup'||n===0)view('setup')
  $('title').textContent=['Welcome to SkyGlide','Choose how to work','Check your microphone','Screen sharing','Bring up SkyGlide anywhere','Stopping SkyGlide','SkyGlide is ready'][n]
- $('copy').textContent=['Speak or type a request. Everyday shortcuts run immediately. You review sensitive actions.','Local commands need no key. Set up Gemini for screen tasks now or later in Settings.','Allow SkyGlide to use your microphone? Test it here or continue with typing. The test stays on this PC.','Read visible text locally. Sharing stays off without a supported desktop assistant.','Press Ctrl + Shift + Space to bring up the bar. Press it again during a task to stop.','Click Stop, press F12 or press Esc twice to end listening, clear labels and cancel a pending request.','Try “Write Thank you on my screen” or “Open Calculator”. Tap the mic to start.'][n]
+ $('copy').textContent=['Start now uses your Windows microphone and built-in commands. Tap the mic to listen. Stop with Esc twice. Cloud sharing stays off.','Local commands need no key. Set up Gemini for screen tasks now or later in Settings.','Allow SkyGlide to use your microphone? Test it here or continue with typing. The test stays on this PC.','Read visible text locally. Sharing stays off without a supported desktop assistant.','Press Ctrl + Shift + Space to bring up the bar. Press it again during a task to stop.','Click Stop, press F12 or press Esc twice to end listening, clear labels and cancel a pending request.','Try “Write Thank you on my screen” or “Open Calculator”. Tap the mic to start.'][n]
  $('setup').dataset.step=n
  if(n===2){$('setupCommands').checked=$('commandsOnly').checked;$('setupRestricted').hidden=!$('setupCommands').checked;inputs();$('result').textContent='Select Allow & test mic to start a private 30-second check. Use Access if Windows blocks it.'}
  $('scene').hidden=n===1||n===2||n===3
@@ -138,14 +162,27 @@ function wizard(n){
  $('progress').replaceChildren(...Array.from({length:7},(_,i)=>{
   const dot=document.createElement('i');dot.className=i===n?'current':i<n?'past':'';return dot
  }))
- $('next').textContent=n===0?'Get started':n===6?'Open SkyGlide':'Continue'
+ $('instant').hidden=n!==0
+ $('next').classList.toggle('primary',n!==0)
+ $('next').textContent=n===0?'Customize':n===6?'Open SkyGlide':'Continue'
  $('grant').checked=$('share').checked;$('pictures').checked=$('images').checked
 }
 // A text provider is never a desktop assistant. A saved model name cannot
 // enable screen access. The Windows host exposes no desktop model by default.
 const assistant=window.hostBridge?.assistant
 const model=typeof assistant?.request==='function'&&typeof assistant.name==='string'?assistant.name:''
+const lockNotice='Unmetered AI is blocked in Settings. Use a local command or budgeted text.'
+function checkUnmetered(){
+ if($('budgetLock').checked)throw Error(lockNotice)
+}
+$('budgetLock').onchange=()=>{
+ if(!$('budgetLock').checked)return
+ $('temporary').value=''
+ $('route').value='local'
+ $('geminiNext').checked=$('geminiTaskNext').checked=false
+}
 async function askAssistant(request){
+ checkUnmetered()
  if(!model)throw Error('Desktop assistance is unavailable. Local commands still work.')
  const r=await assistant.request(request)
  if(!r||typeof r!=='object'||Array.isArray(r))throw Error('Invalid assistant reply.')
@@ -163,6 +200,7 @@ $('liquidCall').onclick=async()=>{
  const message=$('liquidStatus')
  try{
   cancel()
+  checkUnmetered()
   if(!await call('liquidCall'))throw Error('Could not open the call page.')
   message.textContent='Check your browser. If the page is unavailable, start LiquidLilly or reconnect the local tunnel.'
  }catch(e){message.textContent=error(e)}
@@ -183,6 +221,22 @@ async function enter(){
  const pending=$('temporary').value.trim()
  if(pending)$('command').placeholder=pending.startsWith('auth_tokens/')?'Mic → Gemini Live':pending.startsWith('ek_')?'Mic → OpenAI Realtime':'Check voice token'
  $('command').focus()
+}
+$('instant').onclick=async()=>{
+ if(page!=='setup'||step!==0||$('instant').disabled)return
+ $('instant').disabled=true
+ try{
+  device=profile=''
+  $('commandsOnly').checked=false
+  $('temporary').value=''
+  $('budgetLock').checked=true
+  $('useProvider').checked=$('share').checked=$('images').checked=false
+  $('geminiNext').checked=$('geminiTaskNext').checked=false
+  $('route').value='local'
+  $('continuous').checked=true
+  await enter()
+  if(page==='setup')step=0
+ }finally{$('instant').disabled=false}
 }
 $('local').onclick=()=>wizard(2)
 $('next').onclick=()=>{stopMic();if(step===6)return enter();wizard(step+1)}
@@ -307,8 +361,10 @@ $('mute').onclick=async()=>{
  layout()
  if(!running&&!review)$('command').focus()
 }
+let waitingForInput=false
 let micSession=0,pushToTalk=false,overlap=false
 function stopMic(){
+ waitingForInput=false
  ++micSession
  VoiceDoctor.stop()
  previewGuide()
@@ -324,6 +380,7 @@ function stopMic(){
  prepared=null
  levelTest=''
  $('meterOnly').textContent='Test input level';$('playback').textContent='Test system audio'
+ clearTimeout(openingTimer)
  clearTimeout(timeout)
  const active=mic;mic=''
  $('setupLevel').value=$('level').value=0;$('heard').textContent=''
@@ -342,9 +399,31 @@ function feedback(text){
  if(page==='bar'){$('command').placeholder=text;if(mic)$('heard').textContent=text}
  else $(page==='setup'?'result':'meter').textContent=text
 }
+// Reconnect only to the selected endpoint, never a similar device name.
+// A cancelled or replaced session cannot reopen capture after enumeration.
+let openingTimer
+function waitForHeadset(){
+ waitingForInput=true
+ const session=micSession,pinned=device
+ const current=()=>waitingForInput&&session===micSession&&device===pinned&&handsFree&&!mic&&page==='bar'
+ const poll=async()=>{
+  if(!current())return
+  let list
+  try{list=await call('recordingInputs')}catch{}
+  if(!current())return
+  if(Array.isArray(list)&&list.some(row=>Array.isArray(row)&&typeof row[0]==='string'&&
+      row[0].startsWith('{')&&pinned.startsWith(row[0]+':'))){
+   waitingForInput=false
+   return listen(false,true)
+  }
+  resumeTimer=setTimeout(poll,2000)
+ }
+ clearTimeout(resumeTimer)
+ resumeTimer=setTimeout(poll,750)
+}
 function resume(delay=200){
  clearTimeout(resumeTimer)
- if(!handsFree||mic||waitingVoice||page!=='bar')return
+ if(!handsFree||mic||waitingVoice||waitingForInput||page!=='bar')return
  resumeTimer=setTimeout(()=>{if(handsFree&&!mic&&!waitingVoice&&page==='bar')listen(false,true)},delay)
 }
 async function listen(test=false,again=false,probe='',hold=false){
@@ -354,7 +433,7 @@ async function listen(test=false,again=false,probe='',hold=false){
  if(!again&&(running||review))return
  $('setupAutoSpeech').hidden=$('autoSpeech').hidden=true
  attempts=0
- if(!test&&!again){standby=false;pushToTalk=hold;handsFree=!hold&&($('continuous').checked||!!$('temporary').value);retries=0;report();$('command').value='';call('say','')}
+ if(!test&&!again){folded=false;standby=false;pushToTalk=hold;handsFree=!hold&&($('continuous').checked||!!$('temporary').value);retries=0;report();$('command').value='';call('say','')}
  if(test&&!probe&&!practice)VoiceDoctor.begin(!!device)
  const session=++micSession
  mic=test?'test':'on';heardSound=false;levelTest=probe;peak=0
@@ -369,6 +448,7 @@ async function listen(test=false,again=false,probe='',hold=false){
   timeout=setTimeout(()=>{stopMic();feedback(peak?'Audio detected · peak '+peak+'%':'No signal. Check the selected device and volume.')},6000)
  }else if(test||!handsFree)timeout=setTimeout(()=>{if(mic)window.signal(test?'check:timeout':'timeout','')},30000)
  if(!hold&&!test&&!again&&$('temporary').value){
+  if($('budgetLock').checked){cancel();report(lockNotice,'Stopped');return}
   const key=$('temporary').value.trim()
   $('temporary').value=''
   liveName=key.startsWith('auth_tokens/')?'Gemini':'OpenAI'
@@ -391,14 +471,24 @@ async function listen(test=false,again=false,probe='',hold=false){
      if((waitingVoice||performance.now()<echoUntil)&&$('duplex').checked)window.signal('soundStart','')
      window.signal(words?'heard':'unclear',words)
     },
+    timeout:message=>{if(session===micSession&&stream===live)feedback(message)},
     error:fail
    })
    stream=live
   }catch{fail('Use a fresh one-session token (ek_… or auth_tokens/…) in Settings.')}
   return
  }
+ // A driver can accept the start call and never deliver a ready event.
+ // Retire the old generation before retrying. Never switch a pinned device.
+ if(!test&&!hold&&handsFree){
+  clearTimeout(openingTimer)
+  openingTimer=setTimeout(()=>{
+   if(session===micSession&&mic==='on'&&handsFree&&!stream&&!heardSound)
+    window.signal('micRetry','Microphone did not start. Check Windows microphone access.')
+  },12000)
+ }
  VoiceMetrics.signal('micRequested')
- try{await call('mic',mic,hold?'hold':probe||'windows',probe==='playback'?output:device,!test&&handsFree?'continuous':'once',hold&&!profile?'local:en':profile,$('commandsOnly').checked?'commands':'mixed')}catch(e){if(session!==micSession)return;handsFree=false;stopMic();if(test)feedback(error(e));else report(error(e),'Microphone')}
+ try{await call('mic',mic,hold?'hold':probe||'windows',probe==='playback'?output:device,!test&&handsFree?'continuous':'once',profile,$('commandsOnly').checked?'commands':'mixed')}catch(e){if(session!==micSession)return;handsFree=false;stopMic();if(test)feedback(error(e));else report(error(e),'Microphone')}
 }
 for(const [choice,other] of [['geminiNext','geminiTaskNext'],['geminiTaskNext','geminiNext']]){
  $(choice).onchange=()=>{if($(choice).checked)$(other).checked=false
@@ -498,6 +588,7 @@ async function beginGuide(request){
  report('Checking the selected window…','Guide')
  try{
   if(!demo){
+   checkUnmetered()
    if(turn.desktop&&!$('images').checked)throw Error('Enable Window previews before reviewing all displays.')
    if(turn.command.length>500||Routing.privateView.test(turn.command)||Routing.secrets.test(turn.command)||/(?:AIza|AQ\.)[\w.-]{15,}/.test(turn.command))throw Error('Leave keys and private data out of the command.')
    const saved=await call('gemini','saved')
@@ -671,6 +762,7 @@ function guideEvent(turn,name,data){
 }
 
 function cancel(clear=true){
+ invalidateDraft()
  clearGemini()
  abortLinkRequest()
  pairingId=null
@@ -685,7 +777,7 @@ function cancel(clear=true){
  if(page==='bar')report()
 }
 $('cancel').onclick=()=>{
- if(running||waitingVoice)return cancel()
+ if(running||waitingVoice||waitingForInput)return cancel()
  if(review){if(review.args)recordAction(review.args[1],'cancelled');cancel(false);resume();return}
  setGuide();call('caption','clear');report()
 }
@@ -761,10 +853,12 @@ function showMeter(){
  if(!on)return
  try{
   const row=Spending.ledger(prefs.textLedger)
-  $('dayTotal').textContent='Today · '+Spending.dollars(row.spent)+' estimated · '+Spending.dollars(row.reserved)+' reserved'
+  const monthly=Spending.month(prefs.textMonth,prefs.textLedger)
+  $('dayTotal').textContent='Today · '+Spending.dollars(row.spent)+' estimated · '+Spending.dollars(row.reserved)+' reserved · Month '+Spending.dollars(monthly.spent)+' estimated · '+Spending.dollars(monthly.reserved)+' reserved'
  }catch(e){$('dayTotal').textContent=error(e)}
 }
-async function saveLedger(row){
+async function saveLedger(row,month){
+ prefs.textMonth=month
  prefs.textLedger=row
  showMeter()
  if(!await call('savePersonal',JSON.stringify(prefs)))throw Error('Could not store the daily spending record. Check Settings.')
@@ -780,6 +874,7 @@ function providerConfig(c){
  const config=prefs.textPrices
  const same=config&&provider&&config.id===provider.id&&config.model===provider.model
  $('dailyLimit').value=(config?.limit||0)/1e6
+ $('monthLimit').value=(config?.monthly||0)/1e6
  $('inputRate').value=same&&config.input?config.input/1e6:''
  $('outputRate').value=same&&config.output?config.output/1e6:''
  showMeter()
@@ -814,8 +909,8 @@ async function providerReply(q,text,id,conversation=null,structured=!conversatio
   if(q.id==='cloud'){body.max_completion_tokens=800;if(!conversation)body.response_format={type:'json_object'}}
   else body.max_tokens=800
   if(['cloud','deepseek','router'].includes(q.id))body.stream_options={include_usage:true}
-  ticket=Spending.reserve(prefs.textPrices,q,prefs.textLedger,body)
-  await saveLedger(ticket.row)
+  ticket=Spending.reserveBoth(prefs.textPrices,q,prefs.textLedger,prefs.textMonth,body)
+  await saveLedger(ticket.row,ticket.month)
   if(id!==epoch||provider!==q||!$('useProvider').checked)throw Error('Request cancelled.')
   $('costNow').hidden=false
   $('costNow').textContent=Spending.dollars(ticket.amount)+' reserved · text only'
@@ -823,8 +918,8 @@ async function providerReply(q,text,id,conversation=null,structured=!conversatio
  }
  const raw=await call('chat',q.id,metered(q)?'@windows':'',JSON.stringify(body),String(id))
  if(ticket&&id===epoch&&prefs.textLedger===ticket.row){
-  const result=Spending.settle(ticket,raw)
-  if(result!==ticket.row)await saveLedger(result)
+  const result=Spending.settleBoth(ticket,raw)
+  if(result!==ticket)await saveLedger(result.row,result.month)
   if(id===epoch)$('costNow').textContent=$('dayTotal').textContent
  }
  return {Answer:Engine.replyStream(local,structured)(raw,true)}
@@ -1072,10 +1167,24 @@ async function shareOnce(question,id,watch=false){
  report('Send this image and question to '+model+'?\n'+review.question,'Private preview')
 }
 // Every step uses a fresh ticket. A review suspends just this continuation.
+function syncPause(){
+ const button=$('planPause')
+ button.hidden=!running||!flight||!!review
+ button.textContent=flight?.blocked?'Resume':'Pause'
+ button.setAttribute('aria-pressed',String(!!flight?.blocked))
+ stageLabel()
+}
+$('planPause').onclick=()=>{
+ if(!running||!flight||review)return
+ if(flight.blocked)steerPlan('resume')
+ else pausePlan()
+}
 function pausePlan(){
  const f=flight
  if(!f||f.blocked||review)return
+ f.revision=(f.revision||0)+1
  f.blocked=new Promise(resolve=>{f.release=resolve})
+ syncPause()
  f.timer=setTimeout(()=>{if(f===flight&&f.blocked){cancel(false);report('That request timed out.','Stopped')}},15000)
 }
 function steerPlan(raw){
@@ -1114,6 +1223,7 @@ function steerPlan(raw){
  }else if(q!=='continue'&&q!=='resume')return false
  }
  clearTimeout(f.timer);f.release?.();f.blocked=f.release=null
+ syncPause()
  return true
 }
 async function sequence(actions,request,id,initial='',queue=null){
@@ -1150,7 +1260,7 @@ async function sequence(actions,request,id,initial='',queue=null){
    // Keep browser actions inside the embedded document, including retries.
    // A requested role never falls back to a same-name control of another type.
    const inspect=()=>a.kind==='waitControl'||a.pageTarget?call('look','labels','planner'):call('look',mode)
-   const matches=()=>a.role?frame.labels.filter(r=>r[3]===a.role):frame.labels
+   const matches=()=>a.role&&!a.fieldTarget?frame.labels.filter(r=>r[3]===a.role):frame.labels
    frame=await inspect()
    if(id!==epoch)return
    if(i>=actions.length)return next(actions.length)
@@ -1182,12 +1292,13 @@ async function sequence(actions,request,id,initial='',queue=null){
    }
    if(a.label){
     // Retry observation only. No second invocation on ambiguous outcomes.
-    const until=performance.now()+2600
+    const until=performance.now()+(a.waitForName?8000:2600)
     let pause=65
-    const exact=row=>Engine.norm(row[0])===a.label
+    const exact=row=>a.fieldTarget&&a.label==='search'
+     ?/^search(?: box| field| bar)?$/i.test(row[0]):Engine.norm(row[0])===a.label
     const available=()=>a.required?a.required.every(name=>frame.labels.filter(r=>Engine.norm(r[0])===name).length===1):matches().some(exact)
     while(i<actions.length&&!available()&&performance.now()<until){
-     if(!a.fieldTarget&&!a.exactTarget&&matches().length&&pause>=260){
+     if(!a.namedNavigation&&!a.fieldTarget&&!a.exactTarget&&matches().length&&pause>=260){
       try{Engine.locate({...a,invoke:true},matches());break}catch{}
      }
      await new Promise(resolve=>setTimeout(resolve,pause))
@@ -1198,6 +1309,20 @@ async function sequence(actions,request,id,initial='',queue=null){
      pause=Math.min(380,pause*2)
     }
     if(i>=actions.length)return next(actions.length)
+    if(a.namedNavigation){
+     if(Routing.privateView.test(frame.title||'')||Routing.challenge.test(frame.title||'')||
+        frame.labels.some(row=>Routing.challenge.test(row[0]))||matches().filter(exact).length!==1)
+      throw Error('Choose one visible '+a.label+' control. Nothing clicked.')
+     if(a.waitForName){
+      const title=frame.title
+      await new Promise(resolve=>setTimeout(resolve,120))
+      if(!await checkpoint())return
+      frame=await inspect()
+      if(!active())return
+      if(key(frame)!==expected||frame.title!==title||matches().filter(exact).length!==1||
+          frame.labels.some(row=>Routing.challenge.test(row[0])))throw Error('Control changed. Nothing clicked.')
+     }
+    }
     if(a.required&&!available())throw Error('Show one visible field for each requested name. Check the form.')
     if(a.fieldTarget&&(Routing.privateView.test(frame.title||'')||Routing.sensitive.test(frame.title||'')||frame.labels.filter(exact).length!==1))throw Error('Choose one visible '+a.label+' field. Nothing entered.')
     if(a.exactTarget&&(!frame.browser||frame.title!==a.waitTitle||
@@ -1205,6 +1330,12 @@ async function sequence(actions,request,id,initial='',queue=null){
      throw Error('The requested control changed. Remaining steps stopped.')
     if(a.pageTarget&&(a.role&&!frame.browser||Routing.challenge.test(frame.title)||
        frame.labels.some(row=>Routing.challenge.test(row[0]))))throw Error('Choose a public browser page without a verification challenge.')
+    if(a.fieldTarget){
+     const nativeName=frame.labels.find(exact)[0].toLowerCase()
+     if(actions[i+1]?.fieldName!==a.label)throw Error('Field plan changed. Nothing entered.')
+     actions[i+1]={...actions[i+1],fieldName:nativeName}
+     a={...a,label:Engine.norm(nativeName),role:'field'}
+    }
     const role=a.role
     a=Engine.locate({...a,invoke:true},matches())
     if(role)a.role=role
@@ -1238,7 +1369,30 @@ async function sequence(actions,request,id,initial='',queue=null){
  }
  return next(0)
 }
-let prepared=null
+let prepared=null,typedPlan=null,parseTimer
+function invalidateDraft(){
+ clearTimeout(parseTimer)
+ typedPlan=null
+ delete $('composer').dataset.steps
+}
+function prepareDraft(){
+ invalidateDraft()
+ if(review||running||mic||guideTurn||$('route').value!=='local')return
+ // Only prepare syntax. No observation, provider call or input before Send.
+ parseTimer=setTimeout(()=>{
+  const raw=$('command').value.trim()
+  if(!raw||raw.length>220||review||running||mic||guideTurn||$('route').value!=='local'||
+    Routing.sensitive.test(raw)||Routing.secrets.test(raw)||Routing.privateView.test(raw)||safetyStop(raw))return
+  const normalized=commandText(raw)
+  const lookup=Requests.guided(normalized)||Requests.placement(normalized)||Requests.appLookup(normalized)
+  if(!lookup)return
+  const field=Requests.formPlan(lookup.action)
+  if(!field)return
+  typedPlan={normalized,lookup,until:performance.now()+3000}
+  $('composer').dataset.steps=String(field.actions.length+1+(lookup.app?1:0))
+  parseTimer=setTimeout(invalidateDraft,3000)
+ },90)
+}
 let previewKey=''
 function previewGuide(words=''){
  const args=words&&handsFree&&!review&&!running&&!waitingVoice&&Engine.previewPoint(words)
@@ -1282,7 +1436,7 @@ function startTimer(seconds){
  let handle=setTimeout(ring,Math.min(seconds*1000,60000))
  timers.add(handle)
 }
-let clearHint,choiceTimer,appOptions=[]
+let clearHint,choiceTimer,appOptions=[],speechSuggestion=false
 function listeningHint(text){
  clearTimeout(clearHint)
  feedback(text)
@@ -1704,6 +1858,25 @@ function safetyReview(item){
  report('Approve '+action+'? '+(item.summary||'')+' You can cancel for three seconds after approval.','Review')
 }
 let echoUntil=0,lastSpokenAnswer='',utterance=0
+async function verifySite(item){
+ const [,kind,query,provider]=item.args
+ if(kind!=='site')return
+ const onset=utterance,deadline=performance.now()+6000
+ const live=()=>item.id===epoch&&utterance===onset&&!running&&!review&&page==='bar'
+ let delay=90
+ while(live()&&performance.now()<deadline){
+  await new Promise(resolve=>setTimeout(resolve,delay))
+  if(!live())return
+  const result=await call('browserResults',provider,query)
+  if(!live())return
+  if(typeof result==='string'&&/^\d+:\d+$/.test(result)){
+   report('Verified the search URL on '+provider+'.','SkyGlide')
+   return
+  }
+  delay=Math.min(500,delay*2)
+ }
+ if(live())report('Search URL not verified. Check the active browser tab.','SkyGlide')
+}
 async function verifySpokenLaunch(item){
  const [,kind,name]=item.args
  if(!handsFree||!$('duplex').checked||!$('speak').checked||mic!=='on'||!['open','installed'].includes(kind))return
@@ -1851,6 +2024,7 @@ async function run(text,spoken=false){
  // cancel() revokes every native capability. Carry over only the matching
  // local parse, never focus, control coordinates, consent or a window ticket.
  const cached=spoken&&prepared?.normalized===commandText(text)&&prepared.until>performance.now()?prepared:null
+ const draftPlan=!spoken&&typedPlan?.normalized===commandText(text)&&typedPlan.until>performance.now()?typedPlan:null
  const priorGuide=guideReference
  setGuide()
  cancel(false);const id=epoch;running=true;startedAt=performance.now()
@@ -2046,6 +2220,7 @@ async function run(text,spoken=false){
    return
   }
   if(/^nyx\b/i.test(normalized)){
+   checkUnmetered()
    const job=Assisted.nyxRequest(normalized)
    if(!job)throw Error('Try “Nyx: compare the visible prices” or “Nyx live”.')
    if(!await call('nyxReady')){
@@ -2160,7 +2335,8 @@ async function run(text,spoken=false){
   if(seconds){
    startTimer(seconds);running=false;measure();report('Timer · '+seconds+' s','SkyGlide');return
   }
-  const plan=cached?.plan||BrowserTasks.parse(normalized)
+  const lookup=(draftPlan?.normalized===normalized&&draftPlan.lookup)||Requests.guided(normalized)||Requests.placement(normalized)||Requests.appLookup(normalized)
+  const plan=lookup?null:cached?.plan||BrowserTasks.parse(normalized)
   if(plan?.[0].kind==='listTabs'){
    const frame=await call('look','basic')
    if(id!==epoch)return
@@ -2190,14 +2366,15 @@ async function run(text,spoken=false){
    if(Tasks.blocked.test(intent.value))throw Error('Keep sensitive information out of voice drafts.')
    return await sequence([{kind:'open',value:'notepad'},Engine.check({kind:'type',value:intent.value})],normalized,id)
   }
-  const scoped=Requests.context(normalized)
+  const scoped=lookup||Requests.context(normalized)
   const field=Requests.formPlan(scoped?.action||normalized)
   if(field){
    const check=field.fields?normalized.replace(/[, ]+(?:do not|don['’]t) submit[.!]?$/i,''):normalized
    if(Tasks.blocked.test(check)||Assisted.blocked(check)||Routing.sensitive.test(check)||/@|\d{5,}/.test(check))
     throw Error('Keep sensitive data out of automatic drafts.')
    const values=field.fields||[field]
-   const write=[...field.actions,...values.flatMap((v,i)=>[
+   const navigation=field.actions.map(a=>a.kind==='click'?{...a,namedNavigation:true,waitForName:!!lookup?.wait}:a)
+   const write=[...navigation,...values.flatMap((v,i)=>[
     {kind:'click',label:v.name,fieldTarget:true,required:values.length>1?values.slice(i).map(r=>r.name):null},
     {...Engine.check({kind:'type',value:v.text}),fieldName:v.name}
    ])]
@@ -2219,7 +2396,7 @@ async function run(text,spoken=false){
     // Find the app's own search control. Do not replace an app search
     // with a global web search or submit the field with Enter.
     if(query&&['chrome','edge','brave','firefox','browser'].includes(launch?.value))tail=['search for '+query[1]]
-    else if(query)tail=['click search','type '+query[1]]
+    else if(query)throw Error('Name a public Search field and a single short query. Nothing entered.')
     if(tail.every(x=>Engine.direct(x))){
      const perform=async (name,ticket)=>{
       const command='open '+name+' then '+tail.join(' then ')
@@ -2478,11 +2655,17 @@ async function apply(item){
   const delay={Deliberate:450,Balanced:flight?.pending>1&&!navigation?80:0,Fast:0}[$('pace').value]
   if(delay)await new Promise(resolve=>setTimeout(resolve,delay))
   if(item.id!==epoch)return
-  if(flight?.blocked)await flight.blocked
+  while(item.id===epoch&&flight?.blocked)await flight.blocked
   if(item.id!==epoch)return
   const acknowledged=VoiceMetrics.dispatch()
+  const plan=flight,revision=plan?.revision
   await call('arm')
   if(item.id!==epoch)return
+  if(plan&&(plan!==flight||plan.blocked||revision!==plan.revision)){
+   cancel(false)
+   report('Input cancelled during pause. Repeat the step to recheck the target.','Stopped')
+   return
+  }
   const result=item.draft?await call('writeEmptyNote',item.draft):await call('act',...item.args)
   if(item.id===epoch)acknowledged()
   if(item.id===epoch&&item.reference)setGuide(item.reference)
@@ -2490,6 +2673,7 @@ async function apply(item){
   if(item.id===epoch&&item.after)return await item.after(result)
   if(item.id===epoch&&result==='verifiedField'){measure();running=false;report('Verified the draft in the field. Nothing submitted.','SkyGlide');return}
   if(item.id===epoch){measure();running=false;report(item.args[1]==='site'?'Opening search results on '+item.args[3]+'…':item.args[1]==='folder'?'Created '+item.args[2]+' in '+item.args[3]+'.':['installed','open'].includes(item.args[1])?'Opening '+item.args[2]+'…':'Input sent.','SkyGlide')
+   if(item.args[1]==='site')verifySite(item).catch(()=>{if(item.id===epoch&&!running&&!review)listeningHint('Check the browser tab. Search URL not verified.')})
    verifySpokenLaunch(item).catch(()=>{if(item.id===epoch)listeningHint('Could not verify the active app')})
   }
  }catch(e){if(item.id===epoch){flight=null;running=false;report(error(e),'Stopped')}}
@@ -2497,6 +2681,7 @@ async function apply(item){
 }
 $('approve').onclick=e=>review?.gemini?(e.isTrusted&&(review.action?executeAction(review.gemini,true):submitGuide(review.gemini))):apply(review)
 $('command').oninput=()=>{
+ prepareDraft()
  if(guideTurn){
   // Revoke before accepting a replacement. Never carry an approval into a new turn.
   const previous=guideTurn
@@ -2602,7 +2787,7 @@ window.signal=(name,data)=>{
  if(name==='target'&&(review||running)&&$('label').textContent!=='Working'){cancel(false);report('Active window changed. Ask again.','Stopped');resume();return}
  if(name==='preferences'&&page==='bar')return $('gear').click()
  if(name==='layout'){layout();return}
- if(name==='focus'){if(page==='settings'||(page==='setup'&&step===2))inputs();if(page==='bar')layout();if(page==='bar')$('command').focus();return}
+ if(name==='focus'){folded=false;if(page==='settings'||(page==='setup'&&step===2))inputs();if(page==='bar')layout();if(page==='bar')$('command').focus();return}
  if(name==='inputsChanged'&&(page==='settings'||(page==='setup'&&step===2)))return inputs()
  if(name==='holdVoice'){
   if(page==='bar'&&!running&&!review&&!mic&&!waitingVoice)listen(false,false,'',true)
@@ -2662,6 +2847,12 @@ window.signal=(name,data)=>{
   const message=data||'Your input changed. Check Settings.'
   if(test)return feedback(message)
   if(device&&/unavailable|disconnected|unplugged|no longer connected/i.test(message)){
+   if(handsFree&&device.startsWith('{')&&device.includes('}:')){
+    report('Selected microphone disconnected. Waiting for the same input. Press Stop to cancel.','Microphone')
+    $('cancel').textContent='Stop'
+    waitForHeadset()
+    return
+   }
    cancel();return report(message+' Reconnect it and tap the mic, or pick Automatic in Settings.','Microphone')
   }
   if(!handsFree)return report(message,'Microphone')
@@ -2690,6 +2881,7 @@ window.signal=(name,data)=>{
   name='micError'
  }
  if(name==='micReady'){
+  clearTimeout(openingTimer)
   retries=0
   if($('label').textContent==='Microphone'&&page==='bar'&&!review&&!running)report()
   if(!levelTest&&(mic==='test'||!handsFree)){
@@ -2700,6 +2892,7 @@ window.signal=(name,data)=>{
  }
  if(name==='soundEnd'&&mic==='on'&&!review&&!running){if(standby&&handsFree)return feedback(standbyHint);listeningHint('Recognizing…');return}
  if(name==='soundStart'){
+  if(speechSuggestion)report()
   ++utterance
   if(handsFree&&$('duplex').checked&&performance.now()<echoUntil)overlap=true
   if(waitingVoice&&handsFree&&(!stream||$('duplex').checked)){
@@ -2747,7 +2940,7 @@ window.signal=(name,data)=>{
  if(name==='partial'&&data){
   previewGuide(data)
   if(Routing.secrets.test(data))return
-  if(flight&&/^wait(?! +(for|until)\b)\b/i.test(data.trim()))pausePlan()
+  if(flight&&/^(?:wait(?! +(for|until)\b)|instead|actually|change of plan)\b/i.test(data.trim()))pausePlan()
   prepare(data)
   heardSound=true
   if(handsFree&&/^(?:stop|cancel|stop listening)[.!]?$/i.test(data.trim()))return cancel()
@@ -2773,7 +2966,18 @@ window.signal=(name,data)=>{
  }
  if(name==='uncertain'&&mic==='on'&&!running&&!review){
   if(/^(?:stop|cancel|stop listening)[.!?]?$/i.test(data.trim()))return cancel()
-  // A recognized phrase is not evidence of acoustic confidence.
+  // Never display arbitrary low-confidence text, including private drafts.
+  const idea=Desktop.translate(data).trim().toLowerCase().replace(/[.!?।]+$/,'')
+  if(handsFree&&!stream&&!standby&&!appOptions.length&&/^(?:open (?:calculator|chrome|notepad)|scroll (?:up|down)|(?:new|next|previous) tab|zoom (?:in|out))$/.test(idea)){
+   prepared=null
+   const turn=utterance,session=micSession,id=epoch
+   report('Unclear · “'+idea+'”? Repeat or edit.','Listening')
+   speechSuggestion=true
+   const current=()=>speechSuggestion&&turn===utterance&&id===epoch&&session===micSession&&mic==='on'&&!running&&!review
+   controls([['Edit suggestion',()=>{if(current())editDraft(idea)}]])
+   choiceTimer=setTimeout(()=>{if(current())report()},5000)
+   return
+  }
   return repeatSpeech()
  }
  if(name==='micError'&&mic==='on'){cancel();report(data,'Microphone');return}
@@ -2784,6 +2988,19 @@ window.signal=(name,data)=>{
    retries=0
    if(running&&!flight&&!review&&name==='heard'&&$('label').textContent==='Thinking'&&routedVoice(data))return run(routedVoice(data),true)
    if(running&&flight&&name==='heard'&&steerPlan(data))return
+   // Replace the entire pending plan, including delayed launches. Only a
+   // confident final can request a new action. An unclear correction stops.
+   if(running&&flight&&!review&&name==='heard'){
+    const correction=data.trim().match(/^(?:(?:hey[, ]+)?sky *glide[, ]+)?(?:instead|actually|change of plan)[, .!]+(.+)$/i)
+    if(correction){
+     const next=Desktop.translate(correction[1])
+     cancel(false)
+     const request=routedVoice(next)
+     if(!request||!/^(?:open|start|launch|click|tap|scroll|switch to|go to|go back|search for|new tab|previous tab|next tab|zoom in|zoom out)\b/i.test(request))
+      return report('Previous task stopped. Say the new command again.','Stopped')
+     return run(request,true)
+    }
+   }
    if(running&&flight?.blocked&&!review){
     if(name==='heard'&&routedVoice(data)){
      cancel(false)
@@ -2822,6 +3039,7 @@ async function boot(){
  stopMic()
  try{prefs=JSON.parse(await call('personal')||'{}')||{}}catch{}
  await changeShortcut(prefs.glide?.shortcut||'space')
+ $('budgetLock').checked=prefs.glide?.budgetLock===true
  $('barStyle').value=prefs.glide?.barStyle||'inline'
  $('theme').value=['light','dark','system'].includes(prefs.glide?.theme)?prefs.glide.theme:'system'
  $('reduce').checked=!!prefs.glide?.reduced

@@ -67,10 +67,11 @@ class CaptureConsentDeviceTest {
             scenario.onActivity { screen ->
                 screen.onRequestPermissionsResult(9, arrayOf(Manifest.permission.RECORD_AUDIO),
                     intArrayOf(PackageManager.PERMISSION_GRANTED))
-                screen.assertIdle("Permission granted. Tap Check English speech when ready.")
-                assertTrue(screen.controls().filterIsInstance<Button>().any {
-                    it.text.toString() == "Check English speech" && it.isEnabled
-                })
+                screen.assertIdle("Permission granted. Tap your language check when ready.")
+                val choices = screen.controls().filterIsInstance<Button>().filter { it.isEnabled }
+                for (language in listOf("English", "Hindi", "Telugu")) {
+                    assertTrue(language, choices.any { it.text.startsWith("Check $language ") })
+                }
             }
         }
     }

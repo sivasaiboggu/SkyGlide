@@ -620,7 +620,7 @@ string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false,IUI
  FAILED(ua->CreatePropertyCondition(UIA_IsOffscreenPropertyId,v,&cond.p))||
  FAILED(root->FindAllBuildCache(TreeScope_Descendants,cond.p,cache.p,&list.p))||!list.p)return "[]";
  int n=0;
- if(FAILED(list->get_Length(&n))||(guide&&n>400))return "null";
+ if(FAILED(list->get_Length(&n))||((guide||fields)&&n>400))return "null";
  string s="[";
  for(int i=0;i<min(n,400);++i){
  Com<IUIAutomationElement> el;BOOL secret=TRUE;RECT r{};BSTR name=nullptr;
@@ -628,7 +628,7 @@ string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false,IUI
  FAILED(el->get_CachedBoundingRectangle(&r))||r.right<=r.left||r.bottom<=r.top)continue;
  int x=(r.left+r.right)/2,y=(r.top+r.bottom)/2;
  const char* role="";
- if(document){
+ if(document&&!fields){
   // Do not export edit values or static document text as controls.
   CONTROLTYPEID type{};BOOL enabled=FALSE;
   if(FAILED(el->get_CachedControlType(&type))||FAILED(el->get_CachedIsEnabled(&enabled))||!enabled||
@@ -949,8 +949,10 @@ void localCapture(int id,bool diagnostic,const string& endpoint,const string& pr
  GetUserDefaultLocaleName(locale,LOCALE_NAME_MAX_LENGTH);
  string language=!_wcsnicmp(locale,L"te",2)?"te":!_wcsnicmp(locale,L"hi",2)?"hi":"en";
  if(!profile.empty())language=profile.substr(6,2);
- const bool small=profile.size()>8&&profile.substr(8)==":small";
- Speech::listen(id,language,true,diagnostic,endpoint,small,pinned,false,false,false,false,name);
+ const bool small=profile.empty()
+   ? (language=="hi"||language=="te")&&LocalVoice::smallAvailable()
+   : profile.size()>8&&profile.substr(8)==":small";
+ Speech::listen(id,language,true,diagnostic,endpoint,small,pinned,false,false,false,false,name,false,false,profile.empty()&&small);
 }
 void testLevel(int id,UINT device,bool playback,bool sampleTest,string route){
  auto source=!route.empty()?wide(route):(playback||device==WAVE_MAPPER)?wstring{}:endpointID(device);
@@ -1100,6 +1102,27 @@ bool emptyField(IUIAutomationElement* field,Com<IUIAutomationValuePattern>& patt
     !pattern.p||FAILED(pattern->get_CurrentIsReadOnly(&flag))||flag||
     FAILED(pattern->get_CurrentValue(&value)))return false;
  bool empty=SysStringLen(value)==0;SysFreeString(value);return empty;
+}
+// Chromium posts the renderer edit asynchronously. Poll only the same
+// focused provider. Never retry SetValue, and reject a conflicting value.
+bool verifyFieldValue(IUIAutomationElement* expected,IUIAutomationValuePattern* pattern,const wstring& words){
+ if(!expected||!pattern||words.empty())return false;
+ for(int i=0;i<8;i++){
+  if(i)Sleep(16);
+  Com<IUIAutomationElement> current;
+  BOOL equal=FALSE,secret=TRUE;
+  if(!Browser::unchanged()||FAILED(ua->GetFocusedElement(&current.p))||!current.p||
+     FAILED(ua->CompareElements(current.p,expected,&equal))||!equal||
+     FAILED(current->get_CurrentIsPassword(&secret))||secret)return false;
+  BSTR actual=nullptr;
+  HRESULT status=pattern->get_CurrentValue(&actual);
+  bool empty=!SysStringLen(actual);
+  bool exact=actual&&words==wstring(actual,SysStringLen(actual));
+  SysFreeString(actual);
+  if(FAILED(status))return false;
+  if(!empty)return exact&&Browser::unchanged();
+ }
+ return false;
 }
 string speakingTurn;
 bool speakingGemini=false;
@@ -1532,7 +1555,8 @@ void bridge(const char* id,const char* raw,void*){
   reduced=a[7]=="still"||(SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION,0,&effects,0)&&!effects);
   sheet=a[4]=="sheet";
   userSize=sheet?(a[5]=="setup"?&setupSize:&settingsSize):nullptr;
-  panelWidth=userSize&&userSize->width?userSize->width:clamp(atoi(a[3].c_str()),280,740);
+  const bool collapsed=!sheet&&inlineBar&&arg=="52"&&a[3]=="52";
+  panelWidth=collapsed?52:userSize&&userSize->width?userSize->width:clamp(atoi(a[3].c_str()),280,740);
   resizeBar(userSize&&userSize->height?userSize->height:clamp(atoi(arg.c_str()),52,740));
  }
  if(op=="micSettings"){done((INT_PTR)ShellExecuteW(bar,L"open",L"ms-settings:privacy-microphone",nullptr,nullptr,SW_SHOW)>32?"true":"false");return;}
@@ -1642,7 +1666,7 @@ void bridge(const char* id,const char* raw,void*){
   if(!Notepad::draft||Notepad::draft->chars||!Notepad::write(arg)){
    armed=false;Notepad::clear();bad("Check Notepad before retrying. The editor or document changed.");return;
   }
-  done("true");return;
+  done(quote("verifiedField"));return;
  }
  if(op=="notepadReview"||op=="notepadWrite"){
   if(!listening||dockTalk||watch.hwnd){
@@ -1734,10 +1758,11 @@ void bridge(const char* id,const char* raw,void*){
  }
  const bool guideLabels=arg=="labels"&&(a[3]=="watchLabel"||a[3]=="guideRepeat");
  Browser::View pageView;
- if(arg=="labels"&&a[3]=="planner"&&browserWindow(bound)&&(!pageView.read(bound)||!pageView.document)){
+ if(((arg=="labels"&&a[3]=="planner")||arg=="fields")&&browserWindow(bound)&&(!pageView.read(bound)||!pageView.document)){
   bad("No unique browser document. Close split view or focus the page and try again.");return;
  }
  string names=arg=="basic"||arg=="layout"||arg=="image"?"[]":controls(bound,arg=="buttons",arg=="fields",guideLabels,pageView.document.get());
+ if(arg=="fields"&&names=="null"){bad("Too many controls to identify a unique field. Narrow the view and retry.");return;}
  if(pageView.document&&(!same()||GetForegroundWindow()!=bound||protectedFocus())){
   bad("The browser changed while reading. Ask again.");return;
  }
@@ -2047,6 +2072,7 @@ void bridge(const char* id,const char* raw,void*){
  bool invoke=kind=="click"&&a[7]=="invoke";
  AccessibleAction pattern;
  Com<IUIAutomationValuePattern> field;
+ Com<IUIAutomationElement> writtenField;
  bool form=kind=="type"&&a[10]=="form";
  if(op=="mark"){
  releaseField();
@@ -2070,6 +2096,7 @@ void bridge(const char* id,const char* raw,void*){
  FAILED(ua->CompareElements(proposedField,now.p,&equal))||!equal){
  releaseField();bad("The focused control changed. Ask again.");return;}
  if(form&&!emptyField(now.p,field,a[11])){releaseField();bad("The field changed. Check it and ask again.");return;}
+ if(form){writtenField.p=now.p;now.p=nullptr;}
  releaseField();
  }
  if(at&&kind!="scroll"){
@@ -2101,10 +2128,7 @@ void bridge(const char* id,const char* raw,void*){
   ok=text&&SUCCEEDED(field->SetValue(text));SysFreeString(text);
   // Read back through the same provider. Only a status leaves this process.
   ++ticket;completedTicket=ticket-1;
-  BSTR actual=nullptr;
-  const bool verified=ok&&bound==GetForegroundWindow()&&same()&&!protectedFocus()&&
-    SUCCEEDED(field->get_CurrentValue(&actual))&&actual&&wstring(actual,SysStringLen(actual))==words;
-  SysFreeString(actual);
+  const bool verified=ok&&verifyFieldValue(writtenField.p,field.p,words);
   if(!verified){bad("Could not verify the draft. Check the field before trying again.");return;}
   done(quote("verifiedField"));return;
  }else if(kind=="type")ok=sendText(wide(value));

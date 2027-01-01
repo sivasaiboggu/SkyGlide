@@ -34,3 +34,15 @@ def generate(out):
 
 if __name__ == "__main__":
     generate(Path("dist/speech-probes"))
+
+    # Optional runtime comparison. Synthetic files only, outside the packaged app.
+    import os
+    import sys
+    if os.environ.get("SKYGLIDE_COMPARE_INDIC") == "1":
+        with tempfile.TemporaryDirectory() as folder:
+            result = subprocess.run([sys.executable, "-m", "pip", "install", "--target", folder,
+                                     "--disable-pip-version-check", "numpy==2.2.6", "onnxruntime==1.22.1"])
+            if not result.returncode:
+                result = subprocess.run([sys.executable, "tests/indic_compare.py"],
+                                        env={**os.environ, "PYTHONPATH": folder})
+            print("Offline comparison exit", result.returncode)

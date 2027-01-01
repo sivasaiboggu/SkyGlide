@@ -28,6 +28,7 @@ internal class HomeVoice(private val context: Context) {
     private var recognizer: SpeechRecognizer? = null
     private var misses = 0
     private val recovery = SpeechRecovery()
+    private lateinit var languages: SpeechLanguages
     private var route = GuideSpeech.LOCAL
     private var session = 0
     private var continuous = false
@@ -68,6 +69,8 @@ internal class HomeVoice(private val context: Context) {
         if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED)
             return stop("Allow microphone access in App info.")
         if (!source.available(context)) return stop("Speech service unavailable. Check voice settings.")
+        languages = SpeechLanguages(context.getSharedPreferences("appearance", Context.MODE_PRIVATE)
+            .getString("language", "").orEmpty())
         route = source
         continuous = repeat
         standby = VoiceStandby()
@@ -165,8 +168,25 @@ internal class HomeVoice(private val context: Context) {
                 override fun onEvent(eventType: Int, params: Bundle?) = Unit
                 override fun onError(error: Int) {
                     if (!current()) return
+                    if (route != GuideSpeech.SYSTEM && languages.advance(error)) {
+                        handler.removeCallbacks(timeout)
+                        release()
+                        phase = Phase.RETRY
+                        caption = "Trying on-device speech · " + languages.current
+                        schedule(ticket, onCommand, 350)
+                        return
+                    }
                     val detail = if (route == GuideSpeech.SYSTEM) speechFailure(error) else talkMicFailure(error)
                     when (error) {
+                        SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> {
+                            if (!continuous) return stop(detail)
+                            handler.removeCallbacks(timeout)
+                            release()
+                            phase = Phase.RETRY
+                            caption = "Speech service busy · retrying in 30 seconds"
+                            schedule(ticket, onCommand, 30000)
+                        }
+                        SpeechRecognizer.ERROR_SERVER,
                         SpeechRecognizer.ERROR_NETWORK,
                         SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
                         SpeechRecognizer.ERROR_AUDIO,
@@ -185,7 +205,7 @@ internal class HomeVoice(private val context: Context) {
                     stage = stage.ready()
                     phase = Phase.READY
                     awaitSpeech()
-                    if (words.isNotBlank()) caption = if (standby.required) standby.hint else words.take(70)
+                    if (words.isNotBlank()) caption = if (standby.required) standby.hint else speechCaption(words)
                 }
                 override fun onResults(results: Bundle?) {
                     if (!current()) return
@@ -197,7 +217,7 @@ internal class HomeVoice(private val context: Context) {
                     if (!endConversation(words) && words.isNotBlank() && needsRepeat(confidence)) {
                         if (continuous) {
                             next("")
-                            caption = "Heard “" + words.take(48) + "” · say it again to clarify"
+                            caption = if (standby.required) standby.hint else "Unclear speech · please repeat"
                         } else stop("Unclear speech. Check your microphone and try again.")
                         return
                     }
@@ -207,10 +227,8 @@ internal class HomeVoice(private val context: Context) {
                 }
             })
             arm(8000, "Speech did not start. Check your language pack in Voice setup.")
-            local.startListening(localSpeechRequest(context.getSharedPreferences("appearance", Context.MODE_PRIVATE)
-                .getString("language", "").orEmpty(), true).apply {
-                if (route == GuideSpeech.SYSTEM) removeExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE)
-            })
+            local.startListening(languages.request(route != GuideSpeech.SYSTEM))
+            if (route != GuideSpeech.SYSTEM) languages.observePacks(local, context)
         } catch (_: SecurityException) {
             stop("Check microphone permission in App info.")
         } catch (_: RuntimeException) {

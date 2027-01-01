@@ -16,7 +16,7 @@ struct AccessibleAction {
 };
 bool draftLabel(wstring label){
  CharLowerBuffW(label.data(),DWORD(label.size()));
- return label==L"search"||label==L"search box"||label==L"find"||label==L"filter"||
+ return label==L"search"||label==L"search box"||label==L"search field"||label==L"search bar"||label==L"find"||label==L"filter"||
         label==L"subject"||label==L"company"||label==L"country"||label==L"title"||label==L"first name"||label==L"last name"||label==L"city";
 }
 bool buttonPattern(POINT p,const string& label,bool review,AccessibleAction& pattern,const string& role=""){
@@ -36,7 +36,8 @@ bool buttonPattern(POINT p,const string& label,bool review,AccessibleAction& pat
    if(FAILED(el->get_CurrentName(&name))||!name)return false;
    bool exact=label==utf(wstring(name,SysStringLen(name)));SysFreeString(name);
    if(!exact)return false;
-   if(!role.empty()&&!((role=="button"&&type==UIA_ButtonControlTypeId)||
+   if(!role.empty()&&!((role=="field"&&type==UIA_EditControlTypeId)||
+                      (role=="button"&&type==UIA_ButtonControlTypeId)||
                       (role=="link"&&type==UIA_HyperlinkControlTypeId)||
                       (role=="list item"&&type==UIA_ListItemControlTypeId)||
                       (role=="menu item"&&type==UIA_MenuItemControlTypeId)||

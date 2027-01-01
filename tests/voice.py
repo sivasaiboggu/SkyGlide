@@ -56,7 +56,7 @@ try:
     if probes.exists():
         def probe_model(model, variant):
             rows = []
-            for lang in ('en', 'hi', 'te'):
+            for lang in ('en', 'hi', 'te', 'auto'):
                 assert engine.sky_decode(model, bytes(64000), 32000, lang.encode(), result, len(result), None, None) == 0
                 assert not result.value
             for path in sorted(probes.glob('*.wav')):
@@ -67,6 +67,13 @@ try:
                 assert state >= 0
                 rows.append([path.stem, state, result.value.decode().strip()])
                 print('Language probe', variant, path.stem, state, ascii(rows[-1][2]), round(time.monotonic()-start, 3))
+                if variant == "base" and state == 1 and 4800 <= len(block)//2 <= 64000:
+                    start = time.monotonic()
+                    retry = engine.sky_decode(model, block, len(block)//2, b'auto', result, len(result), None, None)
+                    assert retry in (0, 1, 2)
+                    # A second guess must never replace the replay's actual primary state.
+                    print('Detector draft only', path.stem, retry, ascii(result.value.decode().strip()),
+                          round(time.monotonic()-start, 3))
             assert len(rows) == 9
             (fixtures / (variant + "-language.json")).write_text(json.dumps(rows), encoding='utf-8')
         probe_model(ctx, "base")
@@ -102,6 +109,8 @@ try:
         def transcript(value):
             return value.lower().strip().rstrip(".!?").replace("skyglide", "sky glide")
         exact = sum(transcript(actual) == transcript(expected) for expected, _, actual in replay)
+        print("English confident exact / total", sum(state == 2 and transcript(actual) == transcript(expected)
+              for expected, state, actual in replay), len(clips))
         print("Normalized transcript matches including review-only drafts", exact, "of", len(replay))
         assert exact >= 29, "Transcript regression"
         wakes = {"hey glide", "hey sky glide"}
@@ -130,7 +139,7 @@ try:
             confident += status == 2 and words == path.stem
             print("English turn", path.stem, status, ascii(words))
         print("English chained transcripts / confident / total", matches, confident, len(turns))
-        assert matches > 0
+        assert matches >= 5 and confident >= 5, "English multi-step speech accuracy regressed"
         abort = c.CFUNCTYPE(c.c_bool, c.c_void_p)(lambda _: True)
         assert engine.sky_decode(ctx, clip, len(clip)//2, b'en', result, len(result), abort, None) == -1
         assert not result.value

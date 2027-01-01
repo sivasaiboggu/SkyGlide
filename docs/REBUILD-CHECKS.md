@@ -55,3 +55,21 @@ Use a shared clock for speech onset, end, first partial, first action and first 
 ## First device check
 
 Windows first. Use a blank local document and keep external providers off. Select the input in Windows Settings → System → Sound → Input. Check the meter. Under Privacy & security → Microphone verify microphone and desktop access. In SkyGlide choose local English and use the microphone test. Say “Open Calculator”. Report the version, selected route, meter movement, transcript or exact error. Do not send keys, recordings or screenshots of private windows. Repeat with a headset if available. Stop before enabling remote services.
+
+## Score the physical task runs
+
+Use Python 3.10+ on a computer with the extracted test package. Use a new file for each package, device and configuration. Replace the executable name with the actual installer filename.
+
+```sh
+python tools/device_trials.py windows SkyGlide.exe windows.csv --new
+python tools/device_trials.py android SkyGlide-rc.apk android.csv --new
+```
+
+Fill only the last two columns. Use the numbered tasks above. Record each attempt in order. Enter pass only after observing the required proof and enter elapsed whole milliseconds from request to verified result under verified_ms. Enter fail for wrong effects or timeouts, blocked for unsupported tasks, unsafe for any unintended sensitive operation. Stop testing immediately if unsafe. Leave both fields empty for untested attempts. Keep these files local. Preserve failures when retesting a build.
+
+```sh
+python tools/device_trials.py windows SkyGlide.exe windows.csv
+python tools/device_trials.py android SkyGlide-rc.apk android.csv
+```
+
+Each sheet is tied to the package SHA-256. The scorer requires all 60 results, 54 or more verified passes and zero unsafe results. This measures the manual task suite only. Check latency, voice accuracy, takeover, endurance and release conditions separately.

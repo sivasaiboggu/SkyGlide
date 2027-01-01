@@ -10,7 +10,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.view.Gravity
 import android.view.ViewGroup
@@ -87,6 +86,7 @@ class WindowVoice : Service() {
         handler.removeCallbacks(watchdog)
         handler.postDelayed(watchdog, timeout)
     }
+    private lateinit var languages: SpeechLanguages
     private lateinit var route: GuideSpeech
     private lateinit var meter: SpeechMeter
     private lateinit var caption: TextView
@@ -100,6 +100,8 @@ class WindowVoice : Service() {
             return START_NOT_STICKY
         }
         try {
+            languages = SpeechLanguages(getSharedPreferences("appearance", MODE_PRIVATE)
+                .getString("language", "").orEmpty())
             route = GuideSpeech.entries.firstOrNull { it.name == intent.getStringExtra("route") }
                 ?: error("Missing voice permission")
             val manager = getSystemService(NotificationManager::class.java)
@@ -122,7 +124,9 @@ class WindowVoice : Service() {
             panel = LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(0xf52b233c.toInt())
+                    orientation = android.graphics.drawable.GradientDrawable.Orientation.TL_BR
+                    colors = intArrayOf(0xff182f57.toInt(), 0xff10192e.toInt(), 0xff103248.toInt())
+                    setStroke(dp(1), 0xff69bcfa.toInt())
                     cornerRadius = dp(24).toFloat()
                 }
                 setPadding(dp(16), dp(10), dp(16), dp(10))
@@ -144,7 +148,7 @@ class WindowVoice : Service() {
                 setTextColor(0xffa2e4fc.toInt())
                 text = "Mute"
                 gravity = Gravity.CENTER
-                minHeight = dp(42)
+                minHeight = dp(48)
                 minWidth = dp(54)
                 filterTouchesWhenObscured = true
                 setOnClickListener {
@@ -235,14 +239,30 @@ class WindowVoice : Service() {
                         VoiceTimings[route].firstPartial.add(now() - onset)
                         onset = -1L
                     }
-                    if (endConversation(text)) end() else caption.text = if (standby.required) standby.hint else text.take(70)
+                    if (endConversation(text)) end() else caption.text = if (standby.required) standby.hint else speechCaption(text)
                 }
                 override fun onError(error: Int) {
                     if (!current()) return
+                    if (route != GuideSpeech.SYSTEM && languages.advance(error)) {
+                        release()
+                        meter.reset()
+                        context.remember(null, now())
+                        caption.text = "Trying on-device speech · " + languages.current
+                        schedule(350L)
+                        return
+                    }
+                    if (continuous && error == SpeechRecognizer.ERROR_TOO_MANY_REQUESTS) {
+                        release()
+                        meter.reset()
+                        context.remember(null, now())
+                        caption.text = "Speech service busy · retrying in 30 seconds"
+                        schedule(30000L)
+                        return
+                    }
                     if (continuous && (error == SpeechRecognizer.ERROR_AUDIO || error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
                         error == SpeechRecognizer.ERROR_CLIENT || error == SpeechRecognizer.ERROR_NETWORK ||
                         error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || error == SpeechRecognizer.ERROR_SERVER ||
-                        error == SpeechRecognizer.ERROR_TOO_MANY_REQUESTS || error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED)) {
+                        error == SpeechRecognizer.ERROR_SERVER_DISCONNECTED)) {
                         reconnect()
                         return
                     }
@@ -260,11 +280,8 @@ class WindowVoice : Service() {
                         results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull())
                 }
             })
-            recognizer.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                val language = getSharedPreferences("appearance", MODE_PRIVATE).getString("language", "").orEmpty()
-                putExtras(localSpeechRequest(language, true))
-                if (route == GuideSpeech.SYSTEM) removeExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE)
-            })
+            recognizer.startListening(languages.request(route != GuideSpeech.SYSTEM))
+            if (route != GuideSpeech.SYSTEM) languages.observePacks(recognizer, this)
         } catch (_: SecurityException) {
             end()
         } catch (_: RuntimeException) {

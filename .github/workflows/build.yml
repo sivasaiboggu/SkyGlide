@@ -322,7 +322,7 @@ jobs:
 
   preview:
     name: Publish direct preview downloads
-    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    if: github.repository == 'sivasaiboggu/SkyGlide' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[publish-rc48] ')))
     needs: [android, device, installer, desktop, browsers]
     outputs:
       new_tag: ${{ steps.release.outputs.new_tag }}
@@ -335,7 +335,7 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
-      TAG: v0.12.0-rc.47
+      TAG: v0.12.0-rc.48
     steps:
       - name: Check whether this preview is already published
         id: version
@@ -401,8 +401,8 @@ jobs:
           done
           test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
           gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
-            --title "SkyGlide 0.12.0 release candidate 47" \
-            --notes "RC47 adds Voice Doctor, a bottom-docked Windows composer, Android hold-to-talk and drag-to-hide, and Gemini quota stops. This is an experimental developer preview for adult testers. Choose Local, Task or Guide in the floating bar. This update separates text providers from screen tasks, allows typed interruption on Windows, and refreshes Android captures after connection and quota waits. Windows and Android let you try Gemini demo offline or use your own Google AI Studio key with explicit consent for public test windows. Voice, images and commands can go to Google. People may review free inputs to improve products. Check quota and pricing first. Use the Gemini task guide in docs/GEMINI-TASKS.md. Phone screen tasks require Android 11+. Live model access and physical-device acceptance remain open. The development build uses a temporary self-signed certificate. Expect a Windows trust warning. Do not install the certificate as a trusted root. The unsigned compatibility build and Android APK with a temporary key are also for testing only. Check SHA256SUMS and GitHub attestations before testing." \
+            --title "SkyGlide 0.12.0 release candidate 48" \
+            --notes "RC48 adds local navigation before verified drafts, Android task pause and resume, and language pack checks. English is the primary command language. Hindi and Telugu remain experimental. Confirm the transcript before relying on a draft. This is an experimental developer preview for adult testers. Choose Local, Task or Guide in the floating bar. This update separates text providers from screen tasks, allows typed interruption on Windows, and refreshes Android captures after connection and quota waits. Windows and Android let you try Gemini demo offline or use your own Google AI Studio key with explicit consent for public test windows. Voice, images and commands can go to Google. People may review free inputs to improve products. Check quota and pricing first. Use the Gemini task guide in docs/GEMINI-TASKS.md. Phone screen tasks require Android 11+. Live model access and physical-device acceptance remain open. The development build uses a temporary self-signed certificate. Expect a Windows trust warning. Do not install the certificate as a trusted root. The unsigned compatibility build and Android APK with a temporary key are also for testing only. Check SHA256SUMS and GitHub attestations before testing." \
             SkyGlide-Setup-x64-development-signed.exe SkyGlide-Test.cer SkyGlide-Setup-x64-unsigned.exe SkyGlide-rc.apk SHA256SUMS.txt gallery/{home,review,tools,settings}.png
           echo "new_tag=$TAG" >> "$GITHUB_OUTPUT"
 

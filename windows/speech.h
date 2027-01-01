@@ -254,15 +254,15 @@ VoiceCapture::Start communications(int id,WAVEFORMATEX fmt,HANDLE signal,Consume
 }
 // Thirty-two 10 ms buffers leave room for scheduling jitter. Allow one
 // transcription at a time. Drop overlapping audio instead of queuing commands.
-void listen(int id,string language,bool embedded,bool diagnostic,string choice,bool small,UINT pinned=WAVE_MAPPER,bool meterOnly=false,bool playback=false,bool streaming=false,bool sampleTest=false,const string& pinnedName="",bool gemini=false,bool singleTurn=false){
+void listen(int id,string language,bool embedded,bool diagnostic,string choice,bool small,UINT pinned=WAVE_MAPPER,bool meterOnly=false,bool playback=false,bool streaming=false,bool sampleTest=false,const string& pinnedName="",bool gemini=false,bool singleTurn=false,bool automaticSmall=false){
  shared_ptr<LocalVoice::Decoder> engine;
  if(embedded){
   // User already started the mic. Buffer the selected input during model
   // verification and warm-up. No audio can be decoded by an invalid model.
   engine=make_shared<LocalVoice::Decoder>(id);
   if(id!=micEpoch)return;
-  thread([engine,id,small]{
-   try{if(id==micEpoch)engine->load(small);}catch(...){}
+  thread([engine,id,small,automaticSmall]{
+   try{if(id==micEpoch)engine->load(small,automaticSmall);}catch(...){}
    engine->loaded.set_value();
    if(id==micEpoch&&!engine->ctx)
     post("micError","Local speech pack missing or damaged. Reinstall SkyGlide or choose a Windows speech profile.",id);
@@ -371,6 +371,9 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
    return;
   }
   if(event==D::start){
+   // Invalidate an old recognizer immediately at speech onset. A new
+   // turn may be too short to produce a preview or a final transcript.
+   if(engine)++engine->revision;
    anchor={GetForegroundWindow(),voiceFocusEpoch.load(),epoch.load()};
    pre.take(clip);post("soundStart","",id);
   }
@@ -382,7 +385,9 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
    pending=make_unique<promise<bool>>();
    LocalVoice::dispatchClip(engine,clip,language,false,anchor,pending->get_future());
   }
-  if(engine&&gate.voiced>=45&&gate.frames%80==50&&!gate.quiet){
+  // Start the first disposable preview after 320 ms of sustained speech.
+  // Retain the normal cadence and final endpoint for actual actions.
+  if(engine&&event==D::more&&!pending&&gate.voiced>=26&&gate.frames%80==32&&!gate.quiet){
    LocalVoice::dispatchClip(engine,clip,language,true,anchor);
   }
   if(event==D::complete||event==D::reject){
@@ -497,7 +502,7 @@ void listen(int id,string language,bool embedded,bool diagnostic,string choice,b
  SecureZeroMemory(raw,sizeof raw);
  SecureZeroMemory(frame,sizeof frame);
  if(id==micEpoch&&running&&health.timeUp(GetTickCount64()))post("timeout","",id);
- else if(id==micEpoch)post("micError",running?captureFailure(health):
+ else if(id==micEpoch)post(diagnostic?"micError":"micRetry",running?captureFailure(health):
   "Could not start or continue recording from this microphone. Test it in Windows Sound > Input, then retry.",id);
 }
 }

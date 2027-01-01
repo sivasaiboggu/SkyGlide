@@ -27,6 +27,7 @@ def replay(panel, page, decoder, ctx):
     assert end > 50 and pause == 65
     clip = capture.stdout
     times = []
+    decode_ms = []
     for _ in range(20):
         page.evaluate("scrollTo(0,0)")
         page.wait_for_function("scrollY===0")
@@ -42,8 +43,12 @@ def replay(panel, page, decoder, ctx):
         page.wait_for_function("scrollY>0", timeout=2000)
         elapsed = (time.perf_counter()-start)*1000
         times.append(round(elapsed))
+        decode_ms.append(round((decoded - before) * 1000))
         print("Synthetic scroll ms decode / end to observed scroll / file speech region to scroll",
               round((decoded-before)*1000), round(elapsed), round(elapsed+(end-50)*10))
+    print("Decoder ms median / p95 / max", statistics.median(decode_ms), sorted(decode_ms)[18], max(decode_ms))
+    print("Misses where decoder alone consumed the remaining 820 ms after lookahead",
+          sum(t >= 1000 and d >= 820 for t, d in zip(times, decode_ms)))
     print("Synthetic end-to-scroll ms median / p95 / max / under 1 second",
           statistics.median(times), sorted(times)[18], max(times), sum(t < 1000 for t in times), "of", len(times))
 
@@ -88,9 +93,12 @@ with sync_playwright() as pw:
     for samples in sorted(build.glob("*-language.json")):
         for name, state, words in json.loads(samples.read_text()):
             actions.clear()
+            panel.evaluate("signal('soundStart','')")
             panel.evaluate("([k,w])=>signal(k,w)", ["heard" if state == 2 else "uncertain", words])
             allowed = [] if name.endswith("neutral") or state != 2 else [["scroll", "up" if name.endswith("up") else "down"]]
             print("Probe controller", samples.stem, name, state, actions)
             assert not actions or actions == allowed, name
+            print("Editable navigation suggestion", samples.stem, name,
+                  panel.get_by_text("Edit suggestion", exact=True).is_visible())
             assert not panel.is_visible("#approve")
     browser.close()

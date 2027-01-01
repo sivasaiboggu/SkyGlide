@@ -20,3 +20,18 @@ test('decline absent prices, model changes, stale clock, bad usage and excess re
  assert.equal(S.ledger(hold.row,'2026-12-27').reserved,0)
  assert.equal(S.settle(hold,'data: {"usage":{"prompt_tokens":-1,"completion_tokens":10}}\ndata: [DONE]').reserved,hold.amount)
 })
+test('month spans days, includes existing daily usage and fails closed at zero',()=>{
+ const prices={...config,monthly:hold.amount*2}
+ const ticket=S.reserveBoth(prices,p,hold.row,null,{text:'हिन्दी'},date)
+ assert.equal(ticket.month.reserved,hold.amount*2)
+ assert.equal(S.settleBoth(ticket,'data: [DONE]'),ticket)
+ const next=(monthly,day)=>S.reserveBoth(prices,p,ticket.row,monthly,{text:'हिन्दी'},day)
+ assert.throws(()=>next(ticket.month,'2026-12-27'),/Monthly/)
+ assert.throws(()=>next(ticket.month,'2026-11-30'))
+ assert.throws(()=>next({...ticket.month,spent:-1},date))
+ assert.equal(next(ticket.month,'2027-01-01').month.reserved,hold.amount)
+ for(const monthly of [0,undefined,-1,NaN])
+  assert.throws(()=>S.reserveBoth({...prices,monthly},p,null,null,{},date),/Monthly/)
+ const result=S.settleBoth(ticket,'data: {"usage":{"prompt_tokens":101,"completion_tokens":2}}\ndata: [DONE]')
+ assert.deepEqual(result.month,{spent:107,reserved:hold.amount,date:'2026-12-01'})
+})

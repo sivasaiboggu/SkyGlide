@@ -23,6 +23,31 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import java.lang.ref.WeakReference
 
+internal fun verifiedDraft(expected: String, field: Node): Boolean =
+    expected.isNotEmpty() && !field.isPassword && !field.isShowingHintText &&
+        field.text?.toString() == expected
+
+// A pause freezes only the remaining observation budget. It cannot grant
+// a fresh timeout for a tap or cause a pending write to be repeated.
+internal class StepPause {
+    private var since: Long? = null
+    private var budget = 15_000L
+    val held get() = since != null
+    fun hold(now: Long, deadline: Long): Boolean {
+        if (held || budget <= 0 || now >= deadline) return false
+        since = now
+        return true
+    }
+    fun expired(now: Long) = since?.let { now - it >= budget } ?: false
+    fun resume(now: Long, deadline: Long): Long? {
+        val start = since ?: return null
+        if (now < start || expired(now)) return null
+        budget -= now - start
+        since = null
+        return deadline + (now - start)
+    }
+}
+
 class Cue : AccessibilityService() {
     companion object {
         private var service = WeakReference<Cue>(null)
@@ -324,7 +349,7 @@ class Cue : AccessibilityService() {
         }
         editor = root.findFocus(Node.FOCUS_INPUT)?.takeIf {
             it.isEditable && it.isEnabled && !it.isPassword && it.isVisibleToUser &&
-                it.windowId == root.windowId && it.packageName?.toString() == pkg && it.text.isNullOrEmpty()
+                it.windowId == root.windowId && it.packageName?.toString() == pkg && (it.isShowingHintText || it.text.isNullOrEmpty())
         }
         app = pkg
         windowId = root.windowId
@@ -394,39 +419,88 @@ class Cue : AccessibilityService() {
         stepPanel = null
     }
 
-    internal fun runSteps(destination: String?, commands: List<Command>, remaining: List<PhoneStage> = emptyList()) {
+    internal fun runSteps(destination: String?, commands: List<Command>, remaining: List<PhoneStage> = emptyList(), search: PhoneResult.Preview? = null) {
         if (locked() || (commands.isEmpty() && destination == null) || commands.size > MAX_PHONE_STEPS ||
             commands.any { !it.planStep() } || remaining.size > 2) return
+        if (search != null && (destination == null || destination != browserPackages[search.browser] ||
+                commands.isNotEmpty() || remaining.isNotEmpty() || siteIntent(search) == null)) return
         if (commands.any { it.field == "note body" } &&
             (destination == null || destination !in notesPackages || remaining.isNotEmpty() || commands.size != 1)) return
         cancel()
         val token = session
         val expected = destination ?: app
+        val fastest = getSharedPreferences("appearance", MODE_PRIVATE).getBoolean("fastestSteps", false)
         val panel = TextView(this).apply {
-            setTextColor(0xfffff1e4.toInt())
-            textSize = 16f
-            setPadding(36, 24, 36, 24)
-            background = GradientDrawable().apply { cornerRadius = 64f; setColor(0xf5292539.toInt()) }
+            val density = resources.displayMetrics.density
+            setTextColor(0xffedf7ff.toInt())
+            textSize = 15f
+            minimumHeight = (48 * density).toInt()
+            setPadding((18*density).toInt(), (10*density).toInt(), (18*density).toInt(), (10*density).toInt())
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(0xff193c68.toInt(), 0xff10192e.toInt(), 0xff13344a.toInt())).apply {
+                cornerRadius = 30 * density
+                setStroke(density.toInt().coerceAtLeast(1), 0xff72ccff.toInt())
+            }
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             text = "SkyGlide  ·  Stop"
             filterTouchesWhenObscured = true
             setOnClickListener { cancel() }
         }
+        val pause = StepPause()
+        val toggle = TextView(this).apply {
+            text = "Pause"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            minWidth = (78 * resources.displayMetrics.density).toInt()
+            minHeight = panel.minimumHeight
+            setTextColor(0xffa1ebff.toInt())
+            filterTouchesWhenObscured = true
+            visibility = View.GONE
+        }
+        val controls = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            val surface = panel.background
+            panel.background = null
+            background = surface
+            addView(toggle)
+            addView(panel, LinearLayout.LayoutParams(-2, -2, 1f))
+        }
         try {
-            manager.addView(panel, layout(-2, -2).apply {
+            manager.addView(controls, layout(-2, -2).apply {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 flags = flags or WindowManager.LayoutParams.FLAG_SECURE
             })
         } catch (_: RuntimeException) { message("Could not show Stop. Task cancelled."); return }
-        stepPanel = panel
+        stepPanel = controls
         var bound = destination == null
         var index = 0
-        var deadline = SystemClock.elapsedRealtime() + 5000
+        var deadline = SystemClock.elapsedRealtime() + if (search == null && commands.firstOrNull()?.verb != "await") 5000L else 8000L
+        var stableTarget: Node? = null
+        var confirmedDocument: Node? = null
         var sentAt = -1L
         var awaitingTap = false
         var written: Node? = null
         var verified = 0
         var scrolls = 0
         fun stop(reason: String) { cancel(); message(reason) }
+        toggle.setOnClickListener {
+            if (token != session || stepPanel !== controls) return@setOnClickListener
+            val now = SystemClock.elapsedRealtime()
+            val root = rootInActiveWindow
+            if (locked() || !bound || root == null || root.windowId != windowId ||
+                root.packageName?.toString() != expected || root.findFocus(Node.FOCUS_INPUT)?.isPassword == true)
+                return@setOnClickListener stop("Window or field changed. Stopped.")
+            if (pause.held) {
+                deadline = pause.resume(now, deadline) ?: return@setOnClickListener stop("Pause expired.")
+                toggle.text = "Pause"
+                panel.text = "Continuing  ·  Stop"
+            } else if (pause.hold(now, deadline)) {
+                toggle.text = "Resume"
+                panel.text = "Paused  ·  Stop"
+                confirmedDocument = null
+                stableTarget = null
+            }
+        }
         fun completeStage() {
             val stage = remaining.firstOrNull()
             if (stage == null) {
@@ -461,6 +535,16 @@ class Cue : AccessibilityService() {
             val now = SystemClock.elapsedRealtime()
             val root = rootInActiveWindow
             val pkg = root?.packageName?.toString()
+            if (pause.held) {
+                if (pause.expired(now)) return stop("Pause expired. Task stopped.")
+                if (root == null || pkg != expected || root.windowId != windowId ||
+                    root.findFocus(Node.FOCUS_INPUT)?.isPassword == true)
+                    return stop("Window or field changed. Stopped.")
+                handler.postDelayed({ advance() }, 100)
+                return
+            }
+            if (search != null && now >= deadline)
+                return stop(if (sentAt >= 0) "Scroll not confirmed. Check the page." else "Search address not verified. Check the browser tab.")
             if (now >= deadline) return stop(if (written != null) "Check the field. Draft not verified." else if (sentAt >= 0) "No screen change detected. Stopped." else "App or control not ready.")
             if (root == null || pkg != expected) {
                 if (bound && (index > 0 || (pkg != null && pkg != packageName))) return stop("Window changed. Stopped.")
@@ -470,18 +554,47 @@ class Cue : AccessibilityService() {
             if (!bound) { app = expected; windowId = root.windowId; bound = true }
             if (root.windowId != windowId || root.findFocus(Node.FOCUS_INPUT)?.isPassword == true)
                 return stop("Window or field changed. Stopped.")
+            if (commands.size > 1 || remaining.isNotEmpty() || search != null)
+                toggle.visibility = View.VISIBLE
+            if (search != null) {
+                panel.text = "Checking search  ·  Stop"
+                if (sentAt >= 0) {
+                    if (lastScroll >= sentAt) return stop("Search address verified. Scroll detected.")
+                    handler.postDelayed({ advance() }, 90)
+                    return
+                }
+                val document = searchDocument(root, expected, search)
+                if (document == null || document != confirmedDocument) {
+                    confirmedDocument = document
+                    handler.postDelayed({ advance() }, 220)
+                    return
+                }
+                if (!search.scrollAfterSearch) return stop("Verified the search address in " + search.browser + ".")
+                if (!document.refresh() || !document.isVisibleToUser || document.isPassword ||
+                    document.windowId != windowId || !document.isScrollable ||
+                    document.actionList.none { it.id == Node.ACTION_SCROLL_FORWARD } ||
+                    rootInActiveWindow != root || locked() || token != session ||
+                    searchDocument(root, expected, search) != document)
+                    return stop("No verified scrollable results page. Check the browser.")
+                lastScroll = 0L
+                sentAt = SystemClock.uptimeMillis()
+                if (!document.performAction(Node.ACTION_SCROLL_FORWARD)) return stop("The browser declined scrolling.")
+                deadline = now + 2200
+                handler.postDelayed({ advance() }, 90)
+                return
+            }
             if (commands.isEmpty()) return completeStage()
             val field = written
             if (field != null) {
                 if (!field.refresh() || !validEdit(field)) return stop("Field changed. Check the draft.")
-                if (!field.isShowingHintText && field.text?.toString() == commands[index].label) {
+                if (verifiedDraft(commands[index].label, field)) {
                     written = null
                     verified++
                     index++
                     if (index == commands.size) return completeStage()
                     deadline = now + 2500
                 }
-                handler.postDelayed({ advance() }, 120)
+                handler.postDelayed({ advance() }, if (fastest) 60L else 120L)
                 return
             }
             if (sentAt >= 0) {
@@ -491,7 +604,8 @@ class Cue : AccessibilityService() {
                 awaitingTap = false
                 if (index == commands.size) return completeStage()
             }
-            val action = commands[index]
+            val pending = commands[index]
+            val action = if (pending.verb == "await") Command("tap", pending.label) else pending
             if (action.verb == "fill") {
                 val drafts = commands.drop(index)
                 if (remaining.isNotEmpty() || drafts.any { it.verb != "fill" || !it.planStep() })
@@ -531,7 +645,7 @@ class Cue : AccessibilityService() {
                 if (!perform(Command(direction), root)) return stop("No available scroll area. Stopped.")
                 scrolls++
                 deadline = now + 2200
-                handler.postDelayed({ advance() }, 380)
+                handler.postDelayed({ advance() }, if (fastest) 250L else 380L)
                 return
             }
             panel.text = "SkyGlide  ·  ${index + 1}/${commands.size}   ■ Stop"
@@ -540,7 +654,18 @@ class Cue : AccessibilityService() {
             if (scrolling) lastScroll = 0L
             if (action.verb == "tap") lastChange = 0L
             var attempted = false
-            if (!perform(action, root) { attempted = true }) {
+            var observed = false
+            val ready: (Node) -> Boolean = { node ->
+                observed = true
+                if (pending.verb != "await") true else {
+                    val previous = stableTarget
+                    stableTarget = node
+                    previous != null && previous == node && previous.refresh() && previous.isVisibleToUser
+                }
+            }
+            if (!perform(action, root, ready) { attempted = true }) {
+                if (!observed) stableTarget = null
+                if (pending.verb == "await") panel.text = "Waiting for ${pending.label}  ·  Stop"
                 // A slow page may need new observations. Never dispatch a second time.
                 if (attempted || action.verb !in setOf("find", "circle", "underline", "tap", "up", "down"))
                     return stop("Could not confirm action. Check the app.")
@@ -556,7 +681,7 @@ class Cue : AccessibilityService() {
             awaitingTap = action.verb == "tap"
             if (scrolling || awaitingTap) sentAt = dispatched
             // Only advance when a matching accessibility event is observed.
-            handler.postDelayed({ advance() }, if (sentAt >= 0) 80L else 350L)
+            handler.postDelayed({ advance() }, if (sentAt >= 0) 80L else if (fastest) 140L else 350L)
         }
         handler.post { advance() }
     }
@@ -579,52 +704,46 @@ class Cue : AccessibilityService() {
                     root.findFocus(Node.FOCUS_INPUT)?.isPassword == true) {
                 message("The app or focused field changed. Action cancelled.")
             } else {
-                reviewedActionFeedback(command.verb, perform(command, root))?.let(::message)
+                val applied = perform(command, root)
+                if (applied && command.verb == "type") {
+                    verifyInsertion(token, command.label)
+                } else reviewedActionFeedback(command.verb, applied)?.let(::message)
             }
         }
         handler.postDelayed({ resume() }, 150)
     }
 
-    private fun validEdit(node: Node) = node.windowId == windowId && node.packageName?.toString() == app &&
-        !node.isPassword && node.isEnabled && node.isVisibleToUser && node.isEditable &&
-        node.actionList.any { it.id == Node.ACTION_SET_TEXT }
-
-    private fun editNamed(node: Node, name: String): Boolean {
-        val labels = listOfNotNull(node.hintText, node.contentDescription, node.labeledBy?.takeUnless { it.isPassword }?.text)
-            .map { it.toString().trim() }.filter { it.isNotBlank() }
-        if (name == "note body") return app in notesPackages && noteBodyLabel(labels)
-        return labels.any { sameControl(name, it) } &&
-            labels.none { privateText(it) || !safeToInvoke(it) || Regex("""(?i)\b(send|submit|otp|cvv|card|login|code)\b""").containsMatchIn(it) }
-    }
-
-    // Search just this app. A truncated tree cannot prove uniqueness.
-    private fun namedEditors(root: Node, names: List<String>): Map<String, Node>? {
-        if (Regex("""(?i)bank|wallet|payment|terminal|termux|password|authenticator""").containsMatchIn(app)) return null
-        val queue = java.util.ArrayDeque<Node>()
-        queue.add(root)
-        var budget = 2000
-        val matches = mutableMapOf<String, Node>()
-        while (queue.isNotEmpty()) {
-            val node = queue.removeFirst()
-            if (node.packageName?.toString() != app || node.isPassword) continue
-            if (validEdit(node)) {
-                val keys = names.filter { editNamed(node, it) }
-                if (keys.size > 1) return null
-                val key = keys.singleOrNull()
-                if (key != null) {
-                    if (key in matches || (!node.isShowingHintText && !node.text.isNullOrEmpty())) return null
-                    matches[key] = node
-                }
+    // Read only the original, previously empty foreground editor. A slow
+    // editor may update asynchronously. Check again without writing twice.
+    private fun verifyInsertion(token: Long, expected: String) {
+        val original = editor ?: return message("Could not verify the draft. Check the field.")
+        val deadline = SystemClock.elapsedRealtime() + 1500L
+        fun checkDraft() {
+            if (token != session || active !== this || locked()) return
+            val root = rootInActiveWindow
+            if (root == null || root.windowId != windowId || root.packageName?.toString() != app ||
+                root.findFocus(Node.FOCUS_INPUT) != original || !original.refresh() || !validEdit(original)) {
+                message("Focus changed. Check the draft before trying again.")
+                return
             }
-            for (i in 0 until node.childCount) {
-                if (--budget <= 0) return null
-                queue.add(node.getChild(i) ?: return null)
+            if (verifiedDraft(expected, original)) {
+                message("Verified the draft. Nothing submitted.")
+                return
             }
+            if (SystemClock.elapsedRealtime() >= deadline) {
+                message("Draft not verified. Check the field before retrying.")
+                return
+            }
+            handler.postDelayed({ checkDraft() }, 90L)
         }
-        return matches.takeIf { it.size == names.size }
+        handler.postDelayed({ checkDraft() }, 80L)
     }
 
-    private fun perform(command: Command, root: Node, beforeInput: () -> Unit = {}): Boolean {
+    private fun validEdit(node: Node) = DraftEditors(app, windowId).validEdit(node)
+    private fun editNamed(node: Node, name: String) = DraftEditors(app, windowId).editNamed(node, name)
+    private fun namedEditors(root: Node, names: List<String>) = DraftEditors(app, windowId).namedEditors(root, names)
+
+    private fun perform(command: Command, root: Node, ready: (Node) -> Boolean = { true }, beforeInput: () -> Unit = {}): Boolean {
         voiceStopReason(command.label)?.let { message(it); return false }
         if (command.verb == "tap" && !safeToInvoke(command.label)) {
             message("Complete this sensitive step yourself in the app.")
@@ -633,7 +752,7 @@ class Cue : AccessibilityService() {
         if (command.verb == "type") {
             val target = root.findFocus(Node.FOCUS_INPUT) ?: return false
             if (editor != target || !target.refresh() || !target.isFocused || !target.isEditable ||
-                !target.isEnabled || target.isPassword || !target.isVisibleToUser || !target.text.isNullOrEmpty() ||
+                !validEdit(target) || (!target.isShowingHintText && !target.text.isNullOrEmpty()) ||
                 target.windowId != windowId || target.packageName?.toString() != app ||
                 rootInActiveWindow?.windowId != windowId || locked()) return false
             return target.performAction(Node.ACTION_SET_TEXT, android.os.Bundle().apply {
@@ -733,6 +852,7 @@ class Cue : AccessibilityService() {
             return showHighlight(bounds, command.verb)
         }
         if (!scrolling) {
+            if (!ready(target)) return false
             var parents = 3
             while (!target.isClickable && parents-- > 0) {
                 target = target.parent ?: return false
@@ -984,5 +1104,60 @@ class Cue : AccessibilityService() {
         button?.let { manager.removeView(it) }
         button = null
         super.onDestroy()
+    }
+}
+
+internal class DraftEditors(private val app: String, private val windowId: Int) {
+    fun validEdit(node: Node) = node.windowId == windowId && node.packageName?.toString() == app &&
+        !node.isPassword && node.isEnabled && node.isVisibleToUser && node.isEditable &&
+        node.actionList.any { it.id == Node.ACTION_SET_TEXT }
+
+    fun editNamed(node: Node, name: String): Boolean {
+        if (app in browserPackages.values) {
+            // A browser toolbar can expose the same Search hint as the page.
+            // Only the document may receive an automatic named draft.
+            var ancestor = node.parent
+            var depth = 0
+            while (ancestor != null && depth++ < 32) {
+                if (ancestor.windowId != windowId || ancestor.packageName?.toString() != app || ancestor.isPassword)
+                    return false
+                if (ancestor.isWebContent()) break
+                ancestor = ancestor.parent
+            }
+            if (ancestor == null || depth > 32 || !ancestor.isWebContent()) return false
+        }
+        val labels = listOfNotNull(node.hintText, node.contentDescription, node.labeledBy?.takeUnless { it.isPassword }?.text)
+            .map { it.toString().trim() }.filter { it.isNotBlank() }
+        if (name == "note body") return app in notesPackages && noteBodyLabel(labels)
+        return labels.any { sameControl(name, it) } &&
+            labels.none { privateText(it) || !safeToInvoke(it) || Regex("""(?i)\b(send|submit|otp|cvv|card|login|code)\b""").containsMatchIn(it) }
+    }
+
+    // Search just this app. A truncated tree cannot prove uniqueness.
+    fun namedEditors(root: Node, names: List<String>): Map<String, Node>? {
+        if (root.windowId != windowId || root.packageName?.toString() != app) return null
+        if (Regex("""(?i)bank|wallet|payment|terminal|termux|password|authenticator""").containsMatchIn(app)) return null
+        val queue = java.util.ArrayDeque<Node>()
+        queue.add(root)
+        var budget = 2000
+        val matches = mutableMapOf<String, Node>()
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            if (node.packageName?.toString() != app || node.isPassword) continue
+            if (validEdit(node)) {
+                val keys = names.filter { editNamed(node, it) }
+                if (keys.size > 1) return null
+                val key = keys.singleOrNull()
+                if (key != null) {
+                    if (key in matches || (!node.isShowingHintText && !node.text.isNullOrEmpty())) return null
+                    matches[key] = node
+                }
+            }
+            for (i in 0 until node.childCount) {
+                if (--budget <= 0) return null
+                queue.add(node.getChild(i) ?: return null)
+            }
+        }
+        return matches.takeIf { it.size == names.size }
     }
 }

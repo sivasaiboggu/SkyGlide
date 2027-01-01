@@ -123,3 +123,117 @@ The hosted run for 9920610 passed the packaged panel, voice dispatch and route a
 For the OpenAI one-session WebSocket path, use gpt-transcribe after server VAD commit. The [transcription guide](https://developers.openai.com/api/docs/guides/realtime-transcription) excludes server VAD for gpt-live-transcribe. A change of model alone would break the speech-start and commit protocol. Reject malformed or duplicate final messages. Align the optional [Gemini ephemeral session](https://ai.google.dev/gemini-api/docs/ephemeral-tokens) with gemini-4-live. Interim captions can update the preview and stop work, never authorize input. Sessions still require explicit activation. The API key screen-task route is separate. No provider traffic was used.
 
 Local checks passed 143 JavaScript tests. The next release must include the main changes before updating preview links. Do not infer live model access, capture quality or device speed from mocks.
+
+### 31 December 2026 · bounded Windows realtime turns
+
+Verified main and backup/pre-bar-77f4fbb both at 77f4fbb. Reviewed the MIT [BlueSki Windows entry](https://github.com/gvbytes/BlueSki/blob/b31f2147db828785e66545f478df1b819bfda8b1/windows/src/app.rs) and its separate readiness checks. Retain the current host during diagnosis so a rewrite cannot hide regressions. No upstream code or assets imported. Root LICENSE checks agree with the reference table in docs/REDESIGN.md. No third-party binaries run this session.
+
+Reproduced with fake WebSocket events and a virtual clock. After commit, a missing final transcript or command check left a pending command dispatchable even at 12,001 ms. Expire that turn at 12 s, report the missing stage, keep listening and cancel the timer on redirection, completion or Stop. This addresses the optional OpenAI session only. No provider traffic. The limit is a safety timeout, not the latency target.
+
+- node --check ui/glide.js passed.
+- node --test tests/realtime.test.js tests/gemini-live.test.js passed 10/10 after two new cases failed on the baseline.
+- Native and live tests remain open. Review docs/REDESIGN.md and docs/REBUILD-CHECKS.md before UI implementation and task trials.
+
+### Doctor · platform instrumentation pending native validation
+
+Windows first. The separate .NET utility lists WinMM input names and indices, fails on zero devices and queues twelve 250 ms PCM buffers. It reports a peak and signal class for each returned block. A device name may be identifying. Do not post it publicly. The installed controller uses a different path. No key or network checks were attempted.
+
+Android MicTest checks the negotiated format and separates missing audio from interrupted capture. The English check requests partial callbacks and reports readiness, speech onset, first nonempty partial and total time. A dash means missing data. Interim results never leave the diagnostic or authorize a task. Some recognizers omit callbacks. The timing measures callback delivery, not acoustic latency.
+
+Ran the four C++17 fixtures with g++ -std=c++17 -Wall -Wextra -pedantic for tests/endpoints.cpp, tests/audio_frames.cpp, tests/duplex.cpp and tests/capture_watch.cpp. All four passed on Linux. Echo residual power in synthetic tests was 7.51142% at 16 kHz and 7.51481% at 24 kHz. These tests do not compile the C# or Kotlin changes. Local .NET, Android SDK and Gradle unavailable. No physical audio or paid traffic. No milestone sign-off.
+
+Next gate on the working branch. Run dotnet run --project windows/Doctor -c Release -- --self-test, repeat without --self-test to list inputs, then pass --mic with the displayed index. Compare against the installed Local test and typed Open Calculator. After Windows, test Android Record and replay then Check English speech using Open Calculator. Keep keys and personal content out of reports.
+
+### Compact Windows bar · design review
+
+[Design sheet](docs/windows-bar-preview.svg) and [standalone state preview](docs/windows-bar-preview.html) based on PR #17 at 4729e77. The [CI run](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52897004744) passed seven jobs. 146 JS tests and 49 emulator tests on each API 26 and 35. The publishing jobs were skipped. Real audio, physical phone, live providers and end-to-end task acceptance are still open.
+
+Compared the [BlueSki Windows controls](https://github.com/gvbytes/BlueSki/blob/b31f2147db828785e66545f478df1b819bfda8b1/windows/ui/index.html). Retain the SkyGlide logo. Proposed 48 px idle icon and 440 × 56 expanded bar. Local, Guide and Task move to More. Preserve explicit provider consent and keep Stop visible during action and review. Preview has no native bridge or microphone access. Node simulated DOM checks cover nine states, pause target, stop, route selection and Escape. Inspected SVG rendering. Local Chromium executable unavailable. Await Windows design approval before wiring into the product.
+
+### Compact control integration · 31 December 2026
+
+Base 88c646d includes PR #17. Added full-utterance Hindi/Telugu/English shortcuts and negative tests on Windows then Android. Keep the existing Win32/WebView2 bridge for release compatibility and Kotlin on the phone. The inline bar now requests 440 × 56 with a 48 px logo inside a 52 px collapsed window. Click the logo to fold when idle, drag to move, use the three dots for the next request type and settings. Default and Fastest use existing measured input pacing, with no model-speed claim. Local sequences have pause and resume with a 15 s timeout and an additional cancellation check after arming. Never continue if input preparation crossed a pause.
+Local targeted JS tests passed 13/13. Hosted panel, native and emulator validation pending. Device, provider, real mixed-speech accuracy and task acceptance remain open. No paid traffic.
+
+### Input recovery, verification and monthly limits
+
+The first compact-panel build passed packaged UI, simulated voice dispatch and native browser tests. The following changes require a new run.
+
+- Windows waits for the same pinned endpoint after a disconnect in continuous local mode. Duplicate display names do not authorize another input. Stop cancels the poll. Legacy device indices still require reselection. Read back only newly filled, originally empty Notepad editors. A mismatch fails without replaying the write.
+- Windows hosted text requests now reserve against daily and monthly caps. Zero or missing limits block requests. Interrupted streams keep their reservations. The first monthly total includes available daily history. This estimate cannot cap external voice, Gemini screen tasks or other applications.
+- Android collapses the route selector into options, uses one send/mic/stop button, follows system theme for the command row, and supports faster local pacing while retaining screen checks. Android Gemini attempts are counted across models and retries, defaulting to zero until configured in Models. The app cannot verify cloud billing.
+- Local build python windows/build.py --ui passed. node --test tests/*.test.js passed 14 targeted tests in the partial working copy. Physical mic, full task benchmark, real provider latency, one-hour endurance, trusted signing and deployment remain pending.
+
+### Compact controls · additional regression gates
+
+See [install instructions, feature matrix and device steps](docs/COMPACT-CONTROLS.md). The new optional Windows budget lock blocks external assistant requests, Nyx, LiquidLilly launch, Gemini screen sessions and temporary-token voice in the panel. Text limits and on-device recognition remain separate. Android suppresses potentially sensitive interim captions. Added offline tests for zero monthly limits, budgeted reservations, the blocker and five typed plus five simulated spoken Notes trials. Baseline RC47's wall-clock simulated hour is not evidence for this revision. Retain physical acceptance as an explicit gate.
+
+### Android review regression
+
+17ba2d7 passed 148 JS tests, the two 5/5 simulated Notes paths, late pause and pinned-input tests, hosted browser checks and Android packaging. Both emulator suites caught the same failure in launchAndReviewDoNotOpenTheMicrophone. The compact bar hid the editor during review. Keep it visible with Stop. Editing revokes the pending approval, including during countdown. Keyboard submission cannot approve the previous task. Remove automatic approval of consequential actions from Home and the floating requester. Old automatic preferences fall back to Ask. Keep explicit denials. Rerun the original test with additional Stop and pacing assertions. Added a Hindi new-tab variant uncovered in parser trials.
+
+### Physical trial scoring · companion tools for 1c5cbe1
+
+The legacy Windows Stop check accepted up to 499 ms. Tightened to 200 ms inclusive. Added tools/device_trials.py for the independent 20 × 3 matrix on each platform. Blank trials prevent acceptance. Unsupported tasks count against the target. A single unsafe result blocks the suite. SHA-256 binds each sheet to one package. See docs/REBUILD-CHECKS.md. Native Chrome and Edge, clipboard restoration and exact blank Notepad readback passed in run 52946059774. Local Python discovery passed 13 tests with synthetic scoring inputs. No physical trials were counted.
+
+### Emulator handoff
+
+Run 52946059774 passed 148 JS checks, native browser/Notepad probes and Android 8 (49/49). Android 15 passed 48/49 including the repaired review path. FocusDeviceTest aborted with no Compose root. During its bounded wait only, allow zero roots between activities and require exactly one matching node before interaction. Keep all action, draft, cancellation and permission assertions. Include the trial scorer with the test fix. Recheck both emulator suites.
+
+### Automatic start and in-app speech · 31 December 2026
+
+Backed up 713b9e9 as backup/before-auto-713b9e9. Its seven build jobs passed, including both emulator suites, with publication skipped. No physical results. Main remains 77f4fbb.
+
+Windows Start now enters the bar directly with the Windows input, automatic recognition, continuous listening after a mic tap, sharing off and the unmetered provider lock enabled. Customize retains the full setup path. Ordinary startup preserves an explicitly pinned microphone. Give slow capture 12 seconds to start, recover WinMM interruptions, honor the configured language on hold and request an earlier disposable preview. Uncertain short Hindi/Telugu phrases get an independent full-context decode. Only a matching confident second result can qualify for the normal action gates.
+
+Added mixed-language note and site phrases and named-field drafts. Android accepts scoped app navigation with “and” and retries missing automatic on-device locales without changing services. Rate-limited continuous recognition waits 30 seconds. Device-specific microphone access, recognition quality and latency remain unmeasured. No cloud billing tests or production release.
+
+Local commands passed with python windows/build.py --ui and node --test tests/*.test.js (16 targeted tests). Check CI for the packaged first-run test, field readback and two new Android checks.
+
+### Browser selection, redirection and direct dictation
+
+Run 52950444430 passed native Chrome and Edge and the Android build before the following changes. Rerun the complete workflow for this revision. The new Windows check holds an old launch, says “Instead open Paint” and verifies no leftover snap. Preview words may pause a task. An explicit final correction restarts through normal safety checks. Web aliases match only known whole domain names.
+
+Android supports a site search in a named Chrome, Edge, Firefox or Brave package. Inspect the encoded Intent in emulator tests. User queries cannot override the host or select an unlisted browser. Empty-field dictation now checks the exact resulting text against the original non-password control and never repeats a write. Notes fixtures check both accepted and mismatched text. Local JS tests passed 17/17 including 16 browser/site combinations and spoofed domains. Native Android, speech hardware and live site results must be counted separately.
+
+### Decoder timing follow-up
+
+5508036 passed all seven jobs and both Android suites (52 per API). Synthetic Windows English matched 32/32 including review-only transcripts. The browser replay met one second only 12/20 times. Its slowest decode took 2099 ms of 2306 ms. Hindi and Telugu navigation samples remained uncertain or empty. Full-context retry on the optional small model took roughly 15 seconds for some short turns. Retain the confidence checks. Bound the retry context, supply localized vocabulary on that retry alone and use process affinity to keep CPU capacity available for capture and rendering. Report decoder timings separately on the next replay. Cross-run changes on hosted machines cannot isolate the contribution of each change.
+
+### Local speech recovery and multilingual site commands · 1 January 2027
+
+Backup branch backup/before-speech-3d6cb37. Previous run 52953904113 passed 151 JS tests, both 52-test Android suites and the synthetic English scroll replay 20/20 under one second. Hindi and Telugu audio remained uncertain. Language-aware parsing cannot repair a misheard waveform.
+
+Windows invalidates a stale decode on new speech onset. Automatic mode can retry a short weak final once using Whisper language detection on the same in-memory samples. Only a fixed navigation or launcher suggestion may be exposed. The alternate is never promoted to an action. Edit copies a suggestion into the composer without executing. New speech or five seconds dismisses it. Explicit language profiles, diagnostics and confident finals skip the retry. Android 14+ automatic on-device speech requests high-precision switching among English, Hindi and Telugu. Unsupported settings or missing models can fall back to the current language before trying other local packs. Fixed language and system speech keep their original routes.
+
+Both platforms recognize browser and site names in Hindi, Telugu and mixed English requests. Local JS discovery passed 18 tests. The UI build and C++ audio tests passed. Require hosted builds and emulator checks plus independent hardware recognition tests. No API keys, paid traffic or live third-party accounts used.
+
+### 2027-01-01 • Windows recognition benchmark and follow-up
+
+Run 53023593236 on afce518 passed all seven active jobs. 152 JS tests and 54 tests per Android emulator passed. The 20 synthetic English scroll replays measured 853.5 ms median and 930 ms maximum from speech end. All six Hindi and Telugu navigation clips were uncertain. Automatic language detection recovered zero of six and added about 1.3–1.9 seconds. Removed this second decode from production and kept the comparison in the benchmark only. Editable suggestions and cancellation at speech onset remain. Mixed-language command parsing passed separately. Speech recognition remains open for those languages. Check the PR for the follow-up build results.
+
+### English command coverage and multilingual vocabulary
+
+Starting point 415c196, saved on backup/before-english-415c196. Run 53025956217 passed 152 JS checks, 54 per emulator, six confident chained English phrases and 20/20 subsecond synthetic scroll replays. None of the six Hindi or Telugu navigation probes acted. Inspection showed unrelated words or blank output before routing.
+
+Added explicit English Note and browser lookup forms plus Hindi and Telugu note and search variants. Android automatic switching now supplies public vocabulary for all three languages. Windows keeps an exact alternate navigation phrase for manual editing only. Added controller and emulator coverage and raised the chained English recognition gate from one matching transcript to five confident matches out of six. Local checks passed 20 JS, 13 Python and the C++ audio suite. Hosted results go in PR 18. Do not infer physical speech accuracy from text trials.
+
+Run 53089250663 caught a casing regression in PhonePlanTest for an existing English Notes sequence. Preserve the original spelling through the existing sentence parser. The new forms still go through the blank-editor check. Re-run the unchanged regression alongside the new device tests.
+
+### Verified app and browser searches
+
+Backed up 884c66d on backup/before-verified-search-884c66d. Prior CI 53089498949 passed seven jobs. 32/32 normalized English phrases and six chains matched confidently. Hindi and Telugu navigation 0/6 actions, one correct mixed Hindi draft on the optional decoder.
+
+Windows previously could split an installed app lookup into browser steps, or click a generic Search control before unbound typing. Route explicit app queries through a unique, empty named editor and verify the native value. Restrict browser field discovery to the active document. Add a native Chrome/Edge test with an adjacent password field, overwrite refusal and independent page readback. Check the active document URL after standalone searches. Android checks the requested package, unique native address and document before a requested follow-up scroll. No URL output is logged. Local UI build, 21 JavaScript and 13 Python checks passed. Compare a three-candidate beam on short Hindi and Telugu finals using the same confidence gate. See PR 18 for hosted results.
+
+Native Chrome and Edge field test failed in run 53091618891. The first read can precede the renderer update. Poll the same focused non-password editor for up to 112 ms without retrying the write. Run 53092003753 passed both browser fixtures and independent DOM assertions, 155 JavaScript tests, both 58-test emulator suites, 32/32 English transcripts and 6/6 chained phrases. Scroll median 665 ms, maximum 686 ms. Three-candidate beam search recovered no Hindi or Telugu navigation actions and produced a punctuation-only confident transcript. Reverted that experiment, added a Unicode lexical check and expanded whole-utterance variants. Added Android editor checks using the emulator's accessibility tree, including ambiguous and occupied fields. Website drafts in Android browsers now require a document ancestor.
+
+### In-app navigation and independent speech evaluation
+
+Started at 74c076e (backup/before-speech-provider-74c076e). Earlier run 53093584885 passed 156 JS tests, 60 tests per emulator, 32 English transcripts and six multi-step phrases. Three correct Hindi/Telugu drafts on the optional model and no confident actions. Reproduced the browser parser intercepting an explicit Library → search sequence. Added bounded navigation before a single named search draft and a separate Vosk comparison on the same disposable Hindi and Telugu clips. Local UI generation and 23 JS checks passed. See PR 18 for hosted evidence.
+
+Run 53096402349 verified navigation before a named search draft. Offline Vosk 0.3.45 with constrained vocabulary recovered two Hindi directions and the scroll word, but no Telugu direction. Free recognition produced incomplete hypotheses. Neither is safe as a general command replacement. Retain the reproducible comparison and evaluate separate IndicConformer ONNX models outside the release. Added typed GitHub search filters plus stricter duplicate-parameter checks on both platforms.
+
+### Trilingual diagnostics · 1 January 2027
+
+Hosted run 53097120307 tested language-specific IndicConformer CTC models on six synthetic commands. Neither model transcribed an entire command exactly. Hindi and Telugu both retained the down direction on the single-language down samples. Do not use partial directions as authorization. Keep this evaluation opt-in with SKYGLIDE_COMPARE_INDIC=1 and pinned SHA-256 digests. The models are not bundled. Android Voice Doctor now checks each language separately, with explicit pack requests when supported on API 33+. No user recordings or paid API calls.

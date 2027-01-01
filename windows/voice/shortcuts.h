@@ -42,11 +42,17 @@ inline std::wstring shortcutText(const std::wstring& raw){
  }
  for(auto cancel:{L"please stop",L"रुको",L"रुक जाओ",L"बंद करो",L"सुनना बंद करो",L"ఆపు",L"ఆగు",L"ఆపండి",L"వినడం ఆపు",L"ruko",L"aapu",L"aagu"})
   if(words==cancel)return L"stop";
- for(auto alias:{L"नीचे स्क्रॉल करो",L"नीचे scroll करो",L"కిందకి స్క్రోల్ చేయి",L"కిందకి scroll చేయి",L"scroll down చేయి",L"neeche scroll karo",L"kinda scroll cheyi"})
+ for(auto alias:{L"कैलकुलेटर खोलो",L"कैलकुलेटर खोलें",L"క్యాలిక్యులేటర్ తెరువు",L"క్యాలిక్యులేటర్ తెరవండి"})
+  if(words==alias)return prefix+L"open calculator";
+ for(auto alias:{L"क्रोम खोलो",L"क्रोम खोलें",L"క్రోమ్ తెరువు",L"క్రోమ్ తెరవండి"})
+  if(words==alias)return prefix+L"open chrome";
+ for(auto alias:{L"अगला टैब",L"తదుపరి ట్యాబ్"})if(words==alias)return prefix+L"next tab";
+ for(auto alias:{L"पिछला टैब",L"మునుపటి ట్యాబ్"})if(words==alias)return prefix+L"previous tab";
+ for(auto alias:{L"नीचे स्क्रॉल करें",L"नीचे स्क्रोल करो",L"కిందకు స్క్రోల్ చేయండి",L"కిందకి స్క్రోల్ చేయండి",L"नीचे स्क्रॉल करो",L"नीचे scroll करो",L"కిందకి స్క్రోల్ చేయి",L"కిందకి scroll చేయి",L"scroll down చేయి",L"neeche scroll karo",L"kinda scroll cheyi"})
   if(words==alias)return prefix+L"scroll down";
- for(auto alias:{L"ऊपर स्क्रॉल करो",L"ऊपर scroll करो",L"పైకి స్క్రోల్ చేయి",L"పైకి scroll చేయి",L"scroll up చేయి",L"upar scroll karo",L"paiki scroll cheyi"})
+ for(auto alias:{L"ऊपर स्क्रॉल करें",L"ऊपर स्क्रोल करो",L"పైకి స్క్రోల్ చేయండి",L"ऊपर स्क्रॉल करो",L"ऊपर scroll करो",L"పైకి స్క్రోల్ చేయి",L"పైకి scroll చేయి",L"scroll up చేయి",L"upar scroll karo",L"paiki scroll cheyi"})
   if(words==alias)return prefix+L"scroll up";
- for(auto alias:{L"नया टैब खोलो",L"కొత్త ట్యాబ్ తెరువు",L"new tab kholo",L"new tab open cheyi"})
+ for(auto alias:{L"नई टैब खोलो",L"नया टैब खोलें",L"కొత్త ట్యాబ్ తెరవండి",L"नया टैब खोलो",L"కొత్త ట్యాబ్ తెరువు",L"new tab kholo",L"new tab open cheyi"})
   if(words==alias)return prefix+L"new tab";
  if(words==L"go to sleep"||(!prefix.empty()&&words==L"wake up"))return prefix+words;
  // Punctuation is only a separator at an explicit conjunction. Each

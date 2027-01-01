@@ -188,6 +188,34 @@ bool search(const string& provider,const string& query){
  return exact&&unchanged()&&SUCCEEDED(ua->GetFocusedElement(&focused.p))&&focused.p&&
   SUCCEEDED(ua->CompareElements(edit.p,focused.p,&equal))&&equal&&unchanged()&&keyInput("enter");
 }
+// Match encoded parameters independently. A UIA provider may expose
+// spaces as '+'. A duplicate key or an unexpected filter is ambiguous.
+bool verifiedSearchURL(const wstring& url,const wstring& actual){
+ if(url.empty()||actual.size()>4096||actual.find(L'#')!=wstring::npos)return false;
+ if(url==actual)return true;
+ auto split=url.find(L'?');
+ if(split==wstring::npos||actual.find(L'?')!=split||actual.compare(0,split,url,0,split))return false;
+ auto params=[&](const wstring& s,map<wstring,wstring>& values){
+  size_t pos=split+1;
+  while(pos<s.size()){
+   auto end=s.find(L'&',pos),equal=s.find(L'=',pos);
+   if(equal==wstring::npos||equal>=end||equal==pos||values.size()>=16)return false;
+   auto key=s.substr(pos,equal-pos);
+   if(key.find_first_not_of(L"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_")!=wstring::npos)return false;
+   auto value=s.substr(equal+1,end==wstring::npos?end:end-equal-1);
+   for(size_t i=0;(i=value.find(L"%20",i))!=wstring::npos;i++)value.replace(i,3,L"+");
+   if(!values.emplace(key,value).second)return false;
+   if(end==wstring::npos)return true;
+   pos=end+1;
+  }
+  return false;
+ };
+ map<wstring,wstring> expected,seen;
+ if(!params(url,expected)||!params(actual,seen))return false;
+ for(auto name:{L"source",L"sourceid",L"ie",L"oq",L"gs_lcrp",L"ved",L"ei",L"sca_esv",L"client"})
+  if(!expected.count(name))seen.erase(name);
+ return expected==seen;
+}
 // Use the document URL, not an uncommitted edit in the address bar.
 bool results(HWND hwnd,const string& provider,const string& query){
  auto url=destination(provider,query);
@@ -197,6 +225,6 @@ bool results(HWND hwnd,const string& provider,const string& query){
     !value.p||FAILED(value->get_CurrentValue(&raw))||!raw)return false;
  wstring actual(raw,SysStringLen(raw));SysFreeString(raw);
  if(provider=="home")return actual.rfind(url,0)==0;
- return actual==url||actual.rfind(url+L"&",0)==0||actual.rfind(url+L"#",0)==0;
+ return verifiedSearchURL(url,actual);
 }
 }

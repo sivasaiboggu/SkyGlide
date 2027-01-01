@@ -17,6 +17,7 @@ with sync_playwright() as pw:
         stopTimes.push(performance.now()-stopStart)
         window.stopStart=null
       }
+      if(op==='arm'&&window.pauseArm)await new Promise(done=>window.finishArm=done)
       if(op==='mic'&&arg!=='off')captures++
       if(op==='account'||(op==='look'&&arg==='image'))cloudCalls++
       if(op==='sketch'){window.sketchRequest=JSON.parse(kind);return true}
@@ -26,7 +27,15 @@ with sync_playwright() as pw:
       if(op==='browserResults')return window.wrongBrowser?'8:9':'7:8'
       if(op==='look')return {browser:!!window.names,id:1,windowId:'7',pid:8,title:window.fixtureTitle||'Example',labels:[['Pay',120,240],['Allow',160,200],['Issues',270,300],['Search',300,400],['Send',400,400]]}
       if(op==='emptyNote'){window.literal=kind;return window.empty?12:0}
-      if(op==='writeEmptyNote'){window.written=arg;return true}
+      if(op==='writeEmptyNote'){
+        window.written=arg
+        if(window.trialNote){
+          if(arg!=='12'||window.trialNote.writes++)throw Error('Invalid or repeated draft')
+          window.trialNote.value=window.literal
+          return 'verifiedField'
+        }
+        return true
+      }
       if(op==='launched'&&arg==='notepad'&&window.changed)return '55:6'
       if(op==='launched')return hold?false:'7:8'
       if(op==='placed')return true
@@ -97,7 +106,17 @@ with sync_playwright() as pw:
     reset()
     chain='Open Calculator then snap left then open Notepad then snap right'
     reset()
-    p.evaluate("signal('uncertain','Open Calculator')")
+    p.evaluate("signal('uncertain','పైకి స్క్రోల్ చేయండి')")
+    assert not steps() and not reviewing()
+    p.get_by_text("Edit suggestion",exact=True).click()
+    assert p.input_value('#command')=='scroll up' and not steps()
+    p.fill('#command','')
+    p.click('#mic')
+    p.evaluate("signal('micReady','');signal('uncertain','Open Calculator')")
+    p.get_by_text("Edit suggestion",exact=True).wait_for()
+    p.evaluate("signal('soundStart','')")
+    assert not p.get_by_text("Edit suggestion",exact=True).is_visible()
+    print('PASS uncertain local shortcuts stay editable and expire on new speech')
     assert not steps() and not reviewing()
     reset()
     p.evaluate("signal('uncertain','Click Send')")
@@ -123,6 +142,36 @@ with sync_playwright() as pw:
             assert p.evaluate('literal')=='Review issues. Then, close tab.',p.evaluate('literal')
     print("PASS English sentence breaks, browser to blank Notepad, changed-window and occupied-note refusals")
     reset()
+    for mode in ('final','typed'):
+        if mode=='typed':
+            p.evaluate("signal('stop','')")
+        for i in range(5):
+            reset()
+            p.evaluate("window.trialNote={writes:0,value:''}")
+            command='Open the notes app and type hello'
+            if mode=='typed':
+                p.fill('#command',command)
+                p.press('#command','Enter')
+            else:
+                say(command)
+            p.get_by_text('Verified the draft in the field. Nothing submitted.',exact=True).wait_for()
+            assert p.evaluate("trialNote")=={'writes':1,'value':'hello'}
+            assert steps()==['notepad']
+        print('PASS',mode,'5/5 Notes controller to simulated blank field')
+    p.click('#mic')
+    p.evaluate("signal('micReady','')")
+    for command in ['Could you please take a note saying Red Pandas',
+                    'Open up the notes app. Then, type Red Pandas',
+                    'नोट्स में लिखो Red Pandas', 'నోట్స్ లో రాయి Red Pandas']:
+        reset()
+        p.evaluate("window.trialNote={writes:0,value:''}")
+        say(command)
+        p.get_by_text('Verified the draft in the field. Nothing submitted.',exact=True).wait_for()
+        assert p.evaluate("trialNote")=={'writes':1,'value':'Red Pandas'},command
+        assert steps()==['notepad']
+    print('PASS spoken draft aliases through controller and blank editor')
+    reset()
+    p.evaluate('window.trialNote=null')
     samples=[say('scroll down') for i in range(31)]
     print('Final event to completion with fake host, scroll median ms',round(statistics.median(samples),2))
     reset()
@@ -207,6 +256,7 @@ with sync_playwright() as pw:
     p.evaluate("window.names[1]='GitHub - SkyGlide'")
     for words,expected in [
         ('In Chrome, open a new tab then search GitHub for SkyGlide then click Issues then scroll down',['chrome','new tab','SkyGlide','Issues','down']),
+        ('Could you please open up Google Chrome and look up SkyGlide on GitHub',['chrome','SkyGlide']),
         ('Search GitHub for SkyGlide then zoom in',['SkyGlide','zoom in']),
         ('Switch to the GitHub tab then find Releases on this page',['GitHub - SkyGlide','Releases']),
         ('go to tab two',['GitHub - SkyGlide']),
@@ -292,6 +342,29 @@ with sync_playwright() as pw:
         print('Controller replay of synthetic Windows speech',totals)
         assert len(cases)>=32 and totals['exact action']>=18
     # Cancel a delayed launch repeatedly to catch late actions.
+    reset()
+    p.evaluate("signal('stop','');window.pauseArm=true")
+    p.fill("#command","Open Calculator then snap right")
+    p.press("#command","Enter")
+    p.wait_for_function("typeof window.finishArm==='function'")
+    p.click("#planPause")
+    assert p.locator("#planPause").inner_text()=="Resume"
+    p.evaluate("window.pauseArm=false;window.finishArm()")
+    p.get_by_text("Input cancelled during pause.",exact=False).wait_for()
+    assert not steps()
+    reset()
+    print("PASS pause during arm prevents native input")
+    p.click('#mic')
+    p.evaluate("signal('micReady','');hold=true;void signal('heard','Open Calculator then snap left')")
+    wait_steps(1)
+    p.evaluate("signal('partial','Instead open Paint')")
+    p.wait_for_timeout(80)
+    assert steps()==['calculator']
+    say('Instead open Paint')
+    p.evaluate('hold=false')
+    p.wait_for_timeout(300)
+    assert steps()==['calculator','paint'],steps()
+    print("PASS final replacement cancels the outstanding launch and drops its remaining input")
     p.evaluate("window.stopTimes=[]")
     for trial in range(20):
         reset()

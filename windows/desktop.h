@@ -131,6 +131,10 @@ string searchURL(const string& query,const string& provider){
  static const map<string,string> sites={
   {"youtube","https://www.youtube.com/results?search_query="},{"google","https://www.google.com/search?q="},
   {"maps","https://www.google.com/maps/search/?api=1&query="},{"github","https://github.com/search?q="},
+  {"githubissues","https://github.com/search?type=issues&q="},
+  {"githubrepositories","https://github.com/search?type=repositories&q="},
+  {"githubpullrequests","https://github.com/search?type=pullrequests&q="},
+  {"githubdiscussions","https://github.com/search?type=discussions&q="},
   {"wikipedia","https://en.wikipedia.org/w/index.php?search="},{"reddit","https://www.reddit.com/search/?q="},
   {"bing","https://www.bing.com/search?q="},{"duckduckgo","https://duckduckgo.com/?q="},
   {"spotify","https://open.spotify.com/search/"},{"amazon","https://www.amazon.in/s?k="},

@@ -32,13 +32,65 @@ class MicTest : Activity() {
     private lateinit var diagnostics: TextView
     private lateinit var checkSpeech: Button
     private var checking = false
+    private var packRequested = false
+    private var packRecognizer: android.speech.SpeechRecognizer? = null
+    private val packHandler by lazy { android.os.Handler(mainLooper) }
+
+    private fun endProbe() {
+        packHandler.removeCallbacksAndMessages(null)
+        val old = packRecognizer
+        packRecognizer = null
+        runCatching { old?.destroy() }
+    }
+
+    @androidx.annotation.RequiresApi(33)
+    private fun inspectPack(code: String, download: Boolean) {
+        if (checking || busy) return
+        endProbe()
+        packRequested = false
+        status.text = "Checking on-device speech · $code"
+        try {
+            val local = GuideSpeech.LOCAL.create(this)
+            packRecognizer = local
+            val request = localSpeechRequest(code, true)
+            fun finishProbe(detail: String) {
+                if (local !== packRecognizer) return
+                status.text = detail
+                endProbe()
+            }
+            packHandler.postDelayed({ if (packRequested) endProbe() else finishProbe("No language pack response. Check Android speech settings.") }, 10000)
+            local.checkRecognitionSupport(request, mainExecutor, object : android.speech.RecognitionSupportCallback {
+                override fun onError(error: Int) {
+                    finishProbe("This service could not check $code. Check Android speech settings.")
+                }
+                override fun onSupportResult(support: android.speech.RecognitionSupport) {
+                    if (local !== packRecognizer) return
+                    fun List<String>.includesCode() = any { it.replace('_','-').equals(code,true) }
+                    when {
+                        support.installedOnDeviceLanguages.includesCode() -> finishProbe("$code is ready. Try the phrase check.")
+                        support.pendingOnDeviceLanguages.includesCode() -> finishProbe("$code download is pending. Check again later.")
+                        !support.supportedOnDeviceLanguages.includesCode() -> finishProbe("$code is not offered by this local recognizer. Check Android speech settings.")
+                        !download -> finishProbe("$code needs a download. Use Request pack when ready.")
+                        else -> {
+                            try {
+                                local.triggerModelDownload(request)
+                                packRequested = true
+                                status.text = "Requested $code from Android. Check again when the download finishes."
+                                // Give the service time to consume its asynchronous request.
+                            } catch (_: RuntimeException) { finishProbe("Android could not request $code. Check speech settings.") }
+                        }
+                    }
+                }
+            })
+        } catch (_: RuntimeException) { endProbe(); status.text = "No compatible local speech service. Check Android speech settings." }
+    }
     private var started = 0L
     private val doctor by lazy {
         LocalSpeechCheck(this, android.os.Handler(mainLooper), doctor = true) { running, detail ->
             checking = running
             record.isEnabled = !running
-            checkSpeech.text = if (running) "Stop English check" else "Check English speech"
-            if (detail.isNotEmpty()) status.text = "$detail · ${SystemClock.elapsedRealtime() - started} ms"
+            checkSpeech.text = if (running) "Stop speech check" else "Check English speech"
+            if (detail.isNotEmpty()) status.text = "$detail · total ${SystemClock.elapsedRealtime() - started} ms"
         }
     }
 
@@ -82,26 +134,39 @@ class MicTest : Activity() {
         status = line("Ready")
         status.accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
         record = action("Record and replay") {
-            if (checking) doctor.stop("English check stopped when SkyGlide lost focus.")
-        if (busy) stop("Test stopped")
+            if (checking) return@action
+            endProbe()
+            if (busy) stop("Test stopped")
             else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
                 requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 8)
             else begin()
         }
-        checkSpeech = action("Check English speech") {
+        fun runCheck(code: String) {
+            endProbe()
             when {
-                checking -> doctor.stop("English check stopped.")
-                busy -> return@action
+                checking -> doctor.stop("Speech check stopped.")
+                busy -> return
                 checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED ->
                     requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 9)
                 else -> {
                     started = SystemClock.elapsedRealtime()
-                    doctor.start("en-IN")
+                    doctor.start(code)
                 }
             }
         }
+        checkSpeech = action("Check English speech") { runCheck("en-IN") }
+        action("Check Hindi · नीचे स्क्रॉल करो") { runCheck("hi-IN") }
+        action("Check Telugu · పైకి స్క్రోల్ చేయి") { runCheck("te-IN") }
         line("Voice Doctor", 21f)
         diagnostics = line("")
+        if (Build.VERSION.SDK_INT >= 33) {
+            line("Offline language packs", 19f)
+            line("Check first. Request pack asks Android to download a missing language and may use mobile data. It does not start listening.")
+            for (code in listOf("en-IN","hi-IN","te-IN")) {
+                action("Check pack · $code") { inspectPack(code, false) }
+                action("Request pack · $code") { inspectPack(code, true) }
+            }
+        }
         line("If a sideloaded app is blocked, review App info → More → Allow restricted settings only if you trust the build. If unavailable, check device policy or Advanced Protection. Do not disable protection.")
         action("Microphone and battery settings") {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
@@ -114,7 +179,7 @@ class MicTest : Activity() {
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
         if (code == 9) status.text = if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED)
-            "Permission granted. Tap Check English speech when ready."
+            "Permission granted. Tap your language check when ready."
         else "Permission denied. Allow microphone access in App info."
         if (code == 8) status.text = if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED)
             "Permission granted. Tap Record and replay when ready."
@@ -170,12 +235,19 @@ class MicTest : Activity() {
                         if (session.get() != id) return@execute
                         input.startRecording()
                         check(input.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+                        if (input.sampleRate != 16000 || input.channelCount != 1 ||
+                            input.audioFormat != AudioFormat.ENCODING_PCM_16BIT)
+                            return@execute update { stop("Unexpected input format. Reconnect a microphone supporting 16 kHz mono PCM16.") }
                         var route = input.routedDevice?.id
                         val captureStart = SystemClock.elapsedRealtime()
                         val deadline = captureStart + 5200
                         var pos = 0
                         while (pos < pcm.size && session.get() == id) {
-                            check(SystemClock.elapsedRealtime() < deadline)
+                            if (SystemClock.elapsedRealtime() >= deadline)
+                                return@execute update {
+                                    stop(if (pos == 0) "Microphone opened but returned no audio. Check privacy settings and reconnect the input."
+                                        else "Audio stopped during capture. Check the headset connection and retry.")
+                                }
                             if (Build.VERSION.SDK_INT >= 29 && input.activeRecordingConfiguration?.isClientSilenced == true)
                                 return@execute update { stop("Android silenced the microphone. Close other recording apps or turn microphone access on.") }
                             val currentRoute = input.routedDevice?.id
@@ -226,7 +298,8 @@ class MicTest : Activity() {
     }
 
     override fun onPause() {
-        if (checking) doctor.stop("English check stopped when SkyGlide lost focus.")
+        endProbe()
+        if (checking) doctor.stop("Speech check stopped when SkyGlide lost focus.")
         if (busy) stop("Test stopped when SkyGlide lost focus.")
         super.onPause()
     }

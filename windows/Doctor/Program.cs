@@ -25,15 +25,27 @@ internal static class Program
             if (args is ["--mic", var n] && uint.TryParse(n, out var id) && id < waveInGetNumDevs())
                 return Capture(id);
             if (args is ["--notes"]) return WatchNote();
-            Stage($"Detected {waveInGetNumDevs()} Windows recording endpoints.");
+            if (args.Length != 0) return Fail("Unknown option or unavailable input. Run without options to list device numbers.");
+            var count = waveInGetNumDevs();
+            if (count == 0) return Fail("No recording device. Connect or enable a microphone.");
+            Stage($"Detected {count} Windows recording endpoints. Names are local and may identify your hardware.");
+            for (uint i = 0; i < count; i++)
+                Stage($"--mic {i} · {DeviceName(i)}");
             Stage("Choose --mic [device index] for 3 seconds of signal testing or --notes for a read-only Notepad check. Ctrl+C cancels.");
-            return args.Length == 0 ? 0 : 2;
+            return 0;
         }
         catch (Exception e) when (e is ElementNotAvailableException or InvalidOperationException or
             UnauthorizedAccessException or ArgumentException or COMException or System.ComponentModel.Win32Exception)
         {
             return Fail("Target unavailable. Use a regular, non-admin Notepad window and retry.");
         }
+    }
+
+    private static string DeviceName(uint index)
+    {
+        if (waveInGetDevCapsW(index, out var caps, (uint)Marshal.SizeOf<InputCaps>()) != 0)
+            return "Name unavailable";
+        return new string((caps.Name ?? "").Where(c => !char.IsControl(c)).ToArray()).Trim();
     }
 
     private static int Signal(ReadOnlySpan<short> pcm)
@@ -59,27 +71,46 @@ internal static class Program
         var status = waveInOpen(out var handle, device, ref format, 0, 0, 0);
         if (status != 0) return Fail($"Capture open failed ({status}). Check Windows microphone access for desktop apps, recording format and other apps.");
         Stage($"Opened {(device == uint.MaxValue ? "Windows default" : "device " + device)} · PCM16 mono 16000 Hz. Speak now.");
-        var data = new byte[3 * 32000];
+        // Queue all 250 ms blocks before starting. Read only buffers returned by the driver.
+        const int blockBytes = 8000, blocks = 12;
+        var data = new byte[blocks * blockBytes];
         var pin = GCHandle.Alloc(data, GCHandleType.Pinned);
         var size = Marshal.SizeOf<Header>();
-        var header = Marshal.AllocHGlobal(size);
-        var prepared = false;
+        var headers = Marshal.AllocHGlobal(size * blocks);
+        var prepared = 0;
         try
         {
-            Marshal.StructureToPtr(new Header { Data=pin.AddrOfPinnedObject(), Size=(uint)data.Length }, header, false);
-            if (waveInPrepareHeader(handle,header,size) != 0) return Fail("Buffer preparation failed. Retry after reconnecting.");
-            prepared = true;
-            if (waveInAddBuffer(handle,header,size) != 0 || waveInStart(handle) != 0)
-                return Fail("Input did not start. Close other recording apps.");
-            var start = Clock.ElapsedMilliseconds;
-            while ((Marshal.ReadInt32(header, (int)Marshal.OffsetOf<Header>(nameof(Header.Flags))) & 1) == 0)
+            for (var i = 0; i < blocks; i++)
             {
-                if (stopped) return Fail("Cancelled.");
-                if (Clock.ElapsedMilliseconds - start > 5000) return Fail("Recording stalled. Check device routing and reconnect.");
-                Thread.Sleep(15);
+                var header = headers + i * size;
+                Marshal.StructureToPtr(new Header { Data=pin.AddrOfPinnedObject() + i * blockBytes, Size=blockBytes }, header, false);
+                if (waveInPrepareHeader(handle,header,size) != 0) return Fail("Buffer preparation failed. Retry after reconnecting.");
+                prepared++;
+                if (waveInAddBuffer(handle,header,size) != 0) return Fail("Input queue failed. Reconnect the microphone.");
             }
-            if (Marshal.PtrToStructure<Header>(header).Recorded != data.Length)
-                return Fail("Short recording. Check the connection.");
+            if (waveInStart(handle) != 0) return Fail("Input did not start. Close other recording apps.");
+            var start = Clock.ElapsedMilliseconds;
+            var flags = (int)Marshal.OffsetOf<Header>(nameof(Header.Flags));
+            for (var i = 0; i < blocks; i++)
+            {
+                var header = headers + i * size;
+                while ((Marshal.ReadInt32(header, flags) & 1) == 0)
+                {
+                    if (stopped) return Fail("Cancelled.");
+                    if (Clock.ElapsedMilliseconds - start > 5000)
+                        return Fail(i == 0 ? "No audio buffers. Check microphone access and device selection."
+                            : "Audio stopped mid-test. Reconnect the microphone and retry.");
+                    Thread.Sleep(15);
+                }
+                if (stopped) return Fail("Cancelled.");
+                if (Marshal.PtrToStructure<Header>(header).Recorded != blockBytes)
+                    return Fail("Short recording. Check the connection.");
+                var samples = MemoryMarshal.Cast<byte,short>(data.AsSpan(i * blockBytes, blockBytes));
+                int peak = 0;
+                foreach (var sample in samples) peak = Math.Max(peak, Math.Abs((int)sample));
+                Stage($"Block {i+1}/{blocks} · peak {peak * 100.0 / 32768:F1}% · " +
+                    (Signal(samples) switch { 0 => "quiet or constant", 2 => "clipping", _ => "varying signal" }));
+            }
             switch (Signal(MemoryMarshal.Cast<byte,short>(data.AsSpan())))
             {
                 case 0: return Fail("Near silence. Check mute and the selected device.");
@@ -92,11 +123,14 @@ internal static class Program
             waveInReset(handle);
             // Never release a buffer that a driver still owns. This process exits
             // after a single check even if a disconnected driver fails cleanup.
-            if (!prepared || waveInUnprepareHeader(handle,header,size) == 0)
+            var released = true;
+            for (var i = 0; i < prepared; i++)
+                released &= waveInUnprepareHeader(handle,headers + i * size,size) == 0;
+            if (released)
             {
                 CryptographicOperations.ZeroMemory(data);
                 pin.Free();
-                Marshal.FreeHGlobal(header);
+                Marshal.FreeHGlobal(headers);
             }
             waveInClose(handle);
         }
@@ -160,7 +194,7 @@ internal static class Program
 
     private static int SelfTest()
     {
-        if (Marshal.SizeOf<Format>() != 18 || Marshal.SizeOf<Header>() != 48 ||
+        if (Marshal.SizeOf<InputCaps>() != 80 || Marshal.SizeOf<Format>() != 18 || Marshal.SizeOf<Header>() != 48 ||
             Signal(new short[100]) != 0 || Signal(new short[]{300,300,300}) != 0 ||
             Signal(new short[]{-800,1000}) != 1 || Signal(new short[]{-32768,32767}) != 2 ||
             !Match("hello\r\n") || Match("hellohello") || Match("hello\nhello")) return 1;
@@ -168,6 +202,17 @@ internal static class Program
         return 0;
     }
 
+    [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
+    private struct InputCaps
+    {
+        public ushort Manufacturer, Product;
+        public uint Version;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst=32)] public string? Name;
+        public uint Formats;
+        public ushort Channels, Reserved;
+    }
+    [DllImport("winmm", ExactSpelling=true)]
+    private static extern uint waveInGetDevCapsW(nuint device, out InputCaps caps, uint size);
     [StructLayout(LayoutKind.Sequential,Pack=2)]
     private struct Format { public ushort Tag,Channels; public uint Rate,Bytes; public ushort Align,Bits,Extra; }
     [StructLayout(LayoutKind.Sequential)]

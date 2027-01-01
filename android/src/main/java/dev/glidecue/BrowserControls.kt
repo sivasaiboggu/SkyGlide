@@ -8,7 +8,7 @@ internal fun browserCommand(raw: String): String? = when (
     raw.trim().lowercase().trimEnd('.', '!', '?', '।')
 ) {
     "new tab", "open new tab", "open a new tab", "new tab kholo", "naya tab kholo",
-    "new tab open cheyi", "नया टैब खोलो", "नया टैब", "కొత్త ట్యాబ్ తెరువు", "కొత్త ట్యాబ్" -> "New tab"
+    "new tab open cheyi", "नया टैब खोलो", "नई टैब खोलो", "nayi tab kholo", "नया टैब", "కొత్త ట్యాబ్ తెరువు", "కొత్త ట్యాబ్" -> "New tab"
     "show tabs", "show open tabs", "switch tabs", "open tab switcher",
     "tabs dikhao", "tabs chupinchu", "टैब दिखाओ", "ట్యాబ్‌లు చూపించు" -> "Show tabs"
     else -> null
@@ -102,4 +102,55 @@ internal fun uniqueToolbarRow(root: Node, app: String, windowId: Int, accepts: (
         return true
     }
     return if (walk(root, 0)) found else null
+}
+
+// Compare the full encoded request. A title, matching text in the page,
+// duplicate parameters or an edited address are never proof of navigation.
+internal fun searchAddressMatches(request: PhoneResult.Preview, address: String): Boolean {
+    val expected = siteIntent(request)?.dataString ?: return false
+    if (request.browser !in browserPackages || !address.startsWith("https://")) return false
+    if (address.length > 4096 || '#' in address) return false
+    if (expected == address) return true
+    if ('?' !in expected || '?' !in address || expected.substringBefore('?') != address.substringBefore('?')) return false
+    fun params(source: String): Map<String, String>? {
+        val values = mutableMapOf<String, String>()
+        for (pair in source.substringAfter('?').split('&')) {
+            val key = pair.substringBefore('=')
+            if (values.size >= 16 || '=' !in pair || !Regex("[a-zA-Z0-9_]+").matches(key) || key in values) return null
+            values[key] = pair.substringAfter('=').replace("%20", "+")
+        }
+        return values
+    }
+    val wanted = params(expected) ?: return false
+    val seen = params(address) ?: return false
+    val metadata = setOf("source", "sourceid", "ie", "oq", "gs_lcrp", "ved", "ei", "sca_esv", "client")
+    return seen.filterKeys { it !in metadata || it in wanted } == wanted
+}
+
+// Inspect browser chrome only. Never read text in a web subtree or a
+// password field. Both the address and the visible document must be unique.
+internal fun searchDocument(root: Node, pkg: String, task: PhoneResult.Preview): Node? {
+    if (browserPackages[task.browser] != pkg || root.packageName?.toString() != pkg) return null
+    var budget = 500
+    var found = false
+    var document: Node? = null
+    fun visit(node: Node, depth: Int): Boolean {
+        if (--budget < 0 || depth > 30 || node.windowId != root.windowId ||
+            node.packageName?.toString() != pkg || node.isPassword) return false
+        if (node.isWebContent()) {
+            if (!node.isVisibleToUser) return true
+            if (document != null) return false
+            document = node
+            return true
+        }
+        if (node.isVisibleToUser && node.viewIdResourceName in setOf(
+                "$pkg:id/url_bar", "$pkg:id/mozac_browser_toolbar_url_view", "$pkg:id/toolbar_url_view")) {
+            if (found || node.isFocused || node.isShowingHintText || !node.isEnabled ||
+                !searchAddressMatches(task, node.text?.toString().orEmpty())) return false
+            found = true
+        }
+        for (i in 0 until node.childCount) if (!visit(node.getChild(i) ?: return false, depth + 1)) return false
+        return true
+    }
+    return if (visit(root, 0) && found) document else null
 }

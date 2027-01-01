@@ -69,7 +69,7 @@ struct Decoder {
  promise<void> loaded;
  shared_future<void> ready=loaded.get_future().share();
  explicit Decoder(int id):generation(id){}
- void load(bool small){
+ void load(bool small,bool automaticSmall=false){
   if(!installed()||(small&&!smallAvailable()))return;
   library=LoadLibraryExW(path(L"SkyVoice.dll").c_str(),nullptr,
                       LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -79,6 +79,10 @@ struct Decoder {
   partial=(Decode)GetProcAddress(library,"sky_preview");
   close=(Close)GetProcAddress(library,"sky_close");
   if(open&&decode&&close)ctx=open((small?smallPath():basePath()).c_str());
+  if(!ctx&&small&&automaticSmall&&decode&&close&&generation==micEpoch){
+   auto fallback=(Open)GetProcAddress(library,"sky_open");
+   if(fallback)ctx=fallback(basePath().c_str());
+  }
  }
  ~Decoder(){if(ctx)close(ctx);if(library)FreeLibrary(library);}
  struct Turn{Decoder* owner;int version;};

@@ -35,6 +35,21 @@ class PhonePlanTest {
         assertFalse(checkPhraseResult("hi-IN", "personal phrase", .98f).contains("personal phrase"))
     }
 
+    @Test fun missingLanguagePacksAreExcludedFromSwitching() {
+        assertEquals(listOf("en-IN","te-IN"), SpeechLanguages.allowed("en-IN",setOf("te-in")))
+        assertEquals(listOf("hi-IN"), SpeechLanguages.allowed("hi-IN",emptySet()))
+        assertEquals(listOf("te-IN","en-IN","hi-IN"), SpeechLanguages.allowed("te-IN",null))
+    }
+
+    @Test fun navigationThenPlacement() {
+        val request = "In this website tap Filters then type Jaipur into City"
+        val plan = requireNotNull(phoneStages(scopedCommand(englishVoiceTurn(request)))).single()
+        assertEquals(listOf(Command("tap","Filters"), Command("fill","Jaipur","city")), plan.actions)
+        for (bad in listOf("then tap Send", "then click Home", "password")) {
+            assertFalse(scopedCommand(request.replace("Jaipur",bad)).contains("fill City"))
+        }
+    }
+
     @Test fun appNavigationEndsInOneVerifiedEditor() {
         for (request in listOf("In this app tap Library then search for Red and Blue",
                 "Open Photos and tap Library then look up Red and Blue")) {

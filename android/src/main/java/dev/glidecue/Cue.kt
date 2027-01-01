@@ -410,11 +410,17 @@ class Cue : AccessibilityService() {
         val expected = destination ?: app
         val fastest = getSharedPreferences("appearance", MODE_PRIVATE).getBoolean("fastestSteps", false)
         val panel = TextView(this).apply {
-            setTextColor(0xfffff1e4.toInt())
-            textSize = 16f
-            minimumHeight = (48 * resources.displayMetrics.density).toInt()
-            setPadding(36, 24, 36, 24)
-            background = GradientDrawable().apply { cornerRadius = 64f; setColor(0xf5292539.toInt()) }
+            val density = resources.displayMetrics.density
+            setTextColor(0xffedf7ff.toInt())
+            textSize = 15f
+            minimumHeight = (48 * density).toInt()
+            setPadding((18*density).toInt(), (10*density).toInt(), (18*density).toInt(), (10*density).toInt())
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(0xff193c68.toInt(), 0xff10192e.toInt(), 0xff13344a.toInt())).apply {
+                cornerRadius = 30 * density
+                setStroke(density.toInt().coerceAtLeast(1), 0xff72ccff.toInt())
+            }
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             text = "SkyGlide  ·  Stop"
             filterTouchesWhenObscured = true
             setOnClickListener { cancel() }

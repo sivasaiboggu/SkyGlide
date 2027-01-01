@@ -165,6 +165,22 @@ const Requests=(()=>{
   if(op.startsWith('forget'))return {message:'Entry removed.',updated:rows.filter(r=>r!==row)}
   return {message:op==='finish task'?'Task completed.':'Task reopened.',updated:rows.map(r=>r===row?[op==='finish task'?'done':'todo',key,key]:r)}
  }
+ // A terminal placement is compiled before browser shortcuts. Only parse
+ // the navigation prefix. Never split or dispatch words within the value.
+ function placement(text){
+  if(text.length>220||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(text))return null
+  const scope=context(text)
+  const route=scope?.action.match(/^((?:(?:(?:click|tap|select) (?:the )?(?:menu|edit|filters?|search|browse|settings|library|home|view|more options)(?: button)?|scroll (?:down|up)),? (?:and then|then|and) ){1,4})((?:put|type|enter|write) .+)$/i)
+  if(!route)return null
+  const tail=reverseField(route[2])
+  const value=field(tail)
+  if(!value||/\b(?:then|click|tap|submit|press|open|launch|pay|send|delete|install|approve|password|otp|pin|token|secret|never|don't|do not)\b|@|:\/\/|\d{5}/i.test(value.text))return null
+  const action=route[1]+tail
+  const plan=formPlan(action)
+  if(!plan)return null
+  const labels=plan.actions.filter(a=>a.kind==='click').map(a=>a.label)
+  return labels.length===new Set(labels).size?{app:scope.app,action}:null
+ }
  // Explicit in-app lookups never use a web provider or a keyboard shortcut.
  function appLookup(text){
   if(text.length>220||/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(text))return null
@@ -180,6 +196,6 @@ const Requests=(()=>{
   const clicks=plan.actions.filter(a=>a.kind==='click').map(a=>a.label)
   return clicks.length===new Set(clicks).size?{app:scope.app,action}:null
  }
- return {notebook,parse,math,context,field,fields,formPlan,taskIntent,appLookup}
+ return {notebook,parse,math,context,field,fields,formPlan,taskIntent,appLookup,placement}
 })()
 if(typeof module!=='undefined')module.exports=Requests

@@ -17,6 +17,29 @@ internal class SpeechLanguages(selected: String, locale: String = java.util.Loca
     private var index = 0
     private var maySwitch = selected.isBlank() && android.os.Build.VERSION.SDK_INT >= 34
     private var switching = false
+    private var checked = false
+    // Main thread only. Never delay capture or restart it from a callback.
+    // Later turns can use the local service's advertised language inventory.
+    fun observePacks(service: SpeechRecognizer, context: Context) {
+        if (checked || !maySwitch || android.os.Build.VERSION.SDK_INT < 34) return
+        checked = true
+        try {
+            service.checkRecognitionSupport(localSpeechRequest(current, true), context.mainExecutor,
+                object : android.speech.RecognitionSupportCallback {
+                    override fun onError(error: Int) { checked = false }
+                    override fun onSupportResult(support: android.speech.RecognitionSupport) {
+                        installed = support.installedOnDeviceLanguages.map { it.replace('_','-').lowercase() }.toSet()
+                    }
+                })
+        } catch (_: RuntimeException) { checked = false }
+    }
+    companion object {
+        private var installed: Set<String>? = null
+        fun allowed(base: String, available: Set<String>?): List<String> =
+            (listOf(base) + listOf("en-IN", "hi-IN", "te-IN").filter {
+                available == null || it.lowercase() in available
+            }).distinctBy { it.lowercase() }
+    }
     fun request(onDevice: Boolean): Intent {
         val intent = localSpeechRequest(current, true)
         switching = false
@@ -26,13 +49,15 @@ internal class SpeechLanguages(selected: String, locale: String = java.util.Loca
         }
         if (android.os.Build.VERSION.SDK_INT >= 34 && maySwitch &&
             current.substringBefore('-').lowercase() in setOf("en", "hi", "te")) {
+            val languages = allowed(current, installed)
+            if (languages.size < 2) return intent
             switching = true
             // The base locale can be English even when the user switches
             // language mid-session. Only supply static, public vocabulary.
             val hints = intent.getStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS).orEmpty()
             intent.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS,
                 ArrayList((hints + hindiHints + teluguHints).distinct()))
-            val languages = arrayListOf(current, "en-IN", "hi-IN", "te-IN").distinctBy { it.lowercase() }
+
             intent.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_HIGH_PRECISION)
             intent.putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, ArrayList(languages))
         }

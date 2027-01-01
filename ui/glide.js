@@ -64,6 +64,8 @@ function stageLabel(){
 new MutationObserver(stageLabel).observe($('bar'),{attributes:true,attributeFilter:['class','data-state']})
 let resizeFrame=0
 function report(text='',label=''){
+ const step=running&&/^Step (\d+) of (\d+)\b/.exec(text)
+ $('bar').style.setProperty('--step',step?Math.min(100,100*Number(step[1])/Number(step[2]))+'%':'0%')
  $('bar').classList.remove('talking')
  $('bar').dataset.state=review?'review':label==='Stopped'||label==='Error'?'error':label==='Guide'?'guide':running?(label==='Thinking'?'thinking':'acting'):/^Verified |· Verified in Calculator/.test(text)?'verified':'idle'
  clearTimeout(collapseTimer)
@@ -2294,7 +2296,7 @@ async function run(text,spoken=false){
   if(seconds){
    startTimer(seconds);running=false;measure();report('Timer · '+seconds+' s','SkyGlide');return
   }
-  const lookup=Requests.appLookup(normalized)
+  const lookup=Requests.placement(normalized)||Requests.appLookup(normalized)
   const plan=lookup?null:cached?.plan||BrowserTasks.parse(normalized)
   if(plan?.[0].kind==='listTabs'){
    const frame=await call('look','basic')

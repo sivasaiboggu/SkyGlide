@@ -615,7 +615,12 @@ with sync_playwright() as pw:
     expect(el("message")).to_contain_text("Verified the draft")
     assert page.evaluate("calls.filter(c=>c[0]==='act').slice(-3).map(c=>c[3])")==["Library","Search box","Red and Blue"]
     page.evaluate("window.targets=[['City',180,340]]")
-    print("PASS navigation before verified search draft")
+    page.evaluate("window.targets=[['Filters',140,180],['City',180,340]]")
+    submit("In this website tap Filters then type Jaipur into City")
+    expect(el("message")).to_contain_text("Verified the draft")
+    assert page.evaluate("calls.filter(c=>c[0]==='act').slice(-3).map(c=>c[3])")==["Filters","City","Jaipur"]
+    page.evaluate("window.targets=[['City',180,340]]")
+    print("PASS navigation before verified search and city drafts")
     before=act_count()
     page.evaluate("window.form=false")
     submit("Fill City with London")

@@ -228,6 +228,7 @@ internal class HomeVoice(private val context: Context) {
             })
             arm(8000, "Speech did not start. Check your language pack in Voice setup.")
             local.startListening(languages.request(route != GuideSpeech.SYSTEM))
+            if (route != GuideSpeech.SYSTEM) languages.observePacks(local, context)
         } catch (_: SecurityException) {
             stop("Check microphone permission in App info.")
         } catch (_: RuntimeException) {

@@ -134,6 +134,20 @@ internal fun scopedCommand(raw: String): String {
         return (if (app.isBlank()) "" else "Open $app then ") + List(times) { "scroll $direction" }.joinToString(" then ")
     }
     // Compile a bounded navigation prefix into existing, revalidated steps.
+    val placement = Regex("""(?i)(?:in|on|open|launch|start) (?:the )?([\p{L}\d][\p{L}\d .+&'()-]{0,48}?),? (?:and then |and |then )?((?:(?:(?:click|tap|select) (?:the )?(?:menu|edit|filters?|search|browse|settings|library|home|view|more options)(?: button)?|scroll (?:up|down)),? (?:and then|then|and) ){1,4})((?:put|type|enter|write) .+)""").matchEntire(text)
+    if (placement != null) {
+        val (name, steps, tail) = placement.destructured
+        val (value, field) = placeDraft.matchEntire(tail)?.destructured ?: return text
+        if (Regex("""(?i)\b(and|then|or|send|run|type|click|execute|tap|scroll)\b""").containsMatchIn(name) ||
+            Regex("""(?i)\b(then|tap|click|press|open|launch|never|not|approve|password|otp|pin|token|secret)\b|@|://|\d{5}""").containsMatchIn(value)) return text
+        val draft = "fill $field with $value"
+        if (namedDraft(draft) == null) return text
+        val current = Regex("""(?i)(?:this |current )?(?:app|page|website|window)""").matches(name)
+        val navigation = steps.replace(Regex("""(?i),? (?:and then|then|and) """), " then ")
+            .replace(Regex("""(?i)\b(click|select) """), "tap ")
+        val result = (if (current) "" else "Open $name then ") + navigation + draft
+        return if (phonePlan(result)?.actions?.lastOrNull() == namedDraft(draft)) result else text
+    }
     val lookup = Regex("""(?i)(?:in|on|open|launch|start) (?:the )?([\p{L}\d][\p{L}\d .+&'()-]{0,48}?),? (?:and then |and |then )?((?:(?:(?:click|tap|select) (?:the )?(?:library|filters?|search|browse|settings|home)(?: button)?|scroll (?:up|down)),? (?:and then|then|and) ){1,4})(?:search for|look up) (.{1,120})""").matchEntire(text)
     if (lookup != null) {
         val (name, steps, queryText) = lookup.destructured

@@ -28,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -567,9 +568,12 @@ class Request : ComponentActivity() {
                     color = if (lightBar) Color(0xfff6faff) else Color(0xff10192e), contentColor = foreground,
                     border = BorderStroke(1.dp, accent.copy(alpha=if (busy) .95f else .5f)),
                     shadowElevation = 8.dp) {
-                    Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val wash = accent.copy(alpha = if (busy) .23f else .12f)
+                    Row(Modifier.background(Brush.horizontalGradient(listOf(wash, Color.Transparent,
+                        Color.Transparent, wash))).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Image(painterResource(R.drawable.icon), "SkyGlide",
-                            Modifier.padding(start = 6.dp, end = 4.dp).size(34.dp))
+                            Modifier.padding(start = 4.dp, end = 2.dp).size(38.dp)
+                                .border(1.dp, accent.copy(alpha = if (busy) .95f else .35f), CircleShape).padding(2.dp))
                         if (busy && !reviewing) {
                             if (voice.running) {
                                 AndroidView({ voice.meter }, Modifier.size(32.dp, 26.dp))

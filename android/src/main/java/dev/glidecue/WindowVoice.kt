@@ -124,7 +124,9 @@ class WindowVoice : Service() {
             panel = LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(0xf52b233c.toInt())
+                    orientation = android.graphics.drawable.GradientDrawable.Orientation.TL_BR
+                    colors = intArrayOf(0xff182f57.toInt(), 0xff10192e.toInt(), 0xff103248.toInt())
+                    setStroke(dp(1), 0xff69bcfa.toInt())
                     cornerRadius = dp(24).toFloat()
                 }
                 setPadding(dp(16), dp(10), dp(16), dp(10))
@@ -279,6 +281,7 @@ class WindowVoice : Service() {
                 }
             })
             recognizer.startListening(languages.request(route != GuideSpeech.SYSTEM))
+            if (route != GuideSpeech.SYSTEM) languages.observePacks(recognizer, this)
         } catch (_: SecurityException) {
             end()
         } catch (_: RuntimeException) {

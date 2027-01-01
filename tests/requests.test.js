@@ -118,3 +118,11 @@ test('natural field order stays a single literal in the target app',()=>{
  assert.equal(R.formPlan('put 123 into password'),null)
  assert.equal(R.formPlan('put tea then tap edit in the title').actions.length,0)
 })
+test('named placement keeps navigation separate from the draft',()=>{
+ const route=R.placement('In this website tap Filters then type Jaipur into City')
+ assert.equal(route.app,'')
+ assert.deepEqual(R.formPlan(route.action),{name:'city',text:'Jaipur',actions:[{kind:'click',label:'filters'}]})
+ assert.equal(R.formPlan(R.placement('In Photos tap Library and scroll down then write Red and Blue into Title').action).text,'Red and Blue')
+ for(const value of ['tap Send','12345','password','Blue then click Home'])
+  assert.equal(R.placement('In this app tap Library then type '+value+' into City'),null)
+})

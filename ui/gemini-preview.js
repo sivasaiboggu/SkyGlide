@@ -114,16 +114,18 @@ const GeminiGuide=(()=>{
   if(!turn.goal){
    const goal=(turn.command||p.transcribed_command).trim()
    const parts=goal.split(/\s+(?:and\s+)?then\s+/i)
-   if(!goal||goal.length>500||parts.length>10||policy.secrets.test(goal)||policy.privateView.test(goal)||
+   if(!goal||goal.length>500||policy.secrets.test(goal)||policy.privateView.test(goal)||
       parts.some(q=>!q.trim()||policy.noise(q)||forbidden.test(normal(q))||policy.challenge.test(q)))
-    throw Error('Use a clear public task of up to 10 steps. Nothing sent.')
+    throw Error('Use a clear public task. Nothing sent.')
    turn.goal=goal
    turn.parts=parts
    turn.completed=[]
   }
   const n=turn.completed.length
-  if(n>=10)throw Error('Stopped at 10 steps.')
-  const part=turn.parts[n]||turn.goal
+  // Beyond explicit clauses only reviewed navigation may be proposed.
+  // Never replay literal typing using an earlier clause.
+  if(n>=turn.parts.length&&p.action.type==='type')throw Error('Ask to type the exact text. Nothing pasted.')
+  const part=turn.parts[n]||turn.parts[turn.parts.length-1]
   const step=plan(p,part,labels,policy)
   // A broader goal is not a reusable grant for an unrequested click.
   if(n>=turn.parts.length)step.routine=false
@@ -133,7 +135,7 @@ const GeminiGuide=(()=>{
   const name=click?normal(step.expected):''
   const region=click&&!name?step.point.map(n=>Math.round(n/50)):null
   step.signature=JSON.stringify([step.kind,normal(step.value),name,region])
-  if(turn.completed.filter(x=>x===step.signature).length>=2)
+  if(turn.completed.slice(-6).filter(x=>x===step.signature).length>=2)
    throw Error('Stopped before repeating the same action a third time.')
   return step
  }
@@ -147,7 +149,6 @@ const GeminiGuide=(()=>{
  function outcome(status,steps,verified){
   if(status==='error')return 'Task stopped. Check the screen before retrying.'
   if(!steps)return 'No input was sent. Check the target and try again.'
-  if(steps>=10)return 'Step limit reached. Check the screen before continuing.'
   if(verified===steps)return 'Text verified in the field.'
   return 'I sent input but could not verify the whole task. Check the screen.'
  }

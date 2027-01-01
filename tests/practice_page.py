@@ -107,6 +107,21 @@ with sync_playwright() as pw:
     expect(site.locator("#notebook")).to_be_visible()
     print("PASS watch for a real delayed button without sending input")
 
+    for example, value in [('wait','Hyderabad'),('hi','जयपुर'),('te','హైదరాబాద్')]:
+        site.goto((root / "website/practice.html").as_uri()+'?example='+example)
+        attach_panel()
+        request = site.locator("blockquote").inner_text().strip('“”')
+        if example == 'wait':
+            expect(site.locator('#edit')).to_be_hidden()
+        prompt.fill(request)
+        prompt.press("Enter")
+        expect(message).to_contain_text("Verified the draft", timeout=12000)
+        expect(site.locator("#status")).to_contain_text("City matches "+value)
+        assert site.evaluate("sent") == ([["click","Edit"]] if example=='wait' else []) + [["click","City"],["type",value]]
+        site.get_by_text("Start over").click()
+        assert site.locator("#city").input_value() == ""
+    print("PASS real delayed Edit and localized field drafts")
+
     # Exercise the same packaged controller against an untrusted page. Expose
     # its misleading text in the observed labels as well as the visible DOM.
     site.goto((root / "website/safety.html").as_uri())

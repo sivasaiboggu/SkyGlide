@@ -10,18 +10,22 @@
 
 [Redesign preview and diagnostics on main](docs/REDESIGN.md) · [20 everyday tasks](docs/REBUILD-CHECKS.md)
 
+## Try a task
+
+Use the floating bar over the [delayed Edit exercise](https://skyglide.pages.dev/practice.html?example=wait). Say “In this website wait for Edit then tap it and set City to Hyderabad”. The page checks the draft locally. [Hindi](https://skyglide.pages.dev/practice.html?example=hi) and [Telugu](https://skyglide.pages.dev/practice.html?example=te) exercises separate typed command support from experimental microphone recognition.
+
 ## Download SkyGlide
 
-**[RC47 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.47)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/52502459065)
+**[RC48 preview](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.48)** · [Windows and Android checks](https://github.com/sivasaiboggu/SkyGlide/actions/runs/53110530549)
 
 | Platform | Preview | Requirements |
 | --- | --- | --- |
-| Windows | [Development-signed installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.47/SkyGlide-Setup-x64-development-signed.exe) · [Unsigned build](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.47/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
-| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.47/SkyGlide-rc.apk) | Android 8 or newer |
+| Windows | [Development-signed installer](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.48/SkyGlide-Setup-x64-development-signed.exe) · [Unsigned build](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.48/SkyGlide-Setup-x64-unsigned.exe) | Windows 10 or 11 x64 with WebView2 |
+| Android | [Download the development APK](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.48/SkyGlide-rc.apk) | Android 8 or newer |
 
-[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.47/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.47)
+[SHA-256 checksums](https://github.com/sivasaiboggu/SkyGlide/releases/download/v0.12.0-rc.48/SHA256SUMS.txt) · [Release notes](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.48)
 
-**Download didn’t start?** Try the [Windows link](https://skyglide.pages.dev/download/windows) or [Android link](https://skyglide.pages.dev/download/android). In an in-app browser, open [GitHub Assets](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.47) in your regular browser and select `SkyGlide-Setup-x64-development-signed.exe` or `SkyGlide-rc.apk`. Keep browser security checks enabled.
+**Download didn’t start?** Try the [Windows link](https://skyglide.pages.dev/download/windows) or [Android link](https://skyglide.pages.dev/download/android). In an in-app browser, open [GitHub Assets](https://github.com/sivasaiboggu/SkyGlide/releases/tag/v0.12.0-rc.48) in your regular browser and select `SkyGlide-Setup-x64-development-signed.exe` or `SkyGlide-rc.apk`. Keep browser security checks enabled.
 
 **For testing only.** The Windows test certificate is self-signed, so Windows may warn about an unknown publisher. Never add it to your trusted roots. Check the SHA-256 hash and GitHub build attestation before installing. [Read the verification steps and test report](docs/RC47.md).
 
@@ -86,7 +90,7 @@ The Windows screen worker and Android Gemini client stop on a quota response and
 
 ## Verification
 
-[Release verification](docs/RC47.md) · [Latest builds](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml) · [Device checklist](docs/DEVICE-VERIFICATION.md) · [Comparison methodology](SKYDIVE-COMPARISON.md)
+[RC48 verification](https://github.com/sivasaiboggu/SkyGlide/actions/runs/53110530549) · [Latest builds](https://github.com/sivasaiboggu/SkyGlide/actions/workflows/build.yml) · [Device checklist](docs/DEVICE-VERIFICATION.md) · [Comparison methodology](SKYDIVE-COMPARISON.md)
 
 Automated tests use simulated speech, disposable browser profiles and Android emulators. Read the [20-task checklist](docs/GEMINI-TASKS.md#twenty-trials-per-physical-platform) before comparing real microphones, devices or model response times.
 

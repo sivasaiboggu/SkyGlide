@@ -7,6 +7,32 @@ const country = document.querySelector('#country')
 const extra = document.querySelector('#extra')
 const prompt = document.querySelector('blockquote')
 const single = prompt.textContent
+const examples = new Map([
+  ['wait',['In this website wait for Edit then tap it and set City to Hyderabad','Hyderabad']],
+  ['hi',['शहर में जयपुर लिखो','जयपुर']],
+  ['te',['నగరంలో హైదరాబాద్ రాయి','హైదరాబాద్']]
+])
+const key = new URLSearchParams(location.search).get('example')
+const exercise = examples.get(key)
+let timer
+function setupExample(){
+  clearTimeout(timer)
+  if (!exercise) return
+  document.querySelector('.switcher').hidden = true
+  prompt.textContent = '“' + exercise[0] + '”'
+  if (key==='wait'){
+    edit.hidden = true
+    statusLine.textContent = 'Edit will appear in four seconds.'
+    timer = setTimeout(()=>{ edit.hidden=false;check() },4000)
+  } else {
+    prompt.lang = key
+    document.querySelector('.hint').textContent = 'Try typing this in the SkyGlide bar first. Hindi and Telugu voice recognition is experimental. Use an empty City field.'
+    fields.hidden=false
+    edit.disabled=true
+    edit.setAttribute('aria-expanded','true')
+    check()
+  }
+}
 mode.addEventListener('click', () => {
   extra.hidden = !extra.hidden
   mode.setAttribute('aria-pressed', String(!extra.hidden))
@@ -23,6 +49,12 @@ function check(){
     statusLine.textContent = fields.hidden ? '1 of 3 · Waiting for Edit'
       : ok ? '✓ Both fields match · Hyderabad, India'
       : cityOK ? '3 of 3 · Waiting for India' : '2 of 3 · Waiting for Hyderabad'
+    return
+  }
+  if (exercise && key !== 'wait'){
+    const match = city.value.trim().normalize('NFC') === exercise[1].normalize('NFC')
+    statusLine.classList.toggle('matched',match)
+    statusLine.textContent = (match ? '✓ City matches ' : 'Waiting for ') + exercise[1]
     return
   }
   const correct = !fields.hidden && city.value.trim().toLowerCase() === 'hyderabad'
@@ -49,8 +81,9 @@ function reset(){
   city.value = ''
   edit.disabled = false
   edit.setAttribute('aria-expanded','false')
-  edit.focus()
+  if(!exercise)edit.focus()
   check()
+  setupExample()
 }
 
 // Exercise the installed app against a real, delayed accessible control.
@@ -86,3 +119,5 @@ restart.addEventListener('click',startArrival)
 pass.addEventListener('click',()=>{
   notice.textContent = 'You opened the sample pass. No trip was booked. Restart to practise highlighting it without clicking.'
 })
+
+setupExample()

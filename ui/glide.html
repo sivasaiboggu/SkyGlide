@@ -377,6 +377,19 @@ html #bar.inline.folded:not([hidden]) #composer{padding:0;justify-content:center
  @keyframes signalGlow{to{transform:scale(1.32);opacity:.66}}
 }
 @media(forced-colors:active){#bar.inline #composer button{border:1px solid ButtonText}}
+@media (forced-colors:none) and (prefers-reduced-motion:no-preference){
+ #bar.inline #composer #handle{position:relative}
+ html:not(.still) #bar.inline:is([data-phase=Thinking],.listening,.talking) #composer #handle:before{
+  display:block;content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;
+  background:conic-gradient(transparent 12%,var(--signal) 42%,transparent 49% 61%,#47deea 92%,transparent);
+  mask:radial-gradient(closest-side,transparent 87%,black 90%);animation:glideOrbit 2.6s linear infinite}
+ html:not(.still) #bar.inline[data-phase=Thinking] #composer #handle:before{animation-duration:1.35s}
+ html:not(.still) #bar.inline #composer :is(#send,#mic,#gear){transition:scale .16s ease,background-color .2s ease}
+ html:not(.still) #bar.inline #composer :is(#send,#mic,#gear):active{scale:.92}
+ html:not(.still) #bar.inline #composer #phase{animation:phaseIn .19s cubic-bezier(.2,.75,.25,1)}
+ html:not(.still) #bar.inline #composer #phase:before{transition:background-color .22s,box-shadow .22s}
+ @keyframes phaseIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+}
 </style>
 <section id="setup" class="sheet">
 <header id="setupDrag"><span class="row"><img src="LOGO" alt="">SkyGlide</span><span class="row"><button id="minimize" aria-label="Hide setup to tray">—</button><button class="icon" id="exit" aria-label="Quit SkyGlide">✕</button></span></header>
@@ -410,7 +423,15 @@ html #bar.inline.folded:not([hidden]) #composer{padding:0;justify-content:center
 <div id="details" hidden><img id="preview" hidden alt="Window image for review"><p id="message" role="status"></p><output hidden id="costNow"></output><div id="choices"></div><div class="row"><span id="label"></span><button id="planPause" type="button" hidden>Pause</button><button id="cancel">Dismiss</button><button class="primary" id="approve" hidden>Approve</button></div></div></section>
 <section id="settings" hidden class="sheet"><header id="settingsDrag"><div class="row" id="drag"><img src="LOGO" alt="">SkyGlide</div><button class="icon" id="back" aria-label="Close settings">✕</button></header>
 <div class="pad"><div class="row"><h1>Settings</h1><button id="replay">Replay setup</button></div><label>Next request<select id="route" aria-label="Next request" title="Choose how to handle your next request"><option value="local">Automatic · On this PC</option><option value="task">Gemini · Task</option><option value="guide">Gemini · Guide</option></select></label><output id="performance"></output><div id="modelSlot"></div>
-<div class="tile inputCard"><strong>Other models · optional text only</strong>
+<div class="tile inputCard"><div><strong>Microphone</strong><small id="meter" role="status">Uses your Windows input automatically. Change it only if needed.</small></div><progress id="level" max="100" value="0" aria-label="Input level"></progress><select id="devices" aria-label="Recording device"><option value="">Automatic · Windows input</option></select><select id="recognizer" aria-label="Windows speech language"></select><div class="row"><button id="test">Test</button><button id="inputs">Input</button><button id="privacy">Access</button><button id="speechSettings">Speech</button></div>
+<strong>Voice Doctor</strong><small>Say “Open Calculator” during the test. No actions run.</small><output id="doctor" aria-live="polite"></output><button id="autoSpeech" hidden>Retry with automatic speech</button>
+<label>Audio output<select id="outputs" aria-label="Playback capture device"><option value="">Automatic · Windows output</option></select></label>
+<div class="row"><button id="meterOnly">Test input level</button><button id="playback">Test system audio</button></div>
+<div class="row"><button id="sample">Record &amp; replay 3s</button><small>Private · plays aloud</small></div>
+<div class="row"><button id="practice">Check 10 phrases</button><small id="score" role="status">English · no actions</small></div>
+<small>Level tests last six seconds. System audio only measures playback and never sends commands.</small></div>
+
+<div class="tile inputCard"><strong>Text models &amp; spending</strong>
 <small id="providerStatus" role="status">Local commands work without an account.</small>
 <label><input type="checkbox" id="budgetLock"> Block unmetered AI in this bar</label>
 <small>Keep built-in commands, local models and budgeted text. Block Gemini screen tasks, realtime tokens, desktop assistants and external agent calls. Set the monthly text limit to zero to also block metered text. Other apps and Windows speech settings are separate.</small>
@@ -426,14 +447,6 @@ html #bar.inline.folded:not([hidden]) #composer{padding:0;justify-content:center
 <button id="providers">Text providers ↗</button>
 <label id="providerRow" hidden><input type="checkbox" id="useProvider"> <span id="providerName"></span></label>
 <small>Optional for this session. Send unmatched requests as text to this model. No screenshots or labels. Hosted providers may charge. Local commands stay on this PC.</small></div>
-<div class="tile inputCard"><div><strong>Microphone</strong><small id="meter" role="status">Uses your Windows input automatically. Change it only if needed.</small></div><progress id="level" max="100" value="0" aria-label="Input level"></progress><select id="devices" aria-label="Recording device"><option value="">Automatic · Windows input</option></select><select id="recognizer" aria-label="Windows speech language"></select><div class="row"><button id="test">Test</button><button id="inputs">Input</button><button id="privacy">Access</button><button id="speechSettings">Speech</button></div>
-<strong>Voice Doctor</strong><small>Choose Test and say “Open Calculator”. No app will open.</small><output id="doctor" aria-live="polite"></output><button id="autoSpeech" hidden>Retry with automatic speech</button>
-<label>Output for replay, replies and system audio<select id="outputs" aria-label="Playback capture device"><option value="">Automatic · Windows output</option></select></label>
-<div class="row"><button id="meterOnly">Test input level</button><button id="playback">Test system audio</button></div>
-<div class="row"><button id="sample">Record &amp; replay 3s</button><small>Private · plays aloud</small></div>
-<div class="row"><button id="practice">Check 10 phrases</button><small id="score" role="status">English · no actions</small></div>
-<small>Level tests last six seconds. System audio only measures playback and never sends commands.</small></div>
-
 <details class="tile advanced"><summary>Appearance and shortcuts</summary>
 <label>Additional keyboard shortcut<select id="shortcut">
 <option value="space">Ctrl + Space</option><option value="altSpace">Ctrl + Alt + Space</option>

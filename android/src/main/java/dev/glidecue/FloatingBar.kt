@@ -14,6 +14,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
+import androidx.compose.ui.draw.scale
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -475,7 +476,9 @@ class Request : ComponentActivity() {
                     !voice.running -> voice.caption
                     else -> ""
                 }
-                AnimatedVisibility(options || info.isNotBlank()) {
+                AnimatedVisibility(options || info.isNotBlank(),
+                    enter = expandVertically(expandFrom = Alignment.Bottom) + fadeIn(),
+                    exit = shrinkVertically(shrinkTowards = Alignment.Bottom) + fadeOut()) {
                     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
                         color = Color(0xff14233c), contentColor = cream) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -500,7 +503,6 @@ class Request : ComponentActivity() {
                                     Text("SkyGlide", Modifier.weight(1f).padding(start = 10.dp), fontSize = 20.sp)
                                     TextButton({ Cue.active?.showBubble(false); finish() }) { Text("Hide", color = tint) }
                                 }
-                                Text("Try “Repeat answer”, “Remember my project is Maple”, “Recall project” or “List tasks”.", color = Color(0xffd2cade))
                                 if (android.os.Build.VERSION.SDK_INT >= 30) TextButton({ submit("Read this screen") }) {
                                     Text("Read this screen", color = tint)
                                 }
@@ -508,7 +510,6 @@ class Request : ComponentActivity() {
                                     fastest = it
                                     prefs.edit { putBoolean("fastestSteps", it) }
                                 }
-                                Text("Shorten pauses between local steps. Screen checks and approvals stay on.", fontSize = 13.sp)
                                 Option("Quick navigation", quick) {
                                     quick = it
                                     prefs.edit { putBoolean("direct", it) }
@@ -527,7 +528,7 @@ class Request : ComponentActivity() {
                                     TextButton({ options = false; drawing = true }) { Text("Draw", color = tint) }
                                 }
                                 if (GuideSpeech.LOCAL.available(this@Request))
-                                    TextButton({ askMic(GuideSpeech.CONTINUOUS) }) { Text("Hands-free scrolling", color = tint) }
+                                    TextButton({ askMic(GuideSpeech.CONTINUOUS) }) { Text("Hands-free navigation", color = tint) }
                             }
                         }
                     }
@@ -561,6 +562,8 @@ class Request : ComponentActivity() {
                     "Listening" -> Color(0xff6bbaff)
                     else -> Color(0xff99c7ff)
                 }, androidx.compose.animation.core.tween(190), label = "Voice status")
+                val iconScale by androidx.compose.animation.core.animateFloatAsState(
+                    if (busy) 1f else .91f, androidx.compose.animation.core.tween(220), label = "Activity")
                 val lightBar = !isSystemInDarkTheme()
                 val foreground = if (lightBar) Color(0xff14233c) else cream
                 val reviewing = review.isNotBlank()
@@ -572,14 +575,17 @@ class Request : ComponentActivity() {
                     Row(Modifier.background(Brush.horizontalGradient(listOf(wash, Color.Transparent,
                         Color.Transparent, wash))).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Image(painterResource(R.drawable.icon), "SkyGlide",
-                            Modifier.padding(start = 4.dp, end = 2.dp).size(38.dp)
+                            Modifier.padding(start = 4.dp, end = 2.dp).size(38.dp).scale(iconScale)
                                 .border(1.dp, accent.copy(alpha = if (busy) .95f else .35f), CircleShape).padding(2.dp))
                         if (busy && !reviewing) {
                             if (voice.running) {
                                 AndroidView({ voice.meter }, Modifier.size(32.dp, 26.dp))
                             }
                             Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                                Text(stage, color = if (lightBar) foreground else accent, fontSize = 12.sp, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                                Crossfade(stage, animationSpec = androidx.compose.animation.core.tween(150),
+                                    label = "Voice phase", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                                    Text(it, color = if (lightBar) foreground else accent, fontSize = 12.sp)
+                                }
                                 if (voice.running && voice.caption.isNotBlank())
                                     Text(voice.caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }

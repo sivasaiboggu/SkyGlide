@@ -4,6 +4,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PhonePlanTest {
+    @Test fun listeningPlansRequireAgreementAndOnlyNavigate() {
+        val words = "tap library then scroll down"
+        assertEquals(listOf("tap","down"), liveNavigation(liveTurn(listOf(words,words.uppercase()), .99f)!!)!!.map { it.verb })
+        assertEquals("up", liveNavigation("instead scroll up")!!.single().verb)
+        for (score in listOf(null,.2f,Float.NaN)) assertNull(liveTurn(listOf(words),score))
+        assertNull(liveTurn(listOf(words,"tap home then scroll down"),.95f))
+        for (extra in listOf("tap send","type Blue","tap delete","tap settings","open maps","tap pay"))
+            assertNull(liveNavigation("scroll down then $extra"))
+        assertNull(liveNavigation(List(7) { "scroll up" }.joinToString(" then ")))
+    }
     @Test fun privateSpeechIsNotShownInTransientCaptions() {
         assertEquals("Open Calculator", speechCaption("Open Calculator"))
         for (words in listOf("enter my password", "my OTP is 123456", "foo@example.test", "x".repeat(71)+" secret"))

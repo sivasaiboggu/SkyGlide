@@ -1191,9 +1191,28 @@ function steerPlan(raw){
  const f=flight
  if(!f||review||f.id!==epoch)return false
  const q=Engine.norm(raw)
- if(q==='wait'||q==='hold on'){pausePlan();return true}
- if(/^(?:skip|drop|remove|cancel) (?:the )?(?:last|final) (?:step|task)$/.test(q)){
+ if(/^(?:wait|hold on|pause(?: task)?)$/.test(q)){pausePlan();return true}
+ const edit=raw.match(/^(?:actually|instead|no)[, ]+(?:set|change) (.+?) to (.+)$/i)
+ if(edit){
+  const fields=Requests.fields('fill form '+edit[1]+': '+edit[2])
+  const field=fields?.length===1?fields[0]:null
+  const idx=f.actions.findIndex((a,i)=>i>=f.pending&&a.kind==='type'&&a.fieldName===field?.name)
+  if(!field||field.name!==edit[1].toLowerCase()||field.text!==edit[2].trim()||idx<0||
+     Tasks.blocked.test(raw)||Assisted.blocked(raw)||Routing.sensitive.test(raw)||Routing.secrets.test(raw)){
+   pausePlan();feedback('Paused · choose a pending public field');return true
+  }
+  f.actions[idx]={...Engine.check({kind:'type',value:field.text}),fieldName:field.name}
+  report('Updated '+field.name+' draft','Working')
+ }else if(/^(?:skip|drop|remove|cancel) (?:the )?(?:last|final) (?:step|task)$/.test(q)){
   if(f.pending>=f.actions.length||f.actions.length<2){feedback('No pending final step');return true}
+  if(f.actions.at(-1).fieldName){
+   const focus=f.actions.at(-2)
+   if(!focus?.fieldTarget||f.pending>=f.actions.length-2){
+    pausePlan();feedback('Field already active · use Stop');return true
+   }
+   f.actions.pop()
+   for(const a of f.actions)if(a.required)a.required=a.required.slice(0,-1)
+  }
   f.actions.pop()
   if(f.queued)f.queued=f.queued.slice(0,-1)
   report('Removed final step · '+f.actions.length+' remaining in plan','Working')
@@ -1220,7 +1239,7 @@ function steerPlan(raw){
   const idx=f.actions.findIndex((a,i)=>i>=f.pending&&a.kind==='window'&&/^snap /.test(a.value))
   if(idx<0){cancel(false);report('Ask again.','Stopped');return true}
   f.actions[idx]=Engine.direct(side)
- }else if(q!=='continue'&&q!=='resume')return false
+ }else if(!/^(?:continue|resume)(?: task)?$/.test(q))return false
  }
  clearTimeout(f.timer);f.release?.();f.blocked=f.release=null
  syncPause()
@@ -1343,6 +1362,7 @@ async function sequence(actions,request,id,initial='',queue=null){
   }
   if(!await checkpoint())return
   if(i>=actions.length)return next(actions.length)
+  if(a.fieldName&&a!==actions[i])return next(i)
   if(a.kind==='window'||a.kind==='browserTab')a=actions[i]
   f.pending=i+1
   const after=async result=>{

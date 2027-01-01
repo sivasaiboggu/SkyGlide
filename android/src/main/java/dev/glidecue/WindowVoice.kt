@@ -221,10 +221,15 @@ class WindowVoice : Service() {
                     if (!current() || ready) return
                     ready = true
                     arm(30_000)
+                    if (resumeWhenReady && valid()) cue?.holdVoiceSteps(ticket, false)
+                    resumeWhenReady = false
+                    val steps = pendingNavigation
+                    pendingNavigation = null
+                    if (steps != null && valid()) cue?.runSteps(null, steps, voiceId = ticket)
                     VoiceTimings[route].ready.add(now() - requestedAt)
                     caption.text = if (standby.required) standby.hint else "Listening · ${route.description}"
                 }
-                override fun onBeginningOfSpeech() { if (current()) { arm(30_000); onset = now(); caption.text = "Listening…" } }
+                override fun onBeginningOfSpeech() { if (current()) { interruptSteps(); arm(30_000); onset = now(); caption.text = "Listening…" } }
                 override fun onRmsChanged(rmsdB: Float) { if (current()) meter.level(rmsdB) }
                 override fun onBufferReceived(buffer: ByteArray?) = Unit
                 private var speechEnd = -1L
@@ -235,6 +240,7 @@ class WindowVoice : Service() {
                 override fun onPartialResults(results: Bundle?) {
                     if (!current()) return
                     val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
+                    if (text.isNotBlank()) interruptSteps()
                     if (text.isNotBlank() && onset >= 0) {
                         VoiceTimings[route].firstPartial.add(now() - onset)
                         onset = -1L
@@ -289,6 +295,15 @@ class WindowVoice : Service() {
         }
     }
 
+    private var resumeWhenReady = false
+    private var pendingNavigation: List<Command>? = null
+
+    private fun interruptSteps(): Boolean {
+        resumeWhenReady = false
+        pendingNavigation = null
+        return cue?.holdVoiceSteps(ticket, true) == true
+    }
+
     private fun finishTurn(options: List<String>, confidence: Float?) {
         recovery.progress()
         val finalAt = now()
@@ -299,6 +314,30 @@ class WindowVoice : Service() {
             return end()
         }
         val accepted = (if (continuous) standby.accept(options, confidence) else options).map(::englishVoiceTurn)
+        if (continuous) {
+            val held = cue?.holdVoiceSteps(ticket, true) == true
+            val turn = liveTurn(accepted, confidence)
+            val plan = if (turn != null && getSharedPreferences("appearance", MODE_PRIVATE)
+                    .getBoolean("direct", true)) liveNavigation(turn) else null
+            if (held || plan != null || accepted.any { it.contains(" then ", true) }) {
+                context.remember(null, now())
+                caption.text = when {
+                    plan != null -> {
+                        pendingNavigation = plan
+                        "Navigation ready · say Stop to end"
+                    }
+                    held && turn in listOf("resume", "continue", "resume task") -> {
+                        resumeWhenReady = true
+                        "Continuing…"
+                    }
+                    held -> "Paused · say Resume or Instead…"
+                    else -> "Repeat one clear navigation request"
+                }
+                meter.reset()
+                if (!stopped) schedule(100L)
+                return
+            }
+        }
         val command = context.safeFinal(accepted, confidence, now())
             ?: if (getSharedPreferences("appearance", MODE_PRIVATE).getBoolean("direct", true))
                 quickVoiceTap(accepted, confidence) else null
@@ -323,6 +362,7 @@ class WindowVoice : Service() {
     }
 
     private fun release() {
+        interruptSteps()
         handler.removeCallbacks(watchdog)
         val old = listener
         listener = null

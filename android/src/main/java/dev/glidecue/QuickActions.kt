@@ -69,3 +69,32 @@ internal fun watchLabel(words: String): Command? {
         !safeToInvoke(label) || Regex("""(?i)\b(then|code|private|wallet|incognito)\b""").containsMatchIn(label)) return null
     return Command("watchLabel", label)
 }
+
+// A new sequence must be explicit. A single step can replace a paused plan only
+// with a correction prefix. Never let a partial transcript authorize a tap.
+internal fun liveTurn(options: List<String>, confidence: Float?): String? {
+    if (options.isEmpty() || confidence == null || !confidence.isFinite() ||
+        confidence !in .8f..1f || needsRepeat(confidence)) return null
+    return options.map { it.trim().trimEnd('.', '!', '?').lowercase() }.distinct().singleOrNull()
+        ?.takeIf { it.length in 1..200 }
+}
+
+internal fun Command.liveStep() = verb in setOf("up", "down") ||
+    (verb == "tap" && windowRoutine() && label.lowercase() in setOf("home", "library", "browse",
+        "search", "filter", "filters", "sort", "next page", "previous page", "photos", "help", "menu"))
+
+internal fun liveNavigation(turn: String): List<Command>? {
+    val words = turn.replaceFirst(Regex("^(?:actually|instead)[, ]+"), "")
+    val parts = words.split(" then ")
+    if (parts.size !in 1..6 || (parts.size == 1 && words == turn)) return null
+    return parts.map {
+        val step = when {
+            it == "scroll down" -> Command("down")
+            it == "scroll up" -> Command("up")
+            it.startsWith("tap ") || it.startsWith("click ") -> Command("tap", it.substringAfter(' '))
+            else -> return null
+        }
+        if (!step.liveStep()) return null
+        step
+    }
+}

@@ -326,13 +326,14 @@ class Cue : AccessibilityService() {
         stopVoice = null
         voicePanel?.let { if (it.isAttachedToWindow) manager.removeView(it) }
         voicePanel = null
+        clearSteps()
         button?.contentDescription = getString(R.string.review_voice)
         session++
         clearHighlight()
     }
 
     internal fun applyVoice(id: Long, action: Command): Boolean {
-        if (!action.windowRoutine() ||
+        if (stepPanel != null || !action.windowRoutine() ||
             stopVoice == null || voiceWindow(id) != true) return false
         val root = rootInActiveWindow ?: return false
         return root.windowId == windowId && root.packageName?.toString() == app &&
@@ -414,19 +415,35 @@ class Cue : AccessibilityService() {
         handler.postDelayed({ if (cursor === icon) removeCursor() }, 450)
     }
 
+    private var voiceHold: ((Boolean) -> Unit)? = null
+
+    internal fun holdVoiceSteps(id: Long, held: Boolean): Boolean {
+        if (id != session || stopVoice == null) return false
+        val hold = voiceHold ?: return false
+        hold(held)
+        return true
+    }
+
     private fun clearSteps() {
+        voiceHold = null
         stepPanel?.let { if (it.isAttachedToWindow) manager.removeView(it) }
         stepPanel = null
     }
 
-    internal fun runSteps(destination: String?, commands: List<Command>, remaining: List<PhoneStage> = emptyList(), search: PhoneResult.Preview? = null) {
+    internal fun runSteps(destination: String?, commands: List<Command>, remaining: List<PhoneStage> = emptyList(), search: PhoneResult.Preview? = null, voiceId: Long? = null) {
         if (locked() || (commands.isEmpty() && destination == null) || commands.size > MAX_PHONE_STEPS ||
             commands.any { !it.planStep() } || remaining.size > 2) return
         if (search != null && (destination == null || destination != browserPackages[search.browser] ||
                 commands.isNotEmpty() || remaining.isNotEmpty() || siteIntent(search) == null)) return
         if (commands.any { it.field == "note body" } &&
             (destination == null || destination !in notesPackages || remaining.isNotEmpty() || commands.size != 1)) return
-        cancel()
+        if (voiceId == null) cancel() else {
+            if (destination != null || remaining.isNotEmpty() || search != null ||
+                stopVoice == null || voiceWindow(voiceId) != true || commands.size !in 1..6 ||
+                commands.any { !it.liveStep() } ||
+                !getSharedPreferences("appearance", MODE_PRIVATE).getBoolean("direct", true)) return
+            clearSteps()
+        }
         val token = session
         val expected = destination ?: app
         val fastest = getSharedPreferences("appearance", MODE_PRIVATE).getBoolean("fastestSteps", false)
@@ -501,6 +518,9 @@ class Cue : AccessibilityService() {
                 stableTarget = null
             }
         }
+        if (voiceId != null) voiceHold = { held ->
+            if (pause.held != held) toggle.performClick()
+        }
         fun completeStage() {
             val stage = remaining.firstOrNull()
             if (stage == null) {
@@ -530,7 +550,7 @@ class Cue : AccessibilityService() {
             runSteps(target, stage.actions, remaining.drop(1))
         }
         fun advance() {
-            if (token != session || active !== this) return
+            if (stepPanel !== controls || token != session || active !== this) return
             if (locked()) return cancel()
             val now = SystemClock.elapsedRealtime()
             val root = rootInActiveWindow
@@ -554,7 +574,7 @@ class Cue : AccessibilityService() {
             if (!bound) { app = expected; windowId = root.windowId; bound = true }
             if (root.windowId != windowId || root.findFocus(Node.FOCUS_INPUT)?.isPassword == true)
                 return stop("Window or field changed. Stopped.")
-            if (commands.size > 1 || remaining.isNotEmpty() || search != null)
+            if (voiceId != null || commands.size > 1 || remaining.isNotEmpty() || search != null)
                 toggle.visibility = View.VISIBLE
             if (search != null) {
                 panel.text = "Checking search  ·  Stop"
@@ -648,7 +668,14 @@ class Cue : AccessibilityService() {
                 handler.postDelayed({ advance() }, if (fastest) 250L else 380L)
                 return
             }
-            panel.text = "SkyGlide  ·  ${index + 1}/${commands.size}   ■ Stop"
+            val stepName = when (action.verb) {
+                "tap" -> "Tap"
+                "up" -> "Scroll up"
+                "down" -> "Scroll down"
+                "fill" -> "Draft"
+                else -> "SkyGlide"
+            }
+            panel.text = "$stepName  ·  ${index + 1}/${commands.size}   ■ Stop"
             val dispatched = SystemClock.uptimeMillis()
             val scrolling = action.verb in setOf("down", "up")
             if (scrolling) lastScroll = 0L

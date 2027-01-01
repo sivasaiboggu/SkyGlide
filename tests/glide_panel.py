@@ -597,16 +597,15 @@ with sync_playwright() as pw:
     page.evaluate("window.slowFields=50")
     start=act_count()
     submit("In this website fill City with Jaipur")
-    page.wait_for_function("window.slowFields < 50")
+    page.wait_for_function("()=>window.slowFields < 50")
     submit("Pause task")
     submit("Actually set Country to India")
     assert act_count()==start
     submit("Actually set City to Pune")
     page.evaluate("window.slowFields=0")
-    page.wait_for_function("calls.filter(c=>c[0]==='act').at(-1)[3]==='Pune'")
+    expect(el("message")).to_contain_text("Verified the draft")
     assert page.evaluate("calls.filter(c=>c[0]==='act').slice(-2).map(c=>c[3])")==["City","Pune"]
     assert act_count()==start+2
-    expect(el("message")).to_contain_text("Verified the draft")
     print("PASS pending field correction without replay")
     submit("Click the City field then type Jaipur")
     expect(el("message")).to_contain_text("Verified the draft")

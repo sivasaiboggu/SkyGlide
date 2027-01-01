@@ -4,7 +4,6 @@ import subprocess
 import tempfile
 import time
 import wave
-import traceback
 from pathlib import Path
 import numpy as np
 import onnxruntime as ort
@@ -74,9 +73,8 @@ def evaluate(root, lang,tokens):
 if __name__=="__main__":
     with tempfile.TemporaryDirectory() as d:
         root=Path(d)
-        vocab=get(root,"tokens.txt").read_text().splitlines()
+        vocab=get(root,"tokens.txt","ee60967630213f31951817ac8b402b92ec18cce80718a24a49b388e56672dfb2").read_text().splitlines()
         tokens={int(row.rsplit(' ',1)[1]):row.rsplit(' ',1)[0] for row in vocab if row.strip()}
         print("Indic vocabulary",len(tokens),list(tokens.items())[-3:])
         for lang in HASHES:
-            try: evaluate(root,lang,tokens)
-            except Exception: traceback.print_exc()
+            evaluate(root,lang,tokens)

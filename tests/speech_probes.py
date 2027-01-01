@@ -38,7 +38,7 @@ if __name__ == "__main__":
     # Optional runtime comparison. Synthetic files only, outside the packaged app.
     import os
     import sys
-    if os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+    if os.environ.get("SKYGLIDE_COMPARE_INDIC") == "1":
         with tempfile.TemporaryDirectory() as folder:
             result = subprocess.run([sys.executable, "-m", "pip", "install", "--target", folder,
                                      "--disable-pip-version-check", "numpy==2.2.6", "onnxruntime==1.22.1"])

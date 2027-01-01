@@ -27,24 +27,38 @@ class NotesDeviceTest {
                 other = search()
                 activity.setContentView(layout)
             }
-            fun root(): AccessibilityNodeInfo {
+            fun root(expected: Int): AccessibilityNodeInfo {
+                // The accessibility service can still hold the previous tree
+                // after waitForIdle. Wait for the fixture, never retry a write.
+                fun count(node: AccessibilityNodeInfo): Int {
+                    var total = if (node.isVisibleToUser && node.isEditable) 1 else 0
+                    for (i in 0 until node.childCount) node.getChild(i)?.let { total += count(it) }
+                    return total
+                }
                 instrumentation.waitForIdleSync()
                 automation.waitForIdle(200, 5000)
-                return requireNotNull(automation.rootInActiveWindow)
+                val deadline = android.os.SystemClock.uptimeMillis() + 4000
+                do {
+                    val tree = automation.rootInActiveWindow
+                    if (tree != null && tree.refresh() && tree.packageName == instrumentation.targetContext.packageName &&
+                        count(tree) == expected) return tree
+                    android.os.SystemClock.sleep(80)
+                } while (android.os.SystemClock.uptimeMillis() < deadline)
+                error("The test window did not expose $expected visible editors")
             }
-            val initial = root()
+            val initial = root(2)
             val editors = DraftEditors(instrumentation.targetContext.packageName, initial.windowId)
             val draft = requireNotNull(phoneStages(scopedCommand("In this app search for Red and Blue"))).single().actions.single()
             assertEquals("search", draft.field)
             val names = listOf(draft.field)
             assertNull(editors.namedEditors(initial, names))
             scenario.onActivity { other.visibility = android.view.View.GONE }
-            val field = requireNotNull(editors.namedEditors(root(), names)).getValue("search")
+            val field = requireNotNull(editors.namedEditors(root(1), names)).getValue("search")
             assertTrue(field.refresh() && editors.validEdit(field) && editors.editNamed(field, "search"))
             assertTrue(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, draft.label)
             }))
-            val updated = root()
+            val updated = root(1)
             assertTrue(field.refresh() && verifiedDraft("Red and Blue", field))
             assertNull(editors.namedEditors(updated, names))
             scenario.onActivity {

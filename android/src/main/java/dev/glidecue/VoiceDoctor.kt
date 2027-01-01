@@ -46,3 +46,17 @@ internal fun signalIssue(samples: ShortArray): String? {
         return "Silent or constant signal. Check mute, Bluetooth and microphone privacy."
     return null
 }
+
+internal fun checkPhrase(language: String) = when (language) {
+    "hi-IN" -> "नीचे स्क्रॉल करो"
+    "te-IN" -> "పైకి స్క్రోల్ చేయి"
+    else -> "Open Calculator"
+}
+
+internal fun checkPhraseResult(language: String, words: String?, score: Float?): String {
+    if (language != "hi-IN" && language != "te-IN") return englishDoctorResult(words, score)
+    val sample = checkPhrase(language)
+    if (words.isNullOrBlank() || needsRepeat(score)) return "Unclear speech. Try $sample"
+    return if (englishVoiceTurn(words) == englishVoiceTurn(sample)) "Phrase matched. No action was run."
+        else "Different phrase detected. Try $sample"
+}

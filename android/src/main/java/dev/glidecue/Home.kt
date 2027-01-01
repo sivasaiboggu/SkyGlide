@@ -690,7 +690,7 @@ internal fun Home(host: Main) {
                                             }
                                         }
                                         Heading("Voice")
-                                        Setting(R.drawable.sg_mic, "Microphone test", "Voice Doctor · replay and English recognition") {
+                                        Setting(R.drawable.sg_mic, "Microphone test", "Voice Doctor · English, Hindi and Telugu") {
                                             voice.stop()
                                             host.startActivity(Intent(host, MicTest::class.java))
                                         }

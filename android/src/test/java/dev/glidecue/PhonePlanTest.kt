@@ -27,6 +27,14 @@ class PhonePlanTest {
             assertEquals(words, mixedLocalCommand(words))
     }
 
+    @Test fun languageChecksDoNotAcceptAnOppositeOrUncertainDirection() {
+        assertTrue(checkPhraseResult("hi-IN", "नीचे स्क्रॉल करो।", .97f).startsWith("Phrase matched"))
+        assertTrue(checkPhraseResult("te-IN", "పైకి స్క్రోల్ చేయి", .97f).startsWith("Phrase matched"))
+        assertFalse(checkPhraseResult("te-IN", "కిందకి స్క్రోల్ చేయి", .97f).startsWith("Phrase matched"))
+        assertFalse(checkPhraseResult("hi-IN", "नीचे स्क्रॉल करो", .1f).startsWith("Phrase matched"))
+        assertFalse(checkPhraseResult("hi-IN", "personal phrase", .98f).contains("personal phrase"))
+    }
+
     @Test fun appNavigationEndsInOneVerifiedEditor() {
         for (request in listOf("In this app tap Library then search for Red and Blue",
                 "Open Photos and tap Library then look up Red and Blue")) {

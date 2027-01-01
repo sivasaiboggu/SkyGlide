@@ -86,3 +86,7 @@ On supported Android devices, automatic language switching includes vocabulary f
 - Use “In this app search for Red and Blue” to draft a query in an empty public Search field without pressing Enter. Use the floating bar over the target on Android. Multiple Search fields or an occupied editor stop the write.
 - Use “In Chrome, search GitHub for Red Pandas then scroll down” for a website. Android needs Accessibility, a named browser and a visible native address with the full matching HTTPS URL. If a browser hides the scheme, redirects, omits the address or cannot expose one scrollable document, check the page yourself. SkyGlide does not retry a dispatched scroll.
 - Windows reads the active browser document URL. Android checks a native toolbar address in the named package. Neither proves the quality or contents of a result. A URL match never authorizes sending a form.
+
+- “In this app tap Library then search for Red and Blue” opens Library before filling a single empty search box. Inspect the draft before submitting.
+- “In Chrome, search GitHub issues for Red and Blue then scroll down” uses GitHub's issues filter. Repositories, pull requests and discussions also have their own filters.
+- In Android Voice Doctor choose English, Hindi or Telugu and say the displayed phrase. No action runs. On Android 13 or newer check the matching pack first. A separate Request pack button asks Android to download it when supported. Check availability again after the download.

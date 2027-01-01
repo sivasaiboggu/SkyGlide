@@ -120,7 +120,7 @@ internal class LocalSpeechCheck(
                 override fun onReadyForSpeech(params: Bundle?) {
                     if (recognizer !== local) return
                     if (readyAt == null) readyAt = elapsed()
-                    report(true, if (doctor) "Listening. Say Open Calculator." else "Listening. Say a few words in the selected language.")
+                    report(true, if (doctor) "Listening. Say " + checkPhrase(language) else "Listening. Say a few words in the selected language.")
                 }
                 override fun onBeginningOfSpeech() {
                     if (recognizer !== local || speechAt != null) return
@@ -150,7 +150,7 @@ internal class LocalSpeechCheck(
                     if (doctor) {
                         val first = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                         val score = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull()
-                        stop(englishDoctorResult(first, score))
+                        stop(checkPhraseResult(language, first, score))
                         return
                     }
                     val heard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty().any { it.isNotBlank() }

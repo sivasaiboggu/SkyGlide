@@ -97,6 +97,32 @@ static bool searchDraftFixture(){
  }
  return false;
 }
+// Real UI Automation, fictional form. Try a fresh label on each run.
+// The harness independently checks the resulting DOM and untouched controls.
+static bool namedFixture(){
+ namespace A=GeminiPreview::Action;
+ const char* raw=getenv("SKYGLIDE_EDIT_FIXTURE");
+ if(!raw||strlen(raw)!=8||strspn(raw,"abcdefghjkmnpqrstuvwxyz")!=8)return false;
+ const string name=string("Section ")+raw;
+ vector<string> args(12);args[4]="type";args[5]=args[6]="0";args[7]="North Trail";
+ auto stage=[&](const string& field){
+  GeminiPreview::prepare("fixture",false,true);
+  GeminiPreview::markerAllowed=true;GeminiPreview::task=true;
+  GeminiPreview::taskGoal="Fill "+quote(field)+" with "+quote(args[7]);
+  args[8]=field;
+  return GetLastInputInfo(&A::consent)&&!A::stage(args).empty();
+ };
+ if(stage("Duplicate")||stage("Secret fixture")||stage("Missing")||stage("Search box"))return false;
+ if(!stage(name)){fprintf(stderr,"Cannot stage unique document draft\n");return false;}
+ GeminiPreview::stop();
+ if(!A::advance(true,"routine").empty()||!stage(name))return false;
+ string result=A::advance(true,"routine");
+ for(int i=0;i<50&&result=="pending";i++){Sleep(25);result=A::advance(false,"");}
+ const bool ok=result=="verified"&&A::advance(true,"routine").empty()&&!stage(name);
+ GeminiPreview::stop();
+ fprintf(stderr,"Named edit verified and second use refused=%d\n",int(ok));
+ return ok;
+}
 static bool clickFixture(){
  Browser::View browser;
  if(!browser.read(bound)||!browser.document)return false;
@@ -370,6 +396,7 @@ int main(int argc,char** argv){
  if(!armNow())return 3;
  if(!searchDraftFixture()){fprintf(stderr,"Search field verification failed\n");return 51;}
  fprintf(stderr,"PASS native browser field readback, password exclusion and overwrite refusal\n");
+ if(!namedFixture()||!readyForTest())return 53;
  if(!armNow())return 52;
  bool clicked=clickFixture();
  fprintf(stderr,"UIA fixture invoke=%d\n",clicked);

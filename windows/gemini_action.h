@@ -65,7 +65,7 @@ struct Clipboard {
  }
 };
 struct Step {
- string kind,value,label;
+ string kind,value,label,fieldName;
  POINT point{},origin{},last{};
  RECT rect{};
  CONTROLTYPEID role=0;
@@ -102,9 +102,69 @@ bool allowed(const string& kind,const string& value){
  }
  return value.empty()&&(kind=="click"||kind=="double_click"||kind=="right_click"||kind=="wait");
 }
+// Named drafts require an exact user-provided label in the active document.
+// Resolve only public Edit roles. Never inspect text values to find a match.
+bool namedEditor(Step& s, bool first, Com<IUIAutomationValuePattern>& value, bool readback=false){
+ if(!task||!current()||!idle()||!ua||s.kind!="type"||s.fieldName.empty()||
+    s.fieldName.size()>160||taskGoal.find(quote(s.fieldName))==string::npos||
+    taskGoal.find(quote(s.value))==string::npos)return false;
+ Browser::View page;
+ Com<IUIAutomationElement> root,chosen;
+ if(browserWindow(bound)){
+  if(!page.read(bound)||!page.document||page.ambiguousDocument)return false;
+  root.p=page.document.get();root->AddRef();
+ }else if(FAILED(ua->ElementFromHandle(bound,&root.p))||!root.p)return false;
+ VARIANT v{};v.vt=VT_I4;v.lVal=UIA_EditControlTypeId;
+ Com<IUIAutomationCondition> filter;
+ Com<IUIAutomationElementArray> edits;
+ int n=0;
+ if(FAILED(ua->CreatePropertyCondition(UIA_ControlTypePropertyId,v,&filter.p))||!filter.p||
+    FAILED(root->FindAll(TreeScope_Descendants,filter.p,&edits.p))||!edits.p||
+    FAILED(edits->get_Length(&n))||n<1||n>64)return false;
+ for(int i=0;i<n;++i){
+  Com<IUIAutomationElement> field;
+  BOOL flag=TRUE;
+  if(FAILED(edits->GetElement(i,&field.p))||!field.p||
+     FAILED(field->get_CurrentIsPassword(&flag)))return false;
+  if(flag)continue;
+  if(FAILED(field->get_CurrentIsOffscreen(&flag)))return false;
+  if(flag)continue;
+  BSTR raw=nullptr;
+  if(FAILED(field->get_CurrentName(&raw)))return false;
+  const bool match=raw&&utf(wstring(raw,SysStringLen(raw)))==s.fieldName;
+  SysFreeString(raw);
+  if(!match)continue;
+  if(chosen.p)return false;
+  chosen.p=field.p;chosen->AddRef();
+ }
+ BOOL ok=FALSE;RECT box{};int pid=0;
+ if(!chosen.p||FAILED(chosen->get_CurrentProcessId(&pid))||DWORD(pid)!=boundPid||
+    FAILED(chosen->get_CurrentIsEnabled(&ok))||!ok||
+    FAILED(chosen->get_CurrentBoundingRectangle(&box))||IsRectEmpty(&box))return false;
+ POINT center{(box.left+box.right)/2,(box.top+box.bottom)/2};
+ if(!PtInRect(&area,center)||!hit(center))return false;
+ if(!first&&(!EqualRect(&s.rect,&box)||FAILED(ua->CompareElements(chosen.p,s.element.p,&ok))||!ok))return false;
+ if(FAILED(chosen->GetCurrentPatternAs(UIA_ValuePatternId,IID_IUIAutomationValuePattern,(void**)&value.p))||
+    !value.p||FAILED(value->get_CurrentIsReadOnly(&ok))||ok||
+    FAILED(chosen->get_CurrentIsPassword(&ok))||ok)return false;
+ BSTR raw=nullptr;
+ if(FAILED(value->get_CurrentValue(&raw)))return false;
+ bool matches=readback?(raw&&wstring(raw,SysStringLen(raw))==s.text):SysStringLen(raw)==0;
+ SysFreeString(raw);
+ if(!matches||!current()||!idle())return false;
+ if(first){
+  s.rect=box;s.label=s.fieldName;s.role=UIA_EditControlTypeId;
+  s.element.p=chosen.p;chosen->AddRef();
+ }
+ return true;
+}
 bool inspect(Step& s,bool first){
  if(!current()||allDisplays||!ua||!idle())return false;
  if(s.kind=="wait")return true;
+ if(!s.fieldName.empty()){
+  Com<IUIAutomationValuePattern> value;
+  return namedEditor(s,first,value);
+ }
  if(s.pointer){
   vector<RECT> boxes;
   if(!hit(s.point)||!masks(boxes))return false;
@@ -144,6 +204,7 @@ string stage(const vector<string>& a){
     !coordinate(a[5])||!coordinate(a[6]))return {};
  auto step=make_unique<Step>();auto& s=*step;
  s.kind=a[4];s.value=a[7];
+ if(s.kind=="type"&&a.size()>8)s.fieldName=a[8];
  s.pointer=s.kind=="click"||s.kind=="double_click"||s.kind=="right_click"||s.kind=="scroll";
  if(s.kind=="type"&&!Notepad::literal(s.value,s.text))return {};
  s.point={area.left+MulDiv(atoi(a[5].c_str()),area.right-area.left-1,1000),
@@ -175,6 +236,8 @@ bool pasteVerified(Step& s){
   return SendMessageTimeoutW(s.editor,WM_GETTEXT,242,(LPARAM)buffer,SMTO_BLOCK|SMTO_ABORTIFHUNG,100,&n)&&
          n==s.text.size()&&wstring(buffer,n)==s.text;
  }
+ BOOL password=TRUE;
+ if(FAILED(focused->get_CurrentIsPassword(&password))||password)return false;
  Com<IUIAutomationValuePattern> field;
  if(FAILED(focused->GetCurrentPatternAs(UIA_ValuePatternId,IID_IUIAutomationValuePattern,(void**)&field.p))||!field.p)return false;
  BSTR value=nullptr;
@@ -216,6 +279,12 @@ string advance(bool begin,const string& authority){
   }
   s.began=GetTickCount64();
   if(s.kind=="type"){
+   if(!s.fieldName.empty()){
+    Com<IUIAutomationValuePattern> field;
+    if(!namedEditor(s,false,field))return {};
+    s.delivered=SUCCEEDED(field->SetValue(s.text.c_str()));
+    return s.delivered?"pending":"";
+   }
    if(!s.clip.begin(s.text)||!s.clip.owns()||!inspect(s,false)||!s.clip.owns())return {};
    if(s.editor){
     DWORD_PTR ignored=0;
@@ -231,6 +300,11 @@ string advance(bool begin,const string& authority){
  auto ms=GetTickCount64()-s.began;
  if(s.kind=="type"){
   if(!s.delivered)return {};
+  if(!s.fieldName.empty()){
+   Com<IUIAutomationValuePattern> field;
+   if(namedEditor(s,false,field,true))return "verified";
+   return ms<950&&idle()?"pending":"";
+  }
   bool verified=pasteVerified(s);
   if(!verified&&ms<1200)return "pending";
   if(!s.clip.restore())return ms<1600?"pending":"";

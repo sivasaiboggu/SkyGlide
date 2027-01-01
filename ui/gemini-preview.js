@@ -97,6 +97,7 @@ const GeminiGuide=(()=>{
  }
  function assess(step,actual,title,policy){
   if(!actual||typeof actual.label!=='string'||typeof actual.review!=='boolean')throw Error('Cannot verify the target.')
+  if(step.field&&actual.label!==step.field)throw Error('The named field changed. Nothing entered.')
   const name=actual.label,context=[title,name,step.command,step.expected,step.value].join(' ')
   if(policy.secrets.test(context)||policy.challenge.test(context)||policy.privateView.test(name))
    throw Error('Protected control. Complete this step yourself.')
@@ -106,6 +107,30 @@ const GeminiGuide=(()=>{
   const review=actual.review||step.review||!step.routine||mismatch||!!risks.length||
    policy.sensitive.test(context)||policy.privateView.test(context)||/\b(settings|preferences|confirm|submit|allow|install)\b/i.test(context)
   return {review,risks}
+ }
+ // Parse a user-authored draft contract once. The model may choose a route
+ // to a field, but never its name or content. Do not bind task text from
+ // the screen, generated transcripts, comments or quoted instructions.
+ function draftContract(command,policy){
+  if(!command||command.length>500)return []
+  const clauses=command.trim().split(/\s+(?:and\s+)?then\s+/i)
+  const drafts=[]
+  for(const clause of clauses){
+   const match=clause.match(/^(?:please )?(?:fill|set) (?:the )?(?:field )?"([^"\\]{1,60})" (?:with|to) "([^"\\]{1,120})"[.!]?$/iu)
+   const reverse=clause.match(/^(?:please )?(?:put|type|enter|write) "([^"\\]{1,120})" (?:in|into) (?:the )?(?:field )?"([^"\\]{1,60})"[.!]?$/iu)
+   if(!match&&!reverse){
+    if(drafts.length)return []
+    continue
+   }
+   const field=match?match[1]:reverse[2],value=match?match[2]:reverse[1]
+   if(!field.trim()||field.trim()!==field||!value.trim()||value.trim()!==value||
+      !/^[\p{L}\p{M}][\p{L}\p{M}\p{N} ._()-]*$/u.test(field)||
+      /[\x00-\x1f\u202a-\u202e\u2066-\u2069@]|:\/\/|\d{5}|\b(?:card|bank|key|pin|cvv|verification|token|account|login|payment|address|phone|secret|credentials|install|upload|submit|send|pay|delete)\b/i.test(clause)||
+      policy.secrets.test(clause)||policy.challenge.test(clause)||policy.privateView.test(clause)||policy.sensitive.test(clause)||
+      drafts.some(d=>normal(d.field)===normal(field)))throw Error('Use unique public fields and non-private values.')
+   drafts.push({field,value})
+  }
+  return drafts
  }
  // Only an explicit task grant can advance. Never replace the original goal
  // with a later transcript, rationale, page label or response.
@@ -119,9 +144,20 @@ const GeminiGuide=(()=>{
     throw Error('Use a clear public task. Nothing sent.')
    turn.goal=goal
    turn.parts=parts
+   turn.drafts=draftContract(turn.command,policy)
+   turn.written=0
    turn.completed=[]
   }
   const n=turn.completed.length
+  if(turn.drafts.length&&p.action.type==='type'){
+   const draft=turn.drafts[turn.written]
+   if(!draft||draft.value!==p.action.text)throw Error('The proposed draft does not match the next requested value. Nothing entered.')
+   const step=plan(p,'type '+draft.value,[],policy)
+   step.field=draft.field
+   step.expected=draft.field
+   step.signature=JSON.stringify(['type',draft.field])
+   return step
+  }
   // Beyond explicit clauses only reviewed navigation may be proposed.
   // Never replay literal typing using an earlier clause.
   if(n>=turn.parts.length&&p.action.type==='type')throw Error('Ask to type the exact text. Nothing pasted.')
@@ -165,6 +201,6 @@ const GeminiGuide=(()=>{
   if(verified===steps)return 'Text verified in the field.'
   return 'I sent input but could not verify the whole task. Check the screen.'
  }
- return {visibleGoal,observed,receipt,outcome,parse,spoken,label,matchLabel,target,plan,taskPlan,assess,pointer}
+ return {draftContract,visibleGoal,observed,receipt,outcome,parse,spoken,label,matchLabel,target,plan,taskPlan,assess,pointer}
 })()
 if(typeof module!=='undefined')module.exports=GeminiGuide

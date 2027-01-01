@@ -147,3 +147,26 @@ test('only the exact unique user-requested visible state can stop a task as veri
  }
  assert.equal(guide.visibleGoal('Type until "Send" is shown'),'')
 })
+test('draft authority follows the requested field, independent of navigation length',()=>{
+ const t=guide.parse('Gemini task find the trail form then fill "Survey group" with "North Trail" then enter "East" into "Planning zone"')
+ for(const type of ['wait','zoom_in','zoom_out']){
+  const step=guide.taskPlan(t,proposal(type),[],policy)
+  t.completed.push(step.signature)
+ }
+ const s=guide.taskPlan(t,proposal('type','North Trail'),[],policy)
+ assert.equal(s.field,'Survey group')
+ assert.throws(()=>guide.assess(s,{label:'Different',review:false},'Form',policy))
+ assert.equal(guide.assess(s,{label:s.field,review:false},'Form',policy).review,false)
+ assert.throws(()=>guide.taskPlan(t,proposal('type','Change this'),[],policy))
+ t.written++
+ assert.throws(()=>guide.taskPlan(t,proposal('type','North Trail'),[],policy))
+ assert.equal(guide.taskPlan(t,proposal('type','East'),[],policy).field,'Planning zone')
+ t.written++
+ assert.throws(()=>guide.taskPlan(t,proposal('type','East'),[],policy))
+})
+test('draft contracts cannot be granted by a transcript or unsafe names',()=>{
+ const text='fill "Project" with "North"'
+ for(const q of ['fill "Password" with "North"','fill "Bank" with "North"',text+' then '+text,'fill "Token" with "North"'])
+  assert.throws(()=>guide.taskPlan(guide.parse('Gemini task '+q),proposal('type','North'),[],policy))
+ assert.throws(()=>guide.taskPlan(guide.parse('Gemini task'),{...proposal('type','North'),transcribed_command:text},[],policy))
+})

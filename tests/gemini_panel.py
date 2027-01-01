@@ -39,6 +39,11 @@ def check_gemini(browser):
           if(op==='look')return {id:31,title:'Sample',image:arg==='image'?'/9j/2Q==':''}
           if(op==='gemini'&&arg==='labels')return [['Save',234,432],['Search',310,410],['Send',340,550]]
           if(op==='gemini'&&arg==='observe')return [['Next section',200,450]]
+          if(op==='gemini'&&arg==='stage'&&args[1]==='type'&&args[5]){
+            window.namedDraft=args[5]
+            return {label:args[5],review:false}
+          }
+          if(op==='gemini'&&arg==='commit'&&window.namedDraft){window.namedDraft=null;return 'verified'}
           if(op==='gemini'&&arg==='stage')return {label:window.actualLabel||'Search',review:false}
           if(op==='gemini'&&['commit','tick'].includes(arg)){
             if(arg==='tick')document.body.dataset.ticked='true'
@@ -306,6 +311,14 @@ def check_gemini(browser):
     assert page.evaluate("sent.filter(x=>x[1]==='observe').length===2 && !sent.some(x=>x[1]==='next')")
     page.click("#cancel")
     print("PASS observed control stops before another upload")
+    page.evaluate("window.steps=[{type:'type',text:'North Trail'},{type:'type',text:'Pine'}];sent.length=0")
+    submit('Gemini task fill "Section name" with "North Trail" then fill "Survey group" with "Pine"')
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("Verified 2 requested fields")
+    assert page.evaluate("sent.filter(x=>x[1]==='stage').map(x=>x.at(-1)).join('|')==='Section name|Survey group'")
+    assert page.evaluate("sent.filter(x=>x[1]==='commit').length===2 && sent.filter(x=>x[1]==='next').length===1")
+    page.click("#cancel")
+    print("PASS verified field assignments stop without submit")
     for event in ("micRetry", "geminiEnd"):
         page.evaluate("window.voiceTask=true;window.steps=[{type:'zoom_in',text:''},{type:'none'}];sent.length=0")
         page.click("#gear")

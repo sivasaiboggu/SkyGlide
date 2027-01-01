@@ -660,6 +660,8 @@ async function finishAction(turn,p,status,receipt){
  }
 }
 async function stageAction(turn,p){
+ if(p.status!=='continue'&&turn.task&&turn.drafts?.length>turn.written)
+  return finishAction(turn,p,'Stopped','Only '+turn.written+' of '+turn.drafts.length+' requested fields were verified.')
  if(p.status!=='continue'&&turn.task&&GeminiGuide.visibleGoal(turn.command))
   return finishAction(turn,p,'Stopped','The requested control could not be verified.')
  if(p.status!=='continue')return finishAction(turn,p,p.status==='done'?(turn.completed?.length?'Review the result · '+turn.completed.length+' steps':'No input requested'):'No action taken')
@@ -668,7 +670,7 @@ async function stageAction(turn,p){
  if(guideTurn!==turn)return
  const step=GeminiGuide.taskPlan(turn,p,labels,Routing)
  const [x,y]=step.point||[0,0]
- const actual=await call('gemini','stage',turn.view,step.kind,x,y,step.value)
+ const actual=await call('gemini','stage',turn.view,step.kind,x,y,step.value,...(step.field?[step.field]:[]))
  if(guideTurn!==turn)return
  const decision=GeminiGuide.assess(step,actual,turn.title,Routing)
  if(policyFor(decision.risks)==='Never')throw Error('Blocked by Action approvals.')
@@ -715,6 +717,11 @@ async function executeAction(turn,approved){
   const status=result==='verified'?'Text verified':result==='waited'?'Wait complete':'Input sent · '+turn.step.kind.replace('_',' ')
   if(turn.task){
    turn.completed.push(turn.step.signature)
+   if(turn.step.field){
+    if(result!=='verified')throw Error('Field readback failed. Check the draft before retrying.')
+    if(++turn.written===turn.drafts.length)
+     return await finishAction(turn,turn.proposal,'Draft verified','Verified '+turn.written+' requested fields. Nothing submitted.')
+   }
    const line=result==='sent'?'Input sent. Checking the window.':receipt
    report(status+' · step '+turn.completed.length+'. Checking the window…\n'+line,'Working')
    if($('speak').checked&&!Routing.secrets.test(line)){

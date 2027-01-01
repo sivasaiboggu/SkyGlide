@@ -1101,6 +1101,27 @@ bool emptyField(IUIAutomationElement* field,Com<IUIAutomationValuePattern>& patt
     FAILED(pattern->get_CurrentValue(&value)))return false;
  bool empty=SysStringLen(value)==0;SysFreeString(value);return empty;
 }
+// Chromium posts the renderer edit asynchronously. Poll only the same
+// focused provider. Never retry SetValue, and reject a conflicting value.
+bool verifyFieldValue(IUIAutomationElement* expected,IUIAutomationValuePattern* pattern,const wstring& words){
+ if(!expected||!pattern||words.empty())return false;
+ for(int i=0;i<8;i++){
+  if(i)Sleep(16);
+  Com<IUIAutomationElement> current;
+  BOOL equal=FALSE,secret=TRUE;
+  if(!Browser::unchanged()||FAILED(ua->GetFocusedElement(&current.p))||!current.p||
+     FAILED(ua->CompareElements(current.p,expected,&equal))||!equal||
+     FAILED(current->get_CurrentIsPassword(&secret))||secret)return false;
+  BSTR actual=nullptr;
+  HRESULT status=pattern->get_CurrentValue(&actual);
+  bool empty=!SysStringLen(actual);
+  bool exact=actual&&words==wstring(actual,SysStringLen(actual));
+  SysFreeString(actual);
+  if(FAILED(status))return false;
+  if(!empty)return exact&&Browser::unchanged();
+ }
+ return false;
+}
 string speakingTurn;
 bool speakingGemini=false;
 #include "player.h"
@@ -2049,6 +2070,7 @@ void bridge(const char* id,const char* raw,void*){
  bool invoke=kind=="click"&&a[7]=="invoke";
  AccessibleAction pattern;
  Com<IUIAutomationValuePattern> field;
+ Com<IUIAutomationElement> writtenField;
  bool form=kind=="type"&&a[10]=="form";
  if(op=="mark"){
  releaseField();
@@ -2072,6 +2094,7 @@ void bridge(const char* id,const char* raw,void*){
  FAILED(ua->CompareElements(proposedField,now.p,&equal))||!equal){
  releaseField();bad("The focused control changed. Ask again.");return;}
  if(form&&!emptyField(now.p,field,a[11])){releaseField();bad("The field changed. Check it and ask again.");return;}
+ if(form){writtenField.p=now.p;now.p=nullptr;}
  releaseField();
  }
  if(at&&kind!="scroll"){
@@ -2103,10 +2126,7 @@ void bridge(const char* id,const char* raw,void*){
   ok=text&&SUCCEEDED(field->SetValue(text));SysFreeString(text);
   // Read back through the same provider. Only a status leaves this process.
   ++ticket;completedTicket=ticket-1;
-  BSTR actual=nullptr;
-  const bool verified=ok&&bound==GetForegroundWindow()&&same()&&!protectedFocus()&&
-    SUCCEEDED(field->get_CurrentValue(&actual))&&actual&&wstring(actual,SysStringLen(actual))==words;
-  SysFreeString(actual);
+  const bool verified=ok&&verifyFieldValue(writtenField.p,field.p,words);
   if(!verified){bad("Could not verify the draft. Check the field before trying again.");return;}
   done(quote("verifiedField"));return;
  }else if(kind=="type")ok=sendText(wide(value));

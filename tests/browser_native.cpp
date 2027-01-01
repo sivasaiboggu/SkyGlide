@@ -62,13 +62,17 @@ static bool searchDraftFixture(){
  auto data=controls(bound,false,true,false,browser.document.get());
  const string label="Search box";
  auto at=data.find(quote(label)+",");
+ fprintf(stderr,"edit discovery bytes=%zu match=%d protected=%d\n",data.size(),int(at!=string::npos),int(data.find("Secret fixture")!=string::npos));
  if(at==string::npos||data.find(quote(label),at+1)!=string::npos||data.find("Secret fixture")!=string::npos)return false;
  int x=0,y=0;
  if(sscanf(data.c_str()+at+quote(label).size(),",%d,%d",&x,&y)!=2)return false;
  auto pt=xy(x,y);
  AccessibleAction first,second;
- bool ok=Browser::unchanged()&&hit(pt)&&buttonPattern(pt,label,true,first,"field")&&
-   buttonPattern(pt,label,false,second,"field")&&second.field.p&&Browser::unchanged()&&SUCCEEDED(second.run());
+ bool foreground=Browser::unchanged()&&hit(pt);
+ bool reviewed=foreground&&buttonPattern(pt,label,true,first,"field");
+ bool fresh=reviewed&&buttonPattern(pt,label,false,second,"field")&&second.field.p;
+ bool ok=fresh&&Browser::unchanged()&&SUCCEEDED(second.run());
+ fprintf(stderr,"edit foreground=%d reviewed=%d fresh=%d focus=%d\n",int(foreground),int(reviewed),int(fresh),int(ok));
  forgetInvoke();
  if(!ok)return false;
  for(int i=0;i<20;i++){
@@ -76,17 +80,18 @@ static bool searchDraftFixture(){
   Com<IUIAutomationElement> focused;
   Com<IUIAutomationValuePattern> edit;
   BOOL sameField=FALSE;
-  if(!Browser::unchanged())return false;
+  if(!Browser::unchanged()){fprintf(stderr,"edit interrupted\n");return false;}
   if(FAILED(ua->GetFocusedElement(&focused.p))||!focused.p||
       FAILED(ua->CompareElements(focused.p,second.field.p,&sameField))||!sameField||
-      !emptyField(focused.p,edit,"search box"))continue;
+      !emptyField(focused.p,edit,"search box")){
+   if(!i||i==19)fprintf(stderr,"edit focused=%d same=%d writable=%d\n",int(!!focused.p),int(sameField),int(!!edit.p));
+   continue;
+  }
   BSTR draft=SysAllocString(L"Red and Blue");
   bool written=draft&&Browser::unchanged()&&SUCCEEDED(edit->SetValue(draft));
   SysFreeString(draft);
-  BSTR actual=nullptr;
-  bool verified=written&&SUCCEEDED(edit->get_CurrentValue(&actual))&&actual&&
-      wstring(actual,SysStringLen(actual))==L"Red and Blue";
-  SysFreeString(actual);
+  bool verified=written&&verifyFieldValue(focused.p,edit.p,L"Red and Blue");
+  fprintf(stderr,"edit write=%d verified=%d\n",int(written),int(verified));
   Com<IUIAutomationValuePattern> occupied;
   return verified&&!emptyField(focused.p,occupied,"search box");
  }

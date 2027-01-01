@@ -31,6 +31,11 @@ internal fun launcherRank(raw: String, label: String): Int {
 internal val searchSites = mapOf(
     "youtube" to "https://www.youtube.com/results?search_query=",
     "github" to "https://github.com/search?q=",
+    "githubissues" to "https://github.com/search?type=issues&q=",
+    "githubrepositories" to "https://github.com/search?type=repositories&q=",
+    "githubpullrequests" to "https://github.com/search?type=pullrequests&q=",
+    "githubdiscussions" to "https://github.com/search?type=discussions&q=",
+
     "google" to "https://www.google.com/search?q=",
     "maps" to "https://www.google.com/maps/search/?api=1&query=",
     "wikipedia" to "https://en.wikipedia.org/w/index.php?search=",
@@ -45,7 +50,7 @@ internal val searchSites = mapOf(
     "arxiv" to "https://arxiv.org/search/?searchtype=all&query=",
     "x" to "https://x.com/search?q="
 )
-private const val providers = "you ?tube|google maps|maps|google|git ?hub|wikipedia|reddit|bing|duck ?duck ?go|spotify|amazon|stack ?overflow|hacker ?news|mdn|arxiv|x"
+private const val providers = "you ?tube|google maps|maps|google|git ?hub(?: issues| repositories| pull requests| discussions)?|wikipedia|reddit|bing|duck ?duck ?go|spotify|amazon|stack ?overflow|hacker ?news|mdn|arxiv|x"
 private val before = Regex("""(?i)(?:(?:in|on|open|launch|use) )?($providers)[,. ]+ *(?:(?:and then|then|and|to) )?(?:search(?: for)?|look up|find) (.+)""")
 private val after = Regex("""(?i)(?:search(?: for)?|look up|find) (.+) (?:on|in|using) ($providers)""")
 private val named = Regex("""(?i)search ($providers) for (.+)""")
@@ -75,7 +80,14 @@ internal fun siteSearch(text: String): PhoneResult.Preview? {
     if (provider !in searchSites || query.length !in 1..160 || query.any { it.isISOControl() }) return null
     val suffix = if (browser.isEmpty()) "" else " in $browser"
     val action = if (scroll) " then scroll down once" else ""
-    return PhoneResult.Preview(Destination.SITE, query, "Search $provider for “$query”$suffix$action", provider, browser, scroll)
+    val source = when (provider) {
+        "githubissues" -> "GitHub issues"
+        "githubrepositories" -> "GitHub repositories"
+        "githubpullrequests" -> "GitHub pull requests"
+        "githubdiscussions" -> "GitHub discussions"
+        else -> provider
+    }
+    return PhoneResult.Preview(Destination.SITE, query, "Search $source for “$query”$suffix$action", provider, browser, scroll)
 }
 
 internal fun mathWords(text: String): String {

@@ -21,6 +21,10 @@ def compare(root, lang):
     subprocess.run(["curl","--proto","=https","-fSsL","--max-time","75","--max-filesize","100000000",
                     "-o",str(path),"https://alphacephei.com/vosk/models/"+path.name],check=True)
     print("Vosk archive",name,path.stat().st_size,hashlib.sha256(path.read_bytes()).hexdigest(),flush=True)
+    expected={"hi":"7c50a10866889f0ac21d912c20537a055a597ed09fc1d3e5bcd798f9f0017e48",
+              "te":"3e77b05becc7599a596ccebd8b22cb95eb4eca0cfca524827cdfbfd66af09497"}
+    if hashlib.sha256(path.read_bytes()).hexdigest()!=expected[lang]:
+        raise ValueError("Unexpected model revision")
     with zipfile.ZipFile(path) as z:
         assert sum(i.file_size for i in z.infolist()) < 250000000
         assert all(i.filename.startswith(name+"/") and ".." not in i.filename for i in z.infolist())

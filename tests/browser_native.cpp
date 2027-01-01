@@ -336,6 +336,12 @@ int main(int argc,char** argv){
  SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
  if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED))||
     FAILED(CoCreateInstance(CLSID_CUIAutomation,nullptr,CLSCTX_INPROC_SERVER,IID_IUIAutomation,(void**)&ua)))return 1;
+ const auto filtered=Browser::destination("githubissues","Red and Blue");
+ if(filtered!=L"https://github.com/search?type=issues&q=Red%20and%20Blue"||
+    !Browser::verifiedSearchURL(filtered,L"https://github.com/search?q=Red+and+Blue&type=issues")||
+    Browser::verifiedSearchURL(filtered,filtered+L"&q=other")||
+    Browser::verifiedSearchURL(filtered,filtered+L"&type=code")||
+    Browser::verifiedSearchURL(filtered,L"https://github.com.evil/search?type=issues&q=Red+and+Blue"))return 61;
  if(argc==2&&string(argv[1])=="--display-dpi")return displayProbe();
  if(argc==2&&string(argv[1])=="--local-desktop-preview")return desktopProbe();
  if(argc==2&&string(argv[1])=="--authorized-api-charge")return apiProbe();

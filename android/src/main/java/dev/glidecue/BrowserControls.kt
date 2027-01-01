@@ -109,8 +109,22 @@ internal fun uniqueToolbarRow(root: Node, app: String, windowId: Int, accepts: (
 internal fun searchAddressMatches(request: PhoneResult.Preview, address: String): Boolean {
     val expected = siteIntent(request)?.dataString ?: return false
     if (request.browser !in browserPackages || !address.startsWith("https://")) return false
-    return expected == address || expected.replace("%20", "+") == address &&
-        expected.contains('?') && !expected.substringBefore('?').contains("%20")
+    if (address.length > 4096 || '#' in address) return false
+    if (expected == address) return true
+    if ('?' !in expected || '?' !in address || expected.substringBefore('?') != address.substringBefore('?')) return false
+    fun params(source: String): Map<String, String>? {
+        val values = mutableMapOf<String, String>()
+        for (pair in source.substringAfter('?').split('&')) {
+            val key = pair.substringBefore('=')
+            if (values.size >= 16 || '=' !in pair || !Regex("[a-zA-Z0-9_]+").matches(key) || key in values) return null
+            values[key] = pair.substringAfter('=').replace("%20", "+")
+        }
+        return values
+    }
+    val wanted = params(expected) ?: return false
+    val seen = params(address) ?: return false
+    val metadata = setOf("source", "sourceid", "ie", "oq", "gs_lcrp", "ved", "ei", "sca_esv", "client")
+    return seen.filterKeys { it !in metadata || it in wanted } == wanted
 }
 
 // Inspect browser chrome only. Never read text in a web subtree or a

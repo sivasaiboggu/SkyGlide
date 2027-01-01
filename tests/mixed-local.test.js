@@ -81,3 +81,10 @@ test('named navigation and search draft stay in one window and preserve the quer
  for(const text of ['In this app click Send then search for Blue','In this app tap Library then search for Blue then submit','In this app tap Library then tap Library then search for Blue'])
   assert.equal(requests.appLookup(text),null)
 })
+test('explicit GitHub result types carry through a named browser and follow-up',()=>{
+ for(const filter of ['issues','repositories','pull requests','discussions']){
+  const plan=browser.parse('In Chrome, search GitHub '+filter+' for Red and Blue then scroll down')
+  assert.deepEqual(plan.slice(0,2),[{kind:'open',value:'chrome'},{kind:'browse',provider:'github'+filter.replace(' ',''),value:'Red and Blue'}])
+  assert.equal(plan[2].kind,'scroll')
+ }
+})

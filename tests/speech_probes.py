@@ -41,8 +41,8 @@ if __name__ == "__main__":
     if os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
         with tempfile.TemporaryDirectory() as folder:
             result = subprocess.run([sys.executable, "-m", "pip", "install", "--target", folder,
-                                     "--disable-pip-version-check", "vosk==0.3.45"])
+                                     "--disable-pip-version-check", "numpy==2.2.6", "onnxruntime==1.22.1"])
             if not result.returncode:
-                result = subprocess.run([sys.executable, "tests/offline_compare.py"],
+                result = subprocess.run([sys.executable, "tests/indic_compare.py"],
                                         env={**os.environ, "PYTHONPATH": folder})
             print("Offline comparison exit", result.returncode)

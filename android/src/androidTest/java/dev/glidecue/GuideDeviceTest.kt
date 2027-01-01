@@ -72,6 +72,19 @@ class GuideDeviceTest {
             assertEquals(words, mixedLocalCommand(words))
     }
 
+    @Test fun filteredBrowserQueryCannotChangeItsDestination() {
+        val cmd = "In Chrome, search GitHub issues for Red and Blue then scroll down"
+        val request = requireNotNull(siteSearch(scopedCommand(englishVoiceTurn(cmd))))
+        assertTrue(request.scrollAfterSearch)
+        assertEquals("Red and Blue", request.value)
+        val url = "https://github.com/search?type=issues&q=Red%20and%20Blue"
+        assertEquals(url, siteIntent(request)?.dataString)
+        assertTrue(searchAddressMatches(request, "https://github.com/search?q=Red+and+Blue&type=issues"))
+        assertFalse(searchAddressMatches(request, url + "&type=code"))
+        assertFalse(searchAddressMatches(request, url + "&q=other"))
+        assertFalse(searchAddressMatches(request, url.replace("issues", "code")))
+    }
+
     @Test fun browserSearchRequiresTheExactDestinationBeforeScrolling() {
         for ((browser, pkg) in browserPackages) {
             val text = "In $browser, search GitHub for Red Pandas then scroll down"

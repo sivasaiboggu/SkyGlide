@@ -237,11 +237,14 @@ class Request : ComponentActivity() {
             return
         }
         val scope=if (android.os.Build.VERSION.SDK_INT>=34) "this app window" else "your full display, including notifications"
-        val mode=if (preview) "Mark only. No input." else "Run up to 10 steps in this app. Sensitive actions need review."
-        val media=if (goal.isEmpty()) "your microphone for up to 12 seconds" else "“$goal”"
+        val handoff=try { if (preview) null else localHandoff(goal) }
+            catch (failure:AccountFailure) { hint=failure.notice;return }
+        val mode=if (preview) "Mark only. No input." else "Run in this app until stopped or 3 stalled attempts. Sensitive actions need review." +
+            if(handoff!=null) " After verification, end sharing and continue locally in ${handoff.plan.app}. Full request — $goal" else ""
+        val media=if (goal.isEmpty()) "your microphone for up to 45 seconds" else "“${handoff?.command ?: goal}”"
         val expiry=SystemClock.elapsedRealtime()+30000
         val chosen=model
-        review="I am 18+. Send $media, images of $scope and recent results to Google ($model)? People may review data to improve products. Public content only. Charges may apply. $mode"
+        review="I am 18+. Send $media, images of $scope and recent results to Google ($model)? Google may use free-tier data to improve products. Human reviewers may see it. Public content only. Use a project with billing disabled. $mode"
         accept={
             val service=Cue.active
             if (!resumed || !hasWindowFocus() || SystemClock.elapsedRealtime()>=expiry ||
@@ -387,6 +390,23 @@ class Request : ComponentActivity() {
         val routine = localRoutine(raw)
         if (routine != null && routine.plan == null) { hint = routine.message; return }
         val words = routine?.plan ?: scopedCommand(mixedLocalCommand(raw.trim()))
+        // No fallback after dispatch. Routines and generated instructions cannot start sharing.
+        val fallback=if (routine==null && model in GeminiConfig.models && android.os.Build.VERSION.SDK_INT>=30)
+            ordinaryScreenRequest(raw) else null
+        if (fallback!=null && raw.contains("field",ignoreCase=true)) {
+            val named=try { fieldDrafts(raw).isNotEmpty() } catch (failure:AccountFailure) {
+                hint=failure.message ?: "Use a clear public draft."
+                return
+            }
+            if (named) {
+                geminiConsent(fallback.first,fallback.second)
+                return
+            }
+        }
+        if (fallback!=null && ((isSequence(words) && phoneStages(words)==null) || words.length>200)) {
+            geminiConsent(fallback.first,fallback.second)
+            return
+        }
         if (words.isEmpty() || words.length > 200) { hint = "Try a shorter request."; return }
         if (endConversation(words)) return finish()
         if (words.equals("draw", true) || words.equals("draw on screen", true)) { voice.stop(); drawing = true; return }
@@ -432,6 +452,10 @@ class Request : ComponentActivity() {
             return
         }
         val local = PhoneCommands.parse(words, emptyList(), null)
+        if (local == PhoneResult.Unknown && fallback!=null) {
+            geminiConsent(fallback.first,fallback.second)
+            return
+        }
         if (local != PhoneResult.Unknown || !useModel || model.isBlank()) return phone(local, explicit = true)
         val chosen = model
         val id = generation

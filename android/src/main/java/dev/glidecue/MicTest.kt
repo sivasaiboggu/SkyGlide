@@ -5,8 +5,6 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.*
-import android.media.audiofx.AcousticEchoCanceler
-import android.media.audiofx.NoiseSuppressor
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -227,16 +225,12 @@ class MicTest : Activity() {
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 6400))
                 try {
                     check(input.state == AudioRecord.STATE_INITIALIZED)
-                    val effects = listOfNotNull(
-                        runCatching { AcousticEchoCanceler.create(input.audioSessionId) }.getOrNull(),
-                        runCatching { NoiseSuppressor.create(input.audioSessionId) }.getOrNull())
+                    val effects = VoiceEffects(input.audioSessionId)
                     try {
-                        effects.forEach { runCatching { it.enabled = true } }
                         if (session.get() != id) return@execute
                         input.startRecording()
                         check(input.recordingState == AudioRecord.RECORDSTATE_RECORDING)
-                        if (input.sampleRate != 16000 || input.channelCount != 1 ||
-                            input.audioFormat != AudioFormat.ENCODING_PCM_16BIT)
+                        if (!supportedInput(input.sampleRate,input.channelCount,input.audioFormat))
                             return@execute update { stop("Unexpected input format. Reconnect a microphone supporting 16 kHz mono PCM16.") }
                         var route = input.routedDevice?.id
                         val captureStart = SystemClock.elapsedRealtime()
@@ -260,14 +254,14 @@ class MicTest : Activity() {
                             if (pos == 0) {
                                 val delay = SystemClock.elapsedRealtime() - captureStart
                                 val rate = input.sampleRate
-                                update { status.text = "First audio · $delay ms · $rate Hz mono PCM16" }
+                                update { status.text = "First audio · $delay ms · $rate Hz mono PCM16 · ${effects.status}" }
                             }
                             var high = 0
                             for (j in pos until pos + n) high = maxOf(high, abs(pcm[j].toInt()))
                             pos += n
                             update { meter.progress = minOf(100, high / 64) }
                         }
-                    } finally { effects.forEach { it.release() } }
+                    } finally { effects.close() }
                 } finally { input.release() }
                 if (session.get() != id) return@execute
                 val issue = signalIssue(pcm)

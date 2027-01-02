@@ -15,6 +15,27 @@ import org.junit.Test
 class AccountDeviceTest {
     @get:Rule val ui = createEmptyComposeRule()
 
+    @Test fun taskActionsAreReachableWhileReviewing() {
+        ActivityScenario.launch(Main::class.java).use { scene ->
+            scene.onActivity { app ->
+                val controls=TaskControls(app)
+                assertEquals(android.view.View.GONE,controls.approve.visibility)
+                controls.approve.visibility=android.view.View.VISIBLE
+                controls.label.text="Review requested action"
+                app.setContentView(controls.panel)
+                val width=app.resources.displayMetrics.widthPixels
+                controls.panel.measure(android.view.View.MeasureSpec.makeMeasureSpec(width,android.view.View.MeasureSpec.AT_MOST),0)
+                val min=(48*app.resources.displayMetrics.density).toInt()
+                for(button in listOf(controls.stop,controls.redirect,controls.approve)) {
+                    assertTrue(button.measuredWidth>=min && button.measuredHeight>=min)
+                    assertEquals(android.view.View.VISIBLE,button.visibility)
+                }
+                assertTrue(controls.approve.filterTouchesWhenObscured)
+                assertTrue(controls.redirect.filterTouchesWhenObscured)
+            }
+        }
+    }
+
     @Test fun offlineResponseAndSchema() {
         val example = parseGeminiStep(offlineReply)
         assertEquals(500,example.x)
@@ -97,6 +118,12 @@ class OfflineScreenScenarios {
     @Test fun rejectWake() = assertFalse(validGeminiGoal("Hey SkyGlide",false))
     @Test fun rejectStop() = assertFalse(validGeminiGoal("scroll then stop",false))
     @Test fun rejectNegation() = assertFalse(validGeminiGoal("do not tap",false))
+    @Test fun allowLongDistinctPlan() {
+        assertTrue(validGeminiGoal(List(12){"tap Item $it"}.joinToString(" then "),false))
+        val history=GeminiHistory()
+        repeat(12) { history.observe(it); assertTrue(history.allow("tap Item $it")) }
+        assertEquals(12, history.total)
+    }
     @Test fun rejectLongPlan() = assertFalse(validGeminiGoal(List(11){"scroll"}.joinToString(" then "),false))
     @Test fun guideOnly() = assertFalse(validGeminiGoal("where is Search",false))
     @Test fun allowGuide() = assertTrue(validGeminiGoal("where is Search",true))

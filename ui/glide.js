@@ -176,6 +176,7 @@ function checkUnmetered(){
  if($('budgetLock').checked)throw Error(lockNotice)
 }
 $('budgetLock').onchange=()=>{
+ dropSpeech()
  if(!$('budgetLock').checked)return
  $('temporary').value=''
  $('route').value='local'
@@ -219,7 +220,7 @@ async function enter(){
   $('command').placeholder=$('geminiTaskNext').checked?'Mic → Review Gemini task':'Mic → Review Gemini preview'
  }
  const pending=$('temporary').value.trim()
- if(pending)$('command').placeholder=pending.startsWith('auth_tokens/')?'Mic → Gemini Live':pending.startsWith('ek_')?'Mic → OpenAI Realtime':'Check voice token'
+ if(pending)$('command').placeholder=pending.startsWith('auth_tokens/')?'Mic → Gemini Transcribe':pending.startsWith('ek_')?'Mic → OpenAI Realtime':'Check voice token'
  $('command').focus()
 }
 $('instant').onclick=async()=>{
@@ -241,7 +242,7 @@ $('instant').onclick=async()=>{
 $('local').onclick=()=>wizard(2)
 $('next').onclick=()=>{stopMic();if(step===6)return enter();wizard(step+1)}
 $('replay').onclick=()=>{$('temporary').value='';cancel();wizard(0)}
-$('back').onclick=$('done').onclick=enter
+$('back').onclick=$('done').onclick=()=>{dropSpeech();return enter()}
 $('exit').onclick=$('quit').onclick=()=>{cancel();call('quit')}
 $('hide').onclick=async()=>{await enter();if(page==='bar')call('hide')}
 $('setupAccess').onclick=$('privacy').onclick=()=>call('micSettings')
@@ -426,14 +427,14 @@ function resume(delay=200){
  if(!handsFree||mic||waitingVoice||waitingForInput||page!=='bar')return
  resumeTimer=setTimeout(()=>{if(handsFree&&!mic&&!waitingVoice&&page==='bar')listen(false,true)},delay)
 }
-async function listen(test=false,again=false,probe='',hold=false){
+async function listen(test=false,again=false,probe='',hold=false,grant='',language=''){
  muted(false)
  if(probe!=='sample')endReplay()
  if(mic){if(!test)return cancel();await stopMic();feedback(page==='bar'?'Control computer':'Microphone stopped');return}
  if(!again&&(running||review))return
  $('setupAutoSpeech').hidden=$('autoSpeech').hidden=true
  attempts=0
- if(!test&&!again){folded=false;standby=false;pushToTalk=hold;handsFree=!hold&&($('continuous').checked||!!$('temporary').value);retries=0;report();$('command').value='';call('say','')}
+ if(!test&&!again){folded=false;standby=false;pushToTalk=hold;handsFree=!hold&&($('continuous').checked||!!grant||!!$('temporary').value);retries=0;report();$('command').value='';call('say','')}
  if(test&&!probe&&!practice)VoiceDoctor.begin(!!device)
  const session=++micSession
  mic=test?'test':'on';heardSound=false;levelTest=probe;peak=0
@@ -447,15 +448,16 @@ async function listen(test=false,again=false,probe='',hold=false){
   $(probe==='meter'?'meterOnly':'playback').textContent='Stop test'
   timeout=setTimeout(()=>{stopMic();feedback(peak?'Audio detected · peak '+peak+'%':'No signal. Check the selected device and volume.')},6000)
  }else if(test||!handsFree)timeout=setTimeout(()=>{if(mic)window.signal(test?'check:timeout':'timeout','')},30000)
- if(!hold&&!test&&!again&&$('temporary').value){
+ if(!hold&&!test&&!again&&(grant||$('temporary').value)){
   if($('budgetLock').checked){cancel();report(lockNotice,'Stopped');return}
-  const key=$('temporary').value.trim()
+  const key=grant||$('temporary').value.trim()
   $('temporary').value=''
   liveName=key.startsWith('auth_tokens/')?'Gemini':'OpenAI'
   feedback('Connecting to '+liveName+'…')
   const fail=message=>{if(session!==micSession)return;cancel();report(message,'Realtime voice')}
   try{
    const live=openVoice(key,{
+    language,
     ready:()=>session===micSession&&call('mic','on','realtime',device,'continuous',liveName==='Gemini'?'gemini':'','mixed').catch(()=>{if(stream===live)fail('Microphone unavailable.')}),
     interrupt:()=>{
      if(session!==micSession)return
@@ -496,21 +498,72 @@ for(const [choice,other] of [['geminiNext','geminiTaskNext'],['geminiTaskNext','
  }
 }
 $('route').onchange=()=>{
+ dropSpeech()
  $('geminiNext').checked=$('route').value==='guide'
  $('geminiTaskNext').checked=$('route').value==='task'
  $('command').placeholder=$('route').value==='local'?'Control computer':$('route').value==='task'?'What should I do?':'What should I point to?'
  $('command').focus()
 }
-function microphone(){
+// The single-use grant never enters a DOM input, settings or voice history.
+let speechGrant='',grantLanguage='',speechExpiry=0,speechTimer,speechGeneration=0
+function dropSpeech(){
+ ++speechGeneration
+ clearTimeout(speechTimer)
+ speechGrant='';grantLanguage='';speechExpiry=0
+}
+$('prepareSpeech').onclick=async e=>{
+ const button=$('prepareSpeech'),label=$('geminiKeyStatus')
+ if(!e.isTrusted||page!=='settings'||button.disabled||mic||running||review)return
+ dropSpeech()
+ const generation=speechGeneration
+ try{
+  checkUnmetered()
+  if(!$('freeProject').checked)throw Error('Confirm billing is disabled for the saved key first.')
+  if($('geminiKey').value)throw Error('Save the new key first or clear the key field.')
+  button.disabled=true
+  $('freeProject').checked=false
+  label.textContent='Preparing speech only. Microphone off.'
+  const language=$('speechLanguage').value
+  const result=JSON.parse(await call('gemini','speechToken','speechOnly18BillingOff',language))
+  if(generation!==speechGeneration||page!=='settings')return
+  checkUnmetered()
+  showUsage(result.usage)
+  if(result.error)throw Error(result.error)
+  if(typeof result.token!=='string'||!/^auth_tokens\/[A-Za-z0-9_.~-]{8,2000}$/.test(result.token))
+   throw Error('Speech session unavailable. Check Gemini setup.')
+  $('temporary').value=''
+  clearGemini()
+  label.textContent=''
+  await enter()
+  if(generation!==speechGeneration||page!=='bar'||$('budgetLock').checked)return
+  speechGrant=result.token;grantLanguage=language
+  speechExpiry=performance.now()+45000
+  speechTimer=setTimeout(()=>{
+   if(generation!==speechGeneration)return
+   dropSpeech()
+   if(page==='bar'&&!mic&&!running&&!review)report('Speech session expired. Mic is local.','SkyGlide')
+  },45000)
+  report('Tap the mic within 45 seconds to share audio with Google until Stop.','Gemini speech')
+ }catch(err){if(generation===speechGeneration)label.textContent=error(err)}
+ finally{button.disabled=false}
+}
+function microphone(trustedTap=false){
  if(guideTurn)return cancel()
  if(handsFree||$('bar').classList.contains('paused')||mic)return cancel()
+ if(speechGrant){
+  if(!trustedTap||page!=='bar'||running||review)return
+  const token=speechGrant,language=grantLanguage,expired=performance.now()>=speechExpiry
+  dropSpeech()
+  if(expired)return report('Speech session expired. Mic is local.','SkyGlide')
+  return listen(false,false,'',false,token,language)
+ }
  if($('geminiTaskNext').checked)return beginGuide({mode:'live',command:'',execute:true,task:true})
  if($('geminiNext').checked)return beginGuide({mode:'live',command:''})
  return listen()
 }
 $('mic').onclick=e=>{
  if(!e.isTrusted&&($('geminiTaskNext').checked||$('geminiNext').checked))return
- return microphone()
+ return microphone(e.isTrusted)
 }
 $('test').onclick=$('check').onclick=()=>listen(true)
 let queued=[]
@@ -551,6 +604,7 @@ function showUsage(usage){
  if(usage)$('geminiCounts').textContent='Device attempts · '+Object.values(usage).reduce((n,x)=>n+Number(x),0)+'/100 today (Pacific time) · '+Object.entries(usage).map(([model,count])=>model+' '+count).join(' · ')
 }
 async function keySettings(op){
+ if(op==='save'||op==='forget')dropSpeech()
  const field=$('geminiKey'),label=$('geminiKeyStatus')
  try{
   if(op==='save'){
@@ -570,7 +624,7 @@ async function keySettings(op){
   }catch{$('geminiCounts').textContent='Usage unavailable. Check the SkyGlide installation.'}
  }catch(e){label.textContent=error(e)}
 }
-$('geminiKey').oninput=()=>{$('freeProject').checked=false}
+$('geminiKey').oninput=()=>{dropSpeech();$('freeProject').checked=false}
 $('geminiSettings').ontoggle=()=>{if($('geminiSettings').open)keySettings('status');else $('geminiKey').value=''}
 $('geminiSave').onclick=()=>keySettings('save')
 $('geminiForget').onclick=()=>keySettings('forget')
@@ -591,6 +645,10 @@ async function beginGuide(request){
    checkUnmetered()
    if(turn.desktop&&!$('images').checked)throw Error('Enable Window previews before reviewing all displays.')
    if(turn.command.length>500||Routing.privateView.test(turn.command)||Routing.secrets.test(turn.command)||/(?:AIza|AQ\.)[\w.-]{15,}/.test(turn.command))throw Error('Leave keys and private data out of the command.')
+   if(turn.task&&turn.command){
+    turn.handoff=GeminiGuide.handoff(turn.command,Routing,Tasks)
+    if(turn.handoff)turn.command=turn.handoff.command
+   }
    const saved=await call('gemini','saved')
    if(guideTurn!==turn)return
    if(!saved)throw Error('Open Settings → Set up Gemini and save your AI Studio key. Text providers use a separate key.')
@@ -606,9 +664,10 @@ async function beginGuide(request){
   running=false
   review={gemini:turn,id:epoch,picture:frame.image,expires:performance.now()+30000}
   const scope=turn.desktop?'visible apps across ALL displays':'this window'
-  const media=turn.command?scope+' and “'+turn.command+'”':'your mic and '+scope+' (up to 1 image/s for 12 s)'
+  const media=turn.command?scope+' and “'+turn.command+'”':'your mic and '+scope+' (up to 1 image/s for 45 s)'
   const provider={live:'Gemini Live with Flash-Lite fallback',flash:'Flash-Lite with backup',helium:'Gemini Helium'}[turn.mode]
-  report('Send '+media+' to Google for '+provider+'? People may review it to improve products. No personal, sensitive or confidential data. Only approve with project billing disabled. '+(turn.task?'Run up to 10 steps. Share a new image of this window and the last five action results after each step. Sensitive actions need approval.':turn.execute?'Run one action in this window. Sensitive actions need separate approval.':'Preview only.'),'Guide')
+  report('Send '+media+' to Google for '+provider+'? Google may use free-tier data to improve products. Human reviewers may see it. No personal, sensitive or confidential data. Only approve with project billing disabled. '+(turn.task?'Stop after 3 stalled attempts or press Stop at any time. Share a new image of this window and the last five action results after each step. Sensitive actions need approval.':turn.execute?'Run one action in this window. Sensitive actions need separate approval.':'Preview only.'),'Guide')
+  if(turn.handoff)$('message').textContent+=' After verification, stop sharing and run locally — '+turn.handoff.local
   $('approve').textContent='18+ · Free project · Share'
   deadline=setTimeout(()=>guideFail(turn,'Consent expired. Image discarded.'),30000)
  }catch(e){guideFail(turn,e)}
@@ -624,6 +683,7 @@ async function submitGuide(turn){
   if(turn!==guideTurn)return
   const result=JSON.parse(output)
   showUsage(result.usage)
+  if(result.error&&turn.task&&turn.command)return await pauseQuota(turn,result)
   if(result.error)throw Error(result.error)
   const p=result.proposal,a=p.action
   if(turn.execute)return await stageAction(turn,p)
@@ -660,13 +720,44 @@ async function finishAction(turn,p,status,receipt){
  }
 }
 async function stageAction(turn,p){
+ if(turn.task&&p.status==='done'&&GeminiGuide.visibleGoal(turn.command)&&!GeminiGuide.draftContract(turn.command,Routing).length){
+  turn.proposal=p
+  const target=GeminiGuide.visibleGoal(turn.command)
+  for(let n=0;n<2;n++){
+   if(n)await new Promise(resolve=>setTimeout(resolve,150))
+   if(guideTurn!==turn||turn.id!==epoch)return
+   const labels=await call('gemini','labels',turn.view)
+   if(guideTurn!==turn||turn.id!==epoch)return
+   if(!GeminiGuide.observed(target,labels))return finishAction(turn,p,'Stopped',turn.handoff?'Target not visible. No handoff.':'The requested control could not be verified.')
+  }
+  return confirmedDestination(turn)
+ }
+ if(p.status!=='continue'&&turn.task&&turn.drafts?.length>turn.written)
+  return finishAction(turn,p,'Stopped','Only '+turn.written+' of '+turn.drafts.length+' requested fields were verified.')
+ if(p.status!=='continue'&&turn.task&&GeminiGuide.visibleGoal(turn.command))
+  return finishAction(turn,p,'Stopped','The requested control could not be verified.')
  if(p.status!=='continue')return finishAction(turn,p,p.status==='done'?(turn.completed?.length?'Review the result · '+turn.completed.length+' steps':'No input requested'):'No action taken')
  const a=p.action
  const labels=a.text&&GeminiGuide.pointer(a.type)?await call('gemini','labels',turn.view):[]
  if(guideTurn!==turn)return
  const step=GeminiGuide.taskPlan(turn,p,labels,Routing)
+ // A named control may have disappeared while the provider was thinking.
+ // Do not dispatch stale coordinates, consume a clause or replay a prior input.
+ if(turn.task&&step.kind==='click'&&a.text&&labels.length&&!GeminiGuide.matchLabel(a.text,labels)){
+  turn.missing=(turn.missing||0)+1
+  if(turn.missing>=3)throw Error('The requested control was missing on three checks. Check the page or redirect the task.')
+  report('Control missing. Checking the page again…','Thinking')
+  await new Promise(resolve=>setTimeout(resolve,turn.missing*450))
+  if(guideTurn!==turn||turn.id!==epoch)return
+  const raw=await call('gemini','refresh',turn.view,turn.goal)
+  if(guideTurn!==turn||turn.id!==epoch)return
+  const next=JSON.parse(raw)
+  showUsage(next.usage)
+  if(next.error)return await pauseQuota(turn,next)
+  return await stageAction(turn,next.proposal)
+ }
  const [x,y]=step.point||[0,0]
- const actual=await call('gemini','stage',turn.view,step.kind,x,y,step.value)
+ const actual=await call('gemini','stage',turn.view,step.kind,x,y,step.value,...(step.field?[step.field]:[]))
  if(guideTurn!==turn)return
  const decision=GeminiGuide.assess(step,actual,turn.title,Routing)
  if(policyFor(decision.risks)==='Never')throw Error('Blocked by Action approvals.')
@@ -679,6 +770,46 @@ async function stageAction(turn,p){
  const value=step.kind==='type'?'“'+step.value+'”':step.value
  report('Allow '+step.kind.replace('_',' ')+' '+value+' in '+turn.title+'?\nTarget · '+where,'Review')
  $('approve').textContent='Allow once'
+}
+async function pauseQuota(turn,result){
+ const seconds=result.retryAfter
+ if(turn.quotaUsed||!Number.isInteger(seconds)||seconds<1||seconds>15)throw Error(result.error)
+ report('Quota pause · retaining the task for '+seconds+' seconds. No input will run.','Paused')
+ await new Promise(resolve=>setTimeout(resolve,seconds*1000))
+ if(guideTurn!==turn||epoch!==turn.id)return
+ running=false
+ review={gemini:turn,quota:true,id:epoch,expires:performance.now()+30000}
+ deadline=setTimeout(()=>guideFail(turn,'Resume expired. No retry sent.'),30000)
+ report('Retry planning from the current window? Earlier inputs will not be replayed.','Paused')
+ $('approve').textContent='Resume'
+}
+async function resumeQuota(turn){
+ if(turn!==guideTurn||review?.gemini!==turn||!review.quota||turn.id!==epoch||
+    performance.now()>=review.expires||turn.quotaUsed)return
+ clearTimeout(deadline);review=null;running=true;turn.quotaUsed=true
+ report('Rechecking the window and remaining task…','Working')
+ try{
+  const raw=await call('gemini','retry',turn.view,turn.goal||turn.command)
+  if(turn!==guideTurn)return
+  const next=JSON.parse(raw)
+  showUsage(next.usage)
+  if(next.error)throw Error(next.error)
+  turn.dispatching=false
+  return await stageAction(turn,next.proposal)
+ }catch(e){guideFail(turn,e)}
+}
+async function confirmedDestination(turn){
+ if(!turn.handoff)return finishAction(turn,turn.proposal,'Visible control verified','The requested control is visible. No further input sent.')
+ if(guideTurn!==turn||turn.id!==epoch)return
+ if(await call('gemini','handoff',turn.view)!==true)throw Error('Could not verify the current app. No handoff.')
+ if(guideTurn!==turn||turn.id!==epoch)return
+ clearGemini()
+ report('Verified the control. Sharing ended. Opening the next app…','Working')
+ try{
+  await sequence(turn.handoff.actions,turn.handoff.local,turn.id)
+ }catch(e){
+  if(turn.id===epoch){flight=null;running=false;report(error(e),'Stopped')}
+ }
 }
 async function executeAction(turn,approved){
  if(guideTurn!==turn||turn.dispatching)return
@@ -697,21 +828,44 @@ async function executeAction(turn,approved){
   if(result==='verified')turn.verified=(turn.verified||0)+1
   const status=result==='verified'?'Text verified':result==='waited'?'Wait complete':'Input sent · '+turn.step.kind.replace('_',' ')
   if(turn.task){
+   if(result!=='waited')turn.missing=0
    turn.completed.push(turn.step.signature)
-   if(turn.completed.length>=10)return await finishAction(turn,turn.proposal,'Stopped at 10 steps')
+   if(turn.step.implicitWait)turn.implicitWaits=(turn.implicitWaits||0)+1
+   if(turn.step.field){
+    if(result!=='verified')throw Error('Field readback failed. Check the draft before retrying.')
+    if(++turn.written===turn.drafts.length)
+     return await finishAction(turn,turn.proposal,'Draft verified','Verified '+turn.written+' requested fields. SkyGlide did not press Submit.')
+   }
    const line=result==='sent'?'Input sent. Checking the window.':receipt
-   report(status+' · step '+turn.completed.length+' of 10. Checking the window…\n'+line,'Working')
+   report(status+' · step '+turn.completed.length+'. Checking the window…\n'+line,'Working')
    if($('speak').checked&&!Routing.secrets.test(line)){
     await call('say',line,output,'gemini')
     if(guideTurn!==turn)return
    }
    await new Promise(resolve=>setTimeout(resolve,700))
    if(guideTurn!==turn)return
-   const raw=await call('gemini','next',turn.view,turn.goal)
+   // Verify a named terminal condition before any further provider call.
+   const target=GeminiGuide.visibleGoal(turn.command)
+   if(target){
+    const labels=await call('gemini','observe',turn.view)
+    if(guideTurn!==turn)return
+    if(GeminiGuide.observed(target,labels)){
+     await new Promise(resolve=>setTimeout(resolve,150))
+     if(guideTurn!==turn)return
+     const checked=await call('gemini','observe',turn.view)
+     if(guideTurn!==turn)return
+     if(GeminiGuide.observed(target,checked))
+      return await confirmedDestination(turn)
+    }
+   }
+   const nextDraft=turn.drafts?.[turn.written]
+   const raw=nextDraft
+    ?await call('gemini','next',turn.view,turn.goal,nextDraft.field,nextDraft.value)
+    :await call('gemini','next',turn.view,turn.goal)
    if(guideTurn!==turn)return
    const followUp=JSON.parse(raw)
    showUsage(followUp.usage)
-   if(followUp.error)throw Error(followUp.error)
+   if(followUp.error)return await pauseQuota(turn,followUp)
    turn.dispatching=false
    return await stageAction(turn,followUp.proposal)
   }
@@ -725,7 +879,7 @@ async function guideVoice(turn){
   await call('gemini','listen',turn.view,device)
   if(turn!==guideTurn)return
   if(turn.ended)return
-  turn.voiceTimer=setTimeout(()=>guideFail(turn,'Microphone timed out. Try again.'),13000)
+  turn.voiceTimer=setTimeout(()=>guideFail(turn,'Microphone timed out. Try again.'),46000)
   async function frame(){
    if(turn!==guideTurn||turn.ended)return
    try{
@@ -762,6 +916,7 @@ function guideEvent(turn,name,data){
 }
 
 function cancel(clear=true){
+ dropSpeech()
  invalidateDraft()
  clearGemini()
  abortLinkRequest()
@@ -2012,6 +2167,13 @@ async function watchLabel(label,id){
  }
  if(id===epoch){running=false;report('No stable match within a minute.','Guide')}
 }
+async function ordinaryScreenRequest(text,id){
+ if($('budgetLock').checked||page!=='bar'||guideTurn||review||id!==epoch)return null
+ const next=GeminiGuide.ordinary(text,Routing)
+ if(!next)return null
+ const saved=await call('gemini','saved')
+ return saved===true&&id===epoch&&!$('budgetLock').checked?next:null
+}
 async function run(text,spoken=false){
  text=Desktop.translate(text.trim())
  // Narrow alias before plan preparation. Never rewrite inside literal typing.
@@ -2328,8 +2490,14 @@ async function run(text,spoken=false){
    if(id===epoch){running=false;report(memory.note,'Routines')}
    return
   }
+  if(!spoken&&GeminiGuide.handoff(text,Routing,Tasks)){
+   const next=await ordinaryScreenRequest(text,id)
+   if(id!==epoch)return
+   if(next)return await beginGuide(next)
+   throw Error('Enable Gemini screen tasks for the first window or run the local steps separately.')
+  }
   const seek=normalized.match(/^scroll (?:((?:up|down)) )?(?:until (?:you (?:see|find) )?|to )(.{1,70}?)[.!?]*$/i)
-  if(seek&&!/^(?:the )?(?:top|bottom)$/i.test(seek[2]))return await seekControl(seek[2],seek[1]?.toLowerCase()||'down',id)
+  if(seek&&!/^(?:the )?(?:top|bottom)$/i.test(seek[2]))return await seekControl(GeminiGuide.visibleGoal(normalized)||seek[2],seek[1]?.toLowerCase()||'down',id)
   const guided=normalized.match(/^(assist me|guide me)[ ,:]+(.+)$/i)
   if(guided)return await assist(guided[2],id,/^guide/i.test(guided[1])||Engine.teaching(guided[2]))
   const style=normalized.match(/^(?:(?:set|change) (?:the )?)?(cursor speed|label colou?r|text colou?r|background colou?r) (?:to )?(fast|normal|slow|blue|yellow|white|green|black)[.!?]*$/i)
@@ -2385,6 +2553,11 @@ async function run(text,spoken=false){
   if(intent?.kind==='note'){
    if(Tasks.blocked.test(intent.value))throw Error('Keep sensitive information out of voice drafts.')
    return await sequence([{kind:'open',value:'notepad'},Engine.check({kind:'type',value:intent.value})],normalized,id)
+  }
+  if((text.includes('"')||/\bfield\b/i.test(text))&&GeminiGuide.draftContract(text,Routing).length){
+   const next=await ordinaryScreenRequest(text,id)
+   if(id!==epoch)return
+   if(next)return await beginGuide(next)
   }
   const scoped=lookup||Requests.context(normalized)
   const field=Requests.formPlan(scoped?.action||normalized)
@@ -2456,7 +2629,12 @@ async function run(text,spoken=false){
   const quick=cell||direct&&!direct.project&&['scroll','window','open','media','grid','list','switch','key','type','search'].includes(direct.kind)
   if(direct?.project)throw Error('Open VS Code first, then choose your project folder.')
   const chosen=$('useProvider').checked?provider:null
-  if(!quick&&!named&&!chosen&&!model)throw Error('For screen actions choose Gemini · Task above, or use Settings → Set up Gemini.')
+  if(!quick&&!named&&!chosen&&!model){
+   const next=await ordinaryScreenRequest(text,id)
+   if(id!==epoch)return
+   if(next)return await beginGuide(next)
+   throw Error('No matching local action. For public screen tasks, use Settings → Set up Gemini.')
+  }
   const global=['open','search','media','switch','list'].includes(direct?.kind)||desktopAction(direct)
   let frame={id:0,labels:[]},focusError=''
   if(!global){
@@ -2699,8 +2877,9 @@ async function apply(item){
  }catch(e){if(item.id===epoch){flight=null;running=false;report(error(e),'Stopped')}}
  finally{if(item.id===epoch)resume()}
 }
-$('approve').onclick=e=>review?.gemini?(e.isTrusted&&(review.action?executeAction(review.gemini,true):submitGuide(review.gemini))):apply(review)
+$('approve').onclick=e=>review?.gemini?(e.isTrusted&&(review.quota?resumeQuota(review.gemini):review.action?executeAction(review.gemini,true):submitGuide(review.gemini))):apply(review)
 $('command').oninput=()=>{
+ dropSpeech()
  prepareDraft()
  if(guideTurn){
   // Revoke before accepting a replacement. Never carry an approval into a new turn.

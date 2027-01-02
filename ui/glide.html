@@ -471,11 +471,15 @@ html #bar.inline.folded:not([hidden]) #composer{padding:0;justify-content:center
 <label>Gemini API key<input id="geminiKey" type="password" maxlength="201" autocomplete="off" spellcheck="false"></label>
 <div class="row"><button id="geminiSave" class="primary">Save key</button><button id="geminiForget">Forget key</button></div>
 <label class="row"><input id="freeProject" type="checkbox">I checked that billing is off in Google AI Studio. SkyGlide cannot verify my billing tier.</label><small role="status" id="geminiKeyStatus"></small><small id="geminiCounts"></small>
+<label for="speechLanguage">Live speech language</label>
+<select id="speechLanguage"><option value="">Auto · mixed speech</option><option value="en-IN">English (India)</option><option value="en-US">English (US)</option><option value="hi-IN">हिन्दी</option><option value="te-IN">తెలుగు</option></select>
+<button id="prepareSpeech" type="button">Prepare live speech for one session</button>
+<small>Adults 18+ with billing off only. Tap the bar mic within 45 seconds to stream audio to Google until Stop. Free audio may be used for training and reviewed by people. Use public speech only. No screen is shared by this speech connection.</small>
 <label><input type="checkbox" id="geminiNext">Review Gemini sharing on my next mic tap</label>
-<label><input type="checkbox" id="geminiTaskNext">Review a Gemini voice task on my next mic tap (up to 10 actions)</label>
-<small>For actions, type “Gemini task click Search” or “Gemini task” for voice. “Gemini preview find Save” only points. “Gemini task” offers up to ten steps with separate consent. “Gemini demo” works offline. Stop or Esc cancels.</small></details>
+<label><input type="checkbox" id="geminiTaskNext">Review a Gemini voice task on my next mic tap (until stopped or the task ends)</label>
+<small>For actions, type “Gemini task click Search” or “Gemini task” for voice. “Gemini preview find Save” only points. “Gemini task” checks the window after each step with separate consent. “Gemini demo” works offline. Stop or Esc cancels.</small></details>
 <details class="tile advanced"><summary>Realtime voice · optional API preview</summary>
-<small>Separate API charges apply. Use an OpenAI Realtime secret (ek_…) or Gemini 4 Live token (auth_tokens/…) to stream the next mic session to that provider. Tap the mic to start. Stop ends the connection. Never enter an API key.</small>
+<small>Separate API charges apply. Use an OpenAI Realtime secret (ek_…) or Gemini Transcribe Live 1 token (auth_tokens/…) from a project with billing disabled to stream the next mic session to that provider. Tap the mic to start. Stop ends the connection. Google may use free-tier audio to improve products and human reviewers may see it. Never enter an API key.</small>
 <label>One-session client secret<input id="temporary" type="password" maxlength="2048" autocomplete="off" placeholder="ek_… or auth_tokens/…"></label></details>
 <label class="tile"><div><strong>Commands only</strong><small>Only accept English shortcuts like “Open Calculator” and “Snap left”. Turn this off for questions and dictation.</small></div><input type="checkbox" id="commandsOnly"></label>
 <div class="tile inputCard"><strong>Phone link</strong><small id="linkState">Use the same private Wi-Fi. Scan once, compare the codes and approve on the receiving device. Expires in 15 minutes.</small><button id="linkButton">Pair phone</button></div>

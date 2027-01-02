@@ -51,6 +51,55 @@ class PreviewTests(unittest.TestCase):
     def ask(self, **changes):
         return g.run(request(**changes), self.meter, iter(()))
 
+    @patch.object(g.http.client, "HTTPSConnection")
+    def test_one_session_speech_grant(self, http):
+        args = dict(mode="speechToken", approved18=True, billingOff=True, key="X"*32)
+        for change in [dict(approved18=False), dict(billingOff=1), dict(image=JPEG), dict(command="Go"), dict(language="unsafe")]:
+            with self.assertRaises(g.PreviewError):
+                g.run({**args, **change}, self.meter, iter(()))
+        http.assert_not_called()
+        self.meter.reserve.assert_not_called()
+        connection = http.return_value
+        response = connection.getresponse.return_value
+        response.status = 200
+        response.read.return_value = b'{"name":"auth_tokens/mocksession","ignored":"private"}'
+        self.assertEqual(g.run(args, self.meter, iter(())), {"token":"auth_tokens/mocksession"})
+        self.meter.reserve.assert_called_once_with(c.TRANSCRIBE)
+        self.meter.completed.assert_called_once_with(c.TRANSCRIBE)
+        method, url, body, headers = connection.request.call_args.args
+        self.assertEqual((method, url), ("POST","/v1beta/auth_tokens"))
+        self.assertEqual(headers["x-goog-api-key"],args["key"])
+        self.assertNotIn(args["key"],body)
+        self.assertEqual(json.loads(body), {"uses":1, "bidiGenerateContentSetup":{
+            "model":"models/gemini-transcribe-live-1",
+            "generationConfig":{"responseModalities":["TEXT"]},
+            "inputAudioTranscription":{"languageCodes":[], "mode":"VERBATIM",
+                "customVocabulary":["SkyGlide","Gemini","Notepad","Chrome","Microsoft Edge","Calculator","File Explorer","Paint","Firefox","browser","tab","tabs","scroll","zoom","window","desktop","folder","bookmark","address bar","search box","नोटपैड","क्रोम","टैब","स्क्रॉल","నోట్‌ప్యాడ్","క్రోమ్","ట్యాబ్","స్క్రోల్"]}}})
+        self.live.assert_not_called()
+        self.rest.assert_not_called()
+        connection.close.assert_called_once()
+        for language in ("hi-IN","te-IN","en-IN","en-US"):
+            g.run({**args,"language":language},self.meter,iter(()))
+            data=json.loads(connection.request.call_args.args[2])
+            self.assertEqual(data["bidiGenerateContentSetup"]["inputAudioTranscription"]["languageCodes"],[language])
+            self.assertTrue(data["bidiGenerateContentSetup"]["realtimeInputConfig"]["automaticActivityDetection"]["disabled"])
+
+    @patch.object(g.http.client, "HTTPSConnection")
+    def test_speech_rejects_quota_redirects_and_untrusted_output(self, http):
+        args = dict(mode="speechToken", approved18=True, billingOff=True, key="X"*32)
+        response = http.return_value.getresponse.return_value
+        for status, data in [(401,b"private"),(403,b"private"),(429,b"private"),(302,b"private"),
+            (200,b"x"*8193),(200,b'{"name":"auth_tokens/invalid?more"}'),
+            (200,json.dumps({"name":"auth_tokens/"+args["key"]}).encode())]:
+            response.status = status
+            response.read.return_value = data
+            with self.assertRaises(g.PreviewError) as err:
+                g.run(args, self.meter, iter(()))
+            self.assertNotIn(args["key"],str(err.exception))
+            self.assertNotIn("private",str(err.exception))
+        self.assertEqual(http.return_value.request.call_count, 7)
+        self.assertEqual(self.meter.completed.call_count, 7)
+
     def test_consent_before_network(self):
         for arg in (False, "yes", 1, None):
             with self.assertRaises(g.PreviewError):
@@ -82,6 +131,29 @@ class PreviewTests(unittest.TestCase):
         self.sleep.assert_not_called()
         self.assertEqual(self.live.call_count, 2)
         self.rest.assert_not_called()
+
+    def test_pause_only_for_short_quota_on_existing_tasks(self):
+        history = [["zoom_in", "zoom in", 12, "sent"]]
+        self.live.side_effect = g.Failure(429, '{"error":{"details":[{"retryDelay":"7.5s"}]}}')
+        with self.assertRaises(g.PauseForQuota) as pause:
+            self.ask(history=history)
+        self.assertEqual(pause.exception.seconds, 8)
+        for reason in ['{"error":{"message":"QuotaPerDay"}}', '{"error":{"details":[{"retryDelay":"20s"}]}}']:
+            self.live.side_effect = g.Failure(429, reason)
+            with self.assertRaises(g.PreviewError) as result:
+                self.ask(history=history)
+            self.assertNotIsInstance(result.exception, g.PauseForQuota)
+        self.rest.assert_not_called()
+        self.assertEqual(self.live.call_count, 3)
+
+    def test_initial_typed_task_throttle_keeps_the_goal_without_retry(self):
+        self.live.side_effect = g.Failure(429, '{"error":{"details":[{"retryDelay":"5s"}]}}')
+        with self.assertRaises(g.PauseForQuota) as pause:
+            self.ask(history=[])
+        self.assertEqual(pause.exception.seconds, 5)
+        self.assertEqual(self.live.call_count, 1)
+        self.rest.assert_not_called()
+        self.sleep.assert_not_called()
 
     def test_device_cap(self):
         meter = g.Meter(":memory:")
@@ -281,7 +353,22 @@ class BoundaryTests(unittest.TestCase):
         turn.stream(events.append)
         self.assertEqual(sum("video" in e for e in events),1)
         with self.assertRaises(g.PreviewError):
-            g.Turn(request(command=""),iter(["frame "+JPEG]*12)).stream(lambda x: None)
+            g.Turn(request(command=""),iter(["frame "+JPEG]*c.MAX_FRAMES)).stream(lambda x: None)
+
+    def test_long_request_preserves_full_audio_until_silence(self):
+        turn = g.Turn(request(command=""),iter([PCM]*600+["end"]))
+        turn.stream(lambda x: None)
+        self.assertEqual(len(turn.pcm),600*1280)
+        with self.assertRaises(g.PreviewError):
+            g.Turn(request(command=""),iter([PCM]*(c.MAX_PACKETS+1)+["end"])).stream(lambda x: None)
+
+    def test_pending_draft_is_limited_to_user_literals(self):
+        req=request(command="open Issues then fill the Topic field with Moon",
+                    history=[["click","",1,"sent"]],pendingDraft=["Topic","Moon"])
+        self.assertIn('["Topic", "Moon"]',g.Turn(req,iter(())).prompt)
+        for draft in (["Topic","screen text"],["","Moon"],"Topic",["Topic","Moon",1]):
+            with self.assertRaises(g.PreviewError):
+                g.Turn({**req,"pendingDraft":draft},iter(()))
 
     def test_review_can_only_increase(self):
         p = fixture()
@@ -353,6 +440,22 @@ class TaskContext(unittest.TestCase):
         self.assertIn("entire spoken request", body["systemInstruction"]["parts"][0]["text"])
         self.assertEqual(body["contents"][0]["parts"][-1]["inlineData"]["mimeType"], "audio/wav")
 
+
+    def test_missing_control_replan_is_not_a_dispatch(self):
+        args = request(history=[["click","",1,"missing"]])
+        self.assertIn("No click was sent",g.Turn(args,iter(())).prompt)
+        for action in [["type","",1,"missing"],["click","arbitrary",1,"missing"]]:
+            with self.assertRaises(g.PreviewError):
+                g.Turn(request(history=[action]),iter(()))
+
+    def test_long_tasks_and_recovery(self):
+        history = [["scroll", "down", i, "sent"] for i in range(40,45)]
+        turn = g.Turn(request(history=history, stalled=2), iter(()))
+        self.assertIn("another visible route", turn.prompt)
+        self.assertIn("Find Save", turn.prompt)
+        for bad in (-1, True, 3, "1"):
+            with self.assertRaises(g.PreviewError):
+                g.Turn(request(history=history, stalled=bad), iter(()))
 
     def test_goal_and_five_recent_results(self):
         rows = [["scroll", "down", i, "sent"] for i in range(5,10)]

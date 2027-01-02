@@ -127,6 +127,7 @@ class AccountActivity : ComponentActivity() {
                 Text(if (advanced) "Hide model choices" else "Model choices and usage")
             }
             if (advanced) {
+            Text("Live transcription · ${counts[GeminiConfig.transcription]} sessions today")
             GeminiConfig.models.forEach { model ->
                 Row(Modifier.fillMaxWidth().clickable(enabled=!busy) { selected=model },verticalAlignment=Alignment.CenterVertically) {
                     RadioButton(model==selected,{ selected=model },enabled=!busy)

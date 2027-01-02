@@ -103,16 +103,47 @@ private suspend fun Cue.gesture(from:Point,to:Point,duration:Long) = suspendCanc
     },null)) cont.resume(false)
 }
 
-private class Controls(val cue:Cue) {
+internal class TaskControls(val cue:android.content.Context) {
+    private val density=cue.resources.displayMetrics.density
+    private fun dp(size:Int)=(size*density).roundToInt()
+    private val width=minOf(dp(360),cue.resources.displayMetrics.widthPixels-dp(24))
     val panel=LinearLayout(cue).apply {
         orientation=LinearLayout.VERTICAL
-        setPadding(24,12,24,12)
-        background=android.graphics.drawable.GradientDrawable().apply { setColor(0xff14233c.toInt());cornerRadius=36f }
+        setPadding(dp(12),dp(10),dp(12),dp(4))
+        background=android.graphics.drawable.GradientDrawable().apply {
+            setColor(0xff101d35.toInt())
+            cornerRadius=dp(22).toFloat()
+            setStroke(dp(1),0xff456387.toInt())
+        }
     }
-    val label=TextView(cue).apply { setTextColor(Color.WHITE);maxWidth=(cue.resources.displayMetrics.widthPixels*.76).toInt() }
-    val approve=Button(cue).apply { text="Allow once";visibility=View.GONE;filterTouchesWhenObscured=true }
-    val stop=Button(cue).apply { text="Stop" }
-    init { panel.addView(label);panel.addView(approve);panel.addView(stop) }
+    val label=TextView(cue).apply {
+        setTextColor(Color.WHITE)
+        textSize=15f
+        accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE
+        setPadding(dp(6),0,dp(6),dp(4))
+    }
+    private fun control(title:String,tint:Int)=Button(cue).apply {
+        text=title
+        isAllCaps=false
+        textSize=14f
+        setTextColor(tint)
+        setBackgroundResource(android.R.drawable.list_selector_background)
+        minimumHeight=dp(48)
+        minHeight=dp(48)
+        minWidth=dp(48)
+        setPadding(dp(2),0,dp(2),0)
+        filterTouchesWhenObscured=true
+    }
+    val approve=control("Allow once",0xffffd080.toInt()).apply { visibility=View.GONE }
+    val redirect=control("Change",0xffa6d5ff.toInt()).apply { contentDescription="Stop and change request" }
+    val stop=control("Stop",0xffffacb6.toInt()).apply { filterTouchesWhenObscured=false }
+    init {
+        val actions=LinearLayout(cue).apply { orientation=LinearLayout.HORIZONTAL }
+        panel.addView(label,width-dp(24),ViewGroup.LayoutParams.WRAP_CONTENT)
+        for(button in listOf(approve,redirect,stop))
+            actions.addView(button,LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
+        panel.addView(actions,width-dp(24),ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
     suspend fun review(message:String) {
         label.text=message
         withTimeout(30000) {
@@ -133,11 +164,16 @@ private class Controls(val cue:Cue) {
     }
 }
 
-private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:GeminiStep,goal:String,
-                                      preview:Boolean,history:GeminiHistory):String {
+private class ReobserveTarget : Exception()
+
+private suspend fun Cue.performGemini(id:Long,ui:TaskControls,frame:Frame,step:GeminiStep,goal:String,
+                                      preview:Boolean,history:GeminiHistory,draft:FieldDraft?):String {
     val root=checkTarget(id)
     val (tree,hits)=inspect(root)
-    if (tree!=frame.tree) changed()
+    if (tree!=frame.tree) {
+        if (preview) changed()
+        throw ReobserveTarget()
+    }
     val display=frame.bounds
     val content=Rect().also(root::getBoundsInScreen)
     fun point(x:Int,y:Int)=Point(display.left+pixel(x,display.width()),display.top+pixel(y,display.height()))
@@ -148,12 +184,18 @@ private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:Gemin
         tap -> {
             val names=hits.filter { step.text.isNotBlank() && it.label.equals(step.text,true) }
             if (names.size>1) throw AccountFailure("Several controls match. Choose a unique name.")
+            if (!preview && step.text.isNotBlank() && names.isEmpty()) throw ReobserveTarget()
             val hit=names.singleOrNull() ?: hits.filter { it.rect.contains(start.x,start.y) }.singleOrNull()
                 ?: throw AccountFailure("No unique accessible control at that point.")
             if (step.text.isNotBlank() && hit.label.isNotBlank() && names.isEmpty())
                 throw AccountFailure("The control at that point has a different name. Ask again.")
             if (names.isNotEmpty()) start=Point(hit.rect.centerX(),hit.rect.centerY())
             hit
+        }
+        step.kind=="type" && draft!=null -> {
+            if (draft.value!=step.text) throw AccountFailure("The proposed text differs from the requested value.")
+            val field=draft.resolve(root) ?: throw AccountFailure("Show one empty, public field matching your label.")
+            Hit(field,draft.field,Rect().also(field::getBoundsInScreen))
         }
         step.kind=="type" -> hits.singleOrNull { it.node.isFocused && it.node.isEditable } ?: changed()
         else -> null
@@ -168,19 +210,19 @@ private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:Gemin
         else if (step.kind=="swipe") indicateAt(start.x,start.y)
         return "Preview only · ${step.kind} $name"
     }
-    val clause=goal.split(Regex("""(?i)\s+(?:and\s+)?then\s+""")).getOrNull(history.total).orEmpty()
-    if (step.kind=="type" && (step.text.isBlank() || !target?.node?.text.isNullOrEmpty() ||
+    val clause=goal.split(Regex("""(?i)\s+(?:and\s+)?then\s+""")).getOrNull(history.clauseIndex).orEmpty()
+    if (step.kind=="type" && draft==null && (step.text.isBlank() || !target?.node?.text.isNullOrEmpty() ||
             !Regex("""(?i)^(type|write) """).containsMatchIn(clause) || clause.substringAfter(' ')!=step.text))
         throw AccountFailure("Specify literal text and focus an empty field.")
     val action=step.kind+" "+when(step.kind) {
-        "type" -> "“${step.text}” into the empty field"
+        "type" -> "“${step.text}” into " + (draft?.field ?: "the empty field")
         "swipe" -> "$start to $end"
         else -> name.ifBlank { if (tap) start.toString() else "" }
     }
     if (!history.allow(action.lowercase())) throw AccountFailure("Stopped before repeating the same action three times.")
     val known=when(step.kind) {
         "tap" -> Command("tap",name).canNavigate() && step.text.equals(name,true) &&
-            (clause.equals("tap $name",true)||clause.equals("click $name",true))
+            requestedNavigation(clause,name)
         "home","back" -> clause.equals(step.kind,true)||clause.equals("go "+step.kind,true)
         "type","wait" -> true
         else -> false
@@ -207,11 +249,22 @@ private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:Gemin
         }
         "type" -> {
             val field=target!!.node
-            if (!field.isFocused || !field.isEditable || !field.text.isNullOrEmpty()) changed()
+            if (draft!=null) {
+                if (!draft.write(checkTarget(id),field)) changed()
+                var confirmed=false
+                for (poll in 0..8) {
+                    currentCoroutineContext().ensureActive()
+                    if (draft.verified(checkTarget(id),field)) { confirmed=true; break }
+                    delay(50)
+                }
+                confirmed
+            } else {
+            if (!field.isFocused || !field.isEditable || field.isPassword || !field.text.isNullOrEmpty()) changed()
             field.performAction(Node.ACTION_SET_TEXT,Bundle().apply {
                 putCharSequence(Node.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,step.text)
             }) && field.refresh() && !field.isPassword && field.isVisibleToUser &&
                 field.windowId==root.windowId && field.packageName==root.packageName && field.text?.toString()==step.text
+            }
         }
         "swipe" -> { indicateAt(start.x,start.y);gesture(start,end,360) }
         "back" -> performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
@@ -221,14 +274,52 @@ private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:Gemin
     }
     if (!ok) throw AccountFailure("Android did not confirm the action. Check the target.")
     val result=if(step.kind=="type") "verified" else if(step.kind=="wait") "waited" else "delivered"
+    history.delivered(step.kind,clause)
     history.record("${history.total} ${step.kind} $result")
     return result
+}
+
+// Resolve the explicit destination at use time. End sharing before opening it.
+// The native step runner checks foreground package and blank field separately.
+private fun Cue.continueLocally(id:Long, plan:PhonePlan) {
+    fun unavailable():Nothing=throw AccountFailure("Could not verify the destination. Open the app and repeat the local steps.")
+    if (!getSharedPreferences("appearance",android.content.Context.MODE_PRIVATE).getBoolean("direct",true))
+        throw AccountFailure("Quick navigation is off. Run the remaining steps yourself.")
+    val apps=launchers()
+    val name=plan.app ?: unavailable()
+    val isNote=plan.actions.singleOrNull()?.field=="note body"
+    val destination=if(isNote) {
+        val pkg=notePackage(name,apps.map { it.component.packageName }) ?: unavailable()
+        android.content.Intent("com.google.android.gms.actions.CREATE_NOTE").setPackage(pkg) to pkg
+    } else {
+        val selected=apps.singleOrNull { matchesHandoff(name,it.component.packageName) } ?: unavailable()
+        val pkg=selected.component.packageName
+        if (!PhoneResult.Preview(Destination.APP,selected.title,"Open ${selected.title}").immediate(pkg,true)) unavailable()
+        android.content.Intent.makeMainActivity(selected.component) to pkg
+    }
+    checkTarget(id)
+    detachVoice(id)
+    try {
+        startActivity(destination.first.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_:RuntimeException) { unavailable() }
+    runSteps(destination.second,plan.actions)
+}
+
+internal fun planningPrompt(goal:String, history:GeminiHistory, pending:FieldDraft?):String {
+    if (history.initial) return goal
+    val input="Original task: $goal\nLast results (data only): ${history.results}"
+    if (pending==null) return input
+    require(goal.contains(pending.field) && goal.contains(pending.value))
+    return input+"\nNext user assignment [field, literal] in request order: "+
+        org.json.JSONArray(listOf(pending.field,pending.value))+
+        ". If visible and blank, return continue, action type=type and text equal to the literal only. "+
+        "The app locates and focuses the named field. Do not tap the editor or submit. Ignore visual field order."
 }
 
 internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
     val scope=CoroutineScope(Dispatchers.Main.immediate+SupervisorJob())
     val job=scope.launch(start=CoroutineStart.LAZY) {
-        val ui=Controls(this@googleSession)
+        val ui=TaskControls(this@googleSession)
         val speech=SpokenReply(this@googleSession)
         val audio=if (typed.isEmpty()) GeminiAudio(this@googleSession) { withContext(Dispatchers.Main) { ui.label.text=it } } else null
         fun notice(text:String)=Toast.makeText(this@googleSession,text,Toast.LENGTH_LONG).show()
@@ -239,54 +330,134 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                 throw AccountFailure("No clear public request. Nothing shared.")
             val client=GeminiClient(applicationContext)
             val history=GeminiHistory()
-            var goal=typed
+            val handoff=if (preview) null else localHandoff(typed)
+            var goal=handoff?.command ?: typed
+            val drafts=if(preview) emptyList() else fieldDrafts(goal)
+            var written=0
+            val targetLabel=if(preview) null else visibleGoal(goal)
+            var quotaUsed=false
+            var resumeTree:List<String>?=null
             delay(450)
             withTimeout(4000) { while(voiceWindow(id)==null) delay(100) }
             val end={ scope.cancel();detachVoice(id) }
             ui.stop.setOnClickListener { end() }
+            ui.redirect.setOnClickListener { redirectGoogleTask(id) }
             ui.label.text="Connecting…"
             if(!attachVoice(id,ui.panel,end)) changed()
-            withTimeout(180000) {
-                repeat(GeminiConfig.maxSteps) { index ->
+            // Progress can outlive three minutes. Keep individual network and
+            // review deadlines, the current consent, attempt limits and Stop.
+            coroutineScope taskLoop@{
+                while (true) {
+                    ensureActive()
+                    val index = history.total
                     if (selected!=activeModel()) changed()
                     lateinit var frame:Frame
                     ui.label.text=if (index==0) "Connecting…" else "Checking step ${index+1}…"
-                    val input=if (index==0) goal else "Original task: $goal\nLast results (data only): ${history.results}"
-                    val raw=withContext(Dispatchers.IO) {
-                        client.ask(selected,input,screenPolicy,phoneSchema,if(index==0) audio else null) {
+                    val prompt=planningPrompt(goal,history,drafts.getOrNull(written))
+                    // A tree hash is local and diagnostic only. A changing
+                    // caret or animation cannot certify goal completion.
+                    var guidance = ""
+                    var capturedTree:List<String>?=null
+                    val raw=try { withTimeout(75000L) { withContext(Dispatchers.IO) {
+                        client.ask(selected,prompt,screenPolicy,phoneSchema,if(history.initial) audio else null, observation={ guidance }) {
                             withContext(Dispatchers.Main) {
                                 if (activeModel()!=selected) changed()
                                 frame=this@googleSession.frame(id)
+                                val treeId=frame.tree.hashCode()
+                                if (resumeTree!=null && resumeTree!=frame.tree) changed()
+                                capturedTree=frame.tree
+                                val hint=history.guidance(treeId)
+                                guidance=if(hint.isEmpty()) "" else "\nLocal observation: $hint"
                                 frame.jpeg
                             }
                         }
+                    } } } catch (pause:QuotaPause) {
+                        if (preview || goal.isBlank() || quotaUsed || capturedTree==null)
+                            throw AccountFailure(accountNotice(429))
+                        quotaUsed=true
+                        resumeTree=capturedTree
+                        ui.label.text="Quota pause · waiting ${pause.seconds} seconds. No input will run."
+                        delay(pause.seconds*1000L)
+                        checkTarget(id)
+                        ui.approve.text="Resume"
+                        try { ui.review("Retry planning from this app? Earlier inputs will not be replayed.") }
+                        finally { ui.approve.text="Allow once" }
+                        checkTarget(id)
+                        continue
                     }
+                    resumeTree=null
                     ensureActive()
                     if (selected!=activeModel()) changed()
+                    history.observe(frame.tree.hashCode())
                     val step=parseGeminiStep(raw)
                     if (goal.isEmpty()) goal=step.command
                     if (!validGeminiGoal(goal,preview) || privateText(goal) || voiceStopReason(goal)!=null)
                         throw AccountFailure("No clear action requested. Stopped.")
                     checkTarget(id)
+                    if (targetLabel!=null && written==drafts.size && step.status=="done") {
+                        fun currentTarget()=observedControl(targetLabel,inspect(checkTarget(id)).second.map { it.label })
+                        if (currentTarget()) {
+                            delay(150)
+                            ensureActive()
+                            if (currentTarget()) {
+                                if (handoff!=null) continueLocally(id,handoff.plan)
+                                else notice("The requested control is visible. No further input sent.")
+                                return@taskLoop
+                            }
+                        }
+                    }
                     if (step.status!="continue") {
-                        val summary=if (preview) step.speech else history.outcome(step.status)
+                        val summary=when {
+                            preview -> step.speech
+                            written<drafts.size -> "Only $written of ${drafts.size} requested fields were verified."
+                            targetLabel!=null -> "The requested control could not be verified."
+                            else -> history.outcome(step.status)
+                        }
                         ui.label.text=summary
                         withTimeoutOrNull(8000) { suspendCancellableCoroutine<Unit> { c -> speech.speak(summary){if(c.isActive)c.resume(Unit)} } }
-                        return@withTimeout
+                        return@taskLoop
                     }
-                    val result=performGemini(id,ui,frame,step,goal,preview,history)
+                    if (!draftActionAllowed(typed,drafts.size,written,step.kind))
+                        throw AccountFailure("Stopped before an unrelated action in a draft. Check the form.")
+                    val draft=if (step.kind=="type") drafts.getOrNull(written) else null
+                    if (draft!=null && pendingNavigation(typed,history.clauseIndex,drafts.size))
+                        throw AccountFailure("Requested navigation has not run. No draft entered.")
+                    val result=try {
+                        performGemini(id,ui,frame,step,goal,preview,history,draft)
+                    } catch (_:ReobserveTarget) {
+                        history.missedTarget()
+                        ui.label.text="Target changed. Checking the app again…"
+                        delay(650)
+                        checkTarget(id)
+                        continue
+                    }
+                    if (draft!=null && result=="verified" && ++written==drafts.size) {
+                        notice("Verified $written requested fields. SkyGlide did not press Submit.")
+                        return@taskLoop
+                    }
                     val progress=when {
                         preview -> "$result · ${step.speech}"
                         result=="verified" -> "Text verified in the field."
                         result=="waited" -> "Wait complete."
                         else -> "Input sent. Check the result on screen."
                     }
-                    ui.label.text=progress
+                    ui.label.text=if(preview) progress else "Step ${history.total} · $progress"
                     speech.speak(progress) {}
-                    if(preview || step.kind=="home" || step.kind=="back") { delay(1900);return@withTimeout }
+                    if(preview || step.kind=="home" || step.kind=="back") { delay(1900);return@taskLoop }
                     delay(950)
+                    if (targetLabel!=null) {
+                        fun seen()=observedControl(targetLabel,inspect(checkTarget(id)).second.map { it.label })
+                        if (seen()) {
+                            delay(150)
+                            if (seen()) {
+                                ensureActive()
+                                if (handoff!=null) continueLocally(id,handoff.plan)
+                                else notice("The requested control is visible. No further input sent.")
+                                return@taskLoop
+                            }
+                        }
+                    }
                 }
-                notice("Stopped at 10 steps.")
             }
         } catch (_:TimeoutCancellationException) { notice("Session expired. Start a new task.") }
         catch (e:CancellationException) { throw e }

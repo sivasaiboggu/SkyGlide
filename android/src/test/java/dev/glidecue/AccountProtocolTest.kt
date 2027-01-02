@@ -4,6 +4,73 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AccountProtocolTest {
+    @Test fun naturalNavigationNeedsTheExactRequestedName() {
+        assertTrue(requestedNavigation("Could you open the Library button?","Library"))
+        assertFalse(requestedNavigation("Select Library","Help"))
+        assertTrue(requestedNavigation("Open Library until Trail index is visible","Library"))
+        val request="Please open Library then fill the Topic field with North"
+        assertTrue(pendingNavigation(request,0,1))
+        assertFalse(pendingNavigation(request,1,1))
+        assertFalse(requestedNavigation("Choose Send","Send"))
+        assertFalse(requestedNavigation("Do not open Help","Help"))
+    }
+    @Test fun verifiedHandoffNeverSendsTheLocalTailToThePlanner() {
+        val source="Browse until \"Trail index\" is visible"
+        val note=requireNotNull(localHandoff("$source then open Google Keep and type North"))
+        assertEquals(source,note.command)
+        assertEquals("note body",note.plan.actions.single().field)
+        assertEquals("North",note.plan.actions.single().label)
+        assertThrows(AccountFailure::class.java) { localHandoff("$source then open Chrome then tap Send") }
+        assertNull(localHandoff("open Calculator"))
+    }
+    @Test fun ordinaryScreenGoalsAreReviewOnlyAndGuidanceCannotAct() {
+        val text="Locate the trail directory and sort the entries by distance"
+        assertEquals(text to false,ordinaryScreenRequest(text))
+        assertEquals("Show me the trail list" to true,ordinaryScreenRequest("Show me the trail list"))
+        for (unsafe in listOf("cancel task","Hey Sky Glide","Do not tap Send","type a note","delete file","password field","open captcha"))
+            assertNull(ordinaryScreenRequest(unsafe))
+    }
+    @Test fun rawSpeechRequiresMonoPcm16AtTheAdvertisedRate() {
+        val pcm=android.media.AudioFormat.ENCODING_PCM_16BIT
+        assertTrue(supportedInput(16000,1,pcm))
+        assertFalse(supportedInput(48000,1,pcm))
+        assertFalse(supportedInput(16000,2,pcm))
+        assertFalse(supportedInput(16000,1,android.media.AudioFormat.ENCODING_PCM_8BIT))
+    }
+    @Test fun ordinaryFormsPreserveCaseAndRejectExtraInstructions() {
+        assertEquals(listOf(FieldDraft("Project","North Trail"),FieldDraft("Zone","East")),
+            fieldDrafts("Could you fill the Project field with North Trail then put East into the Zone field?"))
+        for (part in listOf("this","North and click Next","it from the screen","North and pay")) {
+            assertThrows(AccountFailure::class.java) { fieldDrafts("fill Project field with $part") }
+        }
+    }
+    @Test fun orderedFieldDraftsAreBoundOnlyToUserAssignments() {
+        val first="fill \"Survey group\" with \"North Trail\""
+        assertEquals(listOf(FieldDraft("Survey group","North Trail"),FieldDraft("Planning zone","East")),
+            fieldDrafts("find the trail form then $first then enter \"East\" into \"Planning zone\""))
+        assertTrue(fieldDrafts("").isEmpty())
+        val goal="find the form then $first"
+        assertTrue(draftActionAllowed(goal,1,0,"tap"))
+        for (kind in listOf("tap","long_press","back","home","swipe")) {
+            assertFalse(draftActionAllowed(first,1,0,kind))
+            assertFalse(draftActionAllowed(goal,1,1,kind))
+        }
+        assertTrue(draftActionAllowed(first,1,0,"type"))
+        for (unsafe in listOf("$first then $first","$first then scroll down",
+            "fill \"Token\" with \"North\"","fill \"Password\" with \"North\"")) {
+            try { fieldDrafts(unsafe);fail("Accepted unsafe draft") } catch (_:AccountFailure) {}
+        }
+    }
+
+    @Test fun terminalLabelMustBeExplicitAndUnique() {
+        val target=requireNotNull(visibleGoal("Browse until “Public archive” appears"))
+        assertTrue(observedControl(target,listOf("Public Archive")))
+        assertFalse(observedControl(target,listOf("Public Archive","Public archive")))
+        assertFalse(observedControl(target,listOf("Public archive copy")))
+        assertNull(visibleGoal("Type until “Public archive” appears"))
+        assertEquals("Public archive",visibleGoal("Browse until Public archive is visible"))
+        assertEquals("Browse until Public archive appears",localHandoff("Browse until Public archive appears then open Google Keep and type North")?.command)
+    }
     @Test fun modelCannotPromoteDeliveryToVerifiedSuccess() {
         val history = GeminiHistory()
         assertTrue(history.outcome("done").startsWith("No input"))
@@ -50,13 +117,48 @@ class AccountProtocolTest {
         }
         assertThrows(IllegalArgumentException::class.java) { pixel(-1,100) }
     }
-    @Test fun repeatAndStepCap() {
+    @Test fun missingTargetDoesNotSpendAnActionOrReplaySpeech() {
+        val history=GeminiHistory()
+        assertTrue(history.initial)
+        history.missedTarget()
+        assertFalse(history.initial)
+        history.delivered("wait")
+        history.missedTarget()
+        assertEquals(0,history.total)
+        assertThrows(AccountFailure::class.java) { history.missedTarget() }
+        val next=GeminiHistory()
+        next.missedTarget()
+        assertTrue(next.allow("tap Library"))
+        next.delivered("tap")
+        repeat(2) { next.missedTarget() }
+        assertEquals(1,next.total)
+    }
+    @Test fun automaticWaitPreservesTheNextInstruction() {
+        val history=GeminiHistory()
+        assertTrue(history.allow("wait"))
+        history.delivered("wait","open Library")
+        assertEquals(1,history.total)
+        assertEquals(0,history.clauseIndex)
+        history.delivered("tap","open Library")
+        history.delivered("wait","please wait")
+        assertEquals(2,history.clauseIndex)
+    }
+    @Test fun boundedMemoryAndRecovery() {
         val history = GeminiHistory()
         assertTrue(history.allow("tap Search"))
         assertTrue(history.allow("tap Search"))
         assertFalse(history.allow("tap Search"))
         repeat(8) { assertTrue(history.allow("step $it")); history.record("$it") }
-        assertFalse(history.allow("step 11"))
+        repeat(40) { assertTrue(history.allow("move $it")) }
+        assertEquals(50,history.total)
+        repeat(50) { history.observe(it) }
+        repeat(5) { assertTrue(history.guidance(49).contains("different visible route")) }
+        history.observe(49)
+        history.observe(48)
+        history.observe(50)
+        history.observe(50)
+        history.observe(50)
+        assertThrows(AccountFailure::class.java) { history.observe(50) }
         assertEquals(listOf("3","4","5","6","7"),history.results)
     }
     @Test fun twentyLocalPolicyCases() {
@@ -73,7 +175,15 @@ class AccountProtocolTest {
         assertTrue(validGeminiGoal("guide me to Edit",true))
         assertFalse(validGeminiGoal("guide me to Edit",false))
         assertTrue(validGeminiGoal("tap Edit then type Hyderabad",false))
-        assertFalse(validGeminiGoal(List(11){"tap Edit"}.joinToString(" then "),false))
+        assertTrue(validGeminiGoal(List(12){"tap Item $it"}.joinToString(" then "),false))
+        assertFalse(validGeminiGoal("Scroll then scroll! then SCROLL",false))
+    }
+    @Test fun quotaPauseOnlyForShortThrottles() {
+        assertEquals(4, Refused(429, "", "1").pauseSeconds())
+        assertEquals(8, Refused(429, "", "7.5").pauseSeconds())
+        assertNull(Refused(429, "QuotaPerDay", "2").pauseSeconds())
+        assertNull(Refused(429, "", "20").pauseSeconds())
+        assertNull(Refused(401).pauseSeconds())
     }
     @Test fun providerRetryAdvice() {
         assertEquals(8,Refused(429,"""{"retryDelay":"7.5s"}""").seconds)

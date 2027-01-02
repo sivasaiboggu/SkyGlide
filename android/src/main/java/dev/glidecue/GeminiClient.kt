@@ -26,7 +26,7 @@ private val transport = OkHttpClient.Builder().followRedirects(false).followSslR
 private val meter = Mutex()
 private fun day() = LocalDate.now(ZoneId.of("America/Los_Angeles")).toString()
 private fun Context.usage() = getSharedPreferences("googleAttempts",Context.MODE_PRIVATE)
-internal fun Context.attemptCounts() = GeminiConfig.models.associateWith {
+internal fun Context.attemptCounts() = GeminiConfig.metered.associateWith {
     if (usage().getString("day","")==day()) usage().getInt(it,0) else 0
 }
 
@@ -40,7 +40,7 @@ internal fun monthAttempts(savedDay: String, savedAttempts: Int, today: String):
 
 internal fun Context.monthlyAttempts(today: String = day()): Int {
     val data = usage()
-    val baseline = GeminiConfig.models.sumOf { data.getInt(it, 0) }
+    val baseline = GeminiConfig.metered.sumOf { data.getInt(it, 0) }
     return monthAttempts(data.getString("day","").orEmpty(), data.getInt("monthCount", baseline), today)
 }
 
@@ -65,6 +65,11 @@ internal class Refused(code: Int,body: String="",header: String?=null) : IOExcep
         ?: Regex(""""retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"""").find(body)?.groupValues?.get(1)?.toDoubleOrNull())
         ?.let { kotlin.math.ceil(it).toInt() }
 }
+internal class QuotaPause(val seconds: Int) : Exception()
+
+internal fun Refused.pauseSeconds(): Int? = if (code != 429 || daily) null
+    else (seconds ?: 4).takeIf { it in 1..15 }?.coerceAtLeast(4)
+
 internal fun encoded(bytes: ByteArray): String = Base64.encodeToString(bytes,Base64.NO_WRAP)
 internal fun media(type: String, bytes: ByteArray) = JSONObject().put("mimeType",type).put("data",encoded(bytes))
 
@@ -96,7 +101,7 @@ internal class GeminiClient(private val app: Context) {
         if (limit == 0) throw AccountFailure("Gemini requests are off. Set a monthly request limit in Models or use Local.")
         if (monthCount >= limit) throw AccountFailure("Monthly Gemini request limit reached. Use Local.")
         val sameDay = usage.getString("day","") == today
-        if (sameDay && GeminiConfig.models.sumOf { usage.getInt(it,0) } >= 100)
+        if (sameDay && GeminiConfig.metered.sumOf { usage.getInt(it,0) } >= 100)
             throw AccountFailure("Daily usage limit reached. Use local commands until midnight Pacific.")
         val key = GeminiKey(app).read()
         val edit = usage.edit()
@@ -109,6 +114,13 @@ internal class GeminiClient(private val app: Context) {
         finally { usage.edit().putLong("last",System.currentTimeMillis()).apply() }
     }
 
+    suspend fun dictate(selected:String, language:String="", report:suspend (String,Boolean)->Unit) {
+        attempt(GeminiConfig.transcription) { key ->
+            if (app.activeModel()!=selected) throw AccountFailure("Choose Gemini again.")
+            transcribeSession(app, selected, transport, key, report, language)
+        }
+    }
+
     suspend fun phone(model: String, goal: String): PhoneResult {
         if (goal.length !in 1..300 || privateText(goal) || goal.any { it.isISOControl() })
             throw AccountFailure("Use a public request without private details.")
@@ -116,13 +128,13 @@ internal class GeminiClient(private val app: Context) {
     }
 
     suspend fun ask(selected: String, goal: String, policy: String, schema: JSONObject?,
-                    voice: GeminiAudio?, fresh: (suspend ()->ByteArray)?=null): String {
+                    voice: GeminiAudio?, observation: () -> String = { "" }, fresh: (suspend ()->ByteArray)?=null): String {
         for (model in GeminiConfig.route(selected,schema!=null)) {
             try {
                 return attempt(model) { key ->
                     if (app.activeModel()!=selected) throw AccountFailure("Model changed. Ask again.")
                     val output = if (model==GeminiConfig.live)
-                        live(key,goal,policy,requireNotNull(schema),voice,requireNotNull(fresh))
+                        live(key,goal,policy,requireNotNull(schema),voice,observation,requireNotNull(fresh))
                     else {
                         val parts = JSONArray()
                         // Finish the same utterance before collecting the REST image.
@@ -134,7 +146,7 @@ internal class GeminiClient(private val app: Context) {
                         if (image!=null) parts.put(JSONObject().put("inlineData",media("image/jpeg",image)))
                         if (voice!=null) {
                             parts.put(JSONObject().put("inlineData",media("audio/wav",voice.wav())))
-                        } else parts.put(JSONObject().put("text",goal))
+                        } else parts.put(JSONObject().put("text",goal + observation()))
                         val config = JSONObject().put("responseMimeType","application/json")
                             .put("thinkingConfig",JSONObject().put("thinkingLevel",GeminiConfig.thinking))
                         if (schema!=null) config.put("responseJsonSchema",schema)
@@ -150,7 +162,11 @@ internal class GeminiClient(private val app: Context) {
             catch (e: Refused) {
                 when(e.code) {
                     400,401,403 -> throw AccountFailure(accountNotice(e.code))
-                    429 -> throw AccountFailure(accountNotice(429))
+                    429 -> {
+                        val seconds = e.pauseSeconds()
+                        if (schema != null && voice == null && seconds != null) throw QuotaPause(seconds)
+                        throw AccountFailure(accountNotice(429))
+                    }
                     404, in 500..599 -> continue
                     else -> throw AccountFailure("Google refused this request.")
                 }
@@ -179,7 +195,7 @@ internal class GeminiClient(private val app: Context) {
     }
 
     private suspend fun live(key:String,goal:String,policy:String,schema:JSONObject,
-                             voice:GeminiAudio?,fresh:suspend ()->ByteArray):String {
+                             voice:GeminiAudio?,observation:()->String,fresh:suspend ()->ByteArray):String {
         val inbox = Channel<String>(32)
         val socket = transport.newWebSocket(HttpRequest.Builder()
             .url("wss://$host/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent")
@@ -227,8 +243,9 @@ internal class GeminiClient(private val app: Context) {
             if (app.activeModel()!=GeminiConfig.live) throw AccountFailure("Model changed. Ask again.")
             if (voice!=null) emit("activityStart",JSONObject())
             emit("video",media("image/jpeg",frame))
-            if (voice==null) emit("text",goal) else {
+            if (voice==null) emit("text",goal + observation()) else {
                 var last=android.os.SystemClock.elapsedRealtime()
+                var lastSent=frame
                 var disconnected=false
                 voice.collect { bytes ->
                     if (disconnected) return@collect
@@ -236,8 +253,10 @@ internal class GeminiClient(private val app: Context) {
                     catch (_:IOException) { disconnected=true;return@collect }
                     if (android.os.SystemClock.elapsedRealtime()-last>=1000) {
                         val latest=fresh()
-                        try { emit("video",media("image/jpeg",latest)) }
-                        catch (_:IOException) { disconnected=true }
+                        if (!latest.contentEquals(lastSent)) {
+                            try { emit("video",media("image/jpeg",latest));lastSent=latest }
+                            catch (_:IOException) { disconnected=true }
+                        }
                         last=android.os.SystemClock.elapsedRealtime()
                     }
                 }

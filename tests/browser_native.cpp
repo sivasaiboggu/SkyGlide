@@ -97,6 +97,32 @@ static bool searchDraftFixture(){
  }
  return false;
 }
+// Real UI Automation, fictional form. Try a fresh label on each run.
+// The harness independently checks the resulting DOM and untouched controls.
+static bool namedFixture(){
+ namespace A=GeminiPreview::Action;
+ const char* raw=getenv("SKYGLIDE_EDIT_FIXTURE");
+ if(!raw||strlen(raw)!=8||strspn(raw,"abcdefghjkmnpqrstuvwxyz")!=8)return false;
+ const string name=string("Section ")+raw;
+ vector<string> args(12);args[4]="type";args[5]=args[6]="0";args[7]="North Trail";
+ auto stage=[&](const string& field){
+  GeminiPreview::prepare("fixture",false,true);
+  GeminiPreview::markerAllowed=true;GeminiPreview::task=true;
+  GeminiPreview::taskGoal="Fill "+quote(field)+" with "+quote(args[7]);
+  args[8]=field;
+  return GetLastInputInfo(&A::consent)&&!A::stage(args).empty();
+ };
+ if(stage("Duplicate")||stage("Secret fixture")||stage("Missing")||stage("Search box"))return false;
+ if(!stage(name)){fprintf(stderr,"Cannot stage unique document draft\n");return false;}
+ GeminiPreview::stop();
+ if(!A::advance(true,"routine").empty()||!stage(name))return false;
+ string result=A::advance(true,"routine");
+ for(int i=0;i<50&&result=="pending";i++){Sleep(25);result=A::advance(false,"");}
+ const bool ok=result=="verified"&&A::advance(true,"routine").empty()&&!stage(name);
+ GeminiPreview::stop();
+ fprintf(stderr,"Named edit verified and second use refused=%d\n",int(ok));
+ return ok;
+}
 static bool clickFixture(){
  Browser::View browser;
  if(!browser.read(bound)||!browser.document)return false;
@@ -332,10 +358,55 @@ static int apiProbe(){
  puts("PASS configured OpenAI API text response");
  return 0;
 }
+// Only the isolated Actions runner's randomly titled practice document.
+// No credential, model text, script, coordinates or general command channel.
+static int publicPlanner(const string& nonce,const string& kind,const string& name,const string& value){
+ namespace A=GeminiPreview::Action;
+ if(!getenv("GITHUB_ACTIONS")||nonce.size()!=16||
+    nonce.find_first_not_of("abcdef0123456789")!=string::npos)return 70;
+ bound=target=GetForegroundWindow();boundTitle=title(bound);boundPid=processId(bound);
+ if(boundTitle.rfind("SG-Practice-"+nonce,0)!=0||!browserWindow(bound)||
+    !region(bound,area)||protectedFocus())return 71;
+ vector<string> a(12);a[4]=kind;a[5]=a[6]="0";
+ if(kind=="click"){
+  if((name!="Library"&&name!="Details"&&name!="Documentation")||!value.empty())return 72;
+  const string data=GeminiPreview::visibleLabels(),word=quote(name);
+  auto pos=data.find(word+",");
+  int x=0,y=0;
+  if(pos==string::npos||data.find(word,pos+1)!=string::npos||
+     sscanf(data.c_str()+pos+word.size(),",%d,%d",&x,&y)!=2)return 73;
+  a[5]=to_string(x);a[6]=to_string(y);
+ }else if(kind=="type"){
+  if(name.size()!=13||name.rfind("Section ",0)!=0||
+     name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ",8)!=string::npos||
+     (value!="Quiet Lake"&&value!="Blue Horizon"&&value!="Golden Valley"))return 74;
+  a[7]=value;a[8]=name;
+ }else return 75;
+ GeminiPreview::prepare("fixture",false,true);
+ GeminiPreview::task=GeminiPreview::markerAllowed=true;
+ GeminiPreview::taskGoal=kind=="click"?"Click "+name:"Fill "+quote(name)+" with "+quote(value);
+ if(!GetLastInputInfo(&A::consent)||A::stage(a).empty()||A::pending->label!=name||A::pending->review)return 76;
+ auto result=A::advance(true,"routine");
+ for(int i=0;i<100&&result=="pending";++i){Sleep(16);result=A::advance(false,"");}
+ GeminiPreview::stop();unmark();
+ return result==(kind=="click"?"sent":"verified")?0:77;
+}
 int main(int argc,char** argv){
  SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
  if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED))||
     FAILED(CoCreateInstance(CLSID_CUIAutomation,nullptr,CLSCTX_INPROC_SERVER,IID_IUIAutomation,(void**)&ua)))return 1;
+ if(argc==4&&string(argv[1])=="--live-handoff"&&getenv("GITHUB_ACTIONS")){
+  const string literal=argv[3];
+  if(literal!="North Trail"&&literal!="Quiet Lake"&&literal!="Golden Valley")return 79;
+  return blankEditor(DWORD(atoi(argv[2])),literal);
+ }
+ if(argc==6&&string(argv[1])=="--live-public"){
+  Gdiplus::GdiplusStartupInput input;ULONG_PTR gdi{};
+  if(Gdiplus::GdiplusStartup(&gdi,&input,nullptr)!=Gdiplus::Ok)return 78;
+  int result=publicPlanner(argv[2],argv[3],argv[4],argv[5]);
+  Gdiplus::GdiplusShutdown(gdi);
+  return result;
+ }
  const auto filtered=Browser::destination("githubissues","Red and Blue");
  if(filtered!=L"https://github.com/search?type=issues&q=Red%20and%20Blue"||
     !Browser::verifiedSearchURL(filtered,L"https://github.com/search?q=Red+and+Blue&type=issues")||
@@ -370,6 +441,7 @@ int main(int argc,char** argv){
  if(!armNow())return 3;
  if(!searchDraftFixture()){fprintf(stderr,"Search field verification failed\n");return 51;}
  fprintf(stderr,"PASS native browser field readback, password exclusion and overwrite refusal\n");
+ if(!namedFixture()||!readyForTest())return 53;
  if(!armNow())return 52;
  bool clicked=clickFixture();
  fprintf(stderr,"UIA fixture invoke=%d\n",clicked);

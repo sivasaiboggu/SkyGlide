@@ -1,0 +1,105 @@
+name: Public Gemini planner check
+on:
+  push:
+    branches: [feature/verified-agent-loop]
+permissions:
+  contents: read
+jobs:
+  live:
+    if: github.repository == 'sivasaiboggu/SkyGlide' && (startsWith(github.event.head_commit.message, '[live-check] ') || startsWith(github.event.head_commit.message, '[live-handoff] ') || startsWith(github.event.head_commit.message, '[live-both] '))
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - run: python -m pip install ziglang==0.13.0
+      - run: python windows/build.py --ui
+      - run: python -m ziglang c++ -std=c++17 -Os -target x86_64-windows-gnu -o dist/BrowserNative.exe tests/browser_native.cpp -lgdiplus -lole32 -loleaut32 -luuid -lwinhttp -lcrypt32 -luser32 -lgdi32 -lshell32 -ldwmapi -lwinmm -lws2_32 -ladvapi32 -lwtsapi32
+      - run: python -m pip install pillow==11.3.0 playwright==1.55.0 tzdata==2025.2
+      - name: Public test content only, no recordings or screenshots retained
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SG_HANDOFF: ${{ startsWith(github.event.head_commit.message, '[live-handoff] ') }}
+        run: |
+          if ($env:SG_HANDOFF -eq 'true') { python tests/public_planner.py --handoff }
+          else { python tests/public_planner.py }
+  android:
+    if: github.repository == 'sivasaiboggu/SkyGlide' && (startsWith(github.event.head_commit.message, '[live-android] ') || startsWith(github.event.head_commit.message, '[live-handoff] ') || startsWith(github.event.head_commit.message, '[live-voice-android] ') || startsWith(github.event.head_commit.message, '[live-both] '))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c
+        with:
+          gradle-version: '8.11.1'
+      - name: Start a disposable API 35 device
+        run: |
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0' 'platform-tools'
+          sdkmanager --install emulator --channel=0
+          sdkmanager --install 'system-images;android-35;google_apis;x86_64' --channel=0
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force -n sg --package 'system-images;android-35;google_apis;x86_64'
+          if [ ! -f "$ANDROID_AVD_HOME/sg.ini" ]; then
+            config=$(find "$HOME" "$RUNNER_TEMP" "$ANDROID_HOME" -name sg.ini -type f -print -quit)
+            test -n "$config"
+            export ANDROID_AVD_HOME="$(dirname "$config")"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x sg
+          adb start-server
+          "$ANDROID_HOME/emulator/emulator" -port 5554 -avd sg -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 </dev/null &
+          emulator_pid=$!
+          for attempt in {1..150}; do
+            if ! kill -0 "$emulator_pid"; then tail -40 "$RUNNER_TEMP/emulator.log"; exit 1; fi
+            if timeout 5 adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            sleep 2
+          done
+          adb -s emulator-5554 shell getprop sys.boot_completed | grep -q 1 || { tail -40 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          adb shell input keyevent 82
+      - name: Install test-signed app and instrumentation without credentials
+        run: |
+          adb devices
+          python -m pip install pillow==11.3.0
+          gradle -p android installDebug installDebugAndroidTest --no-daemon
+      - name: Run Gemini from host with public practice content only
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python tests/android_public_planner.py
+  speech:
+    if: github.repository == 'sivasaiboggu/SkyGlide' && (startsWith(github.event.head_commit.message, '[live-both] ') || startsWith(github.event.head_commit.message, '[live-speech] ') || startsWith(github.event.head_commit.message, '[live-handoff] ') || startsWith(github.event.head_commit.message, '[live-voice-android] '))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '22'
+      - run: |
+          node --version
+          sudo apt-get update -qq
+          sudo apt-get install -y espeak-ng
+          node -e "if(typeof WebSocket!=='function') process.exit(1)"
+      - name: Stream thirty generated utterances in memory without dispatching any action
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python tests/public_speech.py

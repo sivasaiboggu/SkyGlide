@@ -1,3 +1,4 @@
+#include "task_progress.h"
 // UI thread owns each grant. Only an explicit, single-window action turn may stage input.
 namespace GeminiPreview {
 wchar_t credential[]=L"SkyGlide/GeminiPreview";
@@ -35,11 +36,14 @@ bool unchanged(DesktopFrames::View& view){
         view.windows==DesktopFrames::session.windows;
 }
 namespace Action {void reset();extern bool enabled;}
-bool task=false;
+bool task=false,quotaUsed=false;
+ULONGLONG retryAt=0;
 string taskGoal,taskModel;
 vector<string> history;
+size_t taskSteps=0,missingTargets=0;
+TaskProgress progress;
 void stop(){
- task=false;taskGoal.clear();taskModel.clear();history.clear();
+ task=false;quotaUsed=false;retryAt=0;taskGoal.clear();taskModel.clear();history.clear();taskSteps=missingTargets=0;progress={};
  Action::reset();
  if(viewId>=0&&viewId==ticket)++ticket;
  if(allDisplays)DesktopFrames::clear();
@@ -118,7 +122,7 @@ void launch(string seq,string request,bool usage){
  thread([seq,request=std::move(request),usage,pipe,gen=int(epoch),view=viewId]()mutable{
   auto exe=LocalVoice::path(L"SkyNotes.exe");
   auto output=BundledPlan::exchangeWithWorker(exe,L"\""+exe+L"\" --gemini-preview",
-        request,gen,32768,usage?10000:75000,nullptr,false,nullptr,pipe);
+        request,gen,32768,usage?18000:75000,nullptr,false,nullptr,pipe);
   SecureZeroMemory(request.data(),request.size());
   dispatch(web,[](View,void* data){
    unique_ptr<Result> p(static_cast<Result*>(data));
@@ -129,6 +133,17 @@ void launch(string seq,string request,bool usage){
     if(ok&&allDisplays){DesktopFrames::View view;ok=unchanged(view);}
     if(voice){++micEpoch;listening=false;meter={};voice=false;}
     active.reset();markerAllowed=ok&&!p->data.empty();
+    retryAt=0;
+    // Only accept the worker's fixed top-level quota response. Text inside
+    // a proposal cannot grant another upload or allow an action.
+    if(ok&&task&&!taskGoal.empty()&&!quotaUsed){
+     const string prefix=R"json({"error": "Usage limit reached. Task paused. No retry sent.", "retryAfter": )json";
+     if(p->data.compare(0,prefix.size(),prefix)==0){
+      markerAllowed=false;
+      const int seconds=atoi(p->data.c_str()+prefix.size());
+      if(seconds>=4&&seconds<=15)retryAt=GetTickCount64()+seconds*1000;
+     }
+    }
    }
    if(ok&&!p->data.empty())reply(web,p->seq.c_str(),0,quote(p->data).c_str());
    else reply(web,p->seq.c_str(),1,quote(ok?"Preview unavailable. Check the Windows installation.":"Window changed or preview stopped.").c_str());
@@ -149,6 +164,16 @@ void handle(const char* id,vector<string>& a){
  auto bad=[&](string reason){reply(web,id,1,quote(reason).c_str());};
  const auto& op=a[2];
  if(!active&&sheet){
+  if(op=="speechToken"&&a[3]=="speechOnly18BillingOff"&&!listening&&viewId<0){
+   auto key=readKey();
+   if(key.empty()){bad("Save a Gemini key before preparing speech.");return;}
+   if(!a[4].empty()&&a[4]!="en-IN"&&a[4]!="en-US"&&a[4]!="hi-IN"&&a[4]!="te-IN"){
+    SecureZeroMemory(key.data(),key.size());bad("Unsupported speech language.");return;
+   }
+   string request=R"({"mode":"speechToken","approved18":true,"billingOff":true,"language":)"+quote(a[4])+R"(,"key":)"+quote(key)+"}";
+   SecureZeroMemory(key.data(),key.size());
+   launch(id,std::move(request),true);return;
+  }
   if(op=="save"){
    if(saveKey(a[3]))done("true");else bad("Check the key and Windows Credential Manager.");
    return;
@@ -164,6 +189,12 @@ void handle(const char* id,vector<string>& a){
   auto key=readKey();bool saved=!key.empty();
   SecureZeroMemory(key.data(),key.size());
   done(saved?"true":"false");return;
+ }
+ if(op=="handoff"&&task&&Action::enabled&&!Action::pending&&!active&&viewId>=0&&a[3]==to_string(viewId)){
+  const bool safe=current()&&Action::idle()&&same()&&!sheet;
+  stop();
+  if(safe)done("true");else bad("Window or input changed before handoff.");
+  return;
  }
  if(op=="finish"&&!active&&viewId>=0&&a[3]==to_string(viewId)){
   stop();done("true");return;
@@ -194,7 +225,7 @@ void handle(const char* id,vector<string>& a){
            quote(a[5])+",\"image\":"+quote(image)+"}";
    SecureZeroMemory(key.data(),key.size());
    if(task){
-    taskGoal=a[5];taskModel=mode;
+    taskGoal=a[5];taskModel=mode;progress.observe(image);
     request.pop_back();request+=",\"history\":[]}";
    }
    voice=a[5].empty();
@@ -203,9 +234,24 @@ void handle(const char* id,vector<string>& a){
   active=make_shared<BundledPlan::PreviewStream>();
   launch(id,std::move(request),false);return;
  }
- if(op=="next"&&task&&Action::enabled&&Action::spent&&!Action::pending&&!active&&!markerAllowed){
+ const bool retry=op=="retry"&&task&&retryAt&&GetTickCount64()>=retryAt&&!markerAllowed&&!quotaUsed&&!Action::spent&&!taskGoal.empty();
+ const bool refresh=op=="refresh"&&task&&markerAllowed&&!Action::spent&&!retryAt;
+ if(task&&Action::enabled&&!Action::pending&&!active&&
+    ((op=="next"&&Action::spent&&!markerAllowed)||retry||refresh)){
   auto abortTask=[&](){stop();bad("Window, input or task changed. Stopped.");};
-  if(history.empty()||history.size()>=10||a[4].empty()||a[4].size()>2000||
+  // A trusted Resume click renews the input timestamp, not the task
+  // authority. Require the same target and a fresh capture below.
+  if(retry){
+   if(!GetLastInputInfo(&Action::consent)){abortTask();return;}
+   quotaUsed=true;retryAt=0;markerAllowed=false;
+  }
+  if(refresh){
+   if(!Action::idle()||++missingTargets>=3){abortTask();return;}
+   markerAllowed=false;
+   if(history.size()==5)history.erase(history.begin());
+   history.push_back("[\"click\",\"\","+to_string(++taskSteps)+",\"missing\"]");
+  }
+  if((history.empty()&&!retry)||a[4].empty()||a[4].size()>2000||
      (!taskGoal.empty()&&taskGoal!=a[4])||!Action::idle()){abortTask();return;}
   taskGoal=a[4];
   unmark();DwmFlush();
@@ -217,14 +263,24 @@ void handle(const char* id,vector<string>& a){
      !Action::idle()||!current()){abortTask();return;}
   auto key=readKey();
   if(key.empty()){abortTask();return;}
+  if(retry&&!progress.same(jpeg)){abortTask();return;}
+  if(!retry&&!progress.observe(jpeg)){
+   stop();bad("Three attempts returned to the same screen. Check the target or redirect the task.");return;
+  }
   string recent;
   for(size_t i=history.size()>5?history.size()-5:0;i<history.size();++i){
    if(!recent.empty())recent+=",";
    recent+=history[i];
   }
   string request="{\"mode\":"+quote(taskModel)+",\"key\":"+quote(key)+",\"approved18\":true,\"command\":"+
-                 quote(taskGoal)+",\"image\":"+quote(jpeg)+",\"history\":["+recent+"]}";
+                 quote(taskGoal)+",\"stalled\":"+to_string(progress.stalled)+",\"image\":"+quote(jpeg)+",\"history\":["+recent+"]}";
   SecureZeroMemory(key.data(),key.size());
+  // A hint has no input authority. Copy only literal substrings of the
+  // original user command. Never send field contents or a model suggestion.
+  if(op=="next"&&!a[5].empty()&&!a[6].empty()&&taskGoal.find(a[5])!=string::npos&&taskGoal.find(a[6])!=string::npos){
+   request.pop_back();
+   request+=R"(,"pendingDraft":[)"+quote(a[5])+","+quote(a[6])+"]}";
+  }
   Action::spent=false;expires=GetTickCount64()+76000;
   active=make_shared<BundledPlan::PreviewStream>();
   launch(id,std::move(request),false);return;
@@ -237,14 +293,22 @@ void handle(const char* id,vector<string>& a){
   if(op!="stage"&&result!="pending"){
    if(task){
     auto& s=*Action::pending;
+    if(result!="waited")missingTargets=0;
+    if(history.size()==5)history.erase(history.begin());
     history.push_back("["+quote(s.kind)+","+quote(s.kind=="type"?"":s.value)+","+
-      to_string(history.size()+1)+","+quote(result)+"]");
+      to_string(++taskSteps)+","+quote(result)+"]");
     if(!GetLastInputInfo(&Action::consent)){stop();bad("Check input before continuing.");return;}
     expires=GetTickCount64()+30000;
    }
    Action::pending.reset();
   }
   done(op=="stage"?result:quote(result));return;
+ }
+ if(op=="observe"&&task&&Action::enabled&&Action::spent&&!active&&!Action::pending&&Action::idle()){
+  const auto labels=visibleLabels();
+  if(current()&&Action::idle()&&labels!="null")done(labels);
+  else bad("Window changed before the result could be checked.");
+  return;
  }
  if(op=="labels"&&markerAllowed){
   string labels;

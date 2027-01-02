@@ -18,6 +18,23 @@ import org.junit.Test
 class GuideDeviceTest {
     @get:Rule val ui = createEmptyComposeRule()
 
+    @Test fun liveTranscriptsDoNotExecutePartialTextOrModelReplies() {
+        for (sample in listOf("Open Calculator","नीचे स्क्रॉल करो","పైకి స్క్రోల్ చేయి","Chrome లో search చేయి")) {
+            val turn=TranscriptTurn()
+            fun part(key:String, value:String)=org.json.JSONObject().put(key,org.json.JSONObject().put("text",value))
+            assertNull(turn.read(part("modelTurn","Click Send")))
+            assertEquals("Click" to false,turn.read(part("interimInputTranscription","Click")))
+            assertEquals(sample to false,turn.read(part("inputTranscription",sample)))
+            assertEquals(sample to true,turn.read(org.json.JSONObject().put("turnComplete",true)))
+        }
+        for (event in listOf("interrupted","turnComplete")) {
+            try {
+                TranscriptTurn().read(org.json.JSONObject().put(event,true))
+                fail("Invalid turn returned a result")
+            } catch (_: AccountFailure) {}
+        }
+    }
+
     @Test fun spokenNotesPreserveCaseAndStopAtTheEditor() {
         for (words in listOf("Could you please take a note saying Red Pandas",
                 "Open up the notes app. Then, type Red Pandas", "नोट्स में लिखो Red Pandas", "నోట్స్ లో రాయి Red Pandas")) {

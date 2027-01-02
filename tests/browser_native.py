@@ -3,6 +3,7 @@ import asyncio
 import ctypes
 import os
 import tempfile
+import secrets
 from pathlib import Path
 from playwright.async_api import async_playwright
 
@@ -16,6 +17,7 @@ async def check(pw, channel):
         try:
             await ctx.route("https://**/*", lambda r: r.abort())
 
+            suffix = "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz") for _ in range(8))
             async def populate(page, name):
                 file = Path(profile) / (name + ".html")
                 file.write_text(f"""<title>SG-Fixture-{name}</title>
@@ -24,6 +26,8 @@ async def check(pw, channel):
                     <button onclick="document.body.dataset.actions=1+Number(document.body.dataset.actions||0)">SG Action Target</button>
                     <form onsubmit="document.body.dataset.submitted='yes';return false">
                       <input aria-label="Search box" id="lookup">
+                      <input aria-label="Section {suffix}" id="named">
+                      <input aria-label="Duplicate"><input aria-label="Duplicate">
                       <input type="password" aria-label="Secret fixture" autocomplete="off">
                     </form>
                     <h2 style="margin-top:2500px">Fixture heading</h2>""", encoding="utf-8")
@@ -36,6 +40,7 @@ async def check(pw, channel):
             await home.bring_to_front()
             await home.wait_for_timeout(650)
             proc = await asyncio.create_subprocess_exec(str(Path("dist/BrowserNative.exe").resolve()),
+                env={**os.environ, "SKYGLIDE_EDIT_FIXTURE": suffix},
                 stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
             ready = await asyncio.wait_for(proc.stdout.readline(), 45)
             assert ready.strip() == b"READY", (channel, ready, await proc.wait())
@@ -45,6 +50,10 @@ async def check(pw, channel):
                 return {top:r.top, height:innerHeight, scroll:scrollY, visible:r.top<innerHeight && r.bottom>0}
             }""")
             assert await home.input_value("#lookup") == "Red and Blue"
+            assert await home.input_value("#named") == "North Trail"
+            assert await spare.input_value("#named") == ""
+            assert await home.locator('[aria-label="Duplicate"]').evaluate_all("items=>items.every(i=>!i.value)")
+            print(channel, "PASS randomized document field and isolation", flush=True)
             assert await home.evaluate("!document.body.dataset.submitted")
             print(channel, "PASS document draft observed without submission", flush=True)
             print(channel, "heading", position, flush=True)

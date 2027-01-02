@@ -72,7 +72,7 @@ test('task remains bound to the original commands despite new transcripts',()=>{
  assert.ok(next.routine)
  assert.throws(()=>guide.taskPlan(turn,proposal('type','replace'),controls,policy))
  turn.completed=Array(10).fill('different')
- assert.throws(()=>guide.taskPlan(turn,proposal('wait'),[],policy),/10/)
+ assert.equal(guide.taskPlan(turn,proposal('wait'),[],policy).kind,'wait')
 })
 test('stop before third duplicate in a task',()=>{
  const turn=guide.parse('Gemini task scroll down then scroll down then scroll down')
@@ -135,5 +135,106 @@ test('local receipts distinguish dispatch from verified text and reject impossib
  assert.match(guide.outcome('done',2,1),/could not verify/)
  assert.match(guide.outcome('done',1,1),/Text verified/)
  assert.match(guide.outcome('error',1,1),/stopped/)
- assert.match(guide.outcome('done',10,10),/limit/)
+ assert.match(guide.outcome('done',12,12),/Text verified/)
+})
+test('only the exact unique user-requested visible state can stop a task as verified',()=>{
+ for(const text of ['Browse until “Archive 87” appears','Read on until "Archive 87" is visible']){
+  const goal=guide.visibleGoal(text)
+  assert.equal(goal,'Archive 87')
+  assert.ok(guide.observed(goal,[['Archive 87',7,80]]))
+  for(const list of [[],[['Archive 87',-1,80]],[['Archive 87',1,2],['archive 87',3,4]],[['Archive 87 copy',0,1]]])
+   assert.equal(guide.observed(goal,list),false)
+ }
+ assert.equal(guide.visibleGoal('Type until "Send" is shown'),'')
+})
+test('draft authority follows the requested field, independent of navigation length',()=>{
+ const t=guide.parse('Gemini task find the trail form then fill "Survey group" with "North Trail" then enter "East" into "Planning zone"')
+ for(const type of ['wait','zoom_in','zoom_out']){
+  const step=guide.taskPlan(t,proposal(type),[],policy)
+  t.completed.push(step.signature)
+ }
+ const s=guide.taskPlan(t,proposal('type','North Trail'),[],policy)
+ assert.equal(s.field,'Survey group')
+ assert.throws(()=>guide.assess(s,{label:'Different',review:false},'Form',policy))
+ assert.equal(guide.assess(s,{label:s.field,review:false},'Form',policy).review,false)
+ assert.throws(()=>guide.taskPlan(t,proposal('type','Change this'),[],policy))
+ t.written++
+ assert.throws(()=>guide.taskPlan(t,proposal('type','North Trail'),[],policy))
+ for(const action of ['hotkey','click','double_click','right_click','zoom_in'])
+  assert.throws(()=>guide.taskPlan(t,proposal(action),[],policy),/unrelated action/)
+ assert.equal(guide.taskPlan(t,proposal('wait'),[],policy).kind,'wait')
+ assert.equal(guide.taskPlan(t,proposal('type','East'),[],policy).field,'Planning zone')
+ t.written++
+ assert.throws(()=>guide.taskPlan(t,proposal('type','East'),[],policy))
+})
+test('draft contracts cannot be granted by a transcript or unsafe names',()=>{
+ const text='fill "Project" with "North"'
+ assert.throws(()=>guide.taskPlan(guide.parse('Gemini task '+text),proposal('click'),[],policy),/unrelated action/)
+ for(const q of ['fill "Password" with "North"','fill "Bank" with "North"',text+' then '+text,text+' then scroll down','fill "Token" with "North"'])
+  assert.throws(()=>guide.taskPlan(guide.parse('Gemini task '+q),proposal('type','North'),[],policy))
+ assert.throws(()=>guide.taskPlan(guide.parse('Gemini task'),{...proposal('type','North'),transcribed_command:text},[],policy))
+})
+
+test('ordinary fallback needs no prefix, preserves guidance and never promotes unsafe input',()=>{
+ const command='Locate the trail directory and sort the entries by distance'
+ assert.deepEqual(guide.ordinary(command,policy),{mode:'live',command,execute:true,task:true})
+ assert.deepEqual(guide.ordinary('Show me the trail list',policy),{mode:'live',command:'Show me the trail list'})
+ for(const raw of ['stop now','hey Sky Glide','delete a file','type a note','open captcha','password field','do not click'])
+  assert.equal(guide.ordinary(raw,policy),null)
+})
+
+test('verified handoff is compiled from the original goal before sharing',()=>{
+ const tasks=require('../ui/tasks')
+ const goal='Browse until "Trail index" is visible'
+ const route=tail=>guide.handoff(goal+' then '+tail,policy,tasks)
+ const note=route('open Notepad then type North')
+ assert.equal(note.command,goal)
+ assert.equal(note.actions[1].value,'North')
+ assert.equal(note.actions[1].blankNoteOnly,true)
+ assert.equal(route('open Chrome then zoom in').actions[1].kind,'key')
+ for(const tail of ['open Chrome then type North','open Terminal then type hello','open settings then maximize','open Chrome then click Send','open Notepad then type password'])
+  assert.throws(()=>route(tail))
+ assert.throws(()=>guide.handoff('type '+goal+' then open Notepad then type North',policy,tasks))
+})
+
+test('ordinary navigation is routine only for exact neutral accessible controls',()=>{
+ for(const q of ['Select Search','Could you open the Search button?','Go to Search','Please choose Search']){
+  assert.equal(assess(proposal('click','Search'),q).review,false)
+  assert.ok(assess(proposal('click','Search'),q,'Send').review)
+ }
+ assert.ok(assess(proposal('click','Send'),'Open Send','Send').review)
+ assert.ok(assess(proposal('click','Search'),'Open Search results').review)
+})
+
+test('page loading consumes an attempt but preserves user instruction order',()=>{
+ for(const explicit of [true,false]){
+  const turn=guide.parse('Gemini task '+(explicit?'wait then ':'')+'open Search then zoom in')
+  const step=guide.taskPlan(turn,proposal('wait'),[],policy)
+  assert.equal(step.implicitWait,!explicit)
+  turn.completed.push(step.signature)
+  turn.implicitWaits=Number(step.implicitWait)
+  assert.ok(guide.taskPlan(turn,proposal('click','Search'),controls,policy).routine)
+ }
+})
+
+test('ordinary forms need an explicit field and a literal with no inferred data',()=>{
+ const command='Could you fill the Project field with North Trail then put East into the Zone field?'
+ assert.deepEqual(guide.draftContract(command,policy),[{field:'Project',value:'North Trail'},{field:'Zone',value:'East'}])
+ for(const value of ['this','North and click Next','it from the screen','North and pay'])
+  assert.throws(()=>guide.draftContract('fill Project field with '+value,policy))
+ assert.throws(()=>guide.taskPlan({command,task:true},proposal('type','Rewritten'),[],policy))
+})
+
+test('plain visible goals preserve the original label across a local continuation',()=>{
+ const q='Browse until Trail index is visible'
+ assert.equal(guide.visibleGoal(q),'Trail index')
+ assert.equal(guide.handoff(q+' then open Notepad then type North',policy,require('../ui/tasks')).command,q)
+})
+
+test('matching a field on the wrong page cannot skip requested navigation',()=>{
+ const turn={task:true,command:'Please open Library then fill the Topic field with North'}
+ assert.throws(()=>guide.taskPlan(turn,proposal('type','North'),[],policy),/navigation has not run/)
+ const step=guide.taskPlan(turn,proposal('click','Library'),[['Library',240,170]],policy)
+ turn.completed.push(step.signature)
+ assert.equal(guide.taskPlan(turn,proposal('type','North'),[],policy).field,'Topic')
 })

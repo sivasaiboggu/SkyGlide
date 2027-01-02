@@ -53,9 +53,9 @@ Use a test phone and verify the APK signature and checksum from the matching bui
 
 The Windows WebView2 panel calls the existing C++ host, which controls capture, UI Automation and input. The bundled Python worker talks to Google. Android uses Kotlin, Compose, a microphone foreground service and AccessibilityService. No SkyGlide server is involved.
 
-- [Gemini 4 Live](https://ai.google.dev/gemini-api/docs/models/gemini-4-live) uses short, user-started turns. The voice path streams mono 16 kHz PCM and images for up to 12 seconds. The provider receives no open-ended background view. Speech output is native. For unreliable connections, the fallback can send the same voice as WAV with one JPEG in a single REST request. A partial audio stream may stop instead of being retried.
+- [Gemini 4 Live](https://ai.google.dev/gemini-api/docs/models/gemini-4-live) uses short, user-started turns. The voice path streams mono 16 kHz PCM and changed images for up to 45 seconds. The provider receives no open-ended background view. Speech output is native. For unreliable connections, the fallback can send the same voice as WAV with one JPEG in a single REST request. A partial audio stream may stop instead of being retried.
 - Flash-Lite 3.5 precedes 3.1. Helium requires explicit selection. See [Windows configuration](../desktop_agent/gemini_config.py) and [Android configuration](../android/src/main/java/dev/glidecue/AccountProtocol.kt). The requested thinking level is minimal. Allow at least four seconds between requests. In RC47 a quota response stops the task without retry or fallback. A missing model or server error can still trigger fallback. The screen worker and Android client cap counted attempts at 100 per device per Pacific day. This is an extra local limit, not a billing guarantee. Confirm the project has billing disabled in AI Studio before saving or activating a key. Check a rejected key in AI Studio instead of retrying it.
-- Each task requests at most ten steps. A third identical proposal stops the task. Follow-ups use the original command, a fresh image and up to five recent results. Submitted input is not proof of its effect. Verify changes in the target app. A changed title, focus, package or window can end the session. Back and Home finish Android tasks. Use local commands for supported cross-app handoffs.
+- Tasks stop after three stalled observations or before a third identical proposal in the recent action window. A screen change alone does not prove success. Follow-ups use the original command, a fresh image and up to five recent results. Submitted input is not proof of its effect. Verify changes in the target app. A changed title, focus, package or window can end the session. Back and Home finish Android tasks. Use local commands for supported cross-app handoffs.
 - The host prefers named controls. Missing or ambiguous targets may stop or need review. Sensitive actions require a separate check. Some operations, including protected credentials and payments, must be completed manually. Never accept a review that disagrees with your request. Screen text and model replies cannot approve an action.
 - Existing [Wind](https://github.com/anshkumarjain2/skywindows-voice) credit and [license](../desktop_agent/LICENSE.wind) are retained. The design uses the idea of separate media and control paths with cancellation. Rust's Windows bindings are useful for an isolated native component, but adding another input dispatcher here would duplicate the existing C++ authorization state. No Rust toolchain or additional native ABI was introduced.
 
@@ -98,3 +98,50 @@ Stop, choose **Forget key** on each device, and revoke the key in AI Studio if n
 ~~~sh
 git worktree add --detach ../SkyGlide-single b32e29600675ad767e5f047e03db1ecab86030e3
 ~~~
+
+### Draft public form fields on the development branch
+
+Use a disposable form with two blank text fields. Check that their accessible labels match exactly. Use plain double quotes and type the request in the bar.
+
+`Gemini task fill "Survey group" with "North Trail" then enter "East" into "Planning zone"`
+
+The task checks each field locally and stops after verifying the last write. A duplicate, occupied or missing field stops the write. Previous writes remain. SkyGlide blocks taps and clicks between these writes. A site can still autosave or respond to a text change. Use only non-sensitive test data. An intermediate observation may share the first draft with Google.
+
+### Short rate limits during a task
+
+In the development branch, a short provider throttle can pause planning even on the first typed task request after capture. Wait for Resume and click it once within 30 seconds to authorize a new observation from the same window. The app does not replay the last input. A changed window or stale state stops the task. A daily limit, a long wait or another throttle stops it. No automatic quota fallback or audio replay. On Android a rejection before the first frame also stops the task.
+
+### Speech without screen sharing
+
+The optional speech-only route uses [Gemini Transcribe Live 1](https://aistudio.google.com/docs/live-api/live-transcribe) in verbatim mode with automatic language detection. Check [pricing](https://aistudio.google.com/docs/pricing) and [unpaid service terms](https://aistudio.google.com/docs/terms) before use. Use only a project with billing disabled. Audio is transmitted to Google. Google may use it for product improvement and human reviewers may see it. Keep all test content public. SkyGlide does not save this audio.
+
+- Windows · The optional realtime microphone token must allow Transcribe Live 1 with text output and automatic languages. Old tokens locked to Gemini 4 Live do not match. The local default and screen-task model selection are unchanged. The unmetered-provider lock still takes precedence.
+- Android · With Gemini configured, select Live transcription on Home and review the audio-only disclosure. Allow microphone access if requested and then tap again. Wait for the editable phrase. Check the words before submitting. Editing, Stop and leaving the foreground cancel the stream. One session counts toward daily and monthly requests. No cloud fallback is automatic.
+- This path has no 12-second packet limit. Google documents a ten-minute session maximum. For a separate screen task SkyGlide ends the microphone turn on a pause, rejects idle input after 12 seconds, and caps the consented capture at 45 seconds. It never executes an incomplete turn.
+
+### Windows speech with a saved Gemini key on the development branch
+
+Open Settings → Set up Gemini. Use a project with billing disabled. Leave the language on Auto for mixed speech or choose English (India or US), Hindi or Telugu to hint a language. On Android, select the hint in the Live transcription consent dialog. After saving the Windows key, recheck the billing-off box and select **Prepare live speech for one session**. Tap the bar microphone within 45 seconds. Stop ends sharing. The control requests a one-use speech token, counted as a device attempt. The saved key stays in the native credential and worker path. Preparing speech sends no audio or screen image. The optional unmetered AI lock blocks this route. Google may use unpaid inputs for training and people may review them. Use only public data.
+
+### Ordinary requests on the development branch
+
+Local commands still work offline. With Gemini configured, a public request outside the local route can now open a sharing review directly from the bar. Try a disposable form with `fill "Survey group" with "North Trail" then fill "Planning zone" with "East"`. No provider prefix is needed. One approval covers the current task in the selected window, including later observations. A fresh task or another window needs its own review. Stop cancels remaining work. Use Guide for pointing only.
+
+### Moving from a verified screen to a local action
+
+On the development branch, try a public browser page with a uniquely labelled control. Use straight double quotes.
+
+- Windows — `Browse until "Trail index" is visible then open Notepad then type North`
+- Android — `Browse until "Trail index" is visible then open Google Keep and type North`
+
+Check the proposed handoff before sharing. The screen planner receives the first part of the request. The remaining actions come from the original text only. SkyGlide checks the control twice, ends sharing and uses its local runner. Notepad must have a blank editor. Android needs a supported installed application, quick navigation and a blank note intent for note creation. Android can refuse a background launch. Some apps autosave.
+
+A short wait or a missing control can lead to another observation. Missing targets cannot authorize input. A third consecutive miss ends the task. Android has a timeout for each provider request and each review. Progress does not expire just because three minutes have passed. Usage caps still apply.
+
+### Plain-language field assignments
+
+In a public practice form, try “Could you fill the Project field with North Trail then put East into the Zone field?” Review the sharing scope first. The original command supplies the exact labels and values. The planner cannot substitute other text or submit the form. Use quoted assignments for values with punctuation or ambiguous connecting words. A delay on a slow page counts toward the stall guard and preserves the pending instruction.
+
+The branch-only live probes use generated practice content and the free project. Windows checks navigation, unquoted drafting, ordered assignments, an untrusted instruction in the page, asynchronous reveal and a changed field order. Each scenario runs three times. Android checks three navigation and drafting trials in a disposable activity. These are narrower than the independent cross-app task matrix.
+
+The live speech check sends 30 synthetic utterances in memory through separate language-hinted Gemini sessions. It measures exact final command routing using the Windows listener. It cannot measure accent coverage or device microphone quality. The test never executes a voice command. Generated voice and test page data may be used by Google for product improvement and seen by human reviewers on the free tier.

@@ -19,10 +19,12 @@ with sync_playwright() as pw:
     if opts.memory:
         session = p.context.new_cdp_session(p)
         # Sampling is opt-in because explicit GC can disturb timing measurements.
+        samples = []
         def memory(elapsed):
             session.send("HeapProfiler.collectGarbage")
             heap = session.send("Runtime.getHeapUsage")
             dom = session.send("Memory.getDOMCounters")
+            samples.append(heap["usedSize"])
             print("renderer",elapsed,heap["usedSize"],dom["nodes"],dom["jsEventListeners"],flush=True)
 
     errors = []
@@ -90,7 +92,10 @@ with sync_playwright() as pw:
       const metrics=VoiceMetrics.snapshot()
       if(!metrics.finalToDispatch?.length||!metrics.onsetToBridgeReturn?.length||
          Object.values(metrics).some(a=>a.length>128||a.some(t=>!Number.isFinite(t)||t<0)))throw Error('invalid timings')
-      signal('partial','Hey SkyGlide stop')
+      const stopStart=performance.now()
+      await signal('partial','Hey SkyGlide stop')
+      const controllerStopMs=performance.now()-stopStart
+      if(stats.closed!==stats.opens||controllerStopMs>200)throw Error('Stop budget missed: '+controllerStopMs)
       await signal('heard','scroll down')
       if(stats.acts!==n||stats.closed!==stats.opens)throw Error('Stop failed')
       const opens=stats.opens
@@ -98,7 +103,7 @@ with sync_playwright() as pw:
       signal('micReady','');signal('micRetry','busy');signal('stop','')
       await wait(800)
       if(stats.opens!==opens+1||stats.closed!==stats.opens)throw Error('restarted after Stop')
-      return {...stats,recovered,seconds:(performance.now()-start)/1000}
+      return {...stats,recovered,controllerStopMs,seconds:(performance.now()-start)/1000}
     })().then(value=>({value}),err=>({error:String(err)})) }""", duration)
     if opts.memory:
         for elapsed in range(0,duration,60):
@@ -107,7 +112,16 @@ with sync_playwright() as pw:
     outcome=p.evaluate("window.soak")
     assert 'error' not in outcome, outcome
     result=outcome['value']
-    if opts.memory: memory(duration)
+    if opts.memory:
+        memory(duration)
+        if len(samples)>=20:
+            from statistics import median
+            # Skip warmup. Flag sustained growth across the final three quarters.
+            q=len(samples)//4
+            blocks=[median(samples[i*q:(i+1)*q]) for i in range(1,4)]
+            growth=blocks[-1]-blocks[0]
+            print("post-warmup heap medians in bytes",blocks,"net change",growth)
+            assert not (blocks[0]<blocks[1]<blocks[2] and growth>1024*1024), "Sustained renderer growth"
     assert not errors, errors
     print("PASS simulated continuous controller",result)
     b.close()

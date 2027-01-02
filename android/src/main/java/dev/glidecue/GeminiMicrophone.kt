@@ -42,7 +42,7 @@ class GeminiMicrophone : Service() {
 
 /** PCM packet memory belongs to one turn. Reuse the same utterance for fallback. */
 internal class GeminiAudio(private val cue: Cue,private val show: suspend (String)->Unit) {
-    val bytes = ByteArray(16000*2*12)
+    val bytes = ByteArray(16000*2*45)
     private var size=0
     var started=false
         private set
@@ -57,11 +57,9 @@ internal class GeminiAudio(private val cue: Cue,private val show: suspend (Strin
         // Drain the recorder independently while a screenshot or network send is pending.
         // Allow one second of backlog. Never execute a turn with missing packets.
         channelFlow<ByteArray> {
-            val mic=AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,16000,
-                AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,maxOf(buffer,32000))
+            val capture=openVoiceInput(cue,maxOf(buffer,32000))
+            val mic=capture.recorder
             try {
-                mic.startRecording()
-                if (mic.recordingState!=AudioRecord.RECORDSTATE_RECORDING) throw AccountFailure("Microphone busy. Close other recorders.")
                 started=true
                 show("Listening…")
                 val boundary=SpeechBoundary()
@@ -81,14 +79,15 @@ internal class GeminiAudio(private val cue: Cue,private val show: suspend (Strin
                     if (trySend(bytes.copyOfRange(size,size+count)).isFailure)
                         throw AccountFailure("Audio interrupted. Check your connection and retry.")
                     size+=count
+                    if (size>=16000*2*12 && !boundary.hasSpeech())
+                        throw AccountFailure("No clear speech. Check your microphone.")
                     if (state==SpeechBoundary.State.COMPLETE) { finished=true;break }
                 }
                 if (!finished) throw AccountFailure(if (!boundary.hasSpeech()) "No clear speech. Check your microphone." else "Pause after a shorter request.")
             } finally {
-                runCatching { mic.stop() }
-                mic.release()
+                capture.close()
             }
-        }.buffer(25).flowOn(Dispatchers.IO).collect { packet -> emit(packet) }
+        }.buffer(25).flowOn(Dispatchers.IO).collect { packet -> try { emit(packet) } finally { packet.fill(0) } }
         show("Checking…")
     }
     fun wav():ByteArray {

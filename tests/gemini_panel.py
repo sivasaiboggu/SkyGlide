@@ -4,6 +4,22 @@ from playwright.sync_api import expect
 
 
 def check_gemini(browser):
+    preview = browser.new_page(reduced_motion="reduce")
+    preview.goto((Path(__file__).resolve().parents[1] / "docs" / "SkyGlide-controls.html").as_uri())
+    for width in [360, 1024]:
+        preview.set_viewport_size({"width": width, "height": 800})
+        preview.get_by_role("button",name="Listening",exact=True).click()
+        expect(preview.locator(".state").first).to_have_text("Listening")
+        preview.locator(".pause").first.click()
+        expect(preview.locator(".state").first).to_have_text("Paused")
+        preview.locator("input").first.fill("Find a public document")
+        preview.locator("input").first.press("Enter")
+        expect(preview.locator(".state").first).to_have_text("Thinking")
+        preview.keyboard.press("Escape")
+        expect(preview.locator(".bubble").last).to_be_visible()
+        assert preview.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    preview.close()
+    print("PASS simulated Windows and Android controls at 360 and 1024 pixels")
     page = browser.new_page(viewport={"width": 406, "height": 680}, reduced_motion="reduce")
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
@@ -17,11 +33,21 @@ def check_gemini(browser):
           if(op==='onboarding')return false
           if(op==='config'||op==='maintenance')return {}
           if(['recordingInputs','recordingOutputs','speechProfiles'].includes(op))return []
+          if(window.localTail&&op==='launched')return '71:42'
+          if(window.localTail&&op==='look'&&arg==='basic')return {id:73,windowId:71,pid:42,title:'Notepad',labels:[]}
+          if(window.localTail&&op==='emptyNote')return 91
+          if(window.localTail&&op==='writeEmptyNote')return 'verifiedField'
           if(op==='look'&&args[0]==='geminiDesktop')
             return {key:'41',titles:[window.privateApp?'Inbox':'Sample'],image:'/9j/2Q=='}
           if(op==='look'&&arg==='labels')return {id:42,title:'Sample',labels:[['Edit',310,410]]}
           if(op==='look')return {id:31,title:'Sample',image:arg==='image'?'/9j/2Q==':''}
           if(op==='gemini'&&arg==='labels')return [['Save',234,432],['Search',310,410],['Send',340,550]]
+          if(op==='gemini'&&arg==='observe')return [['Next section',200,450]]
+          if(op==='gemini'&&arg==='stage'&&args[1]==='type'&&args[5]){
+            window.namedDraft=args[5]
+            return {label:args[5],review:false}
+          }
+          if(op==='gemini'&&arg==='commit'&&window.namedDraft){window.namedDraft=null;return 'verified'}
           if(op==='gemini'&&arg==='stage')return {label:window.actualLabel||'Search',review:false}
           if(op==='gemini'&&['commit','tick'].includes(arg)){
             if(arg==='tick')document.body.dataset.ticked='true'
@@ -29,7 +55,16 @@ def check_gemini(browser):
             return window.inFlight?'pending':'sent'
           }
           if(op==='gemini'&&arg==='usage')return '{"usage":{"gemini-4-live":0}}'
-          if(op==='gemini'&&(arg==='next'||args.at(-1)==='acceptTask18')){
+          if(op==='gemini'&&arg==='speechToken')return JSON.stringify({token:'auth_tokens/mocksession'})
+          if(op==='gemini'&&arg==='start'&&window.firstQuota){
+            window.firstQuota=false
+            return JSON.stringify({error:'Usage limit reached',retryAfter:1})
+          }
+          if(op==='gemini'&&arg==='next'&&window.quota){
+            window.quota=false
+            return JSON.stringify({error:'Usage limit reached',retryAfter:1})
+          }
+          if(op==='gemini'&&(arg==='next'||arg==='retry'||arg==='refresh'||args.at(-1)==='acceptTask18')){
             if(arg==='start'&&window.voiceTask)await new Promise(resolve=>window.endVoice=resolve)
             const action=window.steps.shift()
             return JSON.stringify({model:'Fixture',proposal:{action,transcribed_command:window.voiceTask?'zoom in':'Click Send',
@@ -98,7 +133,7 @@ def check_gemini(browser):
     assert not page.evaluate("sent.some(x=>x[1]==='start')")
     page.evaluate("signal('heard','Gemini, click Search.')")
     expect(page.locator("#message")).to_contain_text("click Search")
-    expect(page.locator("#message")).to_contain_text("10 steps")
+    expect(page.locator("#message")).to_contain_text("3 stalled attempts")
     assert not page.evaluate("sent.some(x=>x[1]==='start'||x[1]==='commit')")
     page.click("#cancel")
     submit("Gemini demo")
@@ -204,13 +239,30 @@ def check_gemini(browser):
     page.evaluate("signal('quiet','');sent.length=0;document.querySelector('#speak').checked=false")
     page.evaluate("document.querySelector('#speak').checked=true;window.steps=[{type:'zoom_in',text:''},{type:'zoom_out',text:''},{type:'none'}]")
     submit("Gemini task zoom in then zoom out")
-    expect(page.locator("#message")).to_contain_text("10 steps")
+    expect(page.locator("#message")).to_contain_text("3 stalled attempts")
     assert page.evaluate("!sent.some(x=>x[1]==='start')")
     page.click("#approve")
     expect(page.locator("#message")).to_contain_text("could not verify the whole task")
     assert page.evaluate("sent.filter(x=>x[1]==='commit').length===2&&sent.filter(x=>x[1]==='next'&&x[3]==='zoom in then zoom out').length===2")
     assert page.evaluate("sent.filter(x=>x[0]==='say'&&x[1]==='Input sent. Checking the window.').length===2&&!sent.some(x=>x[0]==='say'&&x[1]==='Checked.')")
     passed("two-step zoom and follow-up")
+    page.evaluate("signal('quiet','');document.querySelector('#speak').checked=false;sent.length=0;window.quota=true;window.steps=[{type:'zoom_in',text:''},{type:'none'}]")
+    submit("Gemini task zoom in")
+    page.click("#approve")
+    expect(page.locator("#approve")).to_have_text("Resume")
+    assert page.evaluate("!sent.some(x=>x[1]==='retry')")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("could not verify the whole task")
+    assert page.evaluate("sent.filter(x=>x[1]==='commit').length===1&&sent.filter(x=>x[1]==='retry').length===1")
+    passed("quota pause without replaying input")
+    page.evaluate("sent.length=0;window.quota=true;window.steps=[{type:'zoom_in',text:''}]")
+    submit("Gemini task zoom in")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("Quota pause")
+    page.click("#cancel")
+    page.wait_for_timeout(1200)
+    assert page.evaluate("!sent.some(x=>x[1]==='retry') && document.getElementById('approve').hidden")
+    passed("Stop invalidates quota countdown")
     page.evaluate("signal('quiet','');document.querySelector('#speak').checked=false;sent.length=0;window.steps=[{type:'zoom_in',text:''}]")
     submit("Gemini task zoom in")
     page.click("#approve")
@@ -258,7 +310,86 @@ def check_gemini(browser):
     assert page.evaluate("sent.some(x=>x[0]==='stop') && !sent.some(([op,a])=>['act','arm','say','ask'].includes(op)||a==='dot')")
     assert page.evaluate("sent.some(x=>x[1]==='listen')")
     passed("stop during capture and discard late reply")
-    assert len(set(completed))==20, completed
+    assert len(set(completed))==22, completed
+    page.evaluate("window.firstQuota=true;sent.length=0;window.steps=[{type:'zoom_in',text:''},{type:'none'}];document.querySelector('#speak').checked=false")
+    submit("Gemini task zoom in")
+    page.click("#approve")
+    expect(page.locator("#approve")).to_have_text("Resume")
+    assert page.evaluate("!sent.some(x=>['commit','retry','stage'].includes(x[1]))")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("could not verify the whole task")
+    assert page.evaluate("sent.filter(x=>x[1]==='commit').length===1 && sent.filter(x=>x[1]==='retry'&&x.at(-1)==='zoom in').length===1")
+    page.click("#cancel")
+    print("PASS initial quota pause retains a typed task")
+    page.evaluate("window.steps=[{type:'zoom_in',text:''}];sent.length=0;document.querySelector('#speak').checked=false")
+    submit('Gemini task zoom in until "Next section" is visible')
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("Allow zoom")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("Visible control verified")
+    assert page.evaluate("sent.filter(x=>x[1]==='observe').length===2 && !sent.some(x=>x[1]==='next')")
+    page.click("#cancel")
+    print("PASS observed control stops before another upload")
+    page.evaluate("window.steps=[{type:'type',text:'North Trail'},{type:'type',text:'Pine'}];sent.length=0")
+    submit('fill "Section name" with "North Trail" then fill "Survey group" with "Pine"')
+    expect(page.locator("#approve")).to_be_visible()
+    assert page.evaluate("!sent.some(x=>['start','stage','commit'].includes(x[1]))")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("Verified 2 requested fields")
+    assert page.evaluate("sent.filter(x=>x[1]==='stage').map(x=>x.at(-1)).join('|')==='Section name|Survey group'")
+    assert page.evaluate("sent.filter(x=>x[1]==='commit').length===2 && sent.filter(x=>x[1]==='next').length===1")
+    page.click("#cancel")
+    print("PASS verified field assignments stop without submit")
+    page.evaluate("window.steps=[{type:'type',text:'North Trail'},{type:'type',text:'Pine'}];sent.length=0")
+    submit("Could you fill the Section name field with North Trail then put Pine into the Survey group field?")
+    expect(page.locator("#approve")).to_be_visible()
+    assert page.evaluate("!sent.some(x=>['start','stage','commit'].includes(x[1]))")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("Verified 2 requested fields")
+    assert page.evaluate("sent.filter(x=>x[1]==='stage').map(x=>x.at(-1)).join('|')==='Section name|Survey group'")
+    assert page.evaluate("sent.filter(x=>x[1]==='commit').length===2")
+    page.click("#cancel")
+    assert page.evaluate("""sent.some(x=>x[1]==="next" && x.slice(-2).join("|")==="Survey group|Pine")""")
+    print("PASS plain-language drafts require sharing consent and two readbacks")
+    page.evaluate("sent.length=0;window.steps=[{type:'click',text:'Vanished',x:10,y:20},{type:'click',text:'Search',x:30,y:40},{type:'none'}]")
+    submit("Gemini task click Search")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("could not verify the whole task")
+    assert page.evaluate("sent.filter(x=>x[1]==='refresh').length===1&&sent.filter(x=>x[1]==='stage').length===1&&sent.filter(x=>x[1]==='commit').length===1")
+    page.click("#cancel")
+    page.evaluate("sent.length=0;window.steps=Array(3).fill({type:'click',text:'Vanished',x:10,y:20})")
+    submit("Gemini task click Search")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("missing on three checks")
+    assert page.evaluate("sent.filter(x=>x[1]==='refresh').length===2&&!sent.some(x=>['stage','commit'].includes(x[1]))")
+    page.click("#cancel")
+    print("PASS replan without input on missing control, third miss stops")
+    page.evaluate("window.localTail=true;sent.length=0;window.steps=[{type:'none'}]")
+    submit('Gemini task browse until "Search" is visible then open Notepad then type North')
+    expect(page.locator("#message")).to_contain_text("stop sharing")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("Verified the draft")
+    assert page.evaluate("""sent.filter(x=>x[1]==='labels').length===2 &&
+        !sent.some(x=>x[0]==='gemini' && JSON.stringify(x).includes('North')) &&
+        sent.findIndex(x=>x[1]==='handoff')>=0 &&
+        sent.findIndex(x=>x[1]==='handoff')<sent.findIndex(x=>x[0]==='act') &&
+        sent.filter(x=>x[0]==='writeEmptyNote').length===1""")
+    page.click("#cancel")
+    page.evaluate("sent.length=0;window.steps=[{type:'none'}]")
+    submit('Gemini task browse until "Missing" is visible then open Notepad then type North')
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("No handoff")
+    assert page.evaluate("!sent.some(x=>x[1]==='handoff'||x[0]==='act'||x[0]==='writeEmptyNote')")
+    page.evaluate("window.localTail=false")
+    page.click("#cancel")
+    print("PASS local tail stays private and requires double observation")
+    page.evaluate("sent.length=0;window.steps=[{type:'none'}]")
+    submit('Gemini task browse until Search is visible')
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("Visible control verified")
+    assert page.evaluate("sent.filter(x=>x[1]==='labels').length===2 && !sent.some(x=>['stage','commit','handoff'].includes(x[1]))")
+    page.click("#cancel")
+    print("PASS independently verify already-visible plain goal")
     for event in ("micRetry", "geminiEnd"):
         page.evaluate("window.voiceTask=true;window.steps=[{type:'zoom_in',text:''},{type:'none'}];sent.length=0")
         page.click("#gear")
@@ -274,7 +405,7 @@ def check_gemini(browser):
             page.evaluate("signal('dockMic','')")
         else:
             page.click("#mic")
-        expect(page.locator("#message")).to_contain_text("10 steps")
+        expect(page.locator("#message")).to_contain_text("3 stalled attempts")
         assert not page.is_checked("#geminiTaskNext")
         assert not page.evaluate("sent.some(x=>x[1]==='start'||x[1]==='listen')")
         page.click("#approve")
@@ -299,6 +430,36 @@ def check_gemini(browser):
         expect(page.locator("#mic")).to_have_accessible_name("Microphone")
         assert not page.evaluate("document.querySelector('#bar').classList.contains('sharingVoice')")
     print("PASS one-use voice task consent, dock mic, device failure, stale reply and single action")
+    page.reload()
+    page.click("#gear")
+    page.click("#modelSettings")
+    expect(page.locator("#geminiCounts")).to_contain_text("gemini-4-live 0")
+    page.evaluate("""window.dials=0;window.WebSocket=class {
+        constructor(url) {
+            if(!url.endsWith('auth_tokens%2Fmocksession'))throw Error('Wrong grant')
+            window.dials++;this.readyState=1;this.bufferedAmount=0
+            queueMicrotask(()=>this.onopen?.())
+        }
+        send(raw) {
+            if(JSON.parse(raw).setup)queueMicrotask(()=>this.onmessage?.({data:'{"setupComplete":{}}'}))
+        }
+        close(){this.readyState=3;window.disconnected=true}
+    };sent.length=0""")
+    page.click("#prepareSpeech")
+    expect(page.locator("#geminiKeyStatus")).to_contain_text("billing is disabled")
+    assert page.evaluate("!sent.some(x=>x[1]==='speechToken')")
+    page.check("#freeProject")
+    page.select_option("#speechLanguage","te-IN")
+    page.click("#prepareSpeech")
+    assert page.evaluate("sent.some(x=>x[1]==='speechToken'&&x.at(-1)==='te-IN')")
+    expect(page.locator("#message")).to_contain_text("45 seconds")
+    page.evaluate("document.getElementById('mic').click()")
+    assert page.evaluate("dials===0 && !sent.some(x=>x[0]==='look'||(x[0]==='mic'&&x[1]==='on'))")
+    page.click("#mic")
+    page.wait_for_function("sent.some(x=>x[0]==='mic'&&x[1]==='on'&&x[2]==='realtime'&&x.includes('gemini'))")
+    page.click("#mic")
+    assert page.evaluate("dials===1 && disconnected && !JSON.stringify(sent).includes('mocksession') && !document.getElementById('temporary').value")
+    print("PASS simulated single-use speech, consent, no capture before trusted tap and Stop")
     assert not errors, errors
     print("PASS simulated Gemini action, named control, reclassification, trusted approval, cancellation, wake rejection, TTS and zoom")
     page.close()

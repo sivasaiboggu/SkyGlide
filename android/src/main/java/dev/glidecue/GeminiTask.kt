@@ -179,7 +179,7 @@ private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:Gemin
         else if (step.kind=="swipe") indicateAt(start.x,start.y)
         return "Preview only · ${step.kind} $name"
     }
-    val clause=goal.split(Regex("""(?i)\s+(?:and\s+)?then\s+""")).getOrNull(history.total).orEmpty()
+    val clause=goal.split(Regex("""(?i)\s+(?:and\s+)?then\s+""")).getOrNull(history.clauseIndex).orEmpty()
     if (step.kind=="type" && draft==null && (step.text.isBlank() || !target?.node?.text.isNullOrEmpty() ||
             !Regex("""(?i)^(type|write) """).containsMatchIn(clause) || clause.substringAfter(' ')!=step.text))
         throw AccountFailure("Specify literal text and focus an empty field.")
@@ -243,6 +243,7 @@ private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:Gemin
     }
     if (!ok) throw AccountFailure("Android did not confirm the action. Check the target.")
     val result=if(step.kind=="type") "verified" else if(step.kind=="wait") "waited" else "delivered"
+    history.delivered(step.kind,clause)
     history.record("${history.total} ${step.kind} $result")
     return result
 }
@@ -384,7 +385,6 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                         checkTarget(id)
                         continue
                     }
-                    history.delivered(step.kind)
                     if (draft!=null && result=="verified" && ++written==drafts.size) {
                         notice("Verified $written requested fields. SkyGlide did not press Submit.")
                         return@taskLoop

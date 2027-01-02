@@ -205,3 +205,14 @@ test('ordinary navigation is routine only for exact neutral accessible controls'
  assert.ok(assess(proposal('click','Send'),'Open Send','Send').review)
  assert.ok(assess(proposal('click','Search'),'Open Search results').review)
 })
+
+test('page loading consumes an attempt but preserves user instruction order',()=>{
+ for(const explicit of [true,false]){
+  const turn=guide.parse('Gemini task '+(explicit?'wait then ':'')+'open Search then zoom in')
+  const step=guide.taskPlan(turn,proposal('wait'),[],policy)
+  assert.equal(step.implicitWait,!explicit)
+  turn.completed.push(step.signature)
+  turn.implicitWaits=Number(step.implicitWait)
+  assert.ok(guide.taskPlan(turn,proposal('click','Search'),controls,policy).routine)
+ }
+})

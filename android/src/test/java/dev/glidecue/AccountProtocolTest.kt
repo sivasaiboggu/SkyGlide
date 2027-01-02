@@ -120,6 +120,16 @@ class AccountProtocolTest {
         repeat(2) { next.missedTarget() }
         assertEquals(1,next.total)
     }
+    @Test fun automaticWaitPreservesTheNextInstruction() {
+        val history=GeminiHistory()
+        assertTrue(history.allow("wait"))
+        history.delivered("wait","open Library")
+        assertEquals(1,history.total)
+        assertEquals(0,history.clauseIndex)
+        history.delivered("tap","open Library")
+        history.delivered("wait","please wait")
+        assertEquals(2,history.clauseIndex)
+    }
     @Test fun boundedMemoryAndRecovery() {
         val history = GeminiHistory()
         assertTrue(history.allow("tap Search"))

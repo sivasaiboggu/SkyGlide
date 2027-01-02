@@ -4,6 +4,7 @@ import http.client
 import io
 import json
 import os
+import re
 import secrets
 import socket
 import struct
@@ -104,6 +105,17 @@ def main():
                 print("PASS live Android emulator tap, readback, neighbor unchanged",trial,flush=True)
         log=result.communicate(timeout=25)[0]
         assert result.returncode==0 and b"OK (1 test)" in log
+    except (Exception,SystemExit):
+        try:
+            # Return source line numbers only. Instrumentation output can
+            # contain model text and should never enter the job log.
+            output=result.communicate(timeout=5)[0]
+            lines=re.findall(rb'LivePlannerTest\.kt:(\d+)',output)
+            if lines:
+                print("Device check failed at test lines", [int(n) for n in lines[:4]], flush=True)
+        except subprocess.TimeoutExpired:
+            pass
+        raise
     finally:
         if result.poll() is None:
             result.terminate()

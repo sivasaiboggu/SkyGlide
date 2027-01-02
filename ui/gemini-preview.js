@@ -163,7 +163,7 @@ const GeminiGuide=(()=>{
    turn.written=0
    turn.completed=[]
   }
-  const n=turn.completed.length
+  const n=turn.completed.length-(turn.implicitWaits||0)
   // A draft alone grants no navigation. After the first write, even a
   // previously permitted navigation could submit or abandon this form.
   if(turn.drafts.length&&(turn.written||turn.parts.length===turn.drafts.length)&&
@@ -183,6 +183,7 @@ const GeminiGuide=(()=>{
   if(n>=turn.parts.length&&p.action.type==='type')throw Error('Ask to type the exact text. Nothing pasted.')
   const part=turn.parts[n]||turn.parts[turn.parts.length-1]
   const step=plan(p,part,labels,policy)
+  step.implicitWait=step.kind==='wait'&&!/^(?:please )?wait\b/i.test(part)
   // A broader goal is not a reusable grant for an unrequested click.
   if(n>=turn.parts.length&&step.kind!=='wait')step.routine=false
   // Scroll, wait and shortcuts have no target label. Never let unused model

@@ -92,7 +92,12 @@ internal class GeminiHistory {
         if (++missing >= 3) throw AccountFailure("The target changed or was missing on three checks. Check the app or redirect the task.")
         record("Target missing or changed. No input sent. Check the new view and choose another visible route.")
     }
-    fun delivered(kind:String) { if (kind!="wait") missing=0 }
+    var clauseIndex=0
+        private set
+    fun delivered(kind:String, clause:String="") {
+        if (kind!="wait") missing=0
+        if (kind!="wait" || Regex("""(?i)^(?:please )?wait\b""").containsMatchIn(clause.trim())) clauseIndex++
+    }
     fun outcome(status: String): String = when {
         status != "done" -> "Task stopped. Check the screen before retrying."
         total == 0 -> "No input was sent. Check the target and try again."

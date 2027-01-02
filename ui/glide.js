@@ -827,6 +827,7 @@ async function executeAction(turn,approved){
   if(turn.task){
    if(result!=='waited')turn.missing=0
    turn.completed.push(turn.step.signature)
+   if(turn.step.implicitWait)turn.implicitWaits=(turn.implicitWaits||0)+1
    if(turn.step.field){
     if(result!=='verified')throw Error('Field readback failed. Check the draft before retrying.')
     if(++turn.written===turn.drafts.length)

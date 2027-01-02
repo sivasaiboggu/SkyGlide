@@ -287,3 +287,5 @@ Recovery revision. When the named control disappears before dispatch, obtain a n
 [Recovery build 53248143634](https://github.com/sivasaiboggu/SkyGlide/actions/runs/53248143634) at 5ac27e7 passed all seven required jobs including the installer. Android 8 and 15 emulator suites each passed 63/63. Windows controlled 15-second replay completed 70 actions with zero errors and 1.30 ms controller-only Stop. One-hour replay in progress.
 
 Added continuation into user-specified local steps after a visible first goal, per-request Android timeout, and an isolated public Android live planning trial. Controlled checks passed 21 JS and 34 Python/native. Hosted and live validation pending. No release.
+
+341ca38 live Android job 53250052474 failed in setup before Gemini or the emulator started. Fixed SDK command discovery, added sanitized test location diagnostics. Automatic waits now keep the current instruction on both platforms while retaining the stall budget. Explicit waits consume their own instruction. Controlled 22 JS and 34 Python/native passed. Hosted checks restarting with this change.

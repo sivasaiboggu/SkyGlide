@@ -43,6 +43,7 @@ jobs:
         run: |
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           sdkmanager 'system-images;android-35;google_apis;x86_64' 'emulator' 'platform-tools'
           echo no | avdmanager create avd -n sg -k 'system-images;android-35;google_apis;x86_64'
           nohup "$ANDROID_HOME/emulator/emulator" -avd sg -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 </dev/null &

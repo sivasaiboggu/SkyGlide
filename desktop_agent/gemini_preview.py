@@ -384,6 +384,34 @@ def rest(model, key, turn):
         connection.close()
 
 
+def speech_token(key):
+    # A fixed, single-use speech grant. No caller-supplied model, prompt or media.
+    setup = {"model": "models/" + cfg.TRANSCRIBE,
+             "generationConfig": {"responseModalities": ["TEXT"]},
+             "inputAudioTranscription": {"languageCodes": [], "mode": "VERBATIM",
+                 "customVocabulary": ["SkyGlide", "Gemini", "Notepad", "Chrome", "Microsoft Edge"]}}
+    connection = http.client.HTTPSConnection(cfg.HOST, timeout=6)
+    try:
+        connection.request("POST", "/v1beta/auth_tokens",
+            json.dumps({"uses": 1, "bidiGenerateContentSetup": setup}),
+            {"Content-Type": "application/json", "x-goog-api-key": key})
+        response = connection.getresponse()
+        if response.status != 200:
+            reason = {401: "Key rejected. Replace the saved Gemini key.",
+                      403: "Check the project and Gemini Live access.",
+                      429: "Gemini quota reached. Use local voice or try later."}
+            raise PreviewError(reason.get(response.status, "Speech session unavailable. Use local voice."))
+        raw = response.read(8193)
+        name = decode_json(raw).get("name") if len(raw) <= 8192 else None
+        if not isinstance(name, str) or key in name or not re.fullmatch(r"auth_tokens/[A-Za-z0-9_.~-]{8,2000}", name):
+            raise PreviewError("Invalid speech token. Use local voice.")
+        return {"token": name}
+    except (OSError, ValueError, AttributeError, http.client.HTTPException):
+        raise PreviewError("Could not prepare speech. Check the connection and try again.") from None
+    finally:
+        connection.close()
+
+
 def run(request, meter, source):
     mode = request.get("mode")
     if mode == "usage":
@@ -391,11 +419,19 @@ def run(request, meter, source):
     if mode == "demo":
         data = Path(__file__).with_name("gemini_fixture.json").read_text(encoding="utf-8")
         return {"model": "Offline", "proposal": validate(json.loads(data))}
-    if mode not in ("live", "flash", "helium") or request.get("approved18") is not True:
+    if mode not in ("live", "flash", "helium", "speechToken") or request.get("approved18") is not True:
         raise PreviewError("Review the window and consent first.")
     key = request["key"]
     if not isinstance(key,str) or key.lower().startswith("gemini-") or not re.fullmatch(r"[A-Za-z0-9._-]{20,200}", key):
         raise PreviewError("Check your Gemini API key in Settings.")
+    if mode == "speechToken":
+        if set(request) != {"mode","key","approved18","billingOff"} or request["billingOff"] is not True:
+            raise PreviewError("Confirm billing is off before preparing voice.")
+        meter.reserve(cfg.TRANSCRIBE)
+        try:
+            return speech_token(key)
+        finally:
+            meter.completed(cfg.TRANSCRIBE)
     turn = Turn(request, source)
     models = {"live": [cfg.LIVE, cfg.FLASH, cfg.BACKUP],
               "flash": [cfg.FLASH, cfg.BACKUP], "helium": [cfg.MANUAL]}[mode]

@@ -176,6 +176,7 @@ function checkUnmetered(){
  if($('budgetLock').checked)throw Error(lockNotice)
 }
 $('budgetLock').onchange=()=>{
+ dropSpeech()
  if(!$('budgetLock').checked)return
  $('temporary').value=''
  $('route').value='local'
@@ -241,7 +242,7 @@ $('instant').onclick=async()=>{
 $('local').onclick=()=>wizard(2)
 $('next').onclick=()=>{stopMic();if(step===6)return enter();wizard(step+1)}
 $('replay').onclick=()=>{$('temporary').value='';cancel();wizard(0)}
-$('back').onclick=$('done').onclick=enter
+$('back').onclick=$('done').onclick=()=>{dropSpeech();return enter()}
 $('exit').onclick=$('quit').onclick=()=>{cancel();call('quit')}
 $('hide').onclick=async()=>{await enter();if(page==='bar')call('hide')}
 $('setupAccess').onclick=$('privacy').onclick=()=>call('micSettings')
@@ -426,14 +427,14 @@ function resume(delay=200){
  if(!handsFree||mic||waitingVoice||waitingForInput||page!=='bar')return
  resumeTimer=setTimeout(()=>{if(handsFree&&!mic&&!waitingVoice&&page==='bar')listen(false,true)},delay)
 }
-async function listen(test=false,again=false,probe='',hold=false){
+async function listen(test=false,again=false,probe='',hold=false,grant=''){
  muted(false)
  if(probe!=='sample')endReplay()
  if(mic){if(!test)return cancel();await stopMic();feedback(page==='bar'?'Control computer':'Microphone stopped');return}
  if(!again&&(running||review))return
  $('setupAutoSpeech').hidden=$('autoSpeech').hidden=true
  attempts=0
- if(!test&&!again){folded=false;standby=false;pushToTalk=hold;handsFree=!hold&&($('continuous').checked||!!$('temporary').value);retries=0;report();$('command').value='';call('say','')}
+ if(!test&&!again){folded=false;standby=false;pushToTalk=hold;handsFree=!hold&&($('continuous').checked||!!grant||!!$('temporary').value);retries=0;report();$('command').value='';call('say','')}
  if(test&&!probe&&!practice)VoiceDoctor.begin(!!device)
  const session=++micSession
  mic=test?'test':'on';heardSound=false;levelTest=probe;peak=0
@@ -447,9 +448,9 @@ async function listen(test=false,again=false,probe='',hold=false){
   $(probe==='meter'?'meterOnly':'playback').textContent='Stop test'
   timeout=setTimeout(()=>{stopMic();feedback(peak?'Audio detected · peak '+peak+'%':'No signal. Check the selected device and volume.')},6000)
  }else if(test||!handsFree)timeout=setTimeout(()=>{if(mic)window.signal(test?'check:timeout':'timeout','')},30000)
- if(!hold&&!test&&!again&&$('temporary').value){
+ if(!hold&&!test&&!again&&(grant||$('temporary').value)){
   if($('budgetLock').checked){cancel();report(lockNotice,'Stopped');return}
-  const key=$('temporary').value.trim()
+  const key=grant||$('temporary').value.trim()
   $('temporary').value=''
   liveName=key.startsWith('auth_tokens/')?'Gemini':'OpenAI'
   feedback('Connecting to '+liveName+'…')
@@ -496,21 +497,71 @@ for(const [choice,other] of [['geminiNext','geminiTaskNext'],['geminiTaskNext','
  }
 }
 $('route').onchange=()=>{
+ dropSpeech()
  $('geminiNext').checked=$('route').value==='guide'
  $('geminiTaskNext').checked=$('route').value==='task'
  $('command').placeholder=$('route').value==='local'?'Control computer':$('route').value==='task'?'What should I do?':'What should I point to?'
  $('command').focus()
 }
-function microphone(){
+// The single-use grant never enters a DOM input, settings or voice history.
+let speechGrant='',speechExpiry=0,speechTimer,speechGeneration=0
+function dropSpeech(){
+ ++speechGeneration
+ clearTimeout(speechTimer)
+ speechGrant='';speechExpiry=0
+}
+$('prepareSpeech').onclick=async e=>{
+ const button=$('prepareSpeech'),label=$('geminiKeyStatus')
+ if(!e.isTrusted||page!=='settings'||button.disabled||mic||running||review)return
+ dropSpeech()
+ const generation=speechGeneration
+ try{
+  checkUnmetered()
+  if(!$('freeProject').checked)throw Error('Confirm billing is disabled for the saved key first.')
+  if($('geminiKey').value)throw Error('Save the new key first or clear the key field.')
+  button.disabled=true
+  $('freeProject').checked=false
+  label.textContent='Preparing speech only. Microphone off.'
+  const result=JSON.parse(await call('gemini','speechToken','speechOnly18BillingOff'))
+  if(generation!==speechGeneration||page!=='settings')return
+  checkUnmetered()
+  showUsage(result.usage)
+  if(result.error)throw Error(result.error)
+  if(typeof result.token!=='string'||!/^auth_tokens\/[A-Za-z0-9_.~-]{8,2000}$/.test(result.token))
+   throw Error('Speech session unavailable. Check Gemini setup.')
+  $('temporary').value=''
+  clearGemini()
+  label.textContent=''
+  await enter()
+  if(generation!==speechGeneration||page!=='bar'||$('budgetLock').checked)return
+  speechGrant=result.token
+  speechExpiry=performance.now()+45000
+  speechTimer=setTimeout(()=>{
+   if(generation!==speechGeneration)return
+   dropSpeech()
+   if(page==='bar'&&!mic&&!running&&!review)report('Speech session expired. Mic is local.','SkyGlide')
+  },45000)
+  report('Tap the mic within 45 seconds to share audio with Google until Stop.','Gemini speech')
+ }catch(err){if(generation===speechGeneration)label.textContent=error(err)}
+ finally{button.disabled=false}
+}
+function microphone(trustedTap=false){
  if(guideTurn)return cancel()
  if(handsFree||$('bar').classList.contains('paused')||mic)return cancel()
+ if(speechGrant){
+  if(!trustedTap||page!=='bar'||running||review)return
+  const token=speechGrant,expired=performance.now()>=speechExpiry
+  dropSpeech()
+  if(expired)return report('Speech session expired. Mic is local.','SkyGlide')
+  return listen(false,false,'',false,token)
+ }
  if($('geminiTaskNext').checked)return beginGuide({mode:'live',command:'',execute:true,task:true})
  if($('geminiNext').checked)return beginGuide({mode:'live',command:''})
  return listen()
 }
 $('mic').onclick=e=>{
  if(!e.isTrusted&&($('geminiTaskNext').checked||$('geminiNext').checked))return
- return microphone()
+ return microphone(e.isTrusted)
 }
 $('test').onclick=$('check').onclick=()=>listen(true)
 let queued=[]
@@ -551,6 +602,7 @@ function showUsage(usage){
  if(usage)$('geminiCounts').textContent='Device attempts · '+Object.values(usage).reduce((n,x)=>n+Number(x),0)+'/100 today (Pacific time) · '+Object.entries(usage).map(([model,count])=>model+' '+count).join(' · ')
 }
 async function keySettings(op){
+ if(op==='save'||op==='forget')dropSpeech()
  const field=$('geminiKey'),label=$('geminiKeyStatus')
  try{
   if(op==='save'){
@@ -570,7 +622,7 @@ async function keySettings(op){
   }catch{$('geminiCounts').textContent='Usage unavailable. Check the SkyGlide installation.'}
  }catch(e){label.textContent=error(e)}
 }
-$('geminiKey').oninput=()=>{$('freeProject').checked=false}
+$('geminiKey').oninput=()=>{dropSpeech();$('freeProject').checked=false}
 $('geminiSettings').ontoggle=()=>{if($('geminiSettings').open)keySettings('status');else $('geminiKey').value=''}
 $('geminiSave').onclick=()=>keySettings('save')
 $('geminiForget').onclick=()=>keySettings('forget')
@@ -812,6 +864,7 @@ function guideEvent(turn,name,data){
 }
 
 function cancel(clear=true){
+ dropSpeech()
  invalidateDraft()
  clearGemini()
  abortLinkRequest()

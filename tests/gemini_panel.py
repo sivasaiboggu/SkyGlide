@@ -51,6 +51,7 @@ def check_gemini(browser):
             return window.inFlight?'pending':'sent'
           }
           if(op==='gemini'&&arg==='usage')return '{"usage":{"gemini-4-live":0}}'
+          if(op==='gemini'&&arg==='speechToken')return JSON.stringify({token:'auth_tokens/mocksession'})
           if(op==='gemini'&&arg==='start'&&window.firstQuota){
             window.firstQuota=false
             return JSON.stringify({error:'Usage limit reached',retryAfter:1})
@@ -373,6 +374,34 @@ def check_gemini(browser):
         expect(page.locator("#mic")).to_have_accessible_name("Microphone")
         assert not page.evaluate("document.querySelector('#bar').classList.contains('sharingVoice')")
     print("PASS one-use voice task consent, dock mic, device failure, stale reply and single action")
+    page.reload()
+    page.click("#gear")
+    page.click("#modelSettings")
+    expect(page.locator("#geminiCounts")).to_contain_text("gemini-4-live 0")
+    page.evaluate("""window.dials=0;window.WebSocket=class {
+        constructor(url) {
+            if(!url.endsWith('auth_tokens%2Fmocksession'))throw Error('Wrong grant')
+            window.dials++;this.readyState=1;this.bufferedAmount=0
+            queueMicrotask(()=>this.onopen?.())
+        }
+        send(raw) {
+            if(JSON.parse(raw).setup)queueMicrotask(()=>this.onmessage?.({data:'{"setupComplete":{}}'}))
+        }
+        close(){this.readyState=3;window.disconnected=true}
+    };sent.length=0""")
+    page.click("#prepareSpeech")
+    expect(page.locator("#geminiKeyStatus")).to_contain_text("billing is disabled")
+    assert page.evaluate("!sent.some(x=>x[1]==='speechToken')")
+    page.check("#freeProject")
+    page.click("#prepareSpeech")
+    expect(page.locator("#message")).to_contain_text("45 seconds")
+    page.evaluate("document.getElementById('mic').click()")
+    assert page.evaluate("dials===0 && !sent.some(x=>x[0]==='look'||(x[0]==='mic'&&x[1]==='on'))")
+    page.click("#mic")
+    page.wait_for_function("sent.some(x=>x[0]==='mic'&&x[1]==='on'&&x[2]==='realtime'&&x.includes('gemini'))")
+    page.click("#mic")
+    assert page.evaluate("dials===1 && disconnected && !JSON.stringify(sent).includes('mocksession') && !document.getElementById('temporary').value")
+    print("PASS simulated single-use speech, consent, no capture before trusted tap and Stop")
     assert not errors, errors
     print("PASS simulated Gemini action, named control, reclassification, trusted approval, cancellation, wake rejection, TTS and zoom")
     page.close()

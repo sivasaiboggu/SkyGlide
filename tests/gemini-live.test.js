@@ -18,7 +18,8 @@ test('Gemini Live rejects permanent keys and isolates final mic transcripts',()=
  assert.ok(packets[0].setup.inputAudioTranscription)
  assert.equal(packets[0].setup.model,'models/gemini-transcribe-live-1')
  assert.deepEqual(packets[0].setup.generationConfig.responseModalities,['TEXT'])
- assert.deepEqual(packets[0].setup.inputAudioTranscription,{languageCodes:[]})
+ assert.deepEqual(packets[0].setup.inputAudioTranscription,{languageCodes:[],mode:'VERBATIM',
+  customVocabulary:['SkyGlide','Gemini','Notepad','Chrome','Microsoft Edge']})
  const send=o=>socket.onmessage({data:JSON.stringify(o)})
  const speech=part=>send({serverContent:part})
  const audio='A'.repeat(1708)

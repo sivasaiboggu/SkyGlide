@@ -51,6 +51,50 @@ class PreviewTests(unittest.TestCase):
     def ask(self, **changes):
         return g.run(request(**changes), self.meter, iter(()))
 
+    @patch.object(g.http.client, "HTTPSConnection")
+    def test_one_session_speech_grant(self, http):
+        args = dict(mode="speechToken", approved18=True, billingOff=True, key="X"*32)
+        for change in [dict(approved18=False), dict(billingOff=1), dict(image=JPEG), dict(command="Go")]:
+            with self.assertRaises(g.PreviewError):
+                g.run({**args, **change}, self.meter, iter(()))
+        http.assert_not_called()
+        self.meter.reserve.assert_not_called()
+        connection = http.return_value
+        response = connection.getresponse.return_value
+        response.status = 200
+        response.read.return_value = b'{"name":"auth_tokens/mocksession","ignored":"private"}'
+        self.assertEqual(g.run(args, self.meter, iter(())), {"token":"auth_tokens/mocksession"})
+        self.meter.reserve.assert_called_once_with(c.TRANSCRIBE)
+        self.meter.completed.assert_called_once_with(c.TRANSCRIBE)
+        method, url, body, headers = connection.request.call_args.args
+        self.assertEqual((method, url), ("POST","/v1beta/auth_tokens"))
+        self.assertEqual(headers["x-goog-api-key"],args["key"])
+        self.assertNotIn(args["key"],body)
+        self.assertEqual(json.loads(body), {"uses":1, "bidiGenerateContentSetup":{
+            "model":"models/gemini-transcribe-live-1",
+            "generationConfig":{"responseModalities":["TEXT"]},
+            "inputAudioTranscription":{"languageCodes":[], "mode":"VERBATIM",
+                "customVocabulary":["SkyGlide","Gemini","Notepad","Chrome","Microsoft Edge"]}}})
+        self.live.assert_not_called()
+        self.rest.assert_not_called()
+        connection.close.assert_called_once()
+
+    @patch.object(g.http.client, "HTTPSConnection")
+    def test_speech_rejects_quota_redirects_and_untrusted_output(self, http):
+        args = dict(mode="speechToken", approved18=True, billingOff=True, key="X"*32)
+        response = http.return_value.getresponse.return_value
+        for status, data in [(401,b"private"),(403,b"private"),(429,b"private"),(302,b"private"),
+            (200,b"x"*8193),(200,b'{"name":"auth_tokens/invalid?more"}'),
+            (200,json.dumps({"name":"auth_tokens/"+args["key"]}).encode())]:
+            response.status = status
+            response.read.return_value = data
+            with self.assertRaises(g.PreviewError) as err:
+                g.run(args, self.meter, iter(()))
+            self.assertNotIn(args["key"],str(err.exception))
+            self.assertNotIn("private",str(err.exception))
+        self.assertEqual(http.return_value.request.call_count, 7)
+        self.assertEqual(self.meter.completed.call_count, 7)
+
     def test_consent_before_network(self):
         for arg in (False, "yes", 1, None):
             with self.assertRaises(g.PreviewError):

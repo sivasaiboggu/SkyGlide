@@ -118,3 +118,7 @@ The optional speech-only route uses [Gemini Transcribe Live 1](https://aistudio.
 - Windows · The optional realtime microphone token must allow Transcribe Live 1 with text output and automatic languages. Old tokens locked to Gemini 4 Live do not match. The local default and screen-task model selection are unchanged. The unmetered-provider lock still takes precedence.
 - Android · With Gemini configured, select Live transcription on Home and review the audio-only disclosure. Allow microphone access if requested and then tap again. Wait for the editable phrase. Check the words before submitting. Editing, Stop and leaving the foreground cancel the stream. One session counts toward daily and monthly requests. No cloud fallback is automatic.
 - This path has no 12-second packet limit. Google documents a ten-minute session maximum. The separate voice-plus-screen task recorder still has a 12-second limit.
+
+### Windows speech with a saved Gemini key on the development branch
+
+Open Settings → Set up Gemini. Use a project with billing disabled. After saving the key, recheck the billing-off box and select **Prepare live speech for one session**. Tap the bar microphone within 45 seconds. Stop ends sharing. The control requests a one-use speech token, counted as a device attempt. The saved key stays in the native credential and worker path. Preparing speech sends no audio or screen image. The optional unmetered AI lock blocks this route. Google may use unpaid inputs for training and people may review them. Use only public data.

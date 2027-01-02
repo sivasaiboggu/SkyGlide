@@ -122,7 +122,7 @@ void launch(string seq,string request,bool usage){
  thread([seq,request=std::move(request),usage,pipe,gen=int(epoch),view=viewId]()mutable{
   auto exe=LocalVoice::path(L"SkyNotes.exe");
   auto output=BundledPlan::exchangeWithWorker(exe,L"\""+exe+L"\" --gemini-preview",
-        request,gen,32768,usage?10000:75000,nullptr,false,nullptr,pipe);
+        request,gen,32768,usage?18000:75000,nullptr,false,nullptr,pipe);
   SecureZeroMemory(request.data(),request.size());
   dispatch(web,[](View,void* data){
    unique_ptr<Result> p(static_cast<Result*>(data));
@@ -164,6 +164,13 @@ void handle(const char* id,vector<string>& a){
  auto bad=[&](string reason){reply(web,id,1,quote(reason).c_str());};
  const auto& op=a[2];
  if(!active&&sheet){
+  if(op=="speechToken"&&a[3]=="speechOnly18BillingOff"&&!listening&&viewId<0){
+   auto key=readKey();
+   if(key.empty()){bad("Save a Gemini key before preparing speech.");return;}
+   string request=R"({"mode":"speechToken","approved18":true,"billingOff":true,"key":)"+quote(key)+"}";
+   SecureZeroMemory(key.data(),key.size());
+   launch(id,std::move(request),true);return;
+  }
   if(op=="save"){
    if(saveKey(a[3]))done("true");else bad("Check the key and Windows Credential Manager.");
    return;

@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AccountProtocolTest {
+    @Test fun rawSpeechRequiresMonoPcm16AtTheAdvertisedRate() {
+        val pcm=android.media.AudioFormat.ENCODING_PCM_16BIT
+        assertTrue(supportedInput(16000,1,pcm))
+        assertFalse(supportedInput(48000,1,pcm))
+        assertFalse(supportedInput(16000,2,pcm))
+        assertFalse(supportedInput(16000,1,android.media.AudioFormat.ENCODING_PCM_8BIT))
+    }
     @Test fun orderedFieldDraftsAreBoundOnlyToUserAssignments() {
         val first="fill \"Survey group\" with \"North Trail\""
         assertEquals(listOf(FieldDraft("Survey group","North Trail"),FieldDraft("Planning zone","East")),

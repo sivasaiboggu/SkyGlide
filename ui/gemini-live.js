@@ -20,7 +20,8 @@ function geminiVoice(secret,hooks,Socket=WebSocket){
   try{socket.send(JSON.stringify(data))}catch{fail('Gemini Live disconnected.')}
  }
  socket.onopen=()=>send({setup:{model:'models/gemini-transcribe-live-1',generationConfig:{responseModalities:['TEXT']},
-   inputAudioTranscription:{languageCodes:[]}}})
+   inputAudioTranscription:{languageCodes:[],mode:'VERBATIM',
+    customVocabulary:['SkyGlide','Gemini','Notepad','Chrome','Microsoft Edge']}}})
  socket.onerror=socket.onclose=()=>fail('Gemini Live disconnected. Use a new temporary token.')
  socket.onmessage=({data})=>{
   if(closed)return

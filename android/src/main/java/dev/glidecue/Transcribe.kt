@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
-import android.media.MediaRecorder
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import okhttp3.*
@@ -47,7 +46,9 @@ internal suspend fun transcribeSession(app: Context, selected: String, client: O
         override fun onOpen(webSocket:WebSocket,response:Response) {
             val setup=JSONObject().put("model","models/"+GeminiConfig.transcription)
                 .put("generationConfig",JSONObject().put("responseModalities",JSONArray().put("TEXT")))
-                .put("inputAudioTranscription",JSONObject().put("languageCodes",JSONArray()))
+                .put("inputAudioTranscription",JSONObject().put("languageCodes",JSONArray())
+                    .put("mode","VERBATIM").put("customVocabulary",JSONArray(listOf(
+                        "SkyGlide","Gemini","Chrome","Google Keep","Google Maps"))))
             if (!webSocket.send(JSONObject().put("setup",setup).toString())) inbox.close()
         }
         override fun onMessage(webSocket:WebSocket,text:String) {
@@ -80,10 +81,9 @@ internal suspend fun transcribeSession(app: Context, selected: String, client: O
             val size=AudioRecord.getMinBufferSize(16000,mono,format)
             if (size<=0) throw AccountFailure("Microphone cannot use 16 kHz. Try local speech.")
             val buffer=ByteArray(1280)
-            val input=AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,16000,mono,format,maxOf(size,16000))
+            val recording=openVoiceInput(app,maxOf(size,16000))
+            val input=recording.recorder
             try {
-                input.startRecording()
-                if(input.recordingState!=AudioRecord.RECORDSTATE_RECORDING) throw AccountFailure("Microphone busy.")
                 report("",false)
                 var route:Int?=null
                 while(isActive) {
@@ -102,8 +102,7 @@ internal suspend fun transcribeSession(app: Context, selected: String, client: O
                 }
             } finally {
                 buffer.fill(0)
-                runCatching { input.stop() }
-                input.release()
+                recording.close()
             }
         }
         try {

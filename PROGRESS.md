@@ -265,3 +265,9 @@ Run 53124811507 failed both Windows builds at the UIA SetValue call. The Zig hea
 Draft guard and quota recovery. Block unexpected clicks or keyboard actions between writes. Explain site autosave in docs/GEMINI-TASKS.md. Keep the first typed task through one short quota pause when a frame is available. Require Resume and recheck the view. Do not replay audio. Local tests passed 18/18 Node and 29/29 Python/native cases. Added a hosted panel test for a first-turn throttle. No real account or device claims.
 
 [Windows native job for 251963a](https://github.com/sivasaiboggu/SkyGlide/actions/runs/53125108264/job/164508970336) passed the randomized Chrome and Edge field, document isolation, no submit, Notepad and clipboard checks. Android test and package step passed. Emulator checks remain pending for this work. The Windows probes drove the executor with fixture inputs, not live planning.
+
+## 2 January · resumed Step 1
+
+At 71123a1 the Chrome and Edge job, desktop capture, Windows job, Android build and both Android emulator jobs passed. The installer job failed its separate synthetic speech to browser to Notepad handoff at exit 24, after the overlay and before verified receipt. Requested a rerun to distinguish intermittent input from a repeatable failure. Do not retry a delivered write.
+
+Preserved in-progress speech changes. The Windows saved key can request a constrained, single-use speech token only with explicit confirmation of no billing. Android uses shared PCM format checks, optional echo and noise controls and retries initialization only before capture. Controlled tests passed 18 Node and 31 Python/native cases. No acoustic or live model score. No local GEMINI_API_KEY. Investigate Actions availability without printing credentials.

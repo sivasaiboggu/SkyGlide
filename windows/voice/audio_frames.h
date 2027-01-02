@@ -132,7 +132,7 @@ struct Detector {
  explicit Detector(int ms=650):endpoint(std::clamp(ms,600,800)/10){}
  enum Event { idle,start,more,complete,reject };
  bool candidate()const{return active&&quiet==18&&voiced>=12&&clipped*5<=voiced;}
- Event feed(const short *samples,int suggestedPause=0){
+ Event feed(const short *samples,int suggestedPause=0,int maxFrames=1450){
   int sum=0,rails=0;
   for(int i=0;i<160;i++){
    int a=std::abs(int(samples[i]));
@@ -171,10 +171,10 @@ struct Detector {
    ++voiced;quiet=0;
   }else ++quiet;
   if(suggestedPause==50&&(extra||hesitations||endpoint>65))suggestedPause=0;
-  if(frames>=1450||quiet>=(suggestedPause?suggestedPause:std::min(90,endpoint+extra))){
+  if(frames>=maxFrames||quiet>=(suggestedPause?suggestedPause:std::min(90,endpoint+extra))){
    overload=clipped*5>voiced;
-   impulse=voiced<12&&frames<1450;
-   bool bad=frames>=1450||impulse||overload;
+   impulse=voiced<12&&frames<maxFrames;
+   bool bad=frames>=maxFrames||impulse||overload;
    if(bad)extra=0;
    else if(hesitations==0)extra=std::max(0,extra-4);
    hesitations=0;
@@ -204,7 +204,7 @@ struct TurnEndpoint {
   if(result!=recording)return result;
   if(!closing){
    // A quiet lead-in can be shorter than the normal floor adaptation time.
-   auto e=gate.feed(samples);
+   auto e=gate.feed(samples,0,4501);
    if(count<10)probe+=gate.level;
    if(count==9&&!gate.active&&probe<250)gate.floor=probe/10.f;
    if((e==Detector::reject&&gate.overload)||gate.clipped>=12)return result=clipped;
@@ -217,7 +217,10 @@ struct TurnEndpoint {
   }
   ++count;
   if(closing&&count%4==0)return result=end;
-  if(count>=1180)return result=longest>=6?tooLong:silent;
+  // Keep the silence watchdog separate from the spoken turn budget.
+  // Never commit a truncated utterance as a complete instruction.
+  if(count>=1180&&!gate.active&&!closing)return result=silent;
+  if(count>=4500)return result=longest>=6?tooLong:silent;
   return recording;
  }
 };

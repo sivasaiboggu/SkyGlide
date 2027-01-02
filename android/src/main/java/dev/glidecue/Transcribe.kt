@@ -36,7 +36,8 @@ internal class TranscriptTurn {
 }
 
 internal suspend fun transcribeSession(app: Context, selected: String, client: OkHttpClient, key: String,
-                                      report: suspend (String,Boolean)->Unit) = coroutineScope {
+                                      report: suspend (String,Boolean)->Unit, language:String="") = coroutineScope {
+    require(language in listOf("","en-IN","hi-IN","te-IN"))
     if (app.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
         throw AccountFailure("Allow microphone access or use typing.")
     val inbox=Channel<String>(32)
@@ -46,7 +47,7 @@ internal suspend fun transcribeSession(app: Context, selected: String, client: O
         override fun onOpen(webSocket:WebSocket,response:Response) {
             val setup=JSONObject().put("model","models/"+GeminiConfig.transcription)
                 .put("generationConfig",JSONObject().put("responseModalities",JSONArray().put("TEXT")))
-                .put("inputAudioTranscription",JSONObject().put("languageCodes",JSONArray())
+                .put("inputAudioTranscription",JSONObject().put("languageCodes",if(language.isEmpty()) JSONArray() else JSONArray().put(language))
                     .put("mode","VERBATIM").put("customVocabulary",JSONArray(listOf(
                         "SkyGlide","Gemini","Chrome","Google Keep","Google Maps"))))
             if (!webSocket.send(JSONObject().put("setup",setup).toString())) inbox.close()

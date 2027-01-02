@@ -241,7 +241,7 @@ class Request : ComponentActivity() {
             catch (failure:AccountFailure) { hint=failure.notice;return }
         val mode=if (preview) "Mark only. No input." else "Run in this app until stopped or 3 stalled attempts. Sensitive actions need review." +
             if(handoff!=null) " After verification, end sharing and continue locally in ${handoff.plan.app}. Full request — $goal" else ""
-        val media=if (goal.isEmpty()) "your microphone for up to 12 seconds" else "“${handoff?.command ?: goal}”"
+        val media=if (goal.isEmpty()) "your microphone for up to 45 seconds" else "“${handoff?.command ?: goal}”"
         val expiry=SystemClock.elapsedRealtime()+30000
         val chosen=model
         review="I am 18+. Send $media, images of $scope and recent results to Google ($model)? Google may use free-tier data to improve products. Human reviewers may see it. Public content only. Use a project with billing disabled. $mode"

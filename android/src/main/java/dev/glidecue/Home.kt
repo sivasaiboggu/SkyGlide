@@ -74,6 +74,7 @@ internal fun Home(host: Main) {
     fun silence() { speaker.stop(); answering = false }
     var phoneSpeech by remember { mutableStateOf(prefs.getBoolean("phoneSpeech", false)) }
     var continuous by remember { mutableStateOf(prefs.getBoolean("continuous", true)) }
+    var speechLanguage by remember { mutableStateOf("") }
     var askDictation by remember { mutableStateOf(false) }
     var askSpeech by remember { mutableStateOf(false) }
     var pendingSource by remember { mutableStateOf(GuideSpeech.LOCAL) }
@@ -406,7 +407,7 @@ internal fun Home(host: Main) {
         inFlight=scope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    GeminiClient(host.applicationContext).dictate(selectedModel) { text, final ->
+                    GeminiClient(host.applicationContext).dictate(selectedModel,speechLanguage) { text, final ->
                         withContext(Dispatchers.Main) {
                             if (ticket==generation) {
                                 if (final) command=text
@@ -509,7 +510,12 @@ internal fun Home(host: Main) {
         if (askDictation) AlertDialog(
             onDismissRequest={ askDictation=false },
             title={ Text("Stream microphone audio to Google?") },
-            text={ Text("English, Hindi, Telugu or mixed speech. Google may use free-tier audio to improve products and human reviewers may see it. Only use public speech and a project with billing disabled. No screen is shared. Stop cancels. One final phrase becomes an editable draft.") },
+            text={ Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("Google may use free-tier audio to improve products and human reviewers may see it. Only use public speech and a project with billing disabled. No screen is shared. Stop cancels. One final phrase becomes an editable draft.")
+                for ((tag,label) in listOf("" to "Auto · mixed speech","en-IN" to "English (India)","hi-IN" to "हिन्दी","te-IN" to "తెలుగు")) {
+                    TextButton({ speechLanguage=tag }) { Text(if(tag==speechLanguage) "✓ $label" else label) }
+                }
+            } },
             confirmButton={ TextButton({ askDictation=false; dictate() }) { Text("Start transcription") } },
             dismissButton={ TextButton({ askDictation=false }) { Text("Cancel") } })
         if (askSpeech) AlertDialog(

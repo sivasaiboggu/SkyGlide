@@ -388,11 +388,11 @@ def rest(model, key, turn):
         connection.close()
 
 
-def speech_token(key):
+def speech_token(key, language=""):
     # A fixed, single-use speech grant. No caller-supplied model, prompt or media.
     setup = {"model": "models/" + cfg.TRANSCRIBE,
              "generationConfig": {"responseModalities": ["TEXT"]},
-             "inputAudioTranscription": {"languageCodes": [], "mode": "VERBATIM",
+             "inputAudioTranscription": {"languageCodes": [language] if language else [], "mode": "VERBATIM",
                  "customVocabulary": ["SkyGlide", "Gemini", "Notepad", "Chrome", "Microsoft Edge"]}}
     connection = http.client.HTTPSConnection(cfg.HOST, timeout=6)
     try:
@@ -429,11 +429,13 @@ def run(request, meter, source):
     if not isinstance(key,str) or key.lower().startswith("gemini-") or not re.fullmatch(r"[A-Za-z0-9._-]{20,200}", key):
         raise PreviewError("Check your Gemini API key in Settings.")
     if mode == "speechToken":
-        if set(request) != {"mode","key","approved18","billingOff"} or request["billingOff"] is not True:
+        language = request.get("language","")
+        if (set(request)-{"language"} != {"mode","key","approved18","billingOff"} or
+                request["billingOff"] is not True or language not in ("","en-IN","hi-IN","te-IN")):
             raise PreviewError("Confirm billing is off before preparing voice.")
         meter.reserve(cfg.TRANSCRIBE)
         try:
-            return speech_token(key)
+            return speech_token(key, language)
         finally:
             meter.completed(cfg.TRANSCRIBE)
     turn = Turn(request, source)

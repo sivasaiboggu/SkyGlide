@@ -114,10 +114,10 @@ internal class GeminiClient(private val app: Context) {
         finally { usage.edit().putLong("last",System.currentTimeMillis()).apply() }
     }
 
-    suspend fun dictate(selected:String, report:suspend (String,Boolean)->Unit) {
+    suspend fun dictate(selected:String, language:String="", report:suspend (String,Boolean)->Unit) {
         attempt(GeminiConfig.transcription) { key ->
             if (app.activeModel()!=selected) throw AccountFailure("Choose Gemini again.")
-            transcribeSession(app, selected, transport, key, report)
+            transcribeSession(app, selected, transport, key, report, language)
         }
     }
 
@@ -245,6 +245,7 @@ internal class GeminiClient(private val app: Context) {
             emit("video",media("image/jpeg",frame))
             if (voice==null) emit("text",goal + observation()) else {
                 var last=android.os.SystemClock.elapsedRealtime()
+                var lastSent=frame
                 var disconnected=false
                 voice.collect { bytes ->
                     if (disconnected) return@collect
@@ -252,8 +253,10 @@ internal class GeminiClient(private val app: Context) {
                     catch (_:IOException) { disconnected=true;return@collect }
                     if (android.os.SystemClock.elapsedRealtime()-last>=1000) {
                         val latest=fresh()
-                        try { emit("video",media("image/jpeg",latest)) }
-                        catch (_:IOException) { disconnected=true }
+                        if (!latest.contentEquals(lastSent)) {
+                            try { emit("video",media("image/jpeg",latest));lastSent=latest }
+                            catch (_:IOException) { disconnected=true }
+                        }
                         last=android.os.SystemClock.elapsedRealtime()
                     }
                 }

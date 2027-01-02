@@ -42,7 +42,7 @@ class GeminiMicrophone : Service() {
 
 /** PCM packet memory belongs to one turn. Reuse the same utterance for fallback. */
 internal class GeminiAudio(private val cue: Cue,private val show: suspend (String)->Unit) {
-    val bytes = ByteArray(16000*2*12)
+    val bytes = ByteArray(16000*2*45)
     private var size=0
     var started=false
         private set
@@ -79,6 +79,8 @@ internal class GeminiAudio(private val cue: Cue,private val show: suspend (Strin
                     if (trySend(bytes.copyOfRange(size,size+count)).isFailure)
                         throw AccountFailure("Audio interrupted. Check your connection and retry.")
                     size+=count
+                    if (size>=16000*2*12 && !boundary.hasSpeech())
+                        throw AccountFailure("No clear speech. Check your microphone.")
                     if (state==SpeechBoundary.State.COMPLETE) { finished=true;break }
                 }
                 if (!finished) throw AccountFailure(if (!boundary.hasSpeech()) "No clear speech. Check your microphone." else "Pause after a shorter request.")

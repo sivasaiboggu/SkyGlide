@@ -1,4 +1,4 @@
-"""Generate public speech only in memory and request a single speech-only grant."""
+"""Generate public speech only in memory and request one constrained grant per language."""
 import audioop
 import base64
 import io
@@ -43,12 +43,18 @@ def main():
         sys.exit("Missing repository secret")
     fixtures=[dict(lang=lang,expected=row[0],audio=synth(lang,row[index]))
               for index,lang in enumerate(("en-us","hi","te")) for row in CASES]
-    grant=run(dict(mode="speechToken",key=key,approved18=True,billingOff=True),Meter(":memory:"),iter(()))
-    # Neither espeak nor Node receives the API key. No shell, temp media or token arguments.
-    process=subprocess.run(["node","tests/public_speech.js"],cwd=ROOT,
-        input=json.dumps(dict(fixtures=fixtures,token=grant["token"])),text=True,
-        stderr=subprocess.DEVNULL,timeout=300)
-    sys.exit(process.returncode)
+    meter=Meter(":memory:")
+    failed=False
+    for lang,hint in [("en-us","en-IN"),("hi","hi-IN"),("te","te-IN")]:
+        grant=run(dict(mode="speechToken",key=key,approved18=True,billingOff=True,language=hint),meter,iter(()))
+        # Do not share the key with the synthesizer or the socket client.
+        payload=dict(fixtures=[f for f in fixtures if f["lang"]==lang],language=hint,token=grant["token"])
+        process=subprocess.run(["node","tests/public_speech.js"],cwd=ROOT,
+            input=json.dumps(payload),text=True,stderr=subprocess.DEVNULL,timeout=130)
+        if process.returncode not in (0,1):
+            sys.exit("Speech transport failed")
+        failed |= process.returncode!=0
+    sys.exit(int(failed))
 
 
 if __name__=="__main__":

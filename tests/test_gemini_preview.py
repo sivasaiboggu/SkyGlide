@@ -54,7 +54,7 @@ class PreviewTests(unittest.TestCase):
     @patch.object(g.http.client, "HTTPSConnection")
     def test_one_session_speech_grant(self, http):
         args = dict(mode="speechToken", approved18=True, billingOff=True, key="X"*32)
-        for change in [dict(approved18=False), dict(billingOff=1), dict(image=JPEG), dict(command="Go")]:
+        for change in [dict(approved18=False), dict(billingOff=1), dict(image=JPEG), dict(command="Go"), dict(language="unsafe")]:
             with self.assertRaises(g.PreviewError):
                 g.run({**args, **change}, self.meter, iter(()))
         http.assert_not_called()
@@ -78,6 +78,10 @@ class PreviewTests(unittest.TestCase):
         self.live.assert_not_called()
         self.rest.assert_not_called()
         connection.close.assert_called_once()
+        for language in ("hi-IN","te-IN","en-IN"):
+            g.run({**args,"language":language},self.meter,iter(()))
+            data=json.loads(connection.request.call_args.args[2])
+            self.assertEqual(data["bidiGenerateContentSetup"]["inputAudioTranscription"]["languageCodes"],[language])
 
     @patch.object(g.http.client, "HTTPSConnection")
     def test_speech_rejects_quota_redirects_and_untrusted_output(self, http):
@@ -348,7 +352,14 @@ class BoundaryTests(unittest.TestCase):
         turn.stream(events.append)
         self.assertEqual(sum("video" in e for e in events),1)
         with self.assertRaises(g.PreviewError):
-            g.Turn(request(command=""),iter(["frame "+JPEG]*12)).stream(lambda x: None)
+            g.Turn(request(command=""),iter(["frame "+JPEG]*c.MAX_FRAMES)).stream(lambda x: None)
+
+    def test_long_request_preserves_full_audio_until_silence(self):
+        turn = g.Turn(request(command=""),iter([PCM]*600+["end"]))
+        turn.stream(lambda x: None)
+        self.assertEqual(len(turn.pcm),600*1280)
+        with self.assertRaises(g.PreviewError):
+            g.Turn(request(command=""),iter([PCM]*(c.MAX_PACKETS+1)+["end"])).stream(lambda x: None)
 
     def test_review_can_only_increase(self):
         p = fixture()

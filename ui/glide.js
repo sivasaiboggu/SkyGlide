@@ -427,7 +427,7 @@ function resume(delay=200){
  if(!handsFree||mic||waitingVoice||waitingForInput||page!=='bar')return
  resumeTimer=setTimeout(()=>{if(handsFree&&!mic&&!waitingVoice&&page==='bar')listen(false,true)},delay)
 }
-async function listen(test=false,again=false,probe='',hold=false,grant=''){
+async function listen(test=false,again=false,probe='',hold=false,grant='',language=''){
  muted(false)
  if(probe!=='sample')endReplay()
  if(mic){if(!test)return cancel();await stopMic();feedback(page==='bar'?'Control computer':'Microphone stopped');return}
@@ -457,6 +457,7 @@ async function listen(test=false,again=false,probe='',hold=false,grant=''){
   const fail=message=>{if(session!==micSession)return;cancel();report(message,'Realtime voice')}
   try{
    const live=openVoice(key,{
+    language,
     ready:()=>session===micSession&&call('mic','on','realtime',device,'continuous',liveName==='Gemini'?'gemini':'','mixed').catch(()=>{if(stream===live)fail('Microphone unavailable.')}),
     interrupt:()=>{
      if(session!==micSession)return
@@ -504,11 +505,11 @@ $('route').onchange=()=>{
  $('command').focus()
 }
 // The single-use grant never enters a DOM input, settings or voice history.
-let speechGrant='',speechExpiry=0,speechTimer,speechGeneration=0
+let speechGrant='',grantLanguage='',speechExpiry=0,speechTimer,speechGeneration=0
 function dropSpeech(){
  ++speechGeneration
  clearTimeout(speechTimer)
- speechGrant='';speechExpiry=0
+ speechGrant='';grantLanguage='';speechExpiry=0
 }
 $('prepareSpeech').onclick=async e=>{
  const button=$('prepareSpeech'),label=$('geminiKeyStatus')
@@ -522,7 +523,8 @@ $('prepareSpeech').onclick=async e=>{
   button.disabled=true
   $('freeProject').checked=false
   label.textContent='Preparing speech only. Microphone off.'
-  const result=JSON.parse(await call('gemini','speechToken','speechOnly18BillingOff'))
+  const language=$('speechLanguage').value
+  const result=JSON.parse(await call('gemini','speechToken','speechOnly18BillingOff',language))
   if(generation!==speechGeneration||page!=='settings')return
   checkUnmetered()
   showUsage(result.usage)
@@ -534,7 +536,7 @@ $('prepareSpeech').onclick=async e=>{
   label.textContent=''
   await enter()
   if(generation!==speechGeneration||page!=='bar'||$('budgetLock').checked)return
-  speechGrant=result.token
+  speechGrant=result.token;grantLanguage=language
   speechExpiry=performance.now()+45000
   speechTimer=setTimeout(()=>{
    if(generation!==speechGeneration)return
@@ -550,10 +552,10 @@ function microphone(trustedTap=false){
  if(handsFree||$('bar').classList.contains('paused')||mic)return cancel()
  if(speechGrant){
   if(!trustedTap||page!=='bar'||running||review)return
-  const token=speechGrant,expired=performance.now()>=speechExpiry
+  const token=speechGrant,language=grantLanguage,expired=performance.now()>=speechExpiry
   dropSpeech()
   if(expired)return report('Speech session expired. Mic is local.','SkyGlide')
-  return listen(false,false,'',false,token)
+  return listen(false,false,'',false,token,language)
  }
  if($('geminiTaskNext').checked)return beginGuide({mode:'live',command:'',execute:true,task:true})
  if($('geminiNext').checked)return beginGuide({mode:'live',command:''})
@@ -662,7 +664,7 @@ async function beginGuide(request){
   running=false
   review={gemini:turn,id:epoch,picture:frame.image,expires:performance.now()+30000}
   const scope=turn.desktop?'visible apps across ALL displays':'this window'
-  const media=turn.command?scope+' and “'+turn.command+'”':'your mic and '+scope+' (up to 1 image/s for 12 s)'
+  const media=turn.command?scope+' and “'+turn.command+'”':'your mic and '+scope+' (up to 1 image/s for 45 s)'
   const provider={live:'Gemini Live with Flash-Lite fallback',flash:'Flash-Lite with backup',helium:'Gemini Helium'}[turn.mode]
   report('Send '+media+' to Google for '+provider+'? Google may use free-tier data to improve products. Human reviewers may see it. No personal, sensitive or confidential data. Only approve with project billing disabled. '+(turn.task?'Stop after 3 stalled attempts or press Stop at any time. Share a new image of this window and the last five action results after each step. Sensitive actions need approval.':turn.execute?'Run one action in this window. Sensitive actions need separate approval.':'Preview only.'),'Guide')
   if(turn.handoff)$('message').textContent+=' After verification, stop sharing and run locally — '+turn.handoff.local
@@ -874,7 +876,7 @@ async function guideVoice(turn){
   await call('gemini','listen',turn.view,device)
   if(turn!==guideTurn)return
   if(turn.ended)return
-  turn.voiceTimer=setTimeout(()=>guideFail(turn,'Microphone timed out. Try again.'),13000)
+  turn.voiceTimer=setTimeout(()=>guideFail(turn,'Microphone timed out. Try again.'),46000)
   async function frame(){
    if(turn!==guideTurn||turn.ended)return
    try{

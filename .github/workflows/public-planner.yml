@@ -25,7 +25,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python tests/public_planner.py
   android:
-    if: github.repository == 'sivasaiboggu/SkyGlide' && (startsWith(github.event.head_commit.message, '[live-android] ') || startsWith(github.event.head_commit.message, '[live-both] '))
+    if: github.repository == 'sivasaiboggu/SkyGlide' && (startsWith(github.event.head_commit.message, '[live-android] ') || startsWith(github.event.head_commit.message, '[live-voice-android] ') || startsWith(github.event.head_commit.message, '[live-both] '))
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -47,7 +47,16 @@ jobs:
           sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0' 'platform-tools'
           sdkmanager --install emulator --channel=0
           sdkmanager --install 'system-images;android-35;google_apis;x86_64' --channel=0
-          echo no | avdmanager create avd -n sg --package 'system-images;android-35;google_apis;x86_64'
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force -n sg --package 'system-images;android-35;google_apis;x86_64'
+          if [ ! -f "$ANDROID_AVD_HOME/sg.ini" ]; then
+            config=$(find "$HOME" "$RUNNER_TEMP" "$ANDROID_HOME" -name sg.ini -type f -print -quit)
+            test -n "$config"
+            export ANDROID_AVD_HOME="$(dirname "$config")"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x sg
           adb start-server
           "$ANDROID_HOME/emulator/emulator" -port 5554 -avd sg -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 </dev/null &
           emulator_pid=$!
@@ -68,7 +77,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python tests/android_public_planner.py
   speech:
-    if: github.repository == 'sivasaiboggu/SkyGlide' && (startsWith(github.event.head_commit.message, '[live-both] ') || startsWith(github.event.head_commit.message, '[live-speech] '))
+    if: github.repository == 'sivasaiboggu/SkyGlide' && (startsWith(github.event.head_commit.message, '[live-both] ') || startsWith(github.event.head_commit.message, '[live-speech] ') || startsWith(github.event.head_commit.message, '[live-voice-android] '))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

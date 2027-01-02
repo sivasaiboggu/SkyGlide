@@ -2,11 +2,11 @@
 const {translate}=require('../ui/desktop')
 const open=require('../ui/gemini-live')
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
-async function probe({fixtures,token}){
+async function probe({fixtures,token,language}){
  let start,active,failed=false
  const ready=new Promise(resolve=>{start=resolve})
  const client=open(token,{
-  ready:start,
+  language,ready:start,
   partial(){if(active&&active.partial==null)active.partial=Math.round(performance.now()-active.start)},
   heard(text){if(active)active.results.push(translate(text).trim().toLowerCase().replace(/[.!?।]+$/u,''))},
   interrupt(){if(active)active.interrupted=true},
@@ -24,7 +24,8 @@ async function probe({fixtures,token}){
     client.append(data.subarray(n,n+1280).toString('base64'))
     await delay(40)
    }
-   await delay(450)
+   for(let i=0;i<20&&!active.results.length&&!failed;i++)await delay(100)
+   await delay(250)
    const ok=!active.interrupted&&active.results.length===1&&active.results[0]===expected
    scores[lang]=(scores[lang]||0)+Number(ok)
    console.log('Synthetic',lang,expected,ok?'pass':'miss','finals',active.results.length,'first partial ms',active.partial??'missing')

@@ -60,3 +60,18 @@ test('Gemini Live rejects permanent keys and isolates final mic transcripts',()=
  client.append(audio)
  assert.equal(errors.length,1);assert.equal(socket.readyState,3)
 })
+
+test('single-language speech uses the same hint as the constrained grant',()=>{
+ for(const language of ['hi-IN','te-IN','en-IN']){
+  let socket,setup
+  class Fake {
+   constructor(){socket=this;this.readyState=1;this.bufferedAmount=0}
+   send(packet){setup=JSON.parse(packet).setup}
+   close(){}
+  }
+  const client=open('auth_tokens/mocksession',{language},Fake)
+  socket.onopen()
+  assert.deepEqual(setup.inputAudioTranscription.languageCodes,[language])
+  client.close()
+ }
+})

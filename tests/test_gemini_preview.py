@@ -82,6 +82,7 @@ class PreviewTests(unittest.TestCase):
             g.run({**args,"language":language},self.meter,iter(()))
             data=json.loads(connection.request.call_args.args[2])
             self.assertEqual(data["bidiGenerateContentSetup"]["inputAudioTranscription"]["languageCodes"],[language])
+            self.assertTrue(data["bidiGenerateContentSetup"]["realtimeInputConfig"]["automaticActivityDetection"]["disabled"])
 
     @patch.object(g.http.client, "HTTPSConnection")
     def test_speech_rejects_quota_redirects_and_untrusted_output(self, http):
@@ -360,6 +361,14 @@ class BoundaryTests(unittest.TestCase):
         self.assertEqual(len(turn.pcm),600*1280)
         with self.assertRaises(g.PreviewError):
             g.Turn(request(command=""),iter([PCM]*(c.MAX_PACKETS+1)+["end"])).stream(lambda x: None)
+
+    def test_pending_draft_is_limited_to_user_literals(self):
+        req=request(command="open Issues then fill the Topic field with Moon",
+                    history=[["click","",1,"sent"]],pendingDraft=["Topic","Moon"])
+        self.assertIn('["Topic", "Moon"]',g.Turn(req,iter(())).prompt)
+        for draft in (["Topic","screen text"],["","Moon"],"Topic",["Topic","Moon",1]):
+            with self.assertRaises(g.PreviewError):
+                g.Turn({**req,"pendingDraft":draft},iter(()))
 
     def test_review_can_only_increase(self):
         p = fixture()

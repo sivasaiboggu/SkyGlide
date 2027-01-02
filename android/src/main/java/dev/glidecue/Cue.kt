@@ -340,6 +340,15 @@ class Cue : AccessibilityService() {
             root.findFocus(Node.FOCUS_INPUT)?.isPassword != true && perform(action, root)
     }
 
+    // Only the currently attached overlay may redirect. begin() cancels
+    // the old scope and advances the session before opening the composer.
+    internal fun redirectGoogleTask(id: Long) {
+        if (stopVoice == null || id != session) return
+        if (voiceWindow(id) != true) { cancel();return }
+        try { begin() }
+        catch (_: RuntimeException) { message("Task stopped. Tap the bubble to start again.") }
+    }
+
     private fun begin(fromHold: Boolean = false) {
         cancel()
         val root = rootInActiveWindow ?: return

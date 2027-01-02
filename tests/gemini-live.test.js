@@ -75,3 +75,29 @@ test('single-language speech uses the same hint as the constrained grant',()=>{
   client.close()
  }
 })
+
+test('hinted speech keeps onset, closes on silence and reopens on the next utterance',()=>{
+ let socket
+ const messages=[]
+ class Fake{
+  constructor(){socket=this;this.readyState=1;this.bufferedAmount=0}
+  send(data){messages.push(JSON.parse(data))}
+  close(){}
+ }
+ const client=open('auth_tokens/mocksession',{language:'hi-IN',ready(){},error:assert.fail},Fake)
+ socket.onopen()
+ assert.equal(messages.shift().setup.realtimeInputConfig.automaticActivityDetection.disabled,true)
+ socket.onmessage({data:'{"setupComplete":{}}'})
+ const quiet=Buffer.alloc(1280).toString('base64'),speech=Buffer.alloc(1280,5).toString('base64')
+ for(let i=0;i<2;i++){
+  for(let k=0;k<25;k++)client.append(quiet)
+  assert.equal(messages.length,0)
+  client.append(speech);client.append(speech)
+  assert.ok(messages.shift().realtimeInput.activityStart)
+  assert.equal(messages.filter(m=>m.realtimeInput.audio?.data===speech).length,2)
+  for(let k=0;k<17;k++)client.append(quiet)
+  assert.ok(messages.pop().realtimeInput.activityEnd)
+  messages.length=0
+ }
+ client.close()
+})

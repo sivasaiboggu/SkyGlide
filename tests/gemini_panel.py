@@ -349,6 +349,7 @@ def check_gemini(browser):
     assert page.evaluate("sent.filter(x=>x[1]==='stage').map(x=>x.at(-1)).join('|')==='Section name|Survey group'")
     assert page.evaluate("sent.filter(x=>x[1]==='commit').length===2")
     page.click("#cancel")
+    assert page.evaluate("""sent.some(x=>x[1]==="next" && x.slice(-2).join("|")==="Survey group|Pine")""")
     print("PASS plain-language drafts require sharing consent and two readbacks")
     page.evaluate("sent.length=0;window.steps=[{type:'click',text:'Vanished',x:10,y:20},{type:'click',text:'Search',x:30,y:40},{type:'none'}]")
     submit("Gemini task click Search")

@@ -275,6 +275,12 @@ void handle(const char* id,vector<string>& a){
   string request="{\"mode\":"+quote(taskModel)+",\"key\":"+quote(key)+",\"approved18\":true,\"command\":"+
                  quote(taskGoal)+",\"stalled\":"+to_string(progress.stalled)+",\"image\":"+quote(jpeg)+",\"history\":["+recent+"]}";
   SecureZeroMemory(key.data(),key.size());
+  // A hint has no input authority. Copy only literal substrings of the
+  // original user command. Never send field contents or a model suggestion.
+  if(op=="next"&&!a[5].empty()&&!a[6].empty()&&taskGoal.find(a[5])!=string::npos&&taskGoal.find(a[6])!=string::npos){
+   request.pop_back();
+   request+=R"(,"pendingDraft":[)"+quote(a[5])+","+quote(a[6])+"]}";
+  }
   Action::spent=false;expires=GetTickCount64()+76000;
   active=make_shared<BundledPlan::PreviewStream>();
   launch(id,std::move(request),false);return;

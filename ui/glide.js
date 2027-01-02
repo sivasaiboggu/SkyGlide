@@ -858,7 +858,10 @@ async function executeAction(turn,approved){
       return await confirmedDestination(turn)
     }
    }
-   const raw=await call('gemini','next',turn.view,turn.goal)
+   const nextDraft=turn.drafts?.[turn.written]
+   const raw=nextDraft
+    ?await call('gemini','next',turn.view,turn.goal,nextDraft.field,nextDraft.value)
+    :await call('gemini','next',turn.view,turn.goal)
    if(guideTurn!==turn)return
    const followUp=JSON.parse(raw)
    showUsage(followUp.usage)

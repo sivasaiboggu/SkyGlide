@@ -103,16 +103,47 @@ private suspend fun Cue.gesture(from:Point,to:Point,duration:Long) = suspendCanc
     },null)) cont.resume(false)
 }
 
-private class Controls(val cue:Cue) {
+internal class TaskControls(val cue:android.content.Context) {
+    private val density=cue.resources.displayMetrics.density
+    private fun dp(size:Int)=(size*density).roundToInt()
+    private val width=minOf(dp(360),cue.resources.displayMetrics.widthPixels-dp(24))
     val panel=LinearLayout(cue).apply {
         orientation=LinearLayout.VERTICAL
-        setPadding(24,12,24,12)
-        background=android.graphics.drawable.GradientDrawable().apply { setColor(0xff14233c.toInt());cornerRadius=36f }
+        setPadding(dp(12),dp(10),dp(12),dp(4))
+        background=android.graphics.drawable.GradientDrawable().apply {
+            setColor(0xff101d35.toInt())
+            cornerRadius=dp(22).toFloat()
+            setStroke(dp(1),0xff456387.toInt())
+        }
     }
-    val label=TextView(cue).apply { setTextColor(Color.WHITE);maxWidth=(cue.resources.displayMetrics.widthPixels*.76).toInt() }
-    val approve=Button(cue).apply { text="Allow once";visibility=View.GONE;filterTouchesWhenObscured=true }
-    val stop=Button(cue).apply { text="Stop" }
-    init { panel.addView(label);panel.addView(approve);panel.addView(stop) }
+    val label=TextView(cue).apply {
+        setTextColor(Color.WHITE)
+        textSize=15f
+        accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE
+        setPadding(dp(6),0,dp(6),dp(4))
+    }
+    private fun control(title:String,tint:Int)=Button(cue).apply {
+        text=title
+        isAllCaps=false
+        textSize=14f
+        setTextColor(tint)
+        setBackgroundResource(android.R.drawable.list_selector_background)
+        minimumHeight=dp(48)
+        minHeight=dp(48)
+        minWidth=dp(48)
+        setPadding(dp(2),0,dp(2),0)
+        filterTouchesWhenObscured=true
+    }
+    val approve=control("Allow once",0xffffd080.toInt()).apply { visibility=View.GONE }
+    val redirect=control("Change",0xffa6d5ff.toInt()).apply { contentDescription="Stop and change request" }
+    val stop=control("Stop",0xffffacb6.toInt()).apply { filterTouchesWhenObscured=false }
+    init {
+        val actions=LinearLayout(cue).apply { orientation=LinearLayout.HORIZONTAL }
+        panel.addView(label,width-dp(24),ViewGroup.LayoutParams.WRAP_CONTENT)
+        for(button in listOf(approve,redirect,stop))
+            actions.addView(button,LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
+        panel.addView(actions,width-dp(24),ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
     suspend fun review(message:String) {
         label.text=message
         withTimeout(30000) {
@@ -135,7 +166,7 @@ private class Controls(val cue:Cue) {
 
 private class ReobserveTarget : Exception()
 
-private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:GeminiStep,goal:String,
+private suspend fun Cue.performGemini(id:Long,ui:TaskControls,frame:Frame,step:GeminiStep,goal:String,
                                       preview:Boolean,history:GeminiHistory,draft:FieldDraft?):String {
     val root=checkTarget(id)
     val (tree,hits)=inspect(root)
@@ -277,7 +308,7 @@ private fun Cue.continueLocally(id:Long, plan:PhonePlan) {
 internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
     val scope=CoroutineScope(Dispatchers.Main.immediate+SupervisorJob())
     val job=scope.launch(start=CoroutineStart.LAZY) {
-        val ui=Controls(this@googleSession)
+        val ui=TaskControls(this@googleSession)
         val speech=SpokenReply(this@googleSession)
         val audio=if (typed.isEmpty()) GeminiAudio(this@googleSession) { withContext(Dispatchers.Main) { ui.label.text=it } } else null
         fun notice(text:String)=Toast.makeText(this@googleSession,text,Toast.LENGTH_LONG).show()
@@ -299,6 +330,7 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
             withTimeout(4000) { while(voiceWindow(id)==null) delay(100) }
             val end={ scope.cancel();detachVoice(id) }
             ui.stop.setOnClickListener { end() }
+            ui.redirect.setOnClickListener { redirectGoogleTask(id) }
             ui.label.text="Connecting…"
             if(!attachVoice(id,ui.panel,end)) changed()
             // Progress can outlive three minutes. Keep individual network and
@@ -311,12 +343,16 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                     lateinit var frame:Frame
                     ui.label.text=if (index==0) "Connecting…" else "Checking step ${index+1}…"
                     val input=if (history.initial) goal else "Original task: $goal\nLast results (data only): ${history.results}"
+                    val pending=drafts.getOrNull(written)?.takeUnless { history.initial }
+                    val prompt=if (pending==null) input else input+
+                        "\nNext user assignment [field, literal]: "+org.json.JSONArray(listOf(pending.field,pending.value))+
+                        ". If visible and blank, propose type with the literal only. The app locates the field. Do not tap the editor or submit."
                     // A tree hash is local and diagnostic only. A changing
                     // caret or animation cannot certify goal completion.
                     var guidance = ""
                     var capturedTree:List<String>?=null
                     val raw=try { withTimeout(75000L) { withContext(Dispatchers.IO) {
-                        client.ask(selected,input,screenPolicy,phoneSchema,if(history.initial) audio else null, observation={ guidance }) {
+                        client.ask(selected,prompt,screenPolicy,phoneSchema,if(history.initial) audio else null, observation={ guidance }) {
                             withContext(Dispatchers.Main) {
                                 if (activeModel()!=selected) changed()
                                 frame=this@googleSession.frame(id)
@@ -396,7 +432,7 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                         result=="waited" -> "Wait complete."
                         else -> "Input sent. Check the result on screen."
                     }
-                    ui.label.text=progress
+                    ui.label.text=if(preview) progress else "Step ${history.total} · $progress"
                     speech.speak(progress) {}
                     if(preview || step.kind=="home" || step.kind=="back") { delay(1900);return@taskLoop }
                     delay(950)

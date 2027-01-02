@@ -18,9 +18,13 @@ sys.path.insert(0, str(ROOT))
 from desktop_agent import gemini_preview as planner
 
 
+class PracticeFailure(RuntimeError):
+    """Only fixed test assertions, never an external exception message."""
+
+
 def check(condition, reason):
     if not condition:
-        raise RuntimeError(reason)
+        raise PracticeFailure(reason)
 
 
 def authorize(turn, proposal, labels):
@@ -110,7 +114,12 @@ def trial(page, key, meter, scenario):
               Math.round((r.y+r.height/2)*1000/innerHeight)]})""")
         request = dict(mode="flash", key=key, approved18=True, command=goal,
                        image=base64.b64encode(image).decode("ascii"),history=history[-5:])
+        if history and written<len(turn.get("drafts",[])):
+            pending=turn["drafts"][written]
+            request["pendingDraft"]=[pending["field"],pending["value"]]
         response = planner.run(request, meter, iter(()))
+        print("LIVE proposal",response["proposal"]["status"],response["proposal"]["action"]["type"],
+              "review",response["proposal"]["needs_confirmation"],flush=True)
         check(response["proposal"]["status"]=="continue","Provider stopped without verified result")
         action = authorize(turn, response["proposal"], labels)
         turn = action["turn"]
@@ -165,6 +174,8 @@ def main():
                     try:
                         trial(page,key,meter,scenario)
                         passed += 1
+                    except PracticeFailure as exc:
+                        print("LIVE trial stopped",str(exc),flush=True)
                     except planner.PreviewError:
                         raise
                     except Exception as exc:

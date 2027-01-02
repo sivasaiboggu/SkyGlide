@@ -50,6 +50,8 @@ internal suspend fun transcribeSession(app: Context, selected: String, client: O
                 .put("inputAudioTranscription",JSONObject().put("languageCodes",if(language.isEmpty()) JSONArray() else JSONArray().put(language))
                     .put("mode","VERBATIM").put("customVocabulary",JSONArray(listOf(
                         "SkyGlide","Gemini","Chrome","Google Keep","Google Maps"))))
+            if(language.isNotEmpty()) setup.put("realtimeInputConfig",
+                JSONObject().put("automaticActivityDetection",JSONObject().put("disabled",true)))
             if (!webSocket.send(JSONObject().put("setup",setup).toString())) inbox.close()
         }
         override fun onMessage(webSocket:WebSocket,text:String) {
@@ -86,6 +88,12 @@ internal suspend fun transcribeSession(app: Context, selected: String, client: O
             val input=recording.recorder
             try {
                 report("",false)
+                val boundary=if(language.isEmpty()) null else SpeechBoundary()
+                fun signal(name:String) {
+                    if (!socket.send(JSONObject().put("realtimeInput",JSONObject().put(name,JSONObject())).toString()))
+                        throw AccountFailure("Speech connection interrupted. Please repeat.")
+                }
+                if (boundary!=null) signal("activityStart")
                 var route:Int?=null
                 while(isActive) {
                     val n=input.read(buffer,0,buffer.size,AudioRecord.READ_NON_BLOCKING)
@@ -96,10 +104,16 @@ internal suspend fun transcribeSession(app: Context, selected: String, client: O
                         route=it
                     }
                     ensureActive()
+                    val state=boundary?.feed(buffer,0,n)
+                    if (state==SpeechBoundary.State.CLIPPED) throw AccountFailure("Audio clipped. Move the microphone farther away.")
                     val audio=media("audio/pcm;rate=16000",if(n==buffer.size)buffer else buffer.copyOf(n))
                     if(socket.queueSize()>16384 || !socket.send(JSONObject().put("realtimeInput",
                             JSONObject().put("audio",audio)).toString()))
                         throw AccountFailure("Audio connection slow. Try local speech.")
+                    if (state==SpeechBoundary.State.COMPLETE) {
+                        signal("activityEnd")
+                        break
+                    }
                 }
             } finally {
                 buffer.fill(0)

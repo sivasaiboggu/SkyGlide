@@ -351,13 +351,14 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                     if (!validGeminiGoal(goal,preview) || privateText(goal) || voiceStopReason(goal)!=null)
                         throw AccountFailure("No clear action requested. Stopped.")
                     checkTarget(id)
-                    if (handoff!=null && targetLabel!=null && step.status=="done") {
+                    if (targetLabel!=null && written==drafts.size && step.status=="done") {
                         fun currentTarget()=observedControl(targetLabel,inspect(checkTarget(id)).second.map { it.label })
                         if (currentTarget()) {
                             delay(150)
                             ensureActive()
                             if (currentTarget()) {
-                                continueLocally(id,handoff.plan)
+                                if (handoff!=null) continueLocally(id,handoff.plan)
+                                else notice("The requested control is visible. No further input sent.")
                                 return@taskLoop
                             }
                         }

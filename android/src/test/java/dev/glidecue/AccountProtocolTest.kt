@@ -33,6 +33,13 @@ class AccountProtocolTest {
         assertFalse(supportedInput(16000,2,pcm))
         assertFalse(supportedInput(16000,1,android.media.AudioFormat.ENCODING_PCM_8BIT))
     }
+    @Test fun ordinaryFormsPreserveCaseAndRejectExtraInstructions() {
+        assertEquals(listOf(FieldDraft("Project","North Trail"),FieldDraft("Zone","East")),
+            fieldDrafts("Could you fill the Project field with North Trail then put East into the Zone field?"))
+        for (part in listOf("this","North and click Next","it from the screen","North and pay")) {
+            assertThrows(AccountFailure::class.java) { fieldDrafts("fill Project field with $part") }
+        }
+    }
     @Test fun orderedFieldDraftsAreBoundOnlyToUserAssignments() {
         val first="fill \"Survey group\" with \"North Trail\""
         assertEquals(listOf(FieldDraft("Survey group","North Trail"),FieldDraft("Planning zone","East")),
@@ -57,6 +64,8 @@ class AccountProtocolTest {
         assertFalse(observedControl(target,listOf("Public Archive","Public archive")))
         assertFalse(observedControl(target,listOf("Public archive copy")))
         assertNull(visibleGoal("Type until “Public archive” appears"))
+        assertEquals("Public archive",visibleGoal("Browse until Public archive is visible"))
+        assertEquals("Browse until Public archive appears",localHandoff("Browse until Public archive appears then open Google Keep and type North")?.command)
     }
     @Test fun modelCannotPromoteDeliveryToVerifiedSuccess() {
         val history = GeminiHistory()

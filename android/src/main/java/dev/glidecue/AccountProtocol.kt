@@ -31,9 +31,9 @@ internal fun pixel(value: Int, size: Int): Int {
 
 internal fun visibleGoal(command: String): String? {
     if (command.length > 500 || Regex("""(?i)^(type|write|enter|dictate)\b""").containsMatchIn(command.trim())) return null
-    val match = Regex("""(?i)\buntil\s+(?:"([^"]{1,80})"|“([^”]{1,80})”)\s+(?:appears|is visible|is shown)[.!?]?$""")
+    val match = Regex("""(?i)\buntil\s+(?:"([^"]{1,80})"|“([^”]{1,80})”|([\p{L}\p{M}0-9 _()-]{1,80}?))\s+(?:appears|is visible|is shown)[.!?]?$""")
         .find(command) ?: return null
-    return (match.groups[1] ?: match.groups[2])?.value?.trim()?.takeIf { it.isNotEmpty() }
+    return (match.groups[1] ?: match.groups[2] ?: match.groups[3])?.value?.trim()?.takeIf { it.isNotEmpty() }
 }
 
 internal data class LocalHandoff(val command:String,val plan:PhonePlan)
@@ -41,7 +41,7 @@ internal data class LocalHandoff(val command:String,val plan:PhonePlan)
 // Called only on the user's reviewed text. Keep the second app and literal
 // completely out of the provider prompt and the provider response parser.
 internal fun localHandoff(raw:String):LocalHandoff? {
-    val match=Regex("""(?i)^(.+?\buntil\s+(?:"[^"]{1,80}"|“[^”]{1,80}”)\s+(?:appears|is visible|is shown))[,\s]+(?:and\s+)?then\s+((?:open|launch)\s+.+)$""").matchEntire(raw.trim()) ?: return null
+    val match=Regex("""(?i)^(.+?\buntil\s+(?:"[^"]{1,80}"|“[^”]{1,80}”|[\p{L}\p{M}0-9 _()-]{1,80}?)\s+(?:appears|is visible|is shown))[,\s]+(?:and\s+)?then\s+((?:open|launch)\s+.+)$""").matchEntire(raw.trim()) ?: return null
     val (command,local)=match.destructured
     fun blocked():Nothing=throw AccountFailure("Use a public target and a supported local app action.")
     if (visibleGoal(command)==null || ordinaryScreenRequest(raw)?.second!=false ||

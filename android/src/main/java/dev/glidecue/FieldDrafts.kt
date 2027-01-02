@@ -33,6 +33,11 @@ internal data class FieldDraft(val field:String, val value:String) {
 
 private val fieldFirst=Regex("""(?i)(?:please )?(?:fill|set) (?:the )?(?:field )?"([^"\\]{1,60})" (?:with|to) "([^"\\]{1,120})"[.!]?""")
 private val valueFirst=Regex("""(?i)(?:please )?(?:put|type|enter|write) "([^"\\]{1,120})" (?:in|into) (?:the )?(?:field )?"([^"\\]{1,60})"[.!]?""")
+// With no quotes, require explicit boundaries. Do not interpret trailing
+// instructions as the user's field value, or infer missing text from a page.
+private val plainField=Regex("""(?i)(?:(?:can|could|would) you )?(?:please )?fill (?:the )?([\p{L}\p{M}0-9 ]{1,60}?) field with ([\p{L}\p{M}0-9 -]{1,120})[.!?]?""")
+private val plainValue=Regex("""(?i)(?:(?:can|could|would) you )?(?:please )?put ([\p{L}\p{M}0-9 -]{1,120}?) (?:in|into) (?:the )?([\p{L}\p{M}0-9 ]{1,60}) field[.!?]?""")
+private val ambiguousDraft=Regex("""(?i)\b(and|or|if|unless|instead|except|without|not|never|from|click|tap|copy|paste|screen|this|that|there|it|into|in|with|field|stop|cancel)\b""")
 private val fieldName=Regex("""[\p{L}\p{M}][\p{L}\p{M}\p{N} ._()-]*""")
 private val protectedField=Regex("""(?i)\b(card|bank|key|pin|cvv|verification|token|account|login|payment|address|phone|secret|credentials|install|upload|submit|send|pay|delete)\b|://""")
 
@@ -47,8 +52,8 @@ internal fun fieldDrafts(typed:String):List<FieldDraft> {
     if (typed.isBlank() || typed.length>500) return emptyList()
     val assignments=mutableListOf<FieldDraft>()
     for (part in typed.trim().split(Regex("""(?i)\s+(?:and\s+)?then\s+"""))) {
-        val direct=fieldFirst.matchEntire(part)
-        val reverse=valueFirst.matchEntire(part)
+        val direct=fieldFirst.matchEntire(part) ?: plainField.matchEntire(part)
+        val reverse=valueFirst.matchEntire(part) ?: plainValue.matchEntire(part)
         if (direct==null && reverse==null) {
             if (assignments.isNotEmpty()) throw AccountFailure("Keep the draft at the end of this task.")
             continue
@@ -56,6 +61,8 @@ internal fun fieldDrafts(typed:String):List<FieldDraft> {
         val groups=(direct ?: requireNotNull(reverse)).groupValues
         val field=groups[if (direct!=null) 1 else 2]
         val value=groups[if (direct!=null) 2 else 1]
+        if ('"' !in part && ambiguousDraft.containsMatchIn("$field $value"))
+            throw AccountFailure("Use quotes around the field and exact draft.")
         if (!fieldName.matches(field) || field.trim()!=field || value.trim()!=value || value.isBlank() ||
             privateText(part) || protectedField.containsMatchIn(part) || !safeToInvoke(part) ||
             Risk.entries.any { it.matches(part) } || assignments.any { it.field.equals(field,true) } ||

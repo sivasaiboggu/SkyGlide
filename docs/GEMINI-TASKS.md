@@ -137,3 +137,11 @@ On the development branch, try a public browser page with a uniquely labelled co
 Check the proposed handoff before sharing. The screen planner receives the first part of the request. The remaining actions come from the original text only. SkyGlide checks the control twice, ends sharing and uses its local runner. Notepad must have a blank editor. Android needs a supported installed application, quick navigation and a blank note intent for note creation. Android can refuse a background launch. Some apps autosave.
 
 A short wait or a missing control can lead to another observation. Missing targets cannot authorize input. A third consecutive miss ends the task. Android has a timeout for each provider request and each review. Progress does not expire just because three minutes have passed. Usage caps still apply.
+
+### Plain-language field assignments
+
+In a public practice form, try “Could you fill the Project field with North Trail then put East into the Zone field?” Review the sharing scope first. The original command supplies the exact labels and values. The planner cannot substitute other text or submit the form. Use quoted assignments for values with punctuation or ambiguous connecting words. A delay on a slow page counts toward the stall guard and preserves the pending instruction.
+
+The branch-only live probes use generated practice content and the free project. Windows checks navigation, unquoted drafting, ordered assignments, an untrusted instruction in the page, asynchronous reveal and a changed field order. Each scenario runs three times. Android checks three navigation and drafting trials in a disposable activity. These are narrower than the independent cross-app task matrix.
+
+The live speech check sends 30 synthetic utterances in memory through a single constrained Gemini session. It measures exact final command routing using the Windows listener. It cannot measure accent coverage or device microphone quality. The test never executes a voice command. Generated voice and test page data may be used by Google for product improvement and seen by human reviewers on the free tier.

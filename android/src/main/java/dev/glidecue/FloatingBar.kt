@@ -393,6 +393,16 @@ class Request : ComponentActivity() {
         // No fallback after dispatch. Routines and generated instructions cannot start sharing.
         val fallback=if (routine==null && model in GeminiConfig.models && android.os.Build.VERSION.SDK_INT>=30)
             ordinaryScreenRequest(raw) else null
+        if (fallback!=null && raw.contains("field",ignoreCase=true)) {
+            val named=try { fieldDrafts(raw).isNotEmpty() } catch (failure:AccountFailure) {
+                hint=failure.message ?: "Use a clear public draft."
+                return
+            }
+            if (named) {
+                geminiConsent(fallback.first,fallback.second)
+                return
+            }
+        }
         if (fallback!=null && ((isSequence(words) && phoneStages(words)==null) || words.length>200)) {
             geminiConsent(fallback.first,fallback.second)
             return

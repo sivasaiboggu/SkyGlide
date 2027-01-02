@@ -216,3 +216,17 @@ test('page loading consumes an attempt but preserves user instruction order',()=
   assert.ok(guide.taskPlan(turn,proposal('click','Search'),controls,policy).routine)
  }
 })
+
+test('ordinary forms need an explicit field and a literal with no inferred data',()=>{
+ const command='Could you fill the Project field with North Trail then put East into the Zone field?'
+ assert.deepEqual(guide.draftContract(command,policy),[{field:'Project',value:'North Trail'},{field:'Zone',value:'East'}])
+ for(const value of ['this','North and click Next','it from the screen','North and pay'])
+  assert.throws(()=>guide.draftContract('fill Project field with '+value,policy))
+ assert.throws(()=>guide.taskPlan({command,task:true},proposal('type','Rewritten'),[],policy))
+})
+
+test('plain visible goals preserve the original label across a local continuation',()=>{
+ const q='Browse until Trail index is visible'
+ assert.equal(guide.visibleGoal(q),'Trail index')
+ assert.equal(guide.handoff(q+' then open Notepad then type North',policy,require('../ui/tasks')).command,q)
+})

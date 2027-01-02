@@ -718,14 +718,15 @@ async function finishAction(turn,p,status,receipt){
  }
 }
 async function stageAction(turn,p){
- if(turn.task&&turn.handoff&&p.status==='done'){
+ if(turn.task&&p.status==='done'&&GeminiGuide.visibleGoal(turn.command)&&!GeminiGuide.draftContract(turn.command,Routing).length){
+  turn.proposal=p
   const target=GeminiGuide.visibleGoal(turn.command)
   for(let n=0;n<2;n++){
    if(n)await new Promise(resolve=>setTimeout(resolve,150))
    if(guideTurn!==turn||turn.id!==epoch)return
    const labels=await call('gemini','labels',turn.view)
    if(guideTurn!==turn||turn.id!==epoch)return
-   if(!GeminiGuide.observed(target,labels))return finishAction(turn,p,'Stopped','Target not visible. No handoff.')
+   if(!GeminiGuide.observed(target,labels))return finishAction(turn,p,'Stopped',turn.handoff?'Target not visible. No handoff.':'The requested control could not be verified.')
   }
   return confirmedDestination(turn)
  }
@@ -2491,7 +2492,7 @@ async function run(text,spoken=false){
    throw Error('Enable Gemini screen tasks for the first window or run the local steps separately.')
   }
   const seek=normalized.match(/^scroll (?:((?:up|down)) )?(?:until (?:you (?:see|find) )?|to )(.{1,70}?)[.!?]*$/i)
-  if(seek&&!/^(?:the )?(?:top|bottom)$/i.test(seek[2]))return await seekControl(seek[2],seek[1]?.toLowerCase()||'down',id)
+  if(seek&&!/^(?:the )?(?:top|bottom)$/i.test(seek[2]))return await seekControl(GeminiGuide.visibleGoal(normalized)||seek[2],seek[1]?.toLowerCase()||'down',id)
   const guided=normalized.match(/^(assist me|guide me)[ ,:]+(.+)$/i)
   if(guided)return await assist(guided[2],id,/^guide/i.test(guided[1])||Engine.teaching(guided[2]))
   const style=normalized.match(/^(?:(?:set|change) (?:the )?)?(cursor speed|label colou?r|text colou?r|background colou?r) (?:to )?(fast|normal|slow|blue|yellow|white|green|black)[.!?]*$/i)
@@ -2548,7 +2549,7 @@ async function run(text,spoken=false){
    if(Tasks.blocked.test(intent.value))throw Error('Keep sensitive information out of voice drafts.')
    return await sequence([{kind:'open',value:'notepad'},Engine.check({kind:'type',value:intent.value})],normalized,id)
   }
-  if(!spoken&&text.includes('"')&&GeminiGuide.draftContract(text,Routing).length){
+  if((text.includes('"')||/\bfield\b/i.test(text))&&GeminiGuide.draftContract(text,Routing).length){
    const next=await ordinaryScreenRequest(text,id)
    if(id!==epoch)return
    if(next)return await beginGuide(next)

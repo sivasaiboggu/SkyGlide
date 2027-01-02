@@ -133,11 +133,15 @@ const GeminiGuide=(()=>{
   for(const clause of clauses){
    const match=clause.match(/^(?:please )?(?:fill|set) (?:the )?(?:field )?"([^"\\]{1,60})" (?:with|to) "([^"\\]{1,120})"[.!]?$/iu)
    const reverse=clause.match(/^(?:please )?(?:put|type|enter|write) "([^"\\]{1,120})" (?:in|into) (?:the )?(?:field )?"([^"\\]{1,60})"[.!]?$/iu)
-   if(!match&&!reverse){
+   const direct=match||clause.match(/^(?:(?:can|could|would) you )?(?:please )?fill (?:the )?([\p{L}\p{M}0-9 ]{1,60}?) field with ([\p{L}\p{M}0-9 -]{1,120})[.!?]?$/iu)
+   const inverse=reverse||clause.match(/^(?:(?:can|could|would) you )?(?:please )?put ([\p{L}\p{M}0-9 -]{1,120}?) (?:in|into) (?:the )?([\p{L}\p{M}0-9 ]{1,60}) field[.!?]?$/iu)
+   if(!direct&&!inverse){
     if(drafts.length)throw Error('Keep the draft at the end of this task.')
     continue
    }
-   const field=match?match[1]:reverse[2],value=match?match[2]:reverse[1]
+   const field=direct?direct[1]:inverse[2],value=direct?direct[2]:inverse[1]
+   if(!match&&!reverse&&/\b(and|or|if|unless|instead|except|without|not|never|from|click|tap|copy|paste|screen|this|that|there|it|into|in|with|field|stop|cancel)\b/i.test(field+' '+value))
+    throw Error('Use quotes around the field and exact draft.')
    if(!field.trim()||field.trim()!==field||!value.trim()||value.trim()!==value||
       !/^[\p{L}\p{M}][\p{L}\p{M}\p{N} ._()-]*$/u.test(field)||
       /[\x00-\x1f\u202a-\u202e\u2066-\u2069@]|:\/\/|\d{5}|\b(?:card|bank|key|pin|cvv|verification|token|account|login|payment|address|phone|secret|credentials|install|upload|submit|send|pay|delete)\b/i.test(clause)||
@@ -200,13 +204,13 @@ const GeminiGuide=(()=>{
  // content can only stop the session. It cannot supply another instruction.
  function visibleGoal(command){
   if(!command||command.length>500||/^(?:type|write|enter|dictate)\b/i.test(command.trim()))return ''
-  const m=command.match(/\buntil\s+(?:"([^"]{1,80})"|“([^”]{1,80})”)\s+(?:appears|is visible|is shown)[.!?]?$/iu)
-  return (m?.[1]||m?.[2]||'').trim()
+  const m=command.match(/\buntil\s+(?:"([^"]{1,80})"|“([^”]{1,80})”|([\p{L}\p{M}0-9 _()-]{1,80}?))\s+(?:appears|is visible|is shown)[.!?]?$/iu)
+  return (m?.[1]||m?.[2]||m?.[3]||'').trim()
  }
  // Parse only the original user request. No planner output is accepted
  // as the next application, action or literal. Never share the local tail.
  function handoff(raw,policy,tasks){
-  const match=raw.trim().match(/^(.+?\buntil\s+(?:"[^"]{1,80}"|“[^”]{1,80}”)\s+(?:appears|is visible|is shown))[,\s]+(?:and\s+)?then\s+((?:open|launch)\s+.+)$/iu)
+  const match=raw.trim().match(/^(.+?\buntil\s+(?:"[^"]{1,80}"|“[^”]{1,80}”|[\p{L}\p{M}0-9 _()-]{1,80}?)\s+(?:appears|is visible|is shown))[,\s]+(?:and\s+)?then\s+((?:open|launch)\s+.+)$/iu)
   if(!match)return null
   const [,command,local]=match
   const fail=()=>{throw Error('Use a public target and an explicit safe local app action.')}

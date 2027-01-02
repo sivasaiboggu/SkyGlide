@@ -722,6 +722,21 @@ async function stageAction(turn,p){
  const labels=a.text&&GeminiGuide.pointer(a.type)?await call('gemini','labels',turn.view):[]
  if(guideTurn!==turn)return
  const step=GeminiGuide.taskPlan(turn,p,labels,Routing)
+ // A named control may have disappeared while the provider was thinking.
+ // Do not dispatch stale coordinates, consume a clause or replay a prior input.
+ if(turn.task&&step.kind==='click'&&a.text&&labels.length&&!GeminiGuide.matchLabel(a.text,labels)){
+  turn.missing=(turn.missing||0)+1
+  if(turn.missing>=3)throw Error('The requested control was missing on three checks. Check the page or redirect the task.')
+  report('Control missing. Checking the page again…','Thinking')
+  await new Promise(resolve=>setTimeout(resolve,turn.missing*450))
+  if(guideTurn!==turn||turn.id!==epoch)return
+  const raw=await call('gemini','refresh',turn.view,turn.goal)
+  if(guideTurn!==turn||turn.id!==epoch)return
+  const next=JSON.parse(raw)
+  showUsage(next.usage)
+  if(next.error)return await pauseQuota(turn,next)
+  return await stageAction(turn,next.proposal)
+ }
  const [x,y]=step.point||[0,0]
  const actual=await call('gemini','stage',turn.view,step.kind,x,y,step.value,...(step.field?[step.field]:[]))
  if(guideTurn!==turn)return
@@ -781,6 +796,7 @@ async function executeAction(turn,approved){
   if(result==='verified')turn.verified=(turn.verified||0)+1
   const status=result==='verified'?'Text verified':result==='waited'?'Wait complete':'Input sent · '+turn.step.kind.replace('_',' ')
   if(turn.task){
+   if(result!=='waited')turn.missing=0
    turn.completed.push(turn.step.signature)
    if(turn.step.field){
     if(result!=='verified')throw Error('Field readback failed. Check the draft before retrying.')

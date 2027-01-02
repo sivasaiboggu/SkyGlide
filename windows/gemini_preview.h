@@ -40,10 +40,10 @@ bool task=false,quotaUsed=false;
 ULONGLONG retryAt=0;
 string taskGoal,taskModel;
 vector<string> history;
-size_t taskSteps=0;
+size_t taskSteps=0,missingTargets=0;
 TaskProgress progress;
 void stop(){
- task=false;quotaUsed=false;retryAt=0;taskGoal.clear();taskModel.clear();history.clear();taskSteps=0;progress={};
+ task=false;quotaUsed=false;retryAt=0;taskGoal.clear();taskModel.clear();history.clear();taskSteps=missingTargets=0;progress={};
  Action::reset();
  if(viewId>=0&&viewId==ticket)++ticket;
  if(allDisplays)DesktopFrames::clear();
@@ -226,14 +226,21 @@ void handle(const char* id,vector<string>& a){
   launch(id,std::move(request),false);return;
  }
  const bool retry=op=="retry"&&task&&retryAt&&GetTickCount64()>=retryAt&&!markerAllowed&&!quotaUsed&&!Action::spent&&!taskGoal.empty();
+ const bool refresh=op=="refresh"&&task&&markerAllowed&&!Action::spent&&!retryAt;
  if(task&&Action::enabled&&!Action::pending&&!active&&
-    ((op=="next"&&Action::spent&&!markerAllowed)||retry)){
+    ((op=="next"&&Action::spent&&!markerAllowed)||retry||refresh)){
   auto abortTask=[&](){stop();bad("Window, input or task changed. Stopped.");};
   // A trusted Resume click renews the input timestamp, not the task
   // authority. Require the same target and a fresh capture below.
   if(retry){
    if(!GetLastInputInfo(&Action::consent)){abortTask();return;}
    quotaUsed=true;retryAt=0;markerAllowed=false;
+  }
+  if(refresh){
+   if(!Action::idle()||++missingTargets>=3){abortTask();return;}
+   markerAllowed=false;
+   if(history.size()==5)history.erase(history.begin());
+   history.push_back("[\"click\",\"\","+to_string(++taskSteps)+",\"missing\"]");
   }
   if((history.empty()&&!retry)||a[4].empty()||a[4].size()>2000||
      (!taskGoal.empty()&&taskGoal!=a[4])||!Action::idle()){abortTask();return;}
@@ -271,6 +278,7 @@ void handle(const char* id,vector<string>& a){
   if(op!="stage"&&result!="pending"){
    if(task){
     auto& s=*Action::pending;
+    if(result!="waited")missingTargets=0;
     if(history.size()==5)history.erase(history.begin());
     history.push_back("["+quote(s.kind)+","+quote(s.kind=="type"?"":s.value)+","+
       to_string(++taskSteps)+","+quote(result)+"]");

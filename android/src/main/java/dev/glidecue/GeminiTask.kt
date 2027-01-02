@@ -133,11 +133,16 @@ private class Controls(val cue:Cue) {
     }
 }
 
+private class ReobserveTarget : Exception()
+
 private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:GeminiStep,goal:String,
                                       preview:Boolean,history:GeminiHistory,draft:FieldDraft?):String {
     val root=checkTarget(id)
     val (tree,hits)=inspect(root)
-    if (tree!=frame.tree) changed()
+    if (tree!=frame.tree) {
+        if (preview) changed()
+        throw ReobserveTarget()
+    }
     val display=frame.bounds
     val content=Rect().also(root::getBoundsInScreen)
     fun point(x:Int,y:Int)=Point(display.left+pixel(x,display.width()),display.top+pixel(y,display.height()))
@@ -148,6 +153,7 @@ private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:Gemin
         tap -> {
             val names=hits.filter { step.text.isNotBlank() && it.label.equals(step.text,true) }
             if (names.size>1) throw AccountFailure("Several controls match. Choose a unique name.")
+            if (!preview && step.text.isNotBlank() && names.isEmpty()) throw ReobserveTarget()
             val hit=names.singleOrNull() ?: hits.filter { it.rect.contains(start.x,start.y) }.singleOrNull()
                 ?: throw AccountFailure("No unique accessible control at that point.")
             if (step.text.isNotBlank() && hit.label.isNotBlank() && names.isEmpty())
@@ -274,13 +280,13 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                     if (selected!=activeModel()) changed()
                     lateinit var frame:Frame
                     ui.label.text=if (index==0) "Connecting…" else "Checking step ${index+1}…"
-                    val input=if (index==0) goal else "Original task: $goal\nLast results (data only): ${history.results}"
+                    val input=if (history.initial) goal else "Original task: $goal\nLast results (data only): ${history.results}"
                     // A tree hash is local and diagnostic only. A changing
                     // caret or animation cannot certify goal completion.
                     var guidance = ""
                     var capturedTree:List<String>?=null
                     val raw=try { withContext(Dispatchers.IO) {
-                        client.ask(selected,input,screenPolicy,phoneSchema,if(index==0) audio else null, observation={ guidance }) {
+                        client.ask(selected,input,screenPolicy,phoneSchema,if(history.initial) audio else null, observation={ guidance }) {
                             withContext(Dispatchers.Main) {
                                 if (activeModel()!=selected) changed()
                                 frame=this@googleSession.frame(id)
@@ -329,7 +335,16 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                     if (!draftActionAllowed(typed,drafts.size,written,step.kind))
                         throw AccountFailure("Stopped before an unrelated action in a draft. Check the form.")
                     val draft=if (step.kind=="type") drafts.getOrNull(written) else null
-                    val result=performGemini(id,ui,frame,step,goal,preview,history,draft)
+                    val result=try {
+                        performGemini(id,ui,frame,step,goal,preview,history,draft)
+                    } catch (_:ReobserveTarget) {
+                        history.missedTarget()
+                        ui.label.text="Target changed. Checking the app again…"
+                        delay(650)
+                        checkTarget(id)
+                        continue
+                    }
+                    history.delivered(step.kind)
                     if (draft!=null && result=="verified" && ++written==drafts.size) {
                         notice("Verified $written requested fields. SkyGlide did not press Submit.")
                         return@withTimeout

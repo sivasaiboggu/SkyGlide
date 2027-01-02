@@ -421,6 +421,13 @@ class TaskContext(unittest.TestCase):
         self.assertEqual(body["contents"][0]["parts"][-1]["inlineData"]["mimeType"], "audio/wav")
 
 
+    def test_missing_control_replan_is_not_a_dispatch(self):
+        args = request(history=[["click","",1,"missing"]])
+        self.assertIn("No click was sent",g.Turn(args,iter(())).prompt)
+        for action in [["type","",1,"missing"],["click","arbitrary",1,"missing"]]:
+            with self.assertRaises(g.PreviewError):
+                g.Turn(request(history=[action]),iter(()))
+
     def test_long_tasks_and_recovery(self):
         history = [["scroll", "down", i, "sent"] for i in range(40,45)]
         turn = g.Turn(request(history=history, stalled=2), iter(()))

@@ -89,6 +89,22 @@ class AccountProtocolTest {
         }
         assertThrows(IllegalArgumentException::class.java) { pixel(-1,100) }
     }
+    @Test fun missingTargetDoesNotSpendAnActionOrReplaySpeech() {
+        val history=GeminiHistory()
+        assertTrue(history.initial)
+        history.missedTarget()
+        assertFalse(history.initial)
+        history.delivered("wait")
+        history.missedTarget()
+        assertEquals(0,history.total)
+        assertThrows(AccountFailure::class.java) { history.missedTarget() }
+        val next=GeminiHistory()
+        next.missedTarget()
+        assertTrue(next.allow("tap Library"))
+        next.delivered("tap")
+        repeat(2) { next.missedTarget() }
+        assertEquals(1,next.total)
+    }
     @Test fun boundedMemoryAndRecovery() {
         val history = GeminiHistory()
         assertTrue(history.allow("tap Search"))

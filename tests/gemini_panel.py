@@ -60,7 +60,7 @@ def check_gemini(browser):
             window.quota=false
             return JSON.stringify({error:'Usage limit reached',retryAfter:1})
           }
-          if(op==='gemini'&&(arg==='next'||arg==='retry'||args.at(-1)==='acceptTask18')){
+          if(op==='gemini'&&(arg==='next'||arg==='retry'||arg==='refresh'||args.at(-1)==='acceptTask18')){
             if(arg==='start'&&window.voiceTask)await new Promise(resolve=>window.endVoice=resolve)
             const action=window.steps.shift()
             return JSON.stringify({model:'Fixture',proposal:{action,transcribed_command:window.voiceTask?'zoom in':'Click Send',
@@ -336,6 +336,19 @@ def check_gemini(browser):
     assert page.evaluate("sent.filter(x=>x[1]==='commit').length===2 && sent.filter(x=>x[1]==='next').length===1")
     page.click("#cancel")
     print("PASS verified field assignments stop without submit")
+    page.evaluate("sent.length=0;window.steps=[{type:'click',text:'Vanished',x:10,y:20},{type:'click',text:'Search',x:30,y:40},{type:'none'}]")
+    submit("Gemini task click Search")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("could not verify the whole task")
+    assert page.evaluate("sent.filter(x=>x[1]==='refresh').length===1&&sent.filter(x=>x[1]==='stage').length===1&&sent.filter(x=>x[1]==='commit').length===1")
+    page.click("#cancel")
+    page.evaluate("sent.length=0;window.steps=Array(3).fill({type:'click',text:'Vanished',x:10,y:20})")
+    submit("Gemini task click Search")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("missing on three checks")
+    assert page.evaluate("sent.filter(x=>x[1]==='refresh').length===2&&!sent.some(x=>['stage','commit'].includes(x[1]))")
+    page.click("#cancel")
+    print("PASS replan without input on missing control, third miss stops")
     for event in ("micRetry", "geminiEnd"):
         page.evaluate("window.voiceTask=true;window.steps=[{type:'zoom_in',text:''},{type:'none'}];sent.length=0")
         page.click("#gear")

@@ -65,6 +65,16 @@ internal class GeminiHistory {
     }
     val results = mutableListOf<String>()
     private var readbacks = 0
+    private var missing = 0
+    val initial get() = total == 0 && missing == 0
+
+    // Reobserve before dispatch only. A miss cannot advance a user clause
+    // or return the session to the recording branch.
+    fun missedTarget() {
+        if (++missing >= 3) throw AccountFailure("The target changed or was missing on three checks. Check the app or redirect the task.")
+        record("Target missing or changed. No input sent. Check the new view and choose another visible route.")
+    }
+    fun delivered(kind:String) { if (kind!="wait") missing=0 }
     fun outcome(status: String): String = when {
         status != "done" -> "Task stopped. Check the screen before retrying."
         total == 0 -> "No input was sent. Check the target and try again."

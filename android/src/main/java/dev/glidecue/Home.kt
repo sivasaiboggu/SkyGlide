@@ -512,7 +512,7 @@ internal fun Home(host: Main) {
             title={ Text("Stream microphone audio to Google?") },
             text={ Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Google may use free-tier audio to improve products and human reviewers may see it. Only use public speech and a project with billing disabled. No screen is shared. Stop cancels. One final phrase becomes an editable draft.")
-                for ((tag,label) in listOf("" to "Auto · mixed speech","en-IN" to "English (India)","hi-IN" to "हिन्दी","te-IN" to "తెలుగు")) {
+                for ((tag,label) in listOf("" to "Auto · mixed speech","en-IN" to "English (India)","en-US" to "English (US)","hi-IN" to "हिन्दी","te-IN" to "తెలుగు")) {
                     TextButton({ speechLanguage=tag }) { Text(if(tag==speechLanguage) "✓ $label" else label) }
                 }
             } },

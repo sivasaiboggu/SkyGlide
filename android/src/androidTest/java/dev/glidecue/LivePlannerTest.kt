@@ -133,7 +133,11 @@ class LivePlannerTest {
                         check(node.performAction(Node.ACTION_CLICK))
                         settle()
                         scene.onActivity { assertEquals(target,selected);assertTrue(box.isShown) }
-                        val type=plan("Original task: $goal\nLast results (data only): [1 tap delivered]")
+                        val history=GeminiHistory()
+                        check(history.allow("tap $target"))
+                        history.delivered(tap.kind,goal.substringBefore(" then "))
+                        history.record("1 tap delivered")
+                        val type=plan(planningPrompt(goal,history,draft))
                         check(type.kind=="type" && type.text==draft.value)
                         val editor=requireNotNull(draft.resolve(root()))
                         check(draft.write(root(),editor))

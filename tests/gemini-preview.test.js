@@ -230,3 +230,11 @@ test('plain visible goals preserve the original label across a local continuatio
  assert.equal(guide.visibleGoal(q),'Trail index')
  assert.equal(guide.handoff(q+' then open Notepad then type North',policy,require('../ui/tasks')).command,q)
 })
+
+test('matching a field on the wrong page cannot skip requested navigation',()=>{
+ const turn={task:true,command:'Please open Library then fill the Topic field with North'}
+ assert.throws(()=>guide.taskPlan(turn,proposal('type','North'),[],policy),/navigation has not run/)
+ const step=guide.taskPlan(turn,proposal('click','Library'),[['Library',240,170]],policy)
+ turn.completed.push(step.signature)
+ assert.equal(guide.taskPlan(turn,proposal('type','North'),[],policy).field,'Topic')
+})

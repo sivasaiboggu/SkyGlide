@@ -167,7 +167,7 @@ void handle(const char* id,vector<string>& a){
   if(op=="speechToken"&&a[3]=="speechOnly18BillingOff"&&!listening&&viewId<0){
    auto key=readKey();
    if(key.empty()){bad("Save a Gemini key before preparing speech.");return;}
-   if(!a[4].empty()&&a[4]!="en-IN"&&a[4]!="hi-IN"&&a[4]!="te-IN"){
+   if(!a[4].empty()&&a[4]!="en-IN"&&a[4]!="en-US"&&a[4]!="hi-IN"&&a[4]!="te-IN"){
     SecureZeroMemory(key.data(),key.size());bad("Unsupported speech language.");return;
    }
    string request=R"({"mode":"speechToken","approved18":true,"billingOff":true,"language":)"+quote(a[4])+R"(,"key":)"+quote(key)+"}";

@@ -7,6 +7,10 @@ class AccountProtocolTest {
     @Test fun naturalNavigationNeedsTheExactRequestedName() {
         assertTrue(requestedNavigation("Could you open the Library button?","Library"))
         assertFalse(requestedNavigation("Select Library","Help"))
+        assertTrue(requestedNavigation("Open Library until Trail index is visible","Library"))
+        val request="Please open Library then fill the Topic field with North"
+        assertTrue(pendingNavigation(request,0,1))
+        assertFalse(pendingNavigation(request,1,1))
         assertFalse(requestedNavigation("Choose Send","Send"))
         assertFalse(requestedNavigation("Do not open Help","Help"))
     }

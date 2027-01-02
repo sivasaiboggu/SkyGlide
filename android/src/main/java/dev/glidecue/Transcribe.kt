@@ -37,7 +37,7 @@ internal class TranscriptTurn {
 
 internal suspend fun transcribeSession(app: Context, selected: String, client: OkHttpClient, key: String,
                                       report: suspend (String,Boolean)->Unit, language:String="") = coroutineScope {
-    require(language in listOf("","en-IN","hi-IN","te-IN"))
+    require(language in listOf("","en-IN","en-US","hi-IN","te-IN"))
     if (app.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
         throw AccountFailure("Allow microphone access or use typing.")
     val inbox=Channel<String>(32)
@@ -49,7 +49,7 @@ internal suspend fun transcribeSession(app: Context, selected: String, client: O
                 .put("generationConfig",JSONObject().put("responseModalities",JSONArray().put("TEXT")))
                 .put("inputAudioTranscription",JSONObject().put("languageCodes",if(language.isEmpty()) JSONArray() else JSONArray().put(language))
                     .put("mode","VERBATIM").put("customVocabulary",JSONArray(listOf(
-                        "SkyGlide","Gemini","Chrome","Google Keep","Google Maps"))))
+                        "SkyGlide","Gemini","Chrome","Google Keep","Google Maps","Calculator","File Explorer","Paint","Firefox","browser","tab","tabs","scroll","zoom","window","desktop","folder","bookmark","address bar","search box","नोटपैड","क्रोम","टैब","स्क्रॉल","నోట్‌ప్యాడ్","క్రోమ్","ట్యాబ్","స్క్రోల్"))))
             if(language.isNotEmpty()) setup.put("realtimeInputConfig",
                 JSONObject().put("automaticActivityDetection",JSONObject().put("disabled",true)))
             if (!webSocket.send(JSONObject().put("setup",setup).toString())) inbox.close()

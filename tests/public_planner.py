@@ -156,6 +156,71 @@ def trial(page, key, meter, scenario):
     raise RuntimeError("Trial timed out")
 
 
+def split_goal(command):
+    source="""
+    const g=require('./ui/gemini-preview'),policy=require('./core/routing'),tasks=require('./ui/tasks')
+    const {command,actions}=g.handoff(require('fs').readFileSync(0,'utf8'),policy,tasks)
+    if(actions.length!==2||actions[0].value!=='notepad'||actions[1].kind!=='type'||!actions[1].blankNoteOnly)
+      process.exit(2)
+    process.stdout.write(JSON.stringify([command,actions[1].value]))
+    """
+    data=subprocess.run(["node","-e",source],input=command,capture_output=True,
+                        timeout=5,cwd=ROOT,text=True,check=True)
+    return json.loads(data.stdout)
+
+
+def cross_app(page,key,meter):
+    # The note never enters the model prompt or the screenshot. Use only
+    # system Notepad and a brand-new, empty file on hosted Windows.
+    import tempfile
+    check(os.getenv("GITHUB_ACTIONS")=="true","Requires disposable runner")
+    nonce=secrets.token_hex(8)
+    names=["Library","Details","Documentation"]
+    secrets.SystemRandom().shuffle(names)
+    target=secrets.choice(names)
+    value=secrets.choice(["North Trail","Quiet Lake","Golden Valley"])
+    goal,note=split_goal(f'Open {target} until Trail index is visible then open Notepad then type {value}')
+    check(note==value and value not in goal and "Notepad" not in goal,"Private tail leaked")
+    parts="".join(f'<button>{name}</button>' for name in names)
+    page.set_content(f"""<title>SG-Practice-{nonce}</title>
+       <style>button{{margin:18px;padding:14px;font:22px Arial}}</style>
+       <h1>Practice directory</h1>{parts}<section></section>
+       <script>for(const b of document.querySelectorAll("button"))
+       b.onclick=()=>{{const next=document.createElement("button")
+       next.textContent=b.textContent==="{target}"?"Trail index":"Wrong directory"
+       document.querySelector("section").append(next)}};</script>""")
+    page.bring_to_front()
+    image=page.screenshot(type="jpeg",quality=80)
+    labels=page.locator("button").evaluate_all("""bs=>bs.map(b=>{
+       const r=b.getBoundingClientRect()
+       return [b.innerText,Math.round((r.x+r.width/2)*1000/innerWidth),
+               Math.round((r.y+r.height/2)*1000/innerHeight)]})""")
+    response=planner.run(dict(mode="flash",key=key,approved18=True,command=goal,
+        image=base64.b64encode(image).decode("ascii"),history=[]),meter,iter(()))
+    action=authorize(dict(command=goal,task=True,execute=True),response["proposal"],labels)
+    check(action["kind"]=="click" and action["label"]==target,"Navigation not authorized")
+    native(nonce,action)
+    marker=page.get_by_role("button",name="Trail index",exact=True)
+    marker.wait_for()
+    for _ in range(2):
+        time.sleep(.15)
+        check(marker.count()==1 and marker.is_visible() and page.title()=="SG-Practice-"+nonce,
+              "Missing or changed first destination")
+    folder=Path(tempfile.mkdtemp(prefix="SkyGlide-"))
+    path=folder/"SkyGlide-Blank-Fixture.txt"
+    path.touch(exist_ok=False)
+    child=subprocess.Popen([str(Path(os.environ["SystemRoot"])/"System32/notepad.exe"),str(path)])
+    try:
+        result=subprocess.run([str(ROOT/"dist"/"BrowserNative.exe"),"--live-handoff",str(child.pid),note],
+                              capture_output=True,timeout=18)
+        check(result.returncode==0 and path.stat().st_size==0,"Unverified Notepad readback")
+        print("LIVE Chrome marker twice then native Notepad exact unsaved draft",flush=True)
+    finally:
+        if child.poll() is None:
+            child.terminate()
+            child.wait(timeout=6)
+
+
 def main():
     key = os.environ.pop("GEMINI_API_KEY", "")
     check(key, "Missing repository secret")
@@ -168,6 +233,11 @@ def main():
             page.set_default_timeout(3000)
             meter = planner.Meter(":memory:")
             passed = 0
+            if sys.argv[1:]==["--handoff"]:
+                for number in range(1,4):
+                    cross_app(page,key,meter)
+                print("LIVE cross-app public practice 3 of 3",flush=True)
+                return
             for number in range(1,4):
                 for scenario in SCENARIOS:
                     print("LIVE Windows native trial",number,scenario,flush=True)

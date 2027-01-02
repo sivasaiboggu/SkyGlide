@@ -616,8 +616,13 @@ string controls(HWND h,bool buttons=false,bool fields=false,bool guide=false,IUI
  // tab strip, address bar, extensions or duplicate renderer surfaces.
  if(document){document->AddRef();root.p=document;}
  else if(FAILED(ua->ElementFromHandle(h,&root.p)))return "[]";
+ // Exclude protected fields in the UIA query before requesting cached
+ // names. Recheck the flag on the returned snapshot below as well.
+ Com<IUIAutomationCondition> visible,publicOnly;
  if(!root.p||
- FAILED(ua->CreatePropertyCondition(UIA_IsOffscreenPropertyId,v,&cond.p))||
+ FAILED(ua->CreatePropertyCondition(UIA_IsOffscreenPropertyId,v,&visible.p))||!visible.p||
+ FAILED(ua->CreatePropertyCondition(UIA_IsPasswordPropertyId,v,&publicOnly.p))||!publicOnly.p||
+ FAILED(ua->CreateAndCondition(visible.p,publicOnly.p,&cond.p))||!cond.p||
  FAILED(root->FindAllBuildCache(TreeScope_Descendants,cond.p,cache.p,&list.p))||!list.p)return "[]";
  int n=0;
  if(FAILED(list->get_Length(&n))||((guide||fields)&&n>400))return "null";

@@ -74,11 +74,11 @@ class PreviewTests(unittest.TestCase):
             "model":"models/gemini-transcribe-live-1",
             "generationConfig":{"responseModalities":["TEXT"]},
             "inputAudioTranscription":{"languageCodes":[], "mode":"VERBATIM",
-                "customVocabulary":["SkyGlide","Gemini","Notepad","Chrome","Microsoft Edge"]}}})
+                "customVocabulary":["SkyGlide","Gemini","Notepad","Chrome","Microsoft Edge","Calculator","File Explorer","Paint","Firefox","browser","tab","tabs","scroll","zoom","window","desktop","folder","bookmark","address bar","search box","नोटपैड","क्रोम","टैब","स्क्रॉल","నోట్‌ప్యాడ్","క్రోమ్","ట్యాబ్","స్క్రోల్"]}}})
         self.live.assert_not_called()
         self.rest.assert_not_called()
         connection.close.assert_called_once()
-        for language in ("hi-IN","te-IN","en-IN"):
+        for language in ("hi-IN","te-IN","en-IN","en-US"):
             g.run({**args,"language":language},self.meter,iter(()))
             data=json.loads(connection.request.call_args.args[2])
             self.assertEqual(data["bidiGenerateContentSetup"]["inputAudioTranscription"]["languageCodes"],[language])

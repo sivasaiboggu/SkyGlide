@@ -48,6 +48,13 @@ internal fun draftActionAllowed(goal:String, count:Int, written:Int, kind:String
     return written==0 && goal.trim().split(Regex("""(?i)\s+(?:and\s+)?then\s+""")).size>count
 }
 
+internal fun pendingNavigation(goal:String, index:Int, drafts:Int):Boolean {
+    val route=goal.trim().split(Regex("""(?i)\s+(?:and\s+)?then\s+""")).dropLast(drafts)
+    return route.drop(index).any {
+        Regex("""(?i)^(?:(?:can|could|would) you )?(?:please )?(?:click|open|tap|select|choose|visit|navigate to|go to)\s""").containsMatchIn(it)
+    }
+}
+
 internal fun fieldDrafts(typed:String):List<FieldDraft> {
     if (typed.isBlank() || typed.length>500) return emptyList()
     val assignments=mutableListOf<FieldDraft>()

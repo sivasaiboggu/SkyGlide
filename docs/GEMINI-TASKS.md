@@ -121,7 +121,7 @@ The optional speech-only route uses [Gemini Transcribe Live 1](https://aistudio.
 
 ### Windows speech with a saved Gemini key on the development branch
 
-Open Settings → Set up Gemini. Use a project with billing disabled. Leave the language on Auto for mixed speech or choose English (India), Hindi or Telugu to hint a language. On Android, select the hint in the Live transcription consent dialog. After saving the Windows key, recheck the billing-off box and select **Prepare live speech for one session**. Tap the bar microphone within 45 seconds. Stop ends sharing. The control requests a one-use speech token, counted as a device attempt. The saved key stays in the native credential and worker path. Preparing speech sends no audio or screen image. The optional unmetered AI lock blocks this route. Google may use unpaid inputs for training and people may review them. Use only public data.
+Open Settings → Set up Gemini. Use a project with billing disabled. Leave the language on Auto for mixed speech or choose English (India or US), Hindi or Telugu to hint a language. On Android, select the hint in the Live transcription consent dialog. After saving the Windows key, recheck the billing-off box and select **Prepare live speech for one session**. Tap the bar microphone within 45 seconds. Stop ends sharing. The control requests a one-use speech token, counted as a device attempt. The saved key stays in the native credential and worker path. Preparing speech sends no audio or screen image. The optional unmetered AI lock blocks this route. Google may use unpaid inputs for training and people may review them. Use only public data.
 
 ### Ordinary requests on the development branch
 

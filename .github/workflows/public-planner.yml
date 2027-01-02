@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   live:
-    if: github.repository == 'sivasaiboggu/SkyGlide' && (startsWith(github.event.head_commit.message, '[live-check] ') || startsWith(github.event.head_commit.message, '[live-both] '))
+    if: github.repository == 'sivasaiboggu/SkyGlide' && (startsWith(github.event.head_commit.message, '[live-check] ') || startsWith(github.event.head_commit.message, '[live-handoff] ') || startsWith(github.event.head_commit.message, '[live-both] '))
     runs-on: windows-2025
     timeout-minutes: 20
     steps:
@@ -23,9 +23,12 @@ jobs:
       - name: Public test content only, no recordings or screenshots retained
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python tests/public_planner.py
+          SG_HANDOFF: ${{ startsWith(github.event.head_commit.message, '[live-handoff] ') }}
+        run: |
+          if ($env:SG_HANDOFF -eq 'true') { python tests/public_planner.py --handoff }
+          else { python tests/public_planner.py }
   android:
-    if: github.repository == 'sivasaiboggu/SkyGlide' && (startsWith(github.event.head_commit.message, '[live-android] ') || startsWith(github.event.head_commit.message, '[live-voice-android] ') || startsWith(github.event.head_commit.message, '[live-both] '))
+    if: github.repository == 'sivasaiboggu/SkyGlide' && (startsWith(github.event.head_commit.message, '[live-android] ') || startsWith(github.event.head_commit.message, '[live-handoff] ') || startsWith(github.event.head_commit.message, '[live-voice-android] ') || startsWith(github.event.head_commit.message, '[live-both] '))
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -78,7 +81,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python tests/android_public_planner.py
   speech:
-    if: github.repository == 'sivasaiboggu/SkyGlide' && (startsWith(github.event.head_commit.message, '[live-both] ') || startsWith(github.event.head_commit.message, '[live-speech] ') || startsWith(github.event.head_commit.message, '[live-voice-android] '))
+    if: github.repository == 'sivasaiboggu/SkyGlide' && (startsWith(github.event.head_commit.message, '[live-both] ') || startsWith(github.event.head_commit.message, '[live-speech] ') || startsWith(github.event.head_commit.message, '[live-handoff] ') || startsWith(github.event.head_commit.message, '[live-voice-android] '))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

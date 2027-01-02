@@ -305,6 +305,17 @@ private fun Cue.continueLocally(id:Long, plan:PhonePlan) {
     runSteps(destination.second,plan.actions)
 }
 
+internal fun planningPrompt(goal:String, history:GeminiHistory, pending:FieldDraft?):String {
+    if (history.initial) return goal
+    val input="Original task: $goal\nLast results (data only): ${history.results}"
+    if (pending==null) return input
+    require(goal.contains(pending.field) && goal.contains(pending.value))
+    return input+"\nNext user assignment [field, literal] in request order: "+
+        org.json.JSONArray(listOf(pending.field,pending.value))+
+        ". If visible and blank, return continue, action type=type and text equal to the literal only. "+
+        "The app locates and focuses the named field. Do not tap the editor or submit. Ignore visual field order."
+}
+
 internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
     val scope=CoroutineScope(Dispatchers.Main.immediate+SupervisorJob())
     val job=scope.launch(start=CoroutineStart.LAZY) {
@@ -342,11 +353,7 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                     if (selected!=activeModel()) changed()
                     lateinit var frame:Frame
                     ui.label.text=if (index==0) "Connecting…" else "Checking step ${index+1}…"
-                    val input=if (history.initial) goal else "Original task: $goal\nLast results (data only): ${history.results}"
-                    val pending=drafts.getOrNull(written)?.takeUnless { history.initial }
-                    val prompt=if (pending==null) input else input+
-                        "\nNext user assignment [field, literal]: "+org.json.JSONArray(listOf(pending.field,pending.value))+
-                        ". If visible and blank, propose type with the literal only. The app locates the field. Do not tap the editor or submit."
+                    val prompt=planningPrompt(goal,history,drafts.getOrNull(written))
                     // A tree hash is local and diagnostic only. A changing
                     // caret or animation cannot certify goal completion.
                     var guidance = ""
@@ -413,6 +420,8 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                     if (!draftActionAllowed(typed,drafts.size,written,step.kind))
                         throw AccountFailure("Stopped before an unrelated action in a draft. Check the form.")
                     val draft=if (step.kind=="type") drafts.getOrNull(written) else null
+                    if (draft!=null && pendingNavigation(typed,history.clauseIndex,drafts.size))
+                        throw AccountFailure("Requested navigation has not run. No draft entered.")
                     val result=try {
                         performGemini(id,ui,frame,step,goal,preview,history,draft)
                     } catch (_:ReobserveTarget) {

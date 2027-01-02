@@ -405,7 +405,7 @@ def speech_token(key, language=""):
     setup = {"model": "models/" + cfg.TRANSCRIBE,
              "generationConfig": {"responseModalities": ["TEXT"]},
              "inputAudioTranscription": {"languageCodes": [language] if language else [], "mode": "VERBATIM",
-                 "customVocabulary": ["SkyGlide", "Gemini", "Notepad", "Chrome", "Microsoft Edge"]}}
+                 "customVocabulary": ["SkyGlide", "Gemini", "Notepad", "Chrome", "Microsoft Edge","Calculator","File Explorer","Paint","Firefox","browser","tab","tabs","scroll","zoom","window","desktop","folder","bookmark","address bar","search box","नोटपैड","क्रोम","टैब","स्क्रॉल","నోట్‌ప్యాడ్","క్రోమ్","ట్యాబ్","స్క్రోల్"]}}
     if language:
         setup["realtimeInputConfig"]={"automaticActivityDetection":{"disabled":True}}
     connection = http.client.HTTPSConnection(cfg.HOST, timeout=6)
@@ -445,7 +445,7 @@ def run(request, meter, source):
     if mode == "speechToken":
         language = request.get("language","")
         if (set(request)-{"language"} != {"mode","key","approved18","billingOff"} or
-                request["billingOff"] is not True or language not in ("","en-IN","hi-IN","te-IN")):
+                request["billingOff"] is not True or language not in ("","en-IN","en-US","hi-IN","te-IN")):
             raise PreviewError("Confirm billing is off before preparing voice.")
         meter.reserve(cfg.TRANSCRIBE)
         try:

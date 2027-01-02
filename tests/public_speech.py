@@ -45,7 +45,7 @@ def main():
               for index,lang in enumerate(("en-us","hi","te")) for row in CASES]
     meter=Meter(":memory:")
     failed=False
-    for lang,hint in [("en-us","en-IN"),("hi","hi-IN"),("te","te-IN")]:
+    for lang,hint in [("en-us","en-US"),("hi","hi-IN"),("te","te-IN")]:
         grant=run(dict(mode="speechToken",key=key,approved18=True,billingOff=True,language=hint),meter,iter(()))
         # Do not share the key with the synthesizer or the socket client.
         payload=dict(fixtures=[f for f in fixtures if f["lang"]==lang],language=hint,token=grant["token"])

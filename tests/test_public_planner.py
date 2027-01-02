@@ -30,3 +30,12 @@ class PublicPlannerTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             advance("click","Library")
         self.assertEqual(advance("type","Golden Valley")["label"],"Section EDCBA")
+
+    def test_cross_app_privacy_and_first_action(self):
+        from public_planner import split_goal
+        goal,note=split_goal("Open Library until Trail index is visible then open Notepad then type North Trail")
+        self.assertEqual(note,"North Trail")
+        self.assertEqual(goal,"Open Library until Trail index is visible")
+        p=dict(status="continue",needs_confirmation=False,action=dict(type="click",text="Library",x=3,y=5))
+        result=authorize(dict(command=goal,task=True,execute=True),p,[["Library",453,200]])
+        self.assertEqual(result["label"],"Library")

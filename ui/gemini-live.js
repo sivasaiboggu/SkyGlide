@@ -3,7 +3,7 @@
 function geminiVoice(secret,hooks,Socket=WebSocket){
  if(!/^auth_tokens\/[A-Za-z0-9_.~-]{8,2000}$/.test(secret))throw Error('A one-session Gemini token is required.')
  const path='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained'
- if(hooks.language&&!['hi-IN','te-IN','en-IN'].includes(hooks.language))throw Error('Unsupported speech language.')
+ if(hooks.language&&!['hi-IN','te-IN','en-IN','en-US'].includes(hooks.language))throw Error('Unsupported speech language.')
  const socket=new Socket(path+'?access_token='+encodeURIComponent(secret))
  socket.binaryType='arraybuffer'
  const desktop=typeof module==='undefined'?Desktop:require('./desktop')
@@ -56,7 +56,7 @@ function geminiVoice(secret,hooks,Socket=WebSocket){
  }
  socket.onopen=()=>send({setup:{...(hooks.language?{realtimeInputConfig:{automaticActivityDetection:{disabled:true}}}:{}),model:'models/gemini-transcribe-live-1',generationConfig:{responseModalities:['TEXT']},
    inputAudioTranscription:{languageCodes:hooks.language?[hooks.language]:[],mode:'VERBATIM',
-    customVocabulary:['SkyGlide','Gemini','Notepad','Chrome','Microsoft Edge']}}})
+    customVocabulary:['SkyGlide','Gemini','Notepad','Chrome','Microsoft Edge','Calculator','File Explorer','Paint','Firefox','browser','tab','tabs','scroll','zoom','window','desktop','folder','bookmark','address bar','search box','नोटपैड','क्रोम','टैब','स्क्रॉल','నోట్‌ప్యాడ్','క్రోమ్','ట్యాబ్','స్క్రోల్']}}})
  socket.onerror=socket.onclose=()=>fail('Gemini Live disconnected. Use a new temporary token.')
  socket.onmessage=({data})=>{
   if(closed)return

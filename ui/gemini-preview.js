@@ -174,6 +174,9 @@ const GeminiGuide=(()=>{
      !['type','wait','scroll'].includes(p.action.type))
    throw Error('Stopped before an unrelated action in a draft. Check the form.')
   if(turn.drafts.length&&p.action.type==='type'){
+   const pending=turn.parts.slice(n,turn.parts.length-turn.drafts.length)
+   if(pending.some(part=>/^(?:(?:can|could|would) you )?(?:please )?(?:click|open|tap|select|choose|visit|navigate to|go to)\s/i.test(part)))
+    throw Error('Requested navigation has not run. No draft entered.')
    const draft=turn.drafts[turn.written]
    if(!draft||draft.value!==p.action.text)throw Error('The proposed draft does not match the next requested value. Nothing entered.')
    const step=plan(p,'type '+draft.value,[],policy)
@@ -186,7 +189,11 @@ const GeminiGuide=(()=>{
   // Never replay literal typing using an earlier clause.
   if(n>=turn.parts.length&&p.action.type==='type')throw Error('Ask to type the exact text. Nothing pasted.')
   const part=turn.parts[n]||turn.parts[turn.parts.length-1]
-  const step=plan(p,part,labels,policy)
+  // An exact terminal condition narrows an explicitly requested navigation.
+  // Only strip it on a click, never from a literal, shortcut or a negation.
+  const instruction=p.action.type==='click'&&visibleGoal(part)&&!forbidden.test(normal(part))
+    ?part.replace(/\s+until\s+.+$/iu,''):part
+  const step=plan(p,instruction,labels,policy)
   step.implicitWait=step.kind==='wait'&&!/^(?:please )?wait\b/i.test(part)
   // A broader goal is not a reusable grant for an unrequested click.
   if(n>=turn.parts.length&&step.kind!=='wait')step.routine=false

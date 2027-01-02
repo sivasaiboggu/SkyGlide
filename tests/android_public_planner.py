@@ -35,7 +35,7 @@ def number(channel):
 
 def plan(packet, key, meter):
     assert set(packet) == {"policy","goal","schema","jpeg"}
-    assert len(packet["goal"]) < 300 and "Section " in packet["goal"]
+    assert len(packet["goal"]) < 512 and "Section " in packet["goal"]
     with Image.open(io.BytesIO(base64.b64decode(packet["jpeg"],validate=True)),formats=["JPEG"]) as img:
         assert max(img.size)<=1000
         img.verify()

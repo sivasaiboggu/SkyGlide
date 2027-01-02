@@ -19,7 +19,7 @@ test('Gemini Live rejects permanent keys and isolates final mic transcripts',()=
  assert.equal(packets[0].setup.model,'models/gemini-transcribe-live-1')
  assert.deepEqual(packets[0].setup.generationConfig.responseModalities,['TEXT'])
  assert.deepEqual(packets[0].setup.inputAudioTranscription,{languageCodes:[],mode:'VERBATIM',
-  customVocabulary:['SkyGlide','Gemini','Notepad','Chrome','Microsoft Edge']})
+  customVocabulary:['SkyGlide','Gemini','Notepad','Chrome','Microsoft Edge','Calculator','File Explorer','Paint','Firefox','browser','tab','tabs','scroll','zoom','window','desktop','folder','bookmark','address bar','search box','नोटपैड','क्रोम','टैब','स्क्रॉल','నోట్‌ప్యాడ్','క్రోమ్','ట్యాబ్','స్క్రోల్']})
  const send=o=>socket.onmessage({data:JSON.stringify(o)})
  const speech=part=>send({serverContent:part})
  const audio='A'.repeat(1708)
@@ -62,7 +62,7 @@ test('Gemini Live rejects permanent keys and isolates final mic transcripts',()=
 })
 
 test('single-language speech uses the same hint as the constrained grant',()=>{
- for(const language of ['hi-IN','te-IN','en-IN']){
+ for(const language of ['hi-IN','te-IN','en-IN','en-US']){
   let socket,setup
   class Fake {
    constructor(){socket=this;this.readyState=1;this.bufferedAmount=0}

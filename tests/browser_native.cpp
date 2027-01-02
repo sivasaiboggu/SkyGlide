@@ -395,6 +395,11 @@ int main(int argc,char** argv){
  SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
  if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED))||
     FAILED(CoCreateInstance(CLSID_CUIAutomation,nullptr,CLSCTX_INPROC_SERVER,IID_IUIAutomation,(void**)&ua)))return 1;
+ if(argc==4&&string(argv[1])=="--live-handoff"&&getenv("GITHUB_ACTIONS")){
+  const string literal=argv[3];
+  if(literal!="North Trail"&&literal!="Quiet Lake"&&literal!="Golden Valley")return 79;
+  return blankEditor(DWORD(atoi(argv[2])),literal);
+ }
  if(argc==6&&string(argv[1])=="--live-public"){
   Gdiplus::GdiplusStartupInput input;ULONG_PTR gdi{};
   if(Gdiplus::GdiplusStartup(&gdi,&input,nullptr)!=Gdiplus::Ok)return 78;

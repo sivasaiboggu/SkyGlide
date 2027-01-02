@@ -120,7 +120,9 @@ internal class GeminiHistory {
 
 internal fun requestedNavigation(clause:String, target:String):Boolean {
     val named=Regex("""(?i)^(?:(?:can|could|would) you )?(?:please )?(?:tap|click|open|select|choose|visit|go to|navigate to) (?:the )?(.+?)(?: button| link| control)?[.?!]*$""")
-        .matchEntire(clause.trim()) ?: return false
+        .matchEntire(if (visibleGoal(clause)==null) clause.trim() else
+            clause.substring(0,Regex("""(?i)\s+until\s+""").find(clause)?.range?.first ?: return false).trim())
+        ?: return false
     return target.isNotBlank() && target.equals(named.groupValues[1],true) && !reviewRequired(clause,target,false)
 }
 

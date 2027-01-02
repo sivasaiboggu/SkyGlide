@@ -4,6 +4,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AccountProtocolTest {
+    @Test fun naturalNavigationNeedsTheExactRequestedName() {
+        assertTrue(requestedNavigation("Could you open the Library button?","Library"))
+        assertFalse(requestedNavigation("Select Library","Help"))
+        assertFalse(requestedNavigation("Choose Send","Send"))
+        assertFalse(requestedNavigation("Do not open Help","Help"))
+    }
+    @Test fun verifiedHandoffNeverSendsTheLocalTailToThePlanner() {
+        val source="Browse until \"Trail index\" is visible"
+        val note=requireNotNull(localHandoff("$source then open Google Keep and type North"))
+        assertEquals(source,note.command)
+        assertEquals("note body",note.plan.actions.single().field)
+        assertEquals("North",note.plan.actions.single().label)
+        assertThrows(AccountFailure::class.java) { localHandoff("$source then open Chrome then tap Send") }
+        assertNull(localHandoff("open Calculator"))
+    }
     @Test fun ordinaryScreenGoalsAreReviewOnlyAndGuidanceCannotAct() {
         val text="Locate the trail directory and sort the entries by distance"
         assertEquals(text to false,ordinaryScreenRequest(text))

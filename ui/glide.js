@@ -643,6 +643,10 @@ async function beginGuide(request){
    checkUnmetered()
    if(turn.desktop&&!$('images').checked)throw Error('Enable Window previews before reviewing all displays.')
    if(turn.command.length>500||Routing.privateView.test(turn.command)||Routing.secrets.test(turn.command)||/(?:AIza|AQ\.)[\w.-]{15,}/.test(turn.command))throw Error('Leave keys and private data out of the command.')
+   if(turn.task&&turn.command){
+    turn.handoff=GeminiGuide.handoff(turn.command,Routing,Tasks)
+    if(turn.handoff)turn.command=turn.handoff.command
+   }
    const saved=await call('gemini','saved')
    if(guideTurn!==turn)return
    if(!saved)throw Error('Open Settings → Set up Gemini and save your AI Studio key. Text providers use a separate key.')
@@ -661,6 +665,7 @@ async function beginGuide(request){
   const media=turn.command?scope+' and “'+turn.command+'”':'your mic and '+scope+' (up to 1 image/s for 12 s)'
   const provider={live:'Gemini Live with Flash-Lite fallback',flash:'Flash-Lite with backup',helium:'Gemini Helium'}[turn.mode]
   report('Send '+media+' to Google for '+provider+'? Google may use free-tier data to improve products. Human reviewers may see it. No personal, sensitive or confidential data. Only approve with project billing disabled. '+(turn.task?'Stop after 3 stalled attempts or press Stop at any time. Share a new image of this window and the last five action results after each step. Sensitive actions need approval.':turn.execute?'Run one action in this window. Sensitive actions need separate approval.':'Preview only.'),'Guide')
+  if(turn.handoff)$('message').textContent+=' After verification, stop sharing and run locally — '+turn.handoff.local
   $('approve').textContent='18+ · Free project · Share'
   deadline=setTimeout(()=>guideFail(turn,'Consent expired. Image discarded.'),30000)
  }catch(e){guideFail(turn,e)}
@@ -713,6 +718,17 @@ async function finishAction(turn,p,status,receipt){
  }
 }
 async function stageAction(turn,p){
+ if(turn.task&&turn.handoff&&p.status==='done'){
+  const target=GeminiGuide.visibleGoal(turn.command)
+  for(let n=0;n<2;n++){
+   if(n)await new Promise(resolve=>setTimeout(resolve,150))
+   if(guideTurn!==turn||turn.id!==epoch)return
+   const labels=await call('gemini','labels',turn.view)
+   if(guideTurn!==turn||turn.id!==epoch)return
+   if(!GeminiGuide.observed(target,labels))return finishAction(turn,p,'Stopped','Target not visible. No handoff.')
+  }
+  return confirmedDestination(turn)
+ }
  if(p.status!=='continue'&&turn.task&&turn.drafts?.length>turn.written)
   return finishAction(turn,p,'Stopped','Only '+turn.written+' of '+turn.drafts.length+' requested fields were verified.')
  if(p.status!=='continue'&&turn.task&&GeminiGuide.visibleGoal(turn.command))
@@ -779,6 +795,19 @@ async function resumeQuota(turn){
   return await stageAction(turn,next.proposal)
  }catch(e){guideFail(turn,e)}
 }
+async function confirmedDestination(turn){
+ if(!turn.handoff)return finishAction(turn,turn.proposal,'Visible control verified','The requested control is visible. No further input sent.')
+ if(guideTurn!==turn||turn.id!==epoch)return
+ if(await call('gemini','handoff',turn.view)!==true)throw Error('Could not verify the current app. No handoff.')
+ if(guideTurn!==turn||turn.id!==epoch)return
+ clearGemini()
+ report('Verified the control. Sharing ended. Opening the next app…','Working')
+ try{
+  await sequence(turn.handoff.actions,turn.handoff.local,turn.id)
+ }catch(e){
+  if(turn.id===epoch){flight=null;running=false;report(error(e),'Stopped')}
+ }
+}
 async function executeAction(turn,approved){
  if(guideTurn!==turn||turn.dispatching)return
  if(approved&&(review?.gemini!==turn||!review.action||performance.now()>=review.expires||policyFor(review.risks)==='Never'))return cancel()
@@ -822,7 +851,7 @@ async function executeAction(turn,approved){
      const checked=await call('gemini','observe',turn.view)
      if(guideTurn!==turn)return
      if(GeminiGuide.observed(target,checked))
-      return await finishAction(turn,turn.proposal,'Visible control verified','The requested control is visible. No further input sent.')
+      return await confirmedDestination(turn)
     }
    }
    const raw=await call('gemini','next',turn.view,turn.goal)
@@ -2453,6 +2482,12 @@ async function run(text,spoken=false){
    }
    if(id===epoch){running=false;report(memory.note,'Routines')}
    return
+  }
+  if(!spoken&&GeminiGuide.handoff(text,Routing,Tasks)){
+   const next=await ordinaryScreenRequest(text,id)
+   if(id!==epoch)return
+   if(next)return await beginGuide(next)
+   throw Error('Enable Gemini screen tasks for the first window or run the local steps separately.')
   }
   const seek=normalized.match(/^scroll (?:((?:up|down)) )?(?:until (?:you (?:see|find) )?|to )(.{1,70}?)[.!?]*$/i)
   if(seek&&!/^(?:the )?(?:top|bottom)$/i.test(seek[2]))return await seekControl(seek[2],seek[1]?.toLowerCase()||'down',id)

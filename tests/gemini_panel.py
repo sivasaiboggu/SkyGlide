@@ -33,6 +33,10 @@ def check_gemini(browser):
           if(op==='onboarding')return false
           if(op==='config'||op==='maintenance')return {}
           if(['recordingInputs','recordingOutputs','speechProfiles'].includes(op))return []
+          if(window.localTail&&op==='launched')return '71:42'
+          if(window.localTail&&op==='look'&&arg==='basic')return {id:73,windowId:71,pid:42,title:'Notepad',labels:[]}
+          if(window.localTail&&op==='emptyNote')return 91
+          if(window.localTail&&op==='writeEmptyNote')return 'verifiedField'
           if(op==='look'&&args[0]==='geminiDesktop')
             return {key:'41',titles:[window.privateApp?'Inbox':'Sample'],image:'/9j/2Q=='}
           if(op==='look'&&arg==='labels')return {id:42,title:'Sample',labels:[['Edit',310,410]]}
@@ -349,6 +353,25 @@ def check_gemini(browser):
     assert page.evaluate("sent.filter(x=>x[1]==='refresh').length===2&&!sent.some(x=>['stage','commit'].includes(x[1]))")
     page.click("#cancel")
     print("PASS replan without input on missing control, third miss stops")
+    page.evaluate("window.localTail=true;sent.length=0;window.steps=[{type:'none'}]")
+    submit('Gemini task browse until "Search" is visible then open Notepad then type North')
+    expect(page.locator("#message")).to_contain_text("stop sharing")
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("Verified the draft")
+    assert page.evaluate("""sent.filter(x=>x[1]==='labels').length===2 &&
+        !sent.some(x=>x[0]==='gemini' && JSON.stringify(x).includes('North')) &&
+        sent.findIndex(x=>x[1]==='handoff')>=0 &&
+        sent.findIndex(x=>x[1]==='handoff')<sent.findIndex(x=>x[0]==='act') &&
+        sent.filter(x=>x[0]==='writeEmptyNote').length===1""")
+    page.click("#cancel")
+    page.evaluate("sent.length=0;window.steps=[{type:'none'}]")
+    submit('Gemini task browse until "Missing" is visible then open Notepad then type North')
+    page.click("#approve")
+    expect(page.locator("#message")).to_contain_text("No handoff")
+    assert page.evaluate("!sent.some(x=>x[1]==='handoff'||x[0]==='act'||x[0]==='writeEmptyNote')")
+    page.evaluate("window.localTail=false")
+    page.click("#cancel")
+    print("PASS local tail stays private and requires double observation")
     for event in ("micRetry", "geminiEnd"):
         page.evaluate("window.voiceTask=true;window.steps=[{type:'zoom_in',text:''},{type:'none'}];sent.length=0")
         page.click("#gear")

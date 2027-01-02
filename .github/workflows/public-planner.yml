@@ -24,3 +24,36 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python tests/public_planner.py
+  android:
+    if: github.repository == 'sivasaiboggu/SkyGlide' && startsWith(github.event.head_commit.message, '[live-android] ')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c
+        with:
+          gradle-version: '8.11.1'
+      - name: Start a disposable API 35 device
+        run: |
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          sdkmanager 'system-images;android-35;google_apis;x86_64' 'emulator' 'platform-tools'
+          echo no | avdmanager create avd -n sg -k 'system-images;android-35;google_apis;x86_64'
+          nohup "$ANDROID_HOME/emulator/emulator" -avd sg -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim > "$RUNNER_TEMP/emulator.log" 2>&1 </dev/null &
+          timeout 300 adb wait-for-device
+          timeout 300 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          adb shell input keyevent 82
+      - name: Install test-signed app and instrumentation without credentials
+        run: |
+          python -m pip install pillow==11.3.0
+          gradle -p android installDebug installDebugAndroidTest --no-daemon
+      - name: Run Gemini from host with public practice content only
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python tests/android_public_planner.py

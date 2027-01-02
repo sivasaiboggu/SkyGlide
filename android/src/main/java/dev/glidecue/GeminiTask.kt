@@ -191,7 +191,7 @@ private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:Gemin
     if (!history.allow(action.lowercase())) throw AccountFailure("Stopped before repeating the same action three times.")
     val known=when(step.kind) {
         "tap" -> Command("tap",name).canNavigate() && step.text.equals(name,true) &&
-            (clause.equals("tap $name",true)||clause.equals("click $name",true))
+            requestedNavigation(clause,name)
         "home","back" -> clause.equals(step.kind,true)||clause.equals("go "+step.kind,true)
         "type","wait" -> true
         else -> false
@@ -247,6 +247,32 @@ private suspend fun Cue.performGemini(id:Long,ui:Controls,frame:Frame,step:Gemin
     return result
 }
 
+// Resolve the explicit destination at use time. End sharing before opening it.
+// The native step runner checks foreground package and blank field separately.
+private fun Cue.continueLocally(id:Long, plan:PhonePlan) {
+    fun unavailable():Nothing=throw AccountFailure("Could not verify the destination. Open the app and repeat the local steps.")
+    if (!getSharedPreferences("appearance",android.content.Context.MODE_PRIVATE).getBoolean("direct",true))
+        throw AccountFailure("Quick navigation is off. Run the remaining steps yourself.")
+    val apps=launchers()
+    val name=plan.app ?: unavailable()
+    val isNote=plan.actions.singleOrNull()?.field=="note body"
+    val destination=if(isNote) {
+        val pkg=notePackage(name,apps.map { it.component.packageName }) ?: unavailable()
+        android.content.Intent("com.google.android.gms.actions.CREATE_NOTE").setPackage(pkg) to pkg
+    } else {
+        val selected=apps.singleOrNull { matchesHandoff(name,it.component.packageName) } ?: unavailable()
+        val pkg=selected.component.packageName
+        if (!PhoneResult.Preview(Destination.APP,selected.title,"Open ${selected.title}").immediate(pkg,true)) unavailable()
+        android.content.Intent.makeMainActivity(selected.component) to pkg
+    }
+    checkTarget(id)
+    detachVoice(id)
+    try {
+        startActivity(destination.first.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_:RuntimeException) { unavailable() }
+    runSteps(destination.second,plan.actions)
+}
+
 internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
     val scope=CoroutineScope(Dispatchers.Main.immediate+SupervisorJob())
     val job=scope.launch(start=CoroutineStart.LAZY) {
@@ -261,10 +287,11 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                 throw AccountFailure("No clear public request. Nothing shared.")
             val client=GeminiClient(applicationContext)
             val history=GeminiHistory()
-            var goal=typed
-            val drafts=if(preview) emptyList() else fieldDrafts(typed)
+            val handoff=if (preview) null else localHandoff(typed)
+            var goal=handoff?.command ?: typed
+            val drafts=if(preview) emptyList() else fieldDrafts(goal)
             var written=0
-            val targetLabel=if(preview) null else visibleGoal(typed)
+            val targetLabel=if(preview) null else visibleGoal(goal)
             var quotaUsed=false
             var resumeTree:List<String>?=null
             delay(450)
@@ -273,7 +300,9 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
             ui.stop.setOnClickListener { end() }
             ui.label.text="Connecting…"
             if(!attachVoice(id,ui.panel,end)) changed()
-            withTimeout(180000) {
+            // Progress can outlive three minutes. Keep individual network and
+            // review deadlines, the current consent, attempt limits and Stop.
+            coroutineScope taskLoop@{
                 while (true) {
                     ensureActive()
                     val index = history.total
@@ -285,7 +314,7 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                     // caret or animation cannot certify goal completion.
                     var guidance = ""
                     var capturedTree:List<String>?=null
-                    val raw=try { withContext(Dispatchers.IO) {
+                    val raw=try { withTimeout(75000L) { withContext(Dispatchers.IO) {
                         client.ask(selected,input,screenPolicy,phoneSchema,if(history.initial) audio else null, observation={ guidance }) {
                             withContext(Dispatchers.Main) {
                                 if (activeModel()!=selected) changed()
@@ -298,7 +327,7 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                                 frame.jpeg
                             }
                         }
-                    } } catch (pause:QuotaPause) {
+                    } } } catch (pause:QuotaPause) {
                         if (preview || goal.isBlank() || quotaUsed || capturedTree==null)
                             throw AccountFailure(accountNotice(429))
                         quotaUsed=true
@@ -321,6 +350,17 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                     if (!validGeminiGoal(goal,preview) || privateText(goal) || voiceStopReason(goal)!=null)
                         throw AccountFailure("No clear action requested. Stopped.")
                     checkTarget(id)
+                    if (handoff!=null && targetLabel!=null && step.status=="done") {
+                        fun currentTarget()=observedControl(targetLabel,inspect(checkTarget(id)).second.map { it.label })
+                        if (currentTarget()) {
+                            delay(150)
+                            ensureActive()
+                            if (currentTarget()) {
+                                continueLocally(id,handoff.plan)
+                                return@taskLoop
+                            }
+                        }
+                    }
                     if (step.status!="continue") {
                         val summary=when {
                             preview -> step.speech
@@ -330,7 +370,7 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                         }
                         ui.label.text=summary
                         withTimeoutOrNull(8000) { suspendCancellableCoroutine<Unit> { c -> speech.speak(summary){if(c.isActive)c.resume(Unit)} } }
-                        return@withTimeout
+                        return@taskLoop
                     }
                     if (!draftActionAllowed(typed,drafts.size,written,step.kind))
                         throw AccountFailure("Stopped before an unrelated action in a draft. Check the form.")
@@ -347,7 +387,7 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                     history.delivered(step.kind)
                     if (draft!=null && result=="verified" && ++written==drafts.size) {
                         notice("Verified $written requested fields. SkyGlide did not press Submit.")
-                        return@withTimeout
+                        return@taskLoop
                     }
                     val progress=when {
                         preview -> "$result · ${step.speech}"
@@ -357,15 +397,17 @@ internal fun Cue.googleSession(id:Long,typed:String,preview:Boolean):Job {
                     }
                     ui.label.text=progress
                     speech.speak(progress) {}
-                    if(preview || step.kind=="home" || step.kind=="back") { delay(1900);return@withTimeout }
+                    if(preview || step.kind=="home" || step.kind=="back") { delay(1900);return@taskLoop }
                     delay(950)
                     if (targetLabel!=null) {
                         fun seen()=observedControl(targetLabel,inspect(checkTarget(id)).second.map { it.label })
                         if (seen()) {
                             delay(150)
                             if (seen()) {
-                                notice("The requested control is visible. No further input sent.")
-                                return@withTimeout
+                                ensureActive()
+                                if (handoff!=null) continueLocally(id,handoff.plan)
+                                else notice("The requested control is visible. No further input sent.")
+                                return@taskLoop
                             }
                         }
                     }

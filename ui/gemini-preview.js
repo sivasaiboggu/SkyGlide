@@ -76,8 +76,9 @@ const GeminiGuide=(()=>{
    }else{
     const verb=kind.replace('_',' ')
     const name=normal(a.text)
-    routine=!!name&&!!matchLabel(name,labels)&&q.startsWith(verb+' ')&&
-     normal(label(q.slice(verb.length+1)))===name&&policy.neutral.test(name)
+    const named=kind==='click'?q.replace(/^(?:open|select|choose|visit|go to|navigate to|tap) /,'click '):q
+    routine=!!name&&!!matchLabel(name,labels)&&named.startsWith(verb+' ')&&
+     normal(label(named.slice(verb.length+1)))===name&&policy.neutral.test(name)
    }
    point=target(a,labels)
   }else if(kind==='type'){
@@ -201,6 +202,30 @@ const GeminiGuide=(()=>{
   const m=command.match(/\buntil\s+(?:"([^"]{1,80})"|“([^”]{1,80})”)\s+(?:appears|is visible|is shown)[.!?]?$/iu)
   return (m?.[1]||m?.[2]||'').trim()
  }
+ // Parse only the original user request. No planner output is accepted
+ // as the next application, action or literal. Never share the local tail.
+ function handoff(raw,policy,tasks){
+  const match=raw.trim().match(/^(.+?\buntil\s+(?:"[^"]{1,80}"|“[^”]{1,80}”)\s+(?:appears|is visible|is shown))[,\s]+(?:and\s+)?then\s+((?:open|launch)\s+.+)$/iu)
+  if(!match)return null
+  const [,command,local]=match
+  const fail=()=>{throw Error('Use a public target and an explicit safe local app action.')}
+  if(raw.length>500||!visibleGoal(command)||!ordinary(raw,policy)?.task||
+     /^(?:type|write|dictate|paste|fill|set|enter|note)\b/i.test(command)||
+     /["“”]/.test(command.split(/\buntil\s+/i)[0])||tasks.blocked.test(raw))fail()
+  const actions=tasks.compile(tasks.parts(local),local)
+  const [first,...tail]=actions
+  if(first.kind!=='open'||!['notepad','calculator','paint','chrome','edge','browser','firefox','explorer'].includes(first.value))fail()
+  for(const step of tail){
+   if(step.kind==='type'&&first.value==='notepad'&&tail.length===1){
+    step.blankNoteOnly=true
+    continue
+   }
+   if(step.kind==='window'&&step.value!=='minimize'||step.kind==='scroll'||
+      step.kind==='key'&&['zoom in','zoom out','reset zoom','next tab','previous tab'].includes(step.value))continue
+   fail()
+  }
+  return {command,local,actions}
+ }
  function observed(goal,labels){
   if(!goal||!Array.isArray(labels))return false
   const normalize=s=>s.normalize('NFC').trim().replace(/\s+/g,' ').toLowerCase()
@@ -220,6 +245,6 @@ const GeminiGuide=(()=>{
   if(verified===steps)return 'Text verified in the field.'
   return 'I sent input but could not verify the whole task. Check the screen.'
  }
- return {ordinary,draftContract,visibleGoal,observed,receipt,outcome,parse,spoken,label,matchLabel,target,plan,taskPlan,assess,pointer}
+ return {handoff,ordinary,draftContract,visibleGoal,observed,receipt,outcome,parse,spoken,label,matchLabel,target,plan,taskPlan,assess,pointer}
 })()
 if(typeof module!=='undefined')module.exports=GeminiGuide

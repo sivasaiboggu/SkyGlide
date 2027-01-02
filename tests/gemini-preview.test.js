@@ -182,3 +182,26 @@ test('ordinary fallback needs no prefix, preserves guidance and never promotes u
  for(const raw of ['stop now','hey Sky Glide','delete a file','type a note','open captcha','password field','do not click'])
   assert.equal(guide.ordinary(raw,policy),null)
 })
+
+test('verified handoff is compiled from the original goal before sharing',()=>{
+ const tasks=require('../ui/tasks')
+ const goal='Browse until "Trail index" is visible'
+ const route=tail=>guide.handoff(goal+' then '+tail,policy,tasks)
+ const note=route('open Notepad then type North')
+ assert.equal(note.command,goal)
+ assert.equal(note.actions[1].value,'North')
+ assert.equal(note.actions[1].blankNoteOnly,true)
+ assert.equal(route('open Chrome then zoom in').actions[1].kind,'key')
+ for(const tail of ['open Chrome then type North','open Terminal then type hello','open settings then maximize','open Chrome then click Send','open Notepad then type password'])
+  assert.throws(()=>route(tail))
+ assert.throws(()=>guide.handoff('type '+goal+' then open Notepad then type North',policy,tasks))
+})
+
+test('ordinary navigation is routine only for exact neutral accessible controls',()=>{
+ for(const q of ['Select Search','Could you open the Search button?','Go to Search','Please choose Search']){
+  assert.equal(assess(proposal('click','Search'),q).review,false)
+  assert.ok(assess(proposal('click','Search'),q,'Send').review)
+ }
+ assert.ok(assess(proposal('click','Send'),'Open Send','Send').review)
+ assert.ok(assess(proposal('click','Search'),'Open Search results').review)
+})

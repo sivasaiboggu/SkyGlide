@@ -36,6 +36,24 @@ internal fun visibleGoal(command: String): String? {
     return (match.groups[1] ?: match.groups[2])?.value?.trim()?.takeIf { it.isNotEmpty() }
 }
 
+internal data class LocalHandoff(val command:String,val plan:PhonePlan)
+
+// Called only on the user's reviewed text. Keep the second app and literal
+// completely out of the provider prompt and the provider response parser.
+internal fun localHandoff(raw:String):LocalHandoff? {
+    val match=Regex("""(?i)^(.+?\buntil\s+(?:"[^"]{1,80}"|“[^”]{1,80}”)\s+(?:appears|is visible|is shown))[,\s]+(?:and\s+)?then\s+((?:open|launch)\s+.+)$""").matchEntire(raw.trim()) ?: return null
+    val (command,local)=match.destructured
+    fun blocked():Nothing=throw AccountFailure("Use a public target and a supported local app action.")
+    if (visibleGoal(command)==null || ordinaryScreenRequest(raw)?.second!=false ||
+        Regex("""(?i)^(?:type|write|dictate|paste|fill|set|enter|note)\b""").containsMatchIn(command) ||
+        command.split(Regex("""(?i)\buntil\s+""")).first().any { it in "\"“”" }) blocked()
+    val plan=phoneStages(local)?.singleOrNull() ?: blocked()
+    if (plan.app==null || plan.actions.isEmpty() ||
+        plan.actions.any { it.verb !in setOf("up","down") && it.field!="note body" &&
+            !(it.verb=="tap" && it.canNavigate() && safeToInvoke(it.label)) }) blocked()
+    return LocalHandoff(command,plan)
+}
+
 internal fun observedControl(goal: String, labels: List<String>): Boolean {
     fun key(s:String) = java.text.Normalizer.normalize(s.trim(), java.text.Normalizer.Form.NFC)
         .lowercase().replace(Regex("""\s+"""), " ")
@@ -93,6 +111,12 @@ internal class GeminiHistory {
         if (value == "$total type verified") readbacks++
         results += value
     }
+}
+
+internal fun requestedNavigation(clause:String, target:String):Boolean {
+    val named=Regex("""(?i)^(?:(?:can|could|would) you )?(?:please )?(?:tap|click|open|select|choose|visit|go to|navigate to) (?:the )?(.+?)(?: button| link| control)?[.?!]*$""")
+        .matchEntire(clause.trim()) ?: return false
+    return target.isNotBlank() && target.equals(named.groupValues[1],true) && !reviewRequired(clause,target,false)
 }
 
 internal fun reviewRequired(command: String, target: String, model: Boolean): Boolean {

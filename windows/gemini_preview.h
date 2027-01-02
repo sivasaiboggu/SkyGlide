@@ -187,6 +187,12 @@ void handle(const char* id,vector<string>& a){
   SecureZeroMemory(key.data(),key.size());
   done(saved?"true":"false");return;
  }
+ if(op=="handoff"&&task&&Action::enabled&&!Action::pending&&!active&&viewId>=0&&a[3]==to_string(viewId)){
+  const bool safe=current()&&Action::idle()&&same()&&!sheet;
+  stop();
+  if(safe)done("true");else bad("Window or input changed before handoff.");
+  return;
+ }
  if(op=="finish"&&!active&&viewId>=0&&a[3]==to_string(viewId)){
   stop();done("true");return;
  }

@@ -126,3 +126,14 @@ Open Settings → Set up Gemini. Use a project with billing disabled. After savi
 ### Ordinary requests on the development branch
 
 Local commands still work offline. With Gemini configured, a public request outside the local route can now open a sharing review directly from the bar. Try a disposable form with `fill "Survey group" with "North Trail" then fill "Planning zone" with "East"`. No provider prefix is needed. One approval covers the current task in the selected window, including later observations. A fresh task or another window needs its own review. Stop cancels remaining work. Use Guide for pointing only.
+
+### Moving from a verified screen to a local action
+
+On the development branch, try a public browser page with a uniquely labelled control. Use straight double quotes.
+
+- Windows — `Browse until "Trail index" is visible then open Notepad then type North`
+- Android — `Browse until "Trail index" is visible then open Google Keep and type North`
+
+Check the proposed handoff before sharing. The screen planner receives the first part of the request. The remaining actions come from the original text only. SkyGlide checks the control twice, ends sharing and uses its local runner. Notepad must have a blank editor. Android needs a supported installed application, quick navigation and a blank note intent for note creation. Android can refuse a background launch. Some apps autosave.
+
+A short wait or a missing control can lead to another observation. Missing targets cannot authorize input. A third consecutive miss ends the task. Android has a timeout for each provider request and each review. Progress does not expire just because three minutes have passed. Usage caps still apply.

@@ -2115,6 +2115,13 @@ async function watchLabel(label,id){
  }
  if(id===epoch){running=false;report('No stable match within a minute.','Guide')}
 }
+async function ordinaryScreenRequest(text,id){
+ if($('budgetLock').checked||page!=='bar'||guideTurn||review||id!==epoch)return null
+ const next=GeminiGuide.ordinary(text,Routing)
+ if(!next)return null
+ const saved=await call('gemini','saved')
+ return saved===true&&id===epoch&&!$('budgetLock').checked?next:null
+}
 async function run(text,spoken=false){
  text=Desktop.translate(text.trim())
  // Narrow alias before plan preparation. Never rewrite inside literal typing.
@@ -2489,6 +2496,11 @@ async function run(text,spoken=false){
    if(Tasks.blocked.test(intent.value))throw Error('Keep sensitive information out of voice drafts.')
    return await sequence([{kind:'open',value:'notepad'},Engine.check({kind:'type',value:intent.value})],normalized,id)
   }
+  if(!spoken&&text.includes('"')&&GeminiGuide.draftContract(text,Routing).length){
+   const next=await ordinaryScreenRequest(text,id)
+   if(id!==epoch)return
+   if(next)return await beginGuide(next)
+  }
   const scoped=lookup||Requests.context(normalized)
   const field=Requests.formPlan(scoped?.action||normalized)
   if(field){
@@ -2559,7 +2571,12 @@ async function run(text,spoken=false){
   const quick=cell||direct&&!direct.project&&['scroll','window','open','media','grid','list','switch','key','type','search'].includes(direct.kind)
   if(direct?.project)throw Error('Open VS Code first, then choose your project folder.')
   const chosen=$('useProvider').checked?provider:null
-  if(!quick&&!named&&!chosen&&!model)throw Error('For screen actions choose Gemini · Task above, or use Settings → Set up Gemini.')
+  if(!quick&&!named&&!chosen&&!model){
+   const next=await ordinaryScreenRequest(text,id)
+   if(id!==epoch)return
+   if(next)return await beginGuide(next)
+   throw Error('No matching local action. For public screen tasks, use Settings → Set up Gemini.')
+  }
   const global=['open','search','media','switch','list'].includes(direct?.kind)||desktopAction(direct)
   let frame={id:0,labels:[]},focusError=''
   if(!global){
@@ -2804,6 +2821,7 @@ async function apply(item){
 }
 $('approve').onclick=e=>review?.gemini?(e.isTrusted&&(review.quota?resumeQuota(review.gemini):review.action?executeAction(review.gemini,true):submitGuide(review.gemini))):apply(review)
 $('command').oninput=()=>{
+ dropSpeech()
  prepareDraft()
  if(guideTurn){
   // Revoke before accepting a replacement. Never carry an approval into a new turn.

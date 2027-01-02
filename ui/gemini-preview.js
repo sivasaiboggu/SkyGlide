@@ -92,7 +92,8 @@ const GeminiGuide=(()=>{
    if(!value)throw Error('Unsupported shortcut. Nothing sent.')
    routine=['zoom in','zoom out','reset zoom','find','tab','shift tab','new tab','address bar','go back','go forward'].includes(value)&&
     [value,'press '+value].includes(q)
-  }else if(kind!=='wait')throw Error('Unknown action. Nothing sent.')
+  }else if(kind==='wait')routine=true
+  else throw Error('Unknown action. Nothing sent.')
   return {kind,value,point,command,routine,review:proposal.needs_confirmation===true,expected:a.text}
  }
  function assess(step,actual,title,policy){
@@ -111,6 +112,19 @@ const GeminiGuide=(()=>{
  // Parse a user-authored draft contract once. The model may choose a route
  // to a field, but never its name or content. Do not bind task text from
  // the screen, generated transcripts, comments or quoted instructions.
+ // Only after local routing declines. This produces a review, never a grant.
+ function ordinary(raw,policy){
+  const command=raw.trim()
+  if(!command||command.length>500||policy.noise(command)||policy.secrets.test(command)||
+     policy.privateView.test(command)||policy.challenge.test(command)||policy.sensitive.test(command)||
+     /@|\d{5,}|:\/\/|\b(?:stop|cancel|don't|don’t|do not|never|without|avoid|unless|instead)\b/i.test(command)||
+     /^(?:(?:hey|ok|okay) )?(?:sky ?)?glide[.!?]*$/i.test(command)||
+     /^(?:type|write|dictate|paste|note)\b/i.test(command))return null
+  if(/\b(guide me|show me|where is|point to|explain|how do i|how can i)\b/i.test(command))
+   return {mode:'live',command}
+  if(!/\s/u.test(command)||/^(?:why|what|when|who|is|are|does|did|tell me)\b/i.test(command))return null
+  return {mode:'live',command,task:true,execute:true}
+ }
  function draftContract(command,policy){
   if(!command||command.length>500)return []
   const clauses=command.trim().split(/\s+(?:and\s+)?then\s+/i)
@@ -169,7 +183,7 @@ const GeminiGuide=(()=>{
   const part=turn.parts[n]||turn.parts[turn.parts.length-1]
   const step=plan(p,part,labels,policy)
   // A broader goal is not a reusable grant for an unrequested click.
-  if(n>=turn.parts.length)step.routine=false
+  if(n>=turn.parts.length&&step.kind!=='wait')step.routine=false
   // Scroll, wait and shortcuts have no target label. Never let unused model
   // fields or minor coordinate drift reset the repetition counter.
   const click=pointer(step.kind)&&step.kind!=='scroll'
@@ -206,6 +220,6 @@ const GeminiGuide=(()=>{
   if(verified===steps)return 'Text verified in the field.'
   return 'I sent input but could not verify the whole task. Check the screen.'
  }
- return {draftContract,visibleGoal,observed,receipt,outcome,parse,spoken,label,matchLabel,target,plan,taskPlan,assess,pointer}
+ return {ordinary,draftContract,visibleGoal,observed,receipt,outcome,parse,spoken,label,matchLabel,target,plan,taskPlan,assess,pointer}
 })()
 if(typeof module!=='undefined')module.exports=GeminiGuide

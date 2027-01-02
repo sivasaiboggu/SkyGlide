@@ -358,10 +358,50 @@ static int apiProbe(){
  puts("PASS configured OpenAI API text response");
  return 0;
 }
+// Only the isolated Actions runner's randomly titled practice document.
+// No credential, model text, script, coordinates or general command channel.
+static int publicPlanner(const string& nonce,const string& kind,const string& name,const string& value){
+ namespace A=GeminiPreview::Action;
+ if(!getenv("GITHUB_ACTIONS")||nonce.size()!=16||
+    nonce.find_first_not_of("abcdef0123456789")!=string::npos)return 70;
+ bound=target=GetForegroundWindow();boundTitle=title(bound);boundPid=processId(bound);
+ if(boundTitle.rfind("SG-Practice-"+nonce,0)!=0||!browserWindow(bound)||
+    !region(bound,area)||protectedFocus())return 71;
+ vector<string> a(12);a[4]=kind;a[5]=a[6]="0";
+ if(kind=="click"){
+  if((name!="Library"&&name!="Details"&&name!="Documentation")||!value.empty())return 72;
+  const string data=GeminiPreview::visibleLabels(),word=quote(name);
+  auto pos=data.find(word+",");
+  int x=0,y=0;
+  if(pos==string::npos||data.find(word,pos+1)!=string::npos||
+     sscanf(data.c_str()+pos+word.size(),",%d,%d",&x,&y)!=2)return 73;
+  a[5]=to_string(x);a[6]=to_string(y);
+ }else if(kind=="type"){
+  if(name.size()!=13||name.rfind("Section ",0)!=0||
+     name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ",8)!=string::npos||
+     (value!="Quiet Lake"&&value!="Blue Horizon"&&value!="Golden Valley"))return 74;
+  a[7]=value;a[8]=name;
+ }else return 75;
+ GeminiPreview::prepare("fixture",false,true);
+ GeminiPreview::task=GeminiPreview::markerAllowed=true;
+ GeminiPreview::taskGoal=kind=="click"?"Click "+name:"Fill "+quote(name)+" with "+quote(value);
+ if(!GetLastInputInfo(&A::consent)||A::stage(a).empty()||A::pending->label!=name||A::pending->review)return 76;
+ auto result=A::advance(true,"routine");
+ for(int i=0;i<100&&result=="pending";++i){Sleep(16);result=A::advance(false,"");}
+ GeminiPreview::stop();unmark();
+ return result==(kind=="click"?"sent":"verified")?0:77;
+}
 int main(int argc,char** argv){
  SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
  if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED))||
     FAILED(CoCreateInstance(CLSID_CUIAutomation,nullptr,CLSCTX_INPROC_SERVER,IID_IUIAutomation,(void**)&ua)))return 1;
+ if(argc==6&&string(argv[1])=="--live-public"){
+  Gdiplus::GdiplusStartupInput input;ULONG_PTR gdi{};
+  if(Gdiplus::GdiplusStartup(&gdi,&input,nullptr)!=Gdiplus::Ok)return 78;
+  int result=publicPlanner(argv[2],argv[3],argv[4],argv[5]);
+  Gdiplus::GdiplusShutdown(gdi);
+  return result;
+ }
  const auto filtered=Browser::destination("githubissues","Red and Blue");
  if(filtered!=L"https://github.com/search?type=issues&q=Red%20and%20Blue"||
     !Browser::verifiedSearchURL(filtered,L"https://github.com/search?q=Red+and+Blue&type=issues")||

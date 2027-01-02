@@ -7,12 +7,18 @@ permissions:
 jobs:
   live:
     if: github.repository == 'sivasaiboggu/SkyGlide' && startsWith(github.event.head_commit.message, '[live-check] ')
-    runs-on: windows-latest
-    timeout-minutes: 6
+    runs-on: windows-2025
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - run: python -m pip install ziglang==0.13.0
+      - run: python windows/build.py --ui
+      - run: python -m ziglang c++ -std=c++17 -Os -target x86_64-windows-gnu -o dist/BrowserNative.exe tests/browser_native.cpp -lgdiplus -lole32 -loleaut32 -luuid -lwinhttp -lcrypt32 -luser32 -lgdi32 -lshell32 -ldwmapi -lwinmm -lws2_32 -ladvapi32 -lwtsapi32
       - run: python -m pip install pillow==11.3.0 playwright==1.55.0 tzdata==2025.2
       - name: Public test content only, no recordings or screenshots retained
         env:

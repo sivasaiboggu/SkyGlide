@@ -122,3 +122,7 @@ The optional speech-only route uses [Gemini Transcribe Live 1](https://aistudio.
 ### Windows speech with a saved Gemini key on the development branch
 
 Open Settings → Set up Gemini. Use a project with billing disabled. After saving the key, recheck the billing-off box and select **Prepare live speech for one session**. Tap the bar microphone within 45 seconds. Stop ends sharing. The control requests a one-use speech token, counted as a device attempt. The saved key stays in the native credential and worker path. Preparing speech sends no audio or screen image. The optional unmetered AI lock blocks this route. Google may use unpaid inputs for training and people may review them. Use only public data.
+
+### Ordinary requests on the development branch
+
+Local commands still work offline. With Gemini configured, a public request outside the local route can now open a sharing review directly from the bar. Try a disposable form with `fill "Survey group" with "North Trail" then fill "Planning zone" with "East"`. No provider prefix is needed. One approval covers the current task in the selected window, including later observations. A fresh task or another window needs its own review. Stop cancels remaining work. Use Guide for pointing only.

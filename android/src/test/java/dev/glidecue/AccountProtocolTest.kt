@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AccountProtocolTest {
+    @Test fun ordinaryScreenGoalsAreReviewOnlyAndGuidanceCannotAct() {
+        val text="Locate the trail directory and sort the entries by distance"
+        assertEquals(text to false,ordinaryScreenRequest(text))
+        assertEquals("Show me the trail list" to true,ordinaryScreenRequest("Show me the trail list"))
+        for (unsafe in listOf("cancel task","Hey Sky Glide","Do not tap Send","type a note","delete file","password field","open captcha"))
+            assertNull(ordinaryScreenRequest(unsafe))
+    }
     @Test fun rawSpeechRequiresMonoPcm16AtTheAdvertisedRate() {
         val pcm=android.media.AudioFormat.ENCODING_PCM_16BIT
         assertTrue(supportedInput(16000,1,pcm))

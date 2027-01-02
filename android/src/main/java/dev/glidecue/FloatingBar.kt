@@ -387,6 +387,13 @@ class Request : ComponentActivity() {
         val routine = localRoutine(raw)
         if (routine != null && routine.plan == null) { hint = routine.message; return }
         val words = routine?.plan ?: scopedCommand(mixedLocalCommand(raw.trim()))
+        // No fallback after dispatch. Routines and generated instructions cannot start sharing.
+        val fallback=if (routine==null && model in GeminiConfig.models && android.os.Build.VERSION.SDK_INT>=30)
+            ordinaryScreenRequest(raw) else null
+        if (fallback!=null && ((isSequence(words) && phoneStages(words)==null) || words.length>200)) {
+            geminiConsent(fallback.first,fallback.second)
+            return
+        }
         if (words.isEmpty() || words.length > 200) { hint = "Try a shorter request."; return }
         if (endConversation(words)) return finish()
         if (words.equals("draw", true) || words.equals("draw on screen", true)) { voice.stop(); drawing = true; return }
@@ -432,6 +439,10 @@ class Request : ComponentActivity() {
             return
         }
         val local = PhoneCommands.parse(words, emptyList(), null)
+        if (local == PhoneResult.Unknown && fallback!=null) {
+            geminiConsent(fallback.first,fallback.second)
+            return
+        }
         if (local != PhoneResult.Unknown || !useModel || model.isBlank()) return phone(local, explicit = true)
         val chosen = model
         val id = generation

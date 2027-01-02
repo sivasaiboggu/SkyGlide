@@ -129,6 +129,15 @@ internal fun validGeminiGoal(goal:String, preview:Boolean):Boolean {
 }
 
 // Explicit preview wording and Guide always narrow authority, even with a Task prefix.
+internal fun ordinaryScreenRequest(raw:String):Pair<String,Boolean>? {
+    val goal=raw.trim()
+    if (goal.none { it.isWhitespace() } || goal.any { it.isISOControl() } ||
+        privateText(goal) || Risk.entries.any { it.matches(goal) } ||
+        Regex("""(?i)://|\b(captcha|unless|instead|robot check|verify you are human)\b|^(type|write|note|paste|dictate|who|why|what|when|is|are|does|did|tell me)\b""").containsMatchIn(goal)) return null
+    val preview=Regex("""(?i)\b(guide me|show me|point to|where is|explain|how do i|how can i)\b""").containsMatchIn(goal)
+    return if (validGeminiGoal(goal,preview)) goal to preview else null
+}
+
 internal fun screenRoute(raw:String, route:String):Pair<String,Boolean>? {
     val parsed=geminiBarRequest(raw)
     if (parsed==null && route=="Local") return null

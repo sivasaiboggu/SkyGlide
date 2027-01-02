@@ -43,14 +43,24 @@ def authorize(turn, proposal, labels):
     return json.loads(process.stdout)
 
 
+def native(nonce, action):
+    result = subprocess.run([str(ROOT/"dist"/"BrowserNative.exe"), "--live-public", nonce,
+                             action["kind"], action["label"], action["value"]],
+                            capture_output=True, timeout=12)
+    if result.returncode:
+        print("Native refusal",result.returncode,flush=True)
+        raise RuntimeError("Native action refused")
+
+
 def trial(page, key, meter):
+    nonce = secrets.token_hex(8)
     group = "Section " + "".join(secrets.choice(string.ascii_uppercase) for _ in range(5))
     value = secrets.choice(["Blue Horizon", "Quiet Lake", "Golden Valley"])
     choices = ["Documentation", "Library", "Details"]
     target = secrets.choice(choices)
     secrets.SystemRandom().shuffle(choices)
     buttons = "".join(f'<button type="button">{name}</button>' for name in choices)
-    page.set_content(f"""<style>body{{padding:40px;font:24px Arial}}
+    page.set_content(f"""<title>SG-Practice-{nonce}</title><style>body{{padding:40px;font:24px Arial}}
        button,input{{font:24px Arial;padding:12px;margin:12px}}</style>
        <h1>Public practice</h1><nav>{buttons}</nav>
        <section hidden><h2></h2><label>{group}<input id="draft"></label>
@@ -61,6 +71,7 @@ def trial(page, key, meter):
          document.querySelector('section').hidden=false
        }}
        </script>""")
+    page.bring_to_front()
     goal = f'Click {target} then fill "{group}" with "{value}"'
     turn = dict(command=goal, task=True, execute=True)
     history = []
@@ -81,7 +92,8 @@ def trial(page, key, meter):
         kind = action["kind"]
         if kind == "click":
             check(action["label"]==target and not history,"Unexpected click")
-            page.get_by_role("button",name=action["label"],exact=True).click()
+            native(nonce,action)
+            page.get_by_role("heading",name=target,exact=True).wait_for()
             check(page.locator("h2").inner_text()==target,"Wrong tab")
             history.append(["click","",1,"sent"])
             print("LIVE verified navigation", flush=True)
@@ -89,7 +101,7 @@ def trial(page, key, meter):
             check(len(history)==1 and action["label"]==group and action["value"]==value,"Unexpected draft")
             box = page.get_by_role("textbox",name=group,exact=True)
             check(box.count()==1 and box.input_value()=="","Field unavailable")
-            box.fill(action["value"])
+            native(nonce,action)
             check(page.locator("#draft").input_value()==value and not page.locator("#other").input_value()
                   and page.locator("h2").inner_text()==target,"Readback failed")
             print("LIVE verified draft and untouched neighbor", flush=True)
@@ -104,11 +116,15 @@ def main():
     check(key, "Missing repository secret")
     from playwright.sync_api import sync_playwright
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(channel="chrome",headless=True)
+        browser = pw.chromium.launch(channel="chrome",headless=False,
+                                     args=["--force-renderer-accessibility","--no-first-run"])
         try:
             page = browser.new_page(viewport={"width":1000,"height":600},offline=True)
             page.set_default_timeout(3000)
-            trial(page,key,planner.Meter(":memory:"))
+            meter = planner.Meter(":memory:")
+            for number in range(1,4):
+                trial(page,key,meter)
+                print("LIVE Windows native trial",number,"passed",flush=True)
         finally:
             browser.close()
 

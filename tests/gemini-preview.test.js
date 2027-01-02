@@ -174,3 +174,11 @@ test('draft contracts cannot be granted by a transcript or unsafe names',()=>{
   assert.throws(()=>guide.taskPlan(guide.parse('Gemini task '+q),proposal('type','North'),[],policy))
  assert.throws(()=>guide.taskPlan(guide.parse('Gemini task'),{...proposal('type','North'),transcribed_command:text},[],policy))
 })
+
+test('ordinary fallback needs no prefix, preserves guidance and never promotes unsafe input',()=>{
+ const command='Locate the trail directory and sort the entries by distance'
+ assert.deepEqual(guide.ordinary(command,policy),{mode:'live',command,execute:true,task:true})
+ assert.deepEqual(guide.ordinary('Show me the trail list',policy),{mode:'live',command:'Show me the trail list'})
+ for(const raw of ['stop now','hey Sky Glide','delete a file','type a note','open captcha','password field','do not click'])
+  assert.equal(guide.ordinary(raw,policy),null)
+})

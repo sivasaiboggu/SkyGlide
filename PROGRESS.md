@@ -271,3 +271,7 @@ Draft guard and quota recovery. Block unexpected clicks or keyboard actions betw
 At 71123a1 the Chrome and Edge job, desktop capture, Windows job, Android build and both Android emulator jobs passed. The installer job failed its separate synthetic speech to browser to Notepad handoff at exit 24, after the overlay and before verified receipt. Requested a rerun to distinguish intermittent input from a repeatable failure. Do not retry a delivered write.
 
 Preserved in-progress speech changes. The Windows saved key can request a constrained, single-use speech token only with explicit confirmation of no billing. Android uses shared PCM format checks, optional echo and noise controls and retries initialization only before capture. Controlled tests passed 18 Node and 31 Python/native cases. No acoustic or live model score. No local GEMINI_API_KEY. Investigate Actions availability without printing credentials.
+
+## Live planner gate
+
+The repository owner confirmed billing is disabled. The Actions secret name exists. Added an explicit [live-check] branch-push job using only an offline, disposable Chrome document. It sends only test page pixels and a randomized public task to the production Gemini worker, applies the panel policy and verifies page state. The browser actuator here is Playwright, so this is a live planning probe only. It cannot satisfy the full native acceptance matrix. Controlled routing check resolved both the navigation label and the literal field. Local regressions passed 18 Node and 31 Python/native cases.
